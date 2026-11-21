@@ -39,27 +39,23 @@ Containers are `if` blocks that close themselves. Ids come from the call site pl
 - Menus: `menu`/`menu_button`, `menu_item`, `menu_check`, `submenu`, `context_menu`, `menubar`.
 - Layout and drag: `row`, `column`, `grid`, `box`, `scroll`, and drag and drop with `drag_source`/`drop_target`.
 
-## Build and run
+## Tasks
 
-SDL3 and SDL3_ttf come from Homebrew. Run these from the repo root:
-
-```sh
-FLAGS="-extra-linker-flags:-L/opt/homebrew/opt/sdl3/lib -L/opt/homebrew/opt/sdl3_ttf/lib -Wl,-rpath,/opt/homebrew/opt/sdl3/lib -Wl,-rpath,/opt/homebrew/opt/sdl3_ttf/lib"
-odin run examples/gallery -o:speed "$FLAGS"
-```
-
-## Test
+SDL3 and SDL3_ttf come from Homebrew. Tasks run with [mise](https://mise.jdx.dev); `mise tasks` lists them.
 
 ```sh
-odin test tests -vet     # headless unit tests
-./tests/e2e.sh           # gallery driven with real SDL events, screenshots in build/e2e
-./tests/a11y_e2e.sh      # gallery driven through the macOS Accessibility API (needs Accessibility permission)
-./tests/linux/e2e.sh     # tests + e2e in the OrbStack VM vm-1, on X11 and Wayland; shots in build/e2e-linux
-./tests/windows/e2e.sh   # tests + e2e in the UTM VM doui-win (start it first); shots in build/e2e-windows
+mise run gallery        # run the gallery
+mise run build          # build it into build/gallery
+mise run test           # headless unit tests
+mise run e2e            # gallery driven with real SDL events, shots in build/e2e
+mise run e2e:a11y       # through the macOS Accessibility API (needs Accessibility permission)
+mise run e2e:linux      # tests + e2e in the OrbStack VM vm-1, on X11 and Wayland
+mise run e2e:windows    # tests + e2e in the UTM VM doui-win
+mise run vm:start       # start the UTM VMs (or: vm:start windows)
+mise run vm:stop        # shut them down cleanly
+mise run vm:open linux  # build the gallery in a UTM VM and open it on its screen
 ```
 
-The Windows VM is Windows 11 ARM in UTM, set up from `~/VMs/doui-windows`. Odin builds x64, which Windows runs under emulation.
-
-To try the gallery by hand, `./tests/vm-open.sh windows` or `./tests/vm-open.sh linux` copies the repo into the UTM VM (`doui-win` or `doui-linux`, Ubuntu with GNOME on Wayland), builds it and opens the gallery on the VM's screen.
+The UTM VMs are `doui-win` (Windows 11 ARM, the x64 build runs under emulation) and `doui-linux` (Ubuntu with GNOME on Wayland). Their setup files are in `~/VMs`.
 
 `DOUI_DO` scripts the SDL host, for example `DOUI_DO='click:@Save;expect:text "Saved";shot:out.png' ./build/gallery`. Steps are listed in `hosts/sdl3/script.odin`.
