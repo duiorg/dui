@@ -30,117 +30,192 @@ Region_Sel :: struct {
 	menu_open: bool,
 }
 
+REGION_TAG :: 0x5e1ec
+SEL_MODE_CHAR :: 1
+SEL_MODE_WORD :: 2
+SEL_MODE_LINE :: 3
+SEL_ROW_WEIGHT :: 100000
+AUTOSCROLL_MAX_STEP :: 80
+AUTOSCROLL_SPEED :: 0.5
+AUTOSCROLL_WAKE :: 0.016
+
 @(private)
 region_state :: proc(ui: ^Context, id: Id) -> ^Region_Sel {
-	st, _ := get_state(ui, sub_id(id, 0x5e1ec), Region_Sel)
-	return st
+	region, _ := get_state(ui, sub_id(id, REGION_TAG), Region_Sel)
+	return region
 }
 
 @(private)
-region_begin :: proc(ui: ^Context, id: Id, b: Box) {
-	bb := b
-	bb.clickable = true
-	bb.focusable = true
-	if bb.cursor == .Default do bb.cursor = .Text
-	i := enter_node(ui, id, bb, {.Selectable, .No_Tab})
-	st := region_state(ui, id)
-	if st.anchor.id != 0 {
-		append(&ui.sel_pins, st.anchor.id)
-		append(&ui.sel_pins, st.head.id)
+region_begin :: proc(ui: ^Context, id: Id, box: Box) {
+	region_box := box
+	region_box.clickable = true
+	region_box.focusable = true
+	if region_box.cursor == .Default {
+		region_box.cursor = .Text
 	}
-	append(&ui.sel_regions, Sel_Frame{node = i, items = len(ui.sel_items)})
+	new_node_idx := enter_node(ui, id, region_box, {.Selectable, .No_Tab})
+
+	region := region_state(ui, id)
+	if region.anchor.id != 0 {
+		append(&ui.sel_pins, region.anchor.id)
+		append(&ui.sel_pins, region.head.id)
+	}
+
+	append(&ui.sel_regions, Sel_Frame{node = new_node_idx, items = len(ui.sel_items)})
 }
 
 @(private)
-sel_register :: proc(ui: ^Context, i: i32) {
-	if len(ui.sel_regions) > 0 do append(&ui.sel_items, i)
+sel_register :: proc(ui: ^Context, node_idx: i32) {
+	if len(ui.sel_regions) > 0 {
+		append(&ui.sel_items, node_idx)
+	}
 }
 
 @(private)
 sel_index :: proc(ui: ^Context, items: []i32, id: Id) -> int {
-	for k, j in items do if ui.nodes[k].id == id do return j
+	for node_idx, item_idx in items {
+		if ui.nodes[node_idx].id == id {
+			return item_idx
+		}
+	}
 	return -1
 }
 
 @(private)
 sel_before :: proc(ui: ^Context, items: []i32, a, b: Sel_Pt) -> bool {
-	ia := sel_index(ui, items, a.id)
-	ib := sel_index(ui, items, b.id)
-	if ia != ib do return ia < ib
+	a_idx := sel_index(ui, items, a.id)
+	b_idx := sel_index(ui, items, b.id)
+	if a_idx != b_idx {
+		return a_idx < b_idx
+	}
 	return a.off < b.off
 }
 
 @(private)
-sel_text_w :: proc(n: ^Node, r: Rect) -> f32 {
-	return r.w - n.box.padding.left - n.box.padding.right
+sel_text_w :: proc(node: ^Node, rect: Rect) -> f32 {
+	return rect.w - node.box.padding.left - node.box.padding.right
 }
 
 @(private)
-sel_offset :: proc(ui: ^Context, n: ^Node, r: Rect, p: Vec2) -> int {
-	w := sel_text_w(n, r)
-	local := p - Vec2{r.x + n.box.padding.left, r.y + n.box.padding.top}
-	if n.spans != nil {
-		rl := layout_rich(ui, n.spans, n.style, n.wrap ? max(w, 1) : 0, ui.temp)
-		return rich_offset_at(ui, rl, local, w, n.text_align)
+sel_offset :: proc(ui: ^Context, node: ^Node, rect: Rect, pos: Vec2) -> int {
+	text_w := sel_text_w(node, rect)
+	text_origin := Vec2{rect.x + node.box.padding.left, rect.y + node.box.padding.top}
+	local := pos - text_origin
+
+	if node.spans != nil {
+		wrap_w: f32 = 0
+		if node.wrap {
+			wrap_w = max(text_w, 1)
+		}
+		rich_layout := layout_rich(ui, node.spans, node.style, wrap_w, ui.temp)
+		return rich_offset_at(ui, rich_layout, local, text_w, node.text_align)
 	}
-	tl := layout_text(ui, n.text, n.style, n.wrap ? w : 0, ui.temp)
-	return offset_at(tl, local)
+
+	wrap_w: f32 = 0
+	if node.wrap {
+		wrap_w = text_w
+	}
+	text_layout := layout_text(ui, node.text, node.style, wrap_w, ui.temp)
+	return offset_at(text_layout, local)
 }
 
 @(private)
-sel_hit :: proc(ui: ^Context, items: []i32, p: Vec2) -> (Sel_Pt, bool) {
-	best: i32 = -1
-	bd := max(f32)
-	br: Rect
-	for k in items {
-		pr, ok := ui.prev[ui.nodes[k].id]
-		if !ok do continue
-		r := pr.rect
-		dy := p.y < r.y ? r.y - p.y : p.y > r.y + r.h ? p.y - r.y - r.h : 0
-		dx := p.x < r.x ? r.x - p.x : p.x > r.x + r.w ? p.x - r.x - r.w : 0
-		d := dy * 100000 + dx
-		if d < bd {
-			bd = d
-			best = k
-			br = r
+distance_outside :: proc(value, start, size: f32) -> f32 {
+	if value < start {
+		return start - value
+	}
+	if value > start + size {
+		return value - start - size
+	}
+	return 0
+}
+
+@(private)
+sel_hit :: proc(ui: ^Context, items: []i32, pos: Vec2) -> (Sel_Pt, bool) {
+	best_idx: i32 = -1
+	best_distance := max(f32)
+	best_rect: Rect
+
+	for node_idx in items {
+		previous := ui.previous[ui.nodes[node_idx].id] or_continue
+		rect := previous.rect
+
+		distance_y := distance_outside(pos.y, rect.y, rect.h)
+		distance_x := distance_outside(pos.x, rect.x, rect.w)
+		distance := distance_y * SEL_ROW_WEIGHT + distance_x
+		if distance < best_distance {
+			best_distance = distance
+			best_idx = node_idx
+			best_rect = rect
 		}
 	}
-	if best < 0 do return {}, false
-	n := &ui.nodes[best]
-	if p.y < br.y do return {n.id, 0}, true
-	if p.y > br.y + br.h do return {n.id, len(n.text)}, true
-	return {n.id, sel_offset(ui, n, br, p)}, true
+
+	if best_idx < 0 {
+		return {}, false
+	}
+
+	node := &ui.nodes[best_idx]
+	if pos.y < best_rect.y {
+		return {node.id, 0}, true
+	}
+	if pos.y > best_rect.y + best_rect.h {
+		return {node.id, len(node.text)}, true
+	}
+	return {node.id, sel_offset(ui, node, best_rect, pos)}, true
 }
 
 @(private)
-sel_word :: proc(ui: ^Context, items: []i32, pt: Sel_Pt, mode: int) -> (Sel_Pt, Sel_Pt) {
-	j := sel_index(ui, items, pt.id)
-	if j < 0 do return pt, pt
-	s := ui.nodes[items[j]].text
-	if mode == 3 do return {pt.id, 0}, {pt.id, len(s)}
-	a, b := word_at(s, min(pt.off, len(s)))
-	return {pt.id, a}, {pt.id, b}
+sel_word :: proc(ui: ^Context, items: []i32, point: Sel_Pt, mode: int) -> (Sel_Pt, Sel_Pt) {
+	item_idx := sel_index(ui, items, point.id)
+	if item_idx < 0 {
+		return point, point
+	}
+
+	text := ui.nodes[items[item_idx]].text
+	if mode == SEL_MODE_LINE {
+		return {point.id, 0}, {point.id, len(text)}
+	}
+
+	word_start, word_end := word_at(text, min(point.off, len(text)))
+	return {point.id, word_start}, {point.id, word_end}
 }
 
 @(private)
 sel_autoscroll :: proc(ui: ^Context) -> bool {
-	for k := len(ui.stack) - 1; k >= 0; k -= 1 {
-		n := &ui.nodes[ui.stack[k]]
-		if .Scroll_Y not_in n.flags do continue
-		pr, ok := ui.prev[n.id]
-		st := scroll_state(ui, n.id)
-		if !ok || st == nil do return false
-		y := ui.pointer.pos.y
-		d: f32
-		if y < pr.rect.y do d = y - pr.rect.y
-		if y > pr.rect.y + pr.rect.h do d = y - pr.rect.y - pr.rect.h
-		if d == 0 do return false
-		mo := max_offset(st)
-		no := clamp(st.offset.y + clamp(d, -80, 80) * 0.5, 0, mo.y)
-		if no == st.offset.y do return false
-		st.offset.y = no
-		st.last_active = ui.time
-		wake(ui, ui.time + 0.016)
+	for stack_idx := len(ui.stack) - 1; stack_idx >= 0; stack_idx -= 1 {
+		node := &ui.nodes[ui.stack[stack_idx]]
+		if .Scroll_Y not_in node.flags {
+			continue
+		}
+
+		previous, ok := ui.previous[node.id]
+		scroll := scroll_state(ui, node.id)
+		if !ok || scroll == nil {
+			return false
+		}
+
+		pointer_y := ui.pointer.pos.y
+		overshoot: f32
+		if pointer_y < previous.rect.y {
+			overshoot = pointer_y - previous.rect.y
+		}
+		if pointer_y > previous.rect.y + previous.rect.h {
+			overshoot = pointer_y - previous.rect.y - previous.rect.h
+		}
+		if overshoot == 0 {
+			return false
+		}
+
+		max_scroll := max_offset(scroll)
+		step := clamp(overshoot, -AUTOSCROLL_MAX_STEP, AUTOSCROLL_MAX_STEP) * AUTOSCROLL_SPEED
+		new_offset := clamp(scroll.offset.y + step, 0, max_scroll.y)
+		if new_offset == scroll.offset.y {
+			return false
+		}
+
+		scroll.offset.y = new_offset
+		scroll.last_active = ui.time
+		wake(ui, ui.time + AUTOSCROLL_WAKE)
 		return true
 	}
 	return false
@@ -148,197 +223,274 @@ sel_autoscroll :: proc(ui: ^Context) -> bool {
 
 @(private)
 region_end :: proc(ui: ^Context) {
-	fr := pop(&ui.sel_regions)
-	ri := fr.node
-	items := ui.sel_items[fr.items:]
-	id := ui.nodes[ri].id
-	st := region_state(ui, id)
+	frame := pop(&ui.sel_regions)
+	region_node := frame.node
+	items := ui.sel_items[frame.items:]
+	id := ui.nodes[region_node].id
+	region := region_state(ui, id)
+
 	ui.last_id = id
-	ui.last_node = ri
-	r := interact(ui, id)
-	if r.right_clicked {
+	ui.last_node = region_node
+	result := interact(ui, id)
+	if result.right_clicked {
 		set_focus(ui, id, false)
-		r.focused = true
+		result.focused = true
 	}
-	if st.anchor.id != 0 && (sel_index(ui, items, st.anchor.id) < 0 || sel_index(ui, items, st.head.id) < 0) {
-		st.anchor = {}
-		st.head = {}
+
+	anchor_gone := sel_index(ui, items, region.anchor.id) < 0
+	head_gone := sel_index(ui, items, region.head.id) < 0
+	if region.anchor.id != 0 && (anchor_gone || head_gone) {
+		region.anchor = {}
+		region.head = {}
 	}
-	p := ui.pointer.pos
-	if r.pressed && ui.pointer.pressed[.Left] {
-		if pt, ok := sel_hit(ui, items, p); ok {
+
+	pointer_pos := ui.pointer.pos
+	if result.pressed && ui.pointer.pressed[.Left] {
+		if point, ok := sel_hit(ui, items, pointer_pos); ok {
 			switch {
 			case ui.pointer.clicks >= 3:
-				st.anchor, st.head = sel_word(ui, items, pt, 3)
-				st.mode = 3
+				region.anchor, region.head = sel_word(ui, items, point, SEL_MODE_LINE)
+				region.mode = SEL_MODE_LINE
 			case ui.pointer.clicks == 2:
-				st.anchor, st.head = sel_word(ui, items, pt, 2)
-				st.mode = 2
+				region.anchor, region.head = sel_word(ui, items, point, SEL_MODE_WORD)
+				region.mode = SEL_MODE_WORD
 			case:
-				if .Shift in ui.mods && st.anchor.id != 0 {
-					st.head = pt
+				if .Shift in ui.mods && region.anchor.id != 0 {
+					region.head = point
 				} else {
-					st.anchor = pt
-					st.head = pt
+					region.anchor = point
+					region.head = point
 				}
-				st.mode = 1
+				region.mode = SEL_MODE_CHAR
 			}
-			st.drag_a, st.drag_b = st.anchor, st.head
+			region.drag_a = region.anchor
+			region.drag_b = region.head
 		}
-	} else if ui.active == id && ui.pointer.down[.Left] && st.mode != 0 {
+	} else if ui.active == id && ui.pointer.down[.Left] && region.mode != 0 {
 		scrolled := sel_autoscroll(ui)
 		if ui.pointer.moved || scrolled {
-			if pt, ok := sel_hit(ui, items, p); ok {
-				if st.mode == 1 {
-					st.head = pt
+			if point, ok := sel_hit(ui, items, pointer_pos); ok {
+				if region.mode == SEL_MODE_CHAR {
+					region.head = point
 				} else {
-					a, b := sel_word(ui, items, pt, st.mode)
-					if sel_before(ui, items, a, st.drag_a) {
-						st.anchor = st.drag_b
-						st.head = a
+					word_start, word_end := sel_word(ui, items, point, region.mode)
+					if sel_before(ui, items, word_start, region.drag_a) {
+						region.anchor = region.drag_b
+						region.head = word_start
 					} else {
-						st.anchor = st.drag_a
-						st.head = b
+						region.anchor = region.drag_a
+						region.head = word_end
 					}
 				}
 				ui.dirty = true
 			}
 		}
 	}
-	if !ui.pointer.down[.Left] do st.mode = 0
-	has := st.anchor.id != 0 && st.anchor != st.head
-	if r.focused || ui.focus == 0 {
-		prim := primary_mod(ui)
-		if key_pressed(ui, .C, {prim}) && has do st.pending = .Copy
-		if key_pressed(ui, .A, {prim}) do st.pending = .All
+
+	if !ui.pointer.down[.Left] {
+		region.mode = 0
 	}
-	act, open := text_menu(ui, false, false, has, false, len(items) > 0)
-	st.menu_open = open
-	#partial switch act {
+
+	has_selection := region.anchor.id != 0 && region.anchor != region.head
+	if result.focused || ui.focus == 0 {
+		primary := primary_mod(ui)
+		if key_pressed(ui, .C, {primary}) && has_selection {
+			region.pending = .Copy
+		}
+		if key_pressed(ui, .A, {primary}) {
+			region.pending = .All
+		}
+	}
+
+	menu_action, menu_open := text_menu(ui, false, false, has_selection, false, len(items) > 0)
+	region.menu_open = menu_open
+	#partial switch menu_action {
 	case .Copy:
-		st.pending = .Copy
+		region.pending = .Copy
 	case .Select_All:
-		st.pending = .All
+		region.pending = .All
 	}
-	if st.pending != .None {
+
+	if region.pending != .None {
 		if ui.no_cull || ui.cull_disabled {
-			if st.pending == .All && len(items) > 0 {
-				st.anchor = {ui.nodes[items[0]].id, 0}
-				last := &ui.nodes[items[len(items) - 1]]
-				st.head = {last.id, len(last.text)}
+			if region.pending == .All && len(items) > 0 {
+				region.anchor = {ui.nodes[items[0]].id, 0}
+				last_node := &ui.nodes[items[len(items) - 1]]
+				region.head = {last_node.id, len(last_node.text)}
 			}
-			if st.pending == .Copy do sel_copy_region(ui, items, st)
-			st.pending = .None
+			if region.pending == .Copy {
+				sel_copy_region(ui, items, region)
+			}
+			region.pending = .None
 			ui.dirty = true
 		} else {
 			ui.full_next = true
 			ui.dirty = true
 		}
 	}
-	sel_mark(ui, items, st)
+
+	sel_mark(ui, items, region)
 }
 
 @(private)
-region_range :: proc(ui: ^Context, items: []i32, st: ^Region_Sel) -> (int, int, Sel_Pt, Sel_Pt) {
-	if st.anchor.id == 0 || st.anchor == st.head do return -1, -1, {}, {}
-	a, b := st.anchor, st.head
-	if sel_before(ui, items, b, a) do a, b = b, a
-	return sel_index(ui, items, a.id), sel_index(ui, items, b.id), a, b
+region_range :: proc(ui: ^Context, items: []i32, region: ^Region_Sel) -> (int, int, Sel_Pt, Sel_Pt) {
+	if region.anchor.id == 0 || region.anchor == region.head {
+		return -1, -1, {}, {}
+	}
+
+	start := region.anchor
+	end := region.head
+	if sel_before(ui, items, end, start) {
+		start, end = end, start
+	}
+
+	start_idx := sel_index(ui, items, start.id)
+	end_idx := sel_index(ui, items, end.id)
+	return start_idx, end_idx, start, end
 }
 
 @(private)
-sel_mark :: proc(ui: ^Context, items: []i32, st: ^Region_Sel) {
-	ia, ib, a, b := region_range(ui, items, st)
-	if ia < 0 || ib < 0 do return
-	for j in ia ..= ib {
-		n := &ui.nodes[items[j]]
-		lo := j == ia ? a.off : 0
-		hi := j == ib ? b.off : len(n.text)
-		n.sel_lo = i32(clamp(lo, 0, len(n.text)))
-		n.sel_hi = i32(clamp(hi, 0, len(n.text)))
+item_bounds :: proc(item_idx, start_idx, end_idx: int, start, end: Sel_Pt, text_len: int) -> (int, int) {
+	lo := 0
+	if item_idx == start_idx {
+		lo = start.off
+	}
+
+	hi := text_len
+	if item_idx == end_idx {
+		hi = end.off
+	}
+	return lo, hi
+}
+
+@(private)
+sel_mark :: proc(ui: ^Context, items: []i32, region: ^Region_Sel) {
+	start_idx, end_idx, start, end := region_range(ui, items, region)
+	if start_idx < 0 || end_idx < 0 {
+		return
+	}
+
+	for item_idx in start_idx ..= end_idx {
+		node := &ui.nodes[items[item_idx]]
+		text_len := len(node.text)
+		lo, hi := item_bounds(item_idx, start_idx, end_idx, start, end, text_len)
+		node.sel_lo = i32(clamp(lo, 0, text_len))
+		node.sel_hi = i32(clamp(hi, 0, text_len))
 	}
 }
 
 @(private)
-sel_copy_region :: proc(ui: ^Context, items: []i32, st: ^Region_Sel) {
-	ia, ib, a, b := region_range(ui, items, st)
-	if ia < 0 || ib < 0 || ui.host.clipboard_set == nil do return
-	sb := strings.builder_make(ui.temp)
-	for j in ia ..= ib {
-		s := ui.nodes[items[j]].text
-		lo := j == ia ? a.off : 0
-		hi := j == ib ? b.off : len(s)
-		lo = clamp(lo, 0, len(s))
-		hi = clamp(hi, lo, len(s))
-		if j > ia do strings.write_byte(&sb, '\n')
-		strings.write_string(&sb, s[lo:hi])
+sel_copy_region :: proc(ui: ^Context, items: []i32, region: ^Region_Sel) {
+	start_idx, end_idx, start, end := region_range(ui, items, region)
+	if start_idx < 0 || end_idx < 0 || ui.host.clipboard_set == nil {
+		return
 	}
-	ui.host.clipboard_set(ui.host.user, strings.to_string(sb))
+
+	copied := strings.builder_make(ui.temp)
+	for item_idx in start_idx ..= end_idx {
+		text := ui.nodes[items[item_idx]].text
+		lo, hi := item_bounds(item_idx, start_idx, end_idx, start, end, len(text))
+		lo = clamp(lo, 0, len(text))
+		hi = clamp(hi, lo, len(text))
+
+		if item_idx > start_idx {
+			strings.write_byte(&copied, '\n')
+		}
+		strings.write_string(&copied, text[lo:hi])
+	}
+
+	ui.host.clipboard_set(ui.host.user, strings.to_string(copied))
 }
 
 @(private)
-rich_line_x :: proc(rl: ^Rich_Layout, l: Rich_Line, w: f32, align: Align) -> f32 {
+rich_line_x :: proc(rich_layout: ^Rich_Layout, line: Rich_Line, w: f32, align: Align) -> f32 {
 	#partial switch align {
 	case .Center:
-		return (w - l.width) / 2
+		return (w - line.width) / 2
 	case .End:
-		return w - l.width
+		return w - line.width
 	}
 	return 0
 }
 
 @(private)
-rich_frag_x :: proc(ui: ^Context, rl: ^Rich_Layout, f: Rich_Frag, at: i32) -> f32 {
-	if at <= f.start do return 0
-	if at >= f.end do return f.w
-	r := rl.runs[f.span]
-	return shape(ui, r.font, r.size, rl.spans[f.span].text[f.start:at]).width
+rich_frag_x :: proc(ui: ^Context, rich_layout: ^Rich_Layout, frag: Rich_Frag, at: i32) -> f32 {
+	if at <= frag.start {
+		return 0
+	}
+	if at >= frag.end {
+		return frag.w
+	}
+
+	run := rich_layout.runs[frag.span]
+	prefix := rich_layout.spans[frag.span].text[frag.start:at]
+	return shape(ui, run.font, run.size, prefix).width
 }
 
-rich_offset_at :: proc(ui: ^Context, rl: ^Rich_Layout, p: Vec2, w: f32, align: Align) -> int {
-	if len(rl.lines) == 0 do return 0
-	li := len(rl.lines) - 1
-	for l, k in rl.lines {
-		if p.y < l.y + l.h {
-			li = k
+rich_offset_at :: proc(ui: ^Context, rich_layout: ^Rich_Layout, pos: Vec2, w: f32, align: Align) -> int {
+	if len(rich_layout.lines) == 0 {
+		return 0
+	}
+
+	line_idx := len(rich_layout.lines) - 1
+	for line, idx in rich_layout.lines {
+		if pos.y < line.y + line.h {
+			line_idx = idx
 			break
 		}
 	}
-	l := rl.lines[li]
-	if l.count == 0 {
-		for k := int(l.first) - 1; k >= 0; k -= 1 {
-			f := rl.frags[k]
-			return int(rl.base[f.span] + f.end)
+
+	line := rich_layout.lines[line_idx]
+	if line.count == 0 {
+		if line.first > 0 {
+			previous_frag := rich_layout.frags[line.first - 1]
+			return int(rich_layout.base[previous_frag.span] + previous_frag.end)
 		}
 		return 0
 	}
-	x := p.x - rich_line_x(rl, l, w, align)
-	frags := rl.frags[l.first:l.first + l.count]
-	if x <= frags[0].x do return int(rl.base[frags[0].span] + frags[0].start)
-	for f in frags {
-		if x >= f.x + f.w do continue
-		r := rl.runs[f.span]
-		sh := shape(ui, r.font, r.size, rl.spans[f.span].text[f.start:f.end])
-		for c in sh.clusters {
-			if x - f.x < c.x + c.w / 2 do return int(rl.base[f.span] + f.start + c.offset)
-		}
-		return int(rl.base[f.span] + f.end)
+
+	x := pos.x - rich_line_x(rich_layout, line, w, align)
+	frags := rich_layout.frags[line.first:line.first + line.count]
+	first_frag := frags[0]
+	if x <= first_frag.x {
+		return int(rich_layout.base[first_frag.span] + first_frag.start)
 	}
-	last := frags[len(frags) - 1]
-	return int(rl.base[last.span] + last.end)
+
+	for frag in frags {
+		if x >= frag.x + frag.w {
+			continue
+		}
+
+		run := rich_layout.runs[frag.span]
+		frag_text := rich_layout.spans[frag.span].text[frag.start:frag.end]
+		shaped := shape(ui, run.font, run.size, frag_text)
+		span_base := rich_layout.base[frag.span]
+		for cluster in shaped.clusters {
+			if x - frag.x < cluster.x + cluster.w / 2 {
+				return int(span_base + frag.start + cluster.offset)
+			}
+		}
+		return int(span_base + frag.end)
+	}
+
+	last_frag := frags[len(frags) - 1]
+	return int(rich_layout.base[last_frag.span] + last_frag.end)
 }
 
-draw_rich_selection :: proc(ui: ^Context, rl: ^Rich_Layout, x, y, w: f32, align: Align, lo, hi: i32, color: Color) {
-	for l in rl.lines {
-		lx := x + rich_line_x(rl, l, w, align)
-		for f in rl.frags[l.first:l.first + l.count] {
-			b := rl.base[f.span]
-			s := max(lo, b + f.start)
-			e := min(hi, b + f.end)
-			if s >= e do continue
-			x0 := rich_frag_x(ui, rl, f, s - b)
-			x1 := rich_frag_x(ui, rl, f, e - b)
-			draw_rect(ui, {lx + f.x + x0, y + l.y, x1 - x0, l.h}, color)
+draw_rich_selection :: proc(ui: ^Context, rich_layout: ^Rich_Layout, x, y, w: f32, align: Align, lo, hi: i32, color: Color) {
+	for line in rich_layout.lines {
+		line_x := x + rich_line_x(rich_layout, line, w, align)
+		for frag in rich_layout.frags[line.first:line.first + line.count] {
+			span_base := rich_layout.base[frag.span]
+			sel_start := max(lo, span_base + frag.start)
+			sel_end := min(hi, span_base + frag.end)
+			if sel_start >= sel_end {
+				continue
+			}
+
+			start_x := rich_frag_x(ui, rich_layout, frag, sel_start - span_base)
+			end_x := rich_frag_x(ui, rich_layout, frag, sel_end - span_base)
+			draw_rect(ui, {line_x + frag.x + start_x, y + line.y, end_x - start_x, line.h}, color)
 		}
 	}
 }

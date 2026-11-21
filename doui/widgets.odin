@@ -4,6 +4,9 @@ import "base:runtime"
 import "core:fmt"
 import "core:math"
 
+SWITCH_DURATION :: 0.12
+SLIDER_THUMB :: 16
+
 Variant :: enum u8 {
 	Default,
 	Primary,
@@ -34,110 +37,130 @@ Button :: struct {
 }
 
 @(private)
-variant_box :: proc(ui: ^Context, v: Variant, selected: bool) -> Box {
-	t := &ui.theme
-	b: Box
-	switch v {
+variant_box :: proc(ui: ^Context, variant: Variant, selected: bool) -> Box {
+	theme := &ui.theme
+	box: Box
+	switch variant {
 	case .Default, .Outline:
-		b.fill = t.bg
-		b.border = t.input
-		b.border_width = 1
-		b.hover = {fill = t.hover}
-		b.pressed = {fill = t.secondary_hover}
+		box.fill = theme.bg
+		box.border = theme.input
+		box.border_width = 1
+		box.hover = {fill = theme.hover}
+		box.pressed = {fill = theme.secondary_hover}
 	case .Primary:
-		b.fill = t.primary
-		b.text.color = t.primary_fg
-		b.hover = {fill = t.primary_hover}
+		box.fill = theme.primary
+		box.text.color = theme.primary_fg
+		box.hover = {fill = theme.primary_hover}
 	case .Secondary:
-		b.fill = t.secondary
-		b.hover = {fill = t.secondary_hover}
+		box.fill = theme.secondary
+		box.hover = {fill = theme.secondary_hover}
 	case .Ghost:
-		b.hover = {fill = t.hover}
-		b.pressed = {fill = t.secondary_hover}
+		box.hover = {fill = theme.hover}
+		box.pressed = {fill = theme.secondary_hover}
 	case .Danger:
-		b.fill = t.danger
-		b.text.color = t.danger_fg
-		b.hover = {fill = t.danger_hover}
+		box.fill = theme.danger
+		box.text.color = theme.danger_fg
+		box.hover = {fill = theme.danger_hover}
 	case .Link:
-		b.text.color = t.ring
+		box.text.color = theme.ring
 	}
-	if selected do b.fill = t.secondary_hover
-	return b
+
+	if selected {
+		box.fill = theme.secondary_hover
+	}
+	return box
 }
 
 @(private)
-button_box :: proc(ui: ^Context, o: Button) -> Box {
-	t := &ui.theme
-	b := variant_box(ui, o.variant, o.selected)
-	h := t.control_h
-	px: f32 = 14
-	switch o.size {
+button_box :: proc(ui: ^Context, options: Button) -> Box {
+	theme := &ui.theme
+	box := variant_box(ui, options.variant, options.selected)
+
+	height := theme.control_h
+	padding_x: f32 = 14
+	switch options.size {
 	case .Medium:
 	case .Small:
-		h = 28
-		px = 10
+		height = 28
+		padding_x = 10
 	case .Large:
-		h = 40
-		px = 20
+		height = 40
+		padding_x = 20
 	case .Icon:
-		px = 0
+		padding_x = 0
 	}
-	b.dir = .Row
-	b.align = .Center
-	b.justify = .Center
-	b.gap = 6
-	b.height = fixed(h)
-	b.width = o.width
-	if o.size == .Icon && o.width == {} do b.width = fixed(h)
-	b.padding = {px, 0, px, 0}
-	b.radius = t.radius
-	b.clickable = true
-	b.focusable = true
-	b.disabled = o.disabled
-	b.cursor = .Pointer
-	b.role = .Button
-	b.label = o.label
-	b.text.weight = .Medium
-	b.key = o.key
-	return b
+
+	box.dir = .Row
+	box.align = .Center
+	box.justify = .Center
+	box.gap = 6
+	box.height = fixed(height)
+	box.width = options.width
+	if options.size == .Icon && options.width == {} {
+		box.width = fixed(height)
+	}
+	box.padding = {padding_x, 0, padding_x, 0}
+	box.radius = theme.radius
+	box.clickable = true
+	box.focusable = true
+	box.disabled = options.disabled
+	box.cursor = .Pointer
+	box.role = .Button
+	box.label = options.label
+	box.text.weight = .Medium
+	box.key = options.key
+	return box
 }
 
-button :: proc(ui: ^Context, label: string, o: Button = {}, loc := #caller_location) -> Result {
-	id := make_id(ui, loc, o.key)
-	r := interact(ui, id)
-	b := button_box(ui, o)
-	if len(b.label) == 0 && len(label) == 0 && o.icon != .None do b.label = fmt.tprint(o.icon)
-	enter_node(ui, id, b)
-	if o.icon != .None do icon_child(ui, id, 1, o.icon, 16)
+button :: proc(ui: ^Context, label: string, options: Button = {}, loc := #caller_location) -> Result {
+	id := make_id(ui, loc, options.key)
+	result := interact(ui, id)
+
+	box := button_box(ui, options)
+	if len(box.label) == 0 && len(label) == 0 && options.icon != .None {
+		box.label = fmt.tprint(options.icon)
+	}
+	enter_node(ui, id, box)
+
+	if options.icon != .None {
+		icon_child(ui, id, 1, options.icon, 16)
+	}
+
 	if len(label) > 0 {
-		i := add_node(ui, sub_id(id, 2), .Text, {})
-		n := &ui.nodes[i]
-		n.text = tclone(ui, label)
-		n.a11y.label = n.text
+		label_idx := add_node(ui, sub_id(id, 2), .Text, {})
+		label_node := &ui.nodes[label_idx]
+		label_node.text = tclone(ui, label)
+		label_node.a11y.label = label_node.text
 	}
-	if o.icon_right != .None do icon_child(ui, id, 3, o.icon_right, 16)
+
+	if options.icon_right != .None {
+		icon_child(ui, id, 3, options.icon_right, 16)
+	}
+
 	leave(ui)
-	return r
+	return result
 }
 
-icon_button :: proc(ui: ^Context, ic: Icon, label: string, o: Button = {}, loc := #caller_location) -> Result {
-	oo := o
-	oo.icon = ic
-	oo.size = .Icon
-	oo.label = label
-	if oo.variant == .Default do oo.variant = .Ghost
-	return button(ui, "", oo, loc)
+icon_button :: proc(ui: ^Context, icon: Icon, label: string, options: Button = {}, loc := #caller_location) -> Result {
+	icon_options := options
+	icon_options.icon = icon
+	icon_options.size = .Icon
+	icon_options.label = label
+	if icon_options.variant == .Default {
+		icon_options.variant = .Ghost
+	}
+	return button(ui, "", icon_options, loc)
 }
 
 @(private)
-button_custom_end :: proc(ui: ^Context, o: Button, loc: runtime.Source_Code_Location) {
+button_custom_end :: proc(ui: ^Context, options: Button, loc: runtime.Source_Code_Location) {
 	leave(ui)
 }
 
 @(require_results, deferred_in = button_custom_end)
-button_box_begin :: proc(ui: ^Context, o: Button, loc := #caller_location) -> bool {
-	id := make_id(ui, loc, o.key)
-	enter_node(ui, id, button_box(ui, o))
+button_box_begin :: proc(ui: ^Context, options: Button, loc := #caller_location) -> bool {
+	id := make_id(ui, loc, options.key)
+	enter_node(ui, id, button_box(ui, options))
 	return true
 }
 
@@ -154,64 +177,93 @@ Check_Draw :: struct {
 }
 
 @(private)
-check_draw :: proc(ui: ^Context, n: ^Node) {
-	d := (^Check_Draw)(n.draw_data)
-	r := node_rect(n)
-	if d.mixed do draw_icon(ui, .Minus, rect_inset(r, 1), ui.theme.primary_fg)
-	else if d.on do draw_icon(ui, .Check, rect_inset(r, 0), ui.theme.primary_fg)
+check_draw :: proc(ui: ^Context, node: ^Node) {
+	check := (^Check_Draw)(node.draw_data)
+	rect := node_rect(node)
+	if check.mixed {
+		draw_icon(ui, .Minus, rect_inset(rect, 1), ui.theme.primary_fg)
+	} else if check.on {
+		draw_icon(ui, .Check, rect_inset(rect, 0), ui.theme.primary_fg)
+	}
 }
 
-checkbox :: proc(ui: ^Context, label: string, value: ^bool, o: Check = {}, loc := #caller_location) -> Result {
-	t := &ui.theme
-	id := make_id(ui, loc, o.key)
-	r := interact(ui, id)
-	if r.clicked && !o.disabled {
+checkbox :: proc(ui: ^Context, label: string, value: ^bool, options: Check = {}, loc := #caller_location) -> Result {
+	theme := &ui.theme
+	id := make_id(ui, loc, options.key)
+	result := interact(ui, id)
+	if result.clicked && !options.disabled {
 		value^ = !value^
-		r.changed = true
+		result.changed = true
 		ui.dirty = true
 	}
+
 	on := value^
-	i := enter_node(
+	row_idx := enter_node(
 		ui,
 		id,
-		{dir = .Row, align = .Center, gap = 8, clickable = true, focusable = true, disabled = o.disabled, role = .Checkbox, cursor = .Pointer, focus = {border = {1, 1, 1, 0}}},
+		{
+			dir = .Row,
+			align = .Center,
+			gap = 8,
+			clickable = true,
+			focusable = true,
+			disabled = options.disabled,
+			role = .Checkbox,
+			cursor = .Pointer,
+			focus = {border = {1, 1, 1, 0}},
+		},
 	)
-	if on && !o.mixed do ui.nodes[i].a11y.states += {.Checked}
-	if o.mixed do ui.nodes[i].a11y.states += {.Mixed}
-	bx := add_node(
+	if on && !options.mixed {
+		ui.nodes[row_idx].a11y.states += {.Checked}
+	}
+	if options.mixed {
+		ui.nodes[row_idx].a11y.states += {.Mixed}
+	}
+
+	fill := theme.bg
+	border := theme.input
+	if on || options.mixed {
+		fill = theme.primary
+		border = theme.primary
+	}
+
+	box_idx := add_node(
 		ui,
 		sub_id(id, 1),
 		.Box,
-		{
-			width = fixed(16),
-			height = fixed(16),
-			radius = 4,
-			fill = on || o.mixed ? t.primary : t.bg,
-			border = on || o.mixed ? t.primary : t.input,
-			border_width = 1,
-		},
+		{width = fixed(16), height = fixed(16), radius = 4, fill = fill, border = border, border_width = 1},
 	)
-	d := new(Check_Draw, ui.temp)
-	d^ = {on, o.mixed}
-	ui.nodes[bx].draw = check_draw
-	ui.nodes[bx].draw_data = d
-	if r.focus_visible do ring_on(ui, bx)
-	if len(label) > 0 do label_text(ui, id, label)
+
+	check := new(Check_Draw, ui.temp)
+	check^ = {on, options.mixed}
+	ui.nodes[box_idx].draw = check_draw
+	ui.nodes[box_idx].draw_data = check
+
+	if result.focus_visible {
+		ring_on(ui, box_idx)
+	}
+	if len(label) > 0 {
+		label_text(ui, id, label)
+	}
+
 	leave(ui)
-	return r
+	return result
 }
 
 @(private)
-ring_on :: proc(ui: ^Context, i: i32) {
-	n := &ui.nodes[i]
-	n.box.shadow = {color = ui.theme.ring, spread = 2}
+ring_on :: proc(ui: ^Context, node_idx: i32) {
+	node := &ui.nodes[node_idx]
+	node.box.shadow = {
+		color  = ui.theme.ring,
+		spread = 2,
+	}
 }
 
 @(private)
 label_text :: proc(ui: ^Context, id: Id, label: string) {
-	i := add_node(ui, sub_id(id, 2), .Text, {})
-	set_text(ui, i, label)
-	ui.nodes[i].wrap = false
+	label_idx := add_node(ui, sub_id(id, 2), .Text, {})
+	set_text(ui, label_idx, label)
+	ui.nodes[label_idx].wrap = false
 }
 
 @(private)
@@ -220,13 +272,15 @@ Switch_Draw :: struct {
 }
 
 @(private)
-switch_draw :: proc(ui: ^Context, n: ^Node) {
-	d := (^Switch_Draw)(n.draw_data)
-	r := node_rect(n)
-	k := r.h - 4
-	x := r.x + 2 + d.t * (r.w - 4 - k)
-	draw_shadow(ui, {x, r.y + 2, k, k}, k / 2, {color = ui.theme.shadow, offset = {0, 1}, blur = 3})
-	draw_rect(ui, {x, r.y + 2, k, k}, ui.theme.bg, k / 2)
+switch_draw :: proc(ui: ^Context, node: ^Node) {
+	switch_data := (^Switch_Draw)(node.draw_data)
+	rect := node_rect(node)
+	knob := rect.h - 4
+	x := rect.x + 2 + switch_data.t * (rect.w - 4 - knob)
+	knob_rect := Rect{x, rect.y + 2, knob, knob}
+
+	draw_shadow(ui, knob_rect, knob / 2, {color = ui.theme.shadow, offset = {0, 1}, blur = 3})
+	draw_rect(ui, knob_rect, ui.theme.bg, knob / 2)
 }
 
 Switch_State :: struct {
@@ -236,49 +290,82 @@ Switch_State :: struct {
 	init: bool,
 }
 
-toggle_switch :: proc(ui: ^Context, label: string, value: ^bool, o: Check = {}, loc := #caller_location) -> Result {
-	t := &ui.theme
-	id := make_id(ui, loc, o.key)
-	r := interact(ui, id)
-	if r.clicked && !o.disabled {
+toggle_switch :: proc(ui: ^Context, label: string, value: ^bool, options: Check = {}, loc := #caller_location) -> Result {
+	theme := &ui.theme
+	id := make_id(ui, loc, options.key)
+	result := interact(ui, id)
+	if result.clicked && !options.disabled {
 		value^ = !value^
-		r.changed = true
+		result.changed = true
 		ui.dirty = true
 	}
-	st, _ := get_state(ui, sub_id(id, 0x5717), Switch_State)
-	target: f32 = value^ ? 1 : 0
-	if !st.init {
-		st.t = target
-		st.init = true
+
+	switch_state, _ := get_state(ui, sub_id(id, 0x5717), Switch_State)
+
+	target: f32 = 0
+	if value^ {
+		target = 1
 	}
-	if st.t != target {
-		if st.at == 0 {
-			st.from = st.t
-			st.at = ui.time
+
+	if !switch_state.init {
+		switch_state.t = target
+		switch_state.init = true
+	}
+
+	if switch_state.t != target {
+		if switch_state.at == 0 {
+			switch_state.from = switch_state.t
+			switch_state.at = ui.time
 		}
-		k := f32(clamp((ui.time - st.at) / 0.12, 0, 1))
-		st.t = st.from + (target - st.from) * k
-		if k >= 1 {
-			st.t = target
-			st.at = 0
+
+		progress := f32(clamp((ui.time - switch_state.at) / SWITCH_DURATION, 0, 1))
+		switch_state.t = switch_state.from + (target - switch_state.from) * progress
+		if progress >= 1 {
+			switch_state.t = target
+			switch_state.at = 0
 		} else {
 			wake(ui, ui.time + 1.0 / 120)
 		}
 	} else {
-		st.at = 0
+		switch_state.at = 0
 	}
-	i := enter_node(ui, id, {dir = .Row, align = .Center, gap = 8, clickable = true, focusable = true, disabled = o.disabled, role = .Switch, cursor = .Pointer, focus = {border = {1, 1, 1, 0}}})
-	if value^ do ui.nodes[i].a11y.states += {.Checked}
-	track := blend(t.input, t.primary, st.t)
-	bx := add_node(ui, sub_id(id, 1), .Box, {width = fixed(36), height = fixed(20), radius = 10, fill = track})
-	d := new(Switch_Draw, ui.temp)
-	d.t = st.t
-	ui.nodes[bx].draw = switch_draw
-	ui.nodes[bx].draw_data = d
-	if r.focus_visible do ring_on(ui, bx)
-	if len(label) > 0 do label_text(ui, id, label)
+
+	row_idx := enter_node(
+		ui,
+		id,
+		{
+			dir = .Row,
+			align = .Center,
+			gap = 8,
+			clickable = true,
+			focusable = true,
+			disabled = options.disabled,
+			role = .Switch,
+			cursor = .Pointer,
+			focus = {border = {1, 1, 1, 0}},
+		},
+	)
+	if value^ {
+		ui.nodes[row_idx].a11y.states += {.Checked}
+	}
+
+	track := blend(theme.input, theme.primary, switch_state.t)
+	track_idx := add_node(ui, sub_id(id, 1), .Box, {width = fixed(36), height = fixed(20), radius = 10, fill = track})
+
+	switch_data := new(Switch_Draw, ui.temp)
+	switch_data.t = switch_state.t
+	ui.nodes[track_idx].draw = switch_draw
+	ui.nodes[track_idx].draw_data = switch_data
+
+	if result.focus_visible {
+		ring_on(ui, track_idx)
+	}
+	if len(label) > 0 {
+		label_text(ui, id, label)
+	}
+
 	leave(ui)
-	return r
+	return result
 }
 
 blend :: proc(a, b: Color, t: f32) -> Color {
@@ -299,56 +386,95 @@ Radio_Group :: struct {
 }
 
 @(private)
-radio_dot_draw :: proc(ui: ^Context, n: ^Node) {
-	r := node_rect(n)
-	d := r.w * 0.5
-	draw_rect(ui, {r.x + (r.w - d) / 2, r.y + (r.h - d) / 2, d, d}, ui.theme.primary, d / 2)
+radio_dot_draw :: proc(ui: ^Context, node: ^Node) {
+	rect := node_rect(node)
+	dot := rect.w * 0.5
+	dot_rect := Rect{rect.x + (rect.w - dot) / 2, rect.y + (rect.h - dot) / 2, dot, dot}
+	draw_rect(ui, dot_rect, ui.theme.primary, dot / 2)
 }
 
-radio_group :: proc(ui: ^Context, value: ^int, options: []string, o: Radio_Group = {}, loc := #caller_location) -> Result {
-	t := &ui.theme
-	id := make_id(ui, loc, o.key)
-	res: Result
-	res.id = id
-	enter_node(ui, id, {dir = o.horizontal ? .Row : .Column, gap = o.horizontal ? 16 : 10, role = .Radio_Group, label = o.label})
+radio_group :: proc(ui: ^Context, value: ^int, options: []string, group: Radio_Group = {}, loc := #caller_location) -> Result {
+	theme := &ui.theme
+	id := make_id(ui, loc, group.key)
+
+	group_result: Result
+	group_result.id = id
+
+	dir := Dir.Column
+	gap: f32 = 10
+	if group.horizontal {
+		dir = .Row
+		gap = 16
+	}
+	enter_node(ui, id, {dir = dir, gap = gap, role = .Radio_Group, label = group.label})
 	roving_begin(ui, id)
-	for opt, k in options {
-		oid := sub_id(id, u64(k) + 100)
-		r := interact(ui, oid)
-		if r.clicked && !o.disabled && value^ != k {
-			value^ = k
-			res.changed = true
+
+	for option, option_idx in options {
+		option_id := sub_id(id, u64(option_idx) + 100)
+		result := interact(ui, option_id)
+		if result.clicked && !group.disabled && value^ != option_idx {
+			value^ = option_idx
+			group_result.changed = true
 			ui.dirty = true
 		}
-		sel := value^ == k
-		i := enter_node(
+
+		selected := value^ == option_idx
+		row_idx := enter_node(
 			ui,
-			oid,
-			{dir = .Row, align = .Center, gap = 8, clickable = true, focusable = true, disabled = o.disabled, role = .Radio, cursor = .Pointer, focus = {border = {1, 1, 1, 0}}},
+			option_id,
+			{
+				dir = .Row,
+				align = .Center,
+				gap = 8,
+				clickable = true,
+				focusable = true,
+				disabled = group.disabled,
+				role = .Radio,
+				cursor = .Pointer,
+				focus = {border = {1, 1, 1, 0}},
+			},
 			{.Roving_Item},
 		)
-		if sel {
-			ui.nodes[i].a11y.states += {.Checked}
-			mark_stop(ui, oid)
+		if selected {
+			ui.nodes[row_idx].a11y.states += {.Checked}
+			mark_stop(ui, option_id)
 		}
-		bx := add_node(ui, sub_id(oid, 1), .Box, {width = fixed(16), height = fixed(16), radius = 8, fill = t.bg, border = sel ? t.primary : t.input, border_width = 1})
-		if sel do ui.nodes[bx].draw = radio_dot_draw
-		if r.focus_visible do ring_on(ui, bx)
-		label_text(ui, oid, opt)
+
+		border := theme.input
+		if selected {
+			border = theme.primary
+		}
+
+		circle_idx := add_node(
+			ui,
+			sub_id(option_id, 1),
+			.Box,
+			{width = fixed(16), height = fixed(16), radius = 8, fill = theme.bg, border = border, border_width = 1},
+		)
+		if selected {
+			ui.nodes[circle_idx].draw = radio_dot_draw
+		}
+		if result.focus_visible {
+			ring_on(ui, circle_idx)
+		}
+
+		label_text(ui, option_id, option)
 		leave(ui)
 	}
+
 	moved := roving_end(ui, id, {horizontal = true, vertical = true, loop = true})
-	if moved != 0 && !o.disabled {
-		for _, k in options {
-			if sub_id(id, u64(k) + 100) == moved && value^ != k {
-				value^ = k
-				res.changed = true
+	if moved != 0 && !group.disabled {
+		for _, option_idx in options {
+			if sub_id(id, u64(option_idx) + 100) == moved && value^ != option_idx {
+				value^ = option_idx
+				group_result.changed = true
 				ui.dirty = true
 			}
 		}
 	}
+
 	leave(ui)
-	return res
+	return group_result
 }
 
 Slider :: struct {
@@ -367,166 +493,274 @@ Slider_Draw :: struct {
 }
 
 @(private)
-slider_draw :: proc(ui: ^Context, n: ^Node) {
-	d := (^Slider_Draw)(n.draw_data)
-	th := &ui.theme
-	r := node_rect(n)
-	k: f32 = 16
-	ty := r.y + (r.h - 6) / 2
-	draw_rect(ui, {r.x, ty, r.w, 6}, th.secondary_hover, 3)
-	x := r.x + d.t * (r.w - k)
-	draw_rect(ui, {r.x, ty, x + k / 2 - r.x, 6}, th.primary, 3)
-	cy := r.y + (r.h - k) / 2
-	if ui.focus == n.id && ui.focus_visible {
-		draw_rect(ui, {x - 4, cy - 4, k + 8, k + 8}, with_alpha(th.ring, 70), (k + 8) / 2)
+slider_draw :: proc(ui: ^Context, node: ^Node) {
+	slider_data := (^Slider_Draw)(node.draw_data)
+	theme := &ui.theme
+	rect := node_rect(node)
+	thumb: f32 = SLIDER_THUMB
+
+	track_y := rect.y + (rect.h - 6) / 2
+	draw_rect(ui, {rect.x, track_y, rect.w, 6}, theme.secondary_hover, 3)
+
+	thumb_x := rect.x + slider_data.t * (rect.w - thumb)
+	draw_rect(ui, {rect.x, track_y, thumb_x + thumb / 2 - rect.x, 6}, theme.primary, 3)
+
+	thumb_y := rect.y + (rect.h - thumb) / 2
+	if ui.focus == node.id && ui.focus_visible {
+		ring_rect := Rect{thumb_x - 4, thumb_y - 4, thumb + 8, thumb + 8}
+		draw_rect(ui, ring_rect, with_alpha(theme.ring, 70), (thumb + 8) / 2)
 	}
-	draw_shadow(ui, {x, cy, k, k}, k / 2, {color = th.shadow, offset = {0, 1}, blur = 3})
-	draw_rect(ui, {x, cy, k, k}, th.bg, k / 2, th.primary, 2)
+
+	thumb_rect := Rect{thumb_x, thumb_y, thumb, thumb}
+	draw_shadow(ui, thumb_rect, thumb / 2, {color = theme.shadow, offset = {0, 1}, blur = 3})
+	draw_rect(ui, thumb_rect, theme.bg, thumb / 2, theme.primary, 2)
 }
 
-slider :: proc(ui: ^Context, value: ^f32, o: Slider = {min = 0, max = 100, step = 1}, loc := #caller_location) -> Result {
-	id := make_id(ui, loc, o.key)
-	r := interact(ui, id)
-	lo := o.min
-	hi := o.max
-	if hi <= lo do hi = lo + 1
-	step := o.step > 0 ? o.step : (hi - lo) / 100
-	old := value^
-	v := clamp(value^, lo, hi)
-	if !o.disabled {
-		if ui.active == id && ui.pointer.down[.Left] && r.rect.w > 0 {
-			k: f32 = 16
-			f := clamp((ui.pointer.pos.x - r.rect.x - k / 2) / max(1, r.rect.w - k), 0, 1)
-			v = lo + f * (hi - lo)
-			v = lo + math.round((v - lo) / step) * step
+slider :: proc(ui: ^Context, value: ^f32, options: Slider = {min = 0, max = 100, step = 1}, loc := #caller_location) -> Result {
+	id := make_id(ui, loc, options.key)
+	result := interact(ui, id)
+
+	lo := options.min
+	hi := options.max
+	if hi <= lo {
+		hi = lo + 1
+	}
+
+	step := (hi - lo) / 100
+	if options.step > 0 {
+		step = options.step
+	}
+
+	old_value := value^
+	new_value := clamp(value^, lo, hi)
+
+	if !options.disabled {
+		if ui.active == id && ui.pointer.down[.Left] && result.rect.w > 0 {
+			thumb: f32 = SLIDER_THUMB
+			track_w := max(1, result.rect.w - thumb)
+			fraction := clamp((ui.pointer.pos.x - result.rect.x - thumb / 2) / track_w, 0, 1)
+			new_value = lo + fraction * (hi - lo)
+			new_value = lo + math.round((new_value - lo) / step) * step
 		}
-		if r.focused {
-			big := max(step, (hi - lo) / 10)
-			if key_pressed(ui, .Right) || key_pressed(ui, .Up) do v += step
-			if key_pressed(ui, .Left) || key_pressed(ui, .Down) do v -= step
-			if key_pressed(ui, .Page_Up) do v += big
-			if key_pressed(ui, .Page_Down) do v -= big
-			if key_pressed(ui, .Home) do v = lo
-			if key_pressed(ui, .End) do v = hi
+
+		if result.focused {
+			big_step := max(step, (hi - lo) / 10)
+			if key_pressed(ui, .Right) || key_pressed(ui, .Up) {
+				new_value += step
+			}
+			if key_pressed(ui, .Left) || key_pressed(ui, .Down) {
+				new_value -= step
+			}
+			if key_pressed(ui, .Page_Up) {
+				new_value += big_step
+			}
+			if key_pressed(ui, .Page_Down) {
+				new_value -= big_step
+			}
+			if key_pressed(ui, .Home) {
+				new_value = lo
+			}
+			if key_pressed(ui, .End) {
+				new_value = hi
+			}
 		}
+
 		if ui.a11y_step_id == id {
-			v += f32(ui.a11y_step) * step
+			new_value += f32(ui.a11y_step) * step
 			ui.a11y_step_id = 0
 		}
 	}
-	v = clamp(v, lo, hi)
-	if v != old {
-		value^ = v
-		r.changed = true
+
+	new_value = clamp(new_value, lo, hi)
+	if new_value != old_value {
+		value^ = new_value
+		result.changed = true
 		ui.dirty = true
 	}
-	w := o.width
-	if w == {} do w = grow()
-	i := add_node(
+
+	width := options.width
+	if width == {} {
+		width = grow()
+	}
+
+	slider_idx := add_node(
 		ui,
 		id,
 		.Box,
-		{width = w, height = fixed(20), clickable = true, focusable = true, disabled = o.disabled, role = .Slider, label = o.label, cursor = .Pointer, focus = {border = {1, 1, 1, 0}}, key = o.key},
+		{
+			width = width,
+			height = fixed(20),
+			clickable = true,
+			focusable = true,
+			disabled = options.disabled,
+			role = .Slider,
+			label = options.label,
+			cursor = .Pointer,
+			focus = {border = {1, 1, 1, 0}},
+			key = options.key,
+		},
 	)
-	n := &ui.nodes[i]
-	n.a11y.num = f64(v)
-	n.a11y.min = f64(lo)
-	n.a11y.max = f64(hi)
-	n.a11y.value = fmt.aprint(v, allocator = ui.temp)
-	d := new(Slider_Draw, ui.temp)
-	d.t = (v - lo) / (hi - lo)
-	n.draw = slider_draw
-	n.draw_data = d
+
+	node := &ui.nodes[slider_idx]
+	node.a11y.num = f64(new_value)
+	node.a11y.min = f64(lo)
+	node.a11y.max = f64(hi)
+	node.a11y.value = fmt.aprint(new_value, allocator = ui.temp)
+
+	slider_data := new(Slider_Draw, ui.temp)
+	slider_data.t = (new_value - lo) / (hi - lo)
+	node.draw = slider_draw
+	node.draw_data = slider_data
+
 	ui.last_id = id
-	ui.last_node = i
-	return r
+	ui.last_node = slider_idx
+	return result
 }
 
 progress :: proc(ui: ^Context, fraction: f32, label: string = "", loc := #caller_location) {
-	t := &ui.theme
+	theme := &ui.theme
 	id := make_id(ui, loc)
-	i := enter_node(ui, id, {width = grow(), height = fixed(8), radius = 4, fill = t.secondary_hover, clip = true, role = .Slider, label = label})
-	n := &ui.nodes[i]
-	n.a11y.num = f64(fraction)
-	n.a11y.max = 1
-	n.a11y.states += {.Read_Only}
-	add_node(ui, sub_id(id, 1), .Box, {width = percent(clamp(fraction, 0, 1) * 100), height = grow(), fill = t.primary, radius = 4})
+
+	bar_box := Box {
+		width  = grow(),
+		height = fixed(8),
+		radius = 4,
+		fill   = theme.secondary_hover,
+		clip   = true,
+		role   = .Slider,
+		label  = label,
+	}
+	bar_idx := enter_node(ui, id, bar_box)
+
+	node := &ui.nodes[bar_idx]
+	node.a11y.num = f64(fraction)
+	node.a11y.max = 1
+	node.a11y.states += {.Read_Only}
+
+	fill_width := percent(clamp(fraction, 0, 1) * 100)
+	add_node(ui, sub_id(id, 1), .Box, {width = fill_width, height = grow(), fill = theme.primary, radius = 4})
 	leave(ui)
 }
 
-badge :: proc(ui: ^Context, s: string, v: Variant = .Secondary, loc := #caller_location) {
-	t := &ui.theme
-	b := variant_box(ui, v, false)
-	b.hover = {}
-	b.pressed = {}
-	b.padding = {8, 2, 8, 2}
-	b.radius = 999
-	b.text.size = t.small_size
-	b.text.weight = .Medium
+badge :: proc(ui: ^Context, content: string, variant: Variant = .Secondary, loc := #caller_location) {
+	theme := &ui.theme
+	box := variant_box(ui, variant, false)
+	box.hover = {}
+	box.pressed = {}
+	box.padding = {8, 2, 8, 2}
+	box.radius = 999
+	box.text.size = theme.small_size
+	box.text.weight = .Medium
+
 	id := make_id(ui, loc)
-	enter_node(ui, id, b)
-	i := add_node(ui, sub_id(id, 1), .Text, {})
-	set_text(ui, i, s)
-	ui.nodes[i].wrap = false
+	enter_node(ui, id, box)
+	text_idx := add_node(ui, sub_id(id, 1), .Text, {})
+	set_text(ui, text_idx, content)
+	ui.nodes[text_idx].wrap = false
 	leave(ui)
 }
 
-kbd :: proc(ui: ^Context, s: string, loc := #caller_location) {
-	t := &ui.theme
+kbd :: proc(ui: ^Context, content: string, loc := #caller_location) {
+	theme := &ui.theme
 	id := make_id(ui, loc)
-	enter_node(ui, id, {padding = {6, 1, 6, 1}, radius = 4, fill = t.muted, border = t.border, border_width = 1, text = {size = t.small_size, mono = true, color = t.muted_fg}})
-	i := add_node(ui, sub_id(id, 1), .Text, {})
-	set_text(ui, i, s)
-	ui.nodes[i].wrap = false
+
+	key_box := Box {
+		padding      = {6, 1, 6, 1},
+		radius       = 4,
+		fill         = theme.muted,
+		border       = theme.border,
+		border_width = 1,
+		text         = {size = theme.small_size, mono = true, color = theme.muted_fg},
+	}
+	enter_node(ui, id, key_box)
+	text_idx := add_node(ui, sub_id(id, 1), .Text, {})
+	set_text(ui, text_idx, content)
+	ui.nodes[text_idx].wrap = false
 	leave(ui)
 }
 
-label :: proc(ui: ^Context, s: string, loc := #caller_location) -> Result {
-	return text(ui, s, {weight = .Medium, size = ui.theme.text_size}, loc)
+label :: proc(ui: ^Context, content: string, loc := #caller_location) -> Result {
+	return text(ui, content, {weight = .Medium, size = ui.theme.text_size}, loc)
 }
 
-muted :: proc(ui: ^Context, s: string, loc := #caller_location) -> Result {
-	return text(ui, s, {color = ui.theme.muted_fg, size = ui.theme.small_size + 1}, loc)
+muted :: proc(ui: ^Context, content: string, loc := #caller_location) -> Result {
+	return text(ui, content, {color = ui.theme.muted_fg, size = ui.theme.small_size + 1}, loc)
 }
 
 @(private)
-card_end :: proc(ui: ^Context, b: Box, loc: runtime.Source_Code_Location) {
+card_end :: proc(ui: ^Context, box: Box, loc: runtime.Source_Code_Location) {
 	leave(ui)
 }
 
 @(require_results, deferred_in = card_end)
-card :: proc(ui: ^Context, b: Box = {}, loc := #caller_location) -> bool {
-	t := &ui.theme
-	bb := b
-	if bb.padding == {} do bb.padding = all(20)
-	if bb.gap == 0 do bb.gap = 12
-	if bb.fill.a == 0 do bb.fill = t.bg
-	if bb.border.a == 0 do bb.border = t.border
-	if bb.border_width == 0 do bb.border_width = 1
-	if bb.radius == 0 do bb.radius = t.radius_lg
-	if bb.shadow == {} do bb.shadow = {color = with_alpha(t.shadow, t.shadow.a / 3), offset = {0, 1}, blur = 3}
-	enter(ui, bb, loc)
+card :: proc(ui: ^Context, box: Box = {}, loc := #caller_location) -> bool {
+	theme := &ui.theme
+	card_box := box
+	if card_box.padding == {} {
+		card_box.padding = all(20)
+	}
+	if card_box.gap == 0 {
+		card_box.gap = 12
+	}
+	if card_box.fill.a == 0 {
+		card_box.fill = theme.bg
+	}
+	if card_box.border.a == 0 {
+		card_box.border = theme.border
+	}
+	if card_box.border_width == 0 {
+		card_box.border_width = 1
+	}
+	if card_box.radius == 0 {
+		card_box.radius = theme.radius_lg
+	}
+	if card_box.shadow == {} {
+		card_box.shadow = {
+			color  = with_alpha(theme.shadow, theme.shadow.a / 3),
+			offset = {0, 1},
+			blur   = 3,
+		}
+	}
+
+	enter(ui, card_box, loc)
 	return true
 }
 
-link :: proc(ui: ^Context, s: string, key: u64 = 0, loc := #caller_location) -> Result {
-	t := &ui.theme
+link :: proc(ui: ^Context, content: string, key: u64 = 0, loc := #caller_location) -> Result {
+	theme := &ui.theme
 	id := make_id(ui, loc, key)
-	r := interact(ui, id)
-	col := r.hovered ? t.primary_hover : t.ring
-	i := add_node(ui, id, .Text, {clickable = true, focusable = true, role = .Link, cursor = .Pointer, text = {color = col}})
-	set_text(ui, i, s)
-	ui.nodes[i].wrap = false
-	if r.hovered do ui.nodes[i].draw = underline_draw
+	result := interact(ui, id)
+
+	color := theme.ring
+	if result.hovered {
+		color = theme.primary_hover
+	}
+
+	link_box := Box {
+		clickable = true,
+		focusable = true,
+		role      = .Link,
+		cursor    = .Pointer,
+		text      = {color = color},
+	}
+	link_idx := add_node(ui, id, .Text, link_box)
+	set_text(ui, link_idx, content)
+	ui.nodes[link_idx].wrap = false
+	if result.hovered {
+		ui.nodes[link_idx].draw = underline_draw
+	}
+
 	ui.last_id = id
-	ui.last_node = i
-	return r
+	ui.last_node = link_idx
+	return result
 }
 
 @(private)
-underline_draw :: proc(ui: ^Context, n: ^Node) {
-	if n.layout == nil do return
-	draw_rect(ui, {n.x, n.y + n.h - 2, n.layout.width, 1}, n.style.color)
+underline_draw :: proc(ui: ^Context, node: ^Node) {
+	if node.layout == nil {
+		return
+	}
+	draw_rect(ui, {node.x, node.y + node.h - 2, node.layout.width, 1}, node.style.color)
 }
 
 Disclosure :: struct {
@@ -534,33 +768,61 @@ Disclosure :: struct {
 }
 
 @(private)
-disclosure_end :: proc(ui: ^Context, title: string, open: ^bool, o: Disclosure, loc: runtime.Source_Code_Location, ok: bool) {
-	if ok do leave(ui)
+disclosure_end :: proc(ui: ^Context, title: string, open: ^bool, options: Disclosure, loc: runtime.Source_Code_Location, ok: bool) {
+	if ok {
+		leave(ui)
+	}
 	leave(ui)
 }
 
 @(require_results, deferred_in_out = disclosure_end)
-disclosure :: proc(ui: ^Context, title: string, open: ^bool, o: Disclosure = {}, loc := #caller_location) -> bool {
-	t := &ui.theme
-	id := make_id(ui, loc, o.key)
+disclosure :: proc(ui: ^Context, title: string, open: ^bool, options: Disclosure = {}, loc := #caller_location) -> bool {
+	theme := &ui.theme
+	id := make_id(ui, loc, options.key)
 	enter_node(ui, sub_id(id, 0xd15), {width = grow(), gap = 4})
-	hid := sub_id(id, 1)
-	r := interact(ui, hid)
-	if r.clicked {
+
+	header_id := sub_id(id, 1)
+	result := interact(ui, header_id)
+	if result.clicked {
 		open^ = !open^
 		ui.dirty = true
 	}
-	i := enter_node(
+
+	header_idx := enter_node(
 		ui,
-		hid,
-		{dir = .Row, align = .Center, gap = 6, width = grow(), padding = {4, 6, 4, 6}, radius = t.radius_sm, clickable = true, focusable = true, role = .Button, hover = {fill = t.hover}, cursor = .Pointer},
+		header_id,
+		{
+			dir = .Row,
+			align = .Center,
+			gap = 6,
+			width = grow(),
+			padding = {4, 6, 4, 6},
+			radius = theme.radius_sm,
+			clickable = true,
+			focusable = true,
+			role = .Button,
+			hover = {fill = theme.hover},
+			cursor = .Pointer,
+		},
 	)
-	ui.nodes[i].a11y.states += open^ ? {.Expanded} : {.Collapsed}
-	icon_child(ui, hid, 2, open^ ? .Chevron_Down : .Chevron_Right, 14, t.muted_fg)
-	ti := add_node(ui, sub_id(hid, 3), .Text, {text = {weight = .Medium}})
-	set_text(ui, ti, title)
+
+	chevron := Icon.Chevron_Right
+	if open^ {
+		ui.nodes[header_idx].a11y.states += {.Expanded}
+		chevron = .Chevron_Down
+	} else {
+		ui.nodes[header_idx].a11y.states += {.Collapsed}
+	}
+	icon_child(ui, header_id, 2, chevron, 14, theme.muted_fg)
+
+	title_idx := add_node(ui, sub_id(header_id, 3), .Text, {text = {weight = .Medium}})
+	set_text(ui, title_idx, title)
 	leave(ui)
-	if !open^ do return false
+
+	if !open^ {
+		return false
+	}
+
 	enter_node(ui, sub_id(id, 2), {width = grow(), padding = {24, 0, 0, 4}, gap = 8})
 	return true
 }

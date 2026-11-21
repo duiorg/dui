@@ -11,26 +11,31 @@ Smoke :: struct {
 }
 
 smoke_app :: proc(ui: ^doui.Context, data: rawptr) {
-	s := (^Smoke)(data)
+	state := (^Smoke)(data)
 	if doui.column(ui, {padding = doui.all(20), gap = 10}) {
 		doui.heading(ui, "Hello")
-		if doui.button(ui, "Press me").clicked do s.clicks += 1
-		doui.checkbox(ui, "Agree", &s.on)
+		if doui.button(ui, "Press me").clicked {
+			state.clicks += 1
+		}
+		doui.checkbox(ui, "Agree", &state.on)
 	}
 }
 
 @(test)
 smoke :: proc(t: ^testing.T) {
-	s: Smoke
-	h: dt.Harness
-	dt.start(&h, smoke_app, &s)
-	defer dt.stop(&h)
-	fmt.println(dt.dump(&h))
-	b := dt.find(&h, .Button, "Press me")
-	fmt.println(b.rect)
-	dt.click_on(&h, .Button, "Press me")
-	testing.expect_value(t, s.clicks, 1)
-	dt.click_on(&h, .Checkbox, "Agree")
-	testing.expect_value(t, s.on, true)
-	fmt.println(dt.dump(&h))
+	state: Smoke
+	harness: dt.Harness
+	dt.start(&harness, smoke_app, &state)
+	defer dt.stop(&harness)
+
+	fmt.println(dt.dump(&harness))
+	button := dt.find(&harness, .Button, "Press me")
+	fmt.println(button.rect)
+
+	dt.click_on(&harness, .Button, "Press me")
+	testing.expect_value(t, state.clicks, 1)
+
+	dt.click_on(&harness, .Checkbox, "Agree")
+	testing.expect_value(t, state.on, true)
+	fmt.println(dt.dump(&harness))
 }

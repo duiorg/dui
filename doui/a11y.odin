@@ -87,8 +87,8 @@ A11y_Node :: struct {
 }
 
 @(private)
-labels_from_children :: proc(r: Role) -> bool {
-	#partial switch r {
+labels_from_children :: proc(role: Role) -> bool {
+	#partial switch role {
 	case .Button, .Link, .Checkbox, .Switch, .Radio, .Tab, .Menu_Item, .Option, .Heading, .Tooltip:
 		return true
 	}
@@ -96,131 +96,173 @@ labels_from_children :: proc(r: Role) -> bool {
 }
 
 @(private)
-collect_text :: proc(ui: ^Context, i: i32, b: ^strings.Builder) {
-	n := &ui.nodes[i]
-	if n.kind == .Text {
-		if strings.builder_len(b^) > 0 do strings.write_byte(b, ' ')
-		strings.write_string(b, n.text)
+collect_text :: proc(ui: ^Context, node_idx: i32, builder: ^strings.Builder) {
+	node := &ui.nodes[node_idx]
+	if node.kind == .Text {
+		if strings.builder_len(builder^) > 0 {
+			strings.write_byte(builder, ' ')
+		}
+		strings.write_string(builder, node.text)
 	}
-	for c := n.first; c >= 0; c = ui.nodes[c].next {
-		if .Layer in ui.nodes[c].flags do continue
-		collect_text(ui, c, b)
+
+	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+		if .Layer in ui.nodes[child_idx].flags {
+			continue
+		}
+		collect_text(ui, child_idx, builder)
 	}
 }
 
 @(private)
-a11y_walk :: proc(ui: ^Context, i: i32, parent: i32, hidden: bool) {
-	n := &ui.nodes[i]
-	me := parent
-	hide := hidden
-	if .Hidden_A11y in n.flags do return
-	include := false
-	role := n.a11y.role
-	if n.kind == .Text && !hidden && role == .None && len(n.text) > 0 do role = .Static_Text
-	if role != .None && !hidden do include = true
+a11y_walk :: proc(ui: ^Context, node_idx: i32, parent: i32, hidden: bool) {
+	node := &ui.nodes[node_idx]
+	child_parent := parent
+	hide_children := hidden
+	if .Hidden_A11y in node.flags {
+		return
+	}
+
+	role := node.a11y.role
+	if node.kind == .Text && !hidden && role == .None && len(node.text) > 0 {
+		role = .Static_Text
+	}
+
+	include := role != .None && !hidden
 	if include {
-		an := A11y_Node {
-			id          = n.id,
+		a11y_node := A11y_Node {
+			id          = node.id,
 			parent      = parent,
 			role        = role,
-			label       = n.a11y.label,
-			value       = n.a11y.value,
-			placeholder = n.a11y.placeholder,
-			states      = n.a11y.states,
-			num         = n.a11y.num,
-			min         = n.a11y.min,
-			max         = n.a11y.max,
-			sel_start   = n.a11y.sel_start,
-			sel_end     = n.a11y.sel_end,
-			active      = n.a11y.active,
-			rect        = rect_intersect(node_rect(n), n.clip_rect),
-			shortcut    = n.a11y.shortcut,
+			label       = node.a11y.label,
+			value       = node.a11y.value,
+			placeholder = node.a11y.placeholder,
+			states      = node.a11y.states,
+			num         = node.a11y.num,
+			min         = node.a11y.min,
+			max         = node.a11y.max,
+			sel_start   = node.a11y.sel_start,
+			sel_end     = node.a11y.sel_end,
+			active      = node.a11y.active,
+			rect        = rect_intersect(node_rect(node), node.clip_rect),
+			shortcut    = node.a11y.shortcut,
 		}
-		if n.kind == .Text && role == .Static_Text do an.label = n.text
-		if .Focusable in n.flags && .Disabled not_in n.flags do an.states += {.Focusable}
-		if n.id == ui.focus do an.states += {.Focused}
+
+		if node.kind == .Text && role == .Static_Text {
+			a11y_node.label = node.text
+		}
+		if .Focusable in node.flags && .Disabled not_in node.flags {
+			a11y_node.states += {.Focusable}
+		}
+		if node.id == ui.focus {
+			a11y_node.states += {.Focused}
+		}
+
 		if labels_from_children(role) {
-			if len(an.label) == 0 {
-				b := strings.builder_make(ui.temp)
-				collect_text(ui, i, &b)
-				an.label = strings.to_string(b)
+			if len(a11y_node.label) == 0 {
+				builder := strings.builder_make(ui.temp)
+				collect_text(ui, node_idx, &builder)
+				a11y_node.label = strings.to_string(builder)
 			}
-			hide = true
+			hide_children = true
 		}
-		me = i32(len(ui.a11y))
-		append(&ui.a11y, an)
+
+		child_parent = i32(len(ui.a11y))
+		append(&ui.a11y, a11y_node)
 	}
-	for c := n.first; c >= 0; c = ui.nodes[c].next {
-		a11y_walk(ui, c, me, hide)
+
+	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+		a11y_walk(ui, child_idx, child_parent, hide_children)
 	}
 }
 
 build_a11y :: proc(ui: ^Context) -> bool {
 	clear(&ui.a11y)
-	if len(ui.nodes) > 0 do a11y_walk(ui, 0, -1, false)
-	h: u64 = 7
-	for a in ui.a11y {
-		h = mix(h, u64(a.id))
-		h = mix(h, u64(a.parent) | u64(a.role) << 32 | u64(transmute(u16)a.states) << 40)
-		h = mix(h, hash_string(a.label))
-		h = mix(h, hash_string(a.value))
-		h = mix(h, transmute(u64)a.num)
-		h = mix(h, u64(a.sel_start) | u64(a.sel_end) << 32)
-		h = mix(h, u64(transmute(u32)a.rect.x) | u64(transmute(u32)a.rect.y) << 32)
-		h = mix(h, u64(transmute(u32)a.rect.w) | u64(transmute(u32)a.rect.h) << 32)
-		h = mix(h, u64(a.active))
+	if len(ui.nodes) > 0 {
+		a11y_walk(ui, 0, -1, false)
 	}
-	changed := h != ui.a11y_hash
-	ui.a11y_hash = h
+
+	hash: u64 = 7
+	for a11y_node in ui.a11y {
+		parent_role_states := u64(a11y_node.parent) | u64(a11y_node.role) << 32 | u64(transmute(u16)a11y_node.states) << 40
+		hash = mix(hash, u64(a11y_node.id))
+		hash = mix(hash, parent_role_states)
+		hash = mix(hash, hash_string(a11y_node.label))
+		hash = mix(hash, hash_string(a11y_node.value))
+		hash = mix(hash, transmute(u64)a11y_node.num)
+		hash = mix(hash, u64(a11y_node.sel_start) | u64(a11y_node.sel_end) << 32)
+		hash = mix(hash, u64(transmute(u32)a11y_node.rect.x) | u64(transmute(u32)a11y_node.rect.y) << 32)
+		hash = mix(hash, u64(transmute(u32)a11y_node.rect.w) | u64(transmute(u32)a11y_node.rect.h) << 32)
+		hash = mix(hash, u64(a11y_node.active))
+	}
+
+	changed := hash != ui.a11y_hash
+	ui.a11y_hash = hash
 	return changed
 }
 
-announce :: proc(ui: ^Context, msg: string) {
-	append(&ui.announce, tclone(ui, msg))
+announce :: proc(ui: ^Context, message: string) {
+	append(&ui.announce, tclone(ui, message))
 }
 
 a11y_find :: proc(nodes: []A11y_Node, role: Role, label: string) -> (A11y_Node, bool) {
-	for n in nodes {
-		if n.role == role && n.label == label do return n, true
+	for node in nodes {
+		if node.role == role && node.label == label {
+			return node, true
+		}
 	}
-	for n in nodes {
-		if n.role == role && strings.has_prefix(n.label, label) do return n, true
+
+	for node in nodes {
+		if node.role == role && strings.has_prefix(node.label, label) {
+			return node, true
+		}
 	}
 	return {}, false
 }
 
 a11y_dump :: proc(nodes: []A11y_Node, allocator := context.temp_allocator) -> string {
-	b := strings.builder_make(allocator)
-	depth := make([]int, len(nodes), allocator)
-	for n, i in nodes {
-		d := n.parent >= 0 ? depth[n.parent] + 1 : 0
-		depth[i] = d
-		for _ in 0 ..< d do strings.write_string(&b, "  ")
-		strings.write_string(&b, role_name(n.role))
-		if len(n.label) > 0 {
-			strings.write_string(&b, " \"")
-			strings.write_string(&b, n.label)
-			strings.write_string(&b, "\"")
+	builder := strings.builder_make(allocator)
+	depths := make([]int, len(nodes), allocator)
+
+	for node, node_idx in nodes {
+		depth := 0
+		if node.parent >= 0 {
+			depth = depths[node.parent] + 1
 		}
-		if len(n.value) > 0 {
-			strings.write_string(&b, " value=\"")
-			strings.write_string(&b, n.value)
-			strings.write_string(&b, "\"")
+		depths[node_idx] = depth
+
+		for _ in 0 ..< depth {
+			strings.write_string(&builder, "  ")
 		}
-		for s in A11y_State {
-			if s == .Focusable do continue
-			if s in n.states {
-				strings.write_byte(&b, ' ')
-				strings.write_string(&b, state_name(s))
+		strings.write_string(&builder, role_name(node.role))
+
+		if len(node.label) > 0 {
+			strings.write_string(&builder, " \"")
+			strings.write_string(&builder, node.label)
+			strings.write_string(&builder, "\"")
+		}
+
+		if len(node.value) > 0 {
+			strings.write_string(&builder, " value=\"")
+			strings.write_string(&builder, node.value)
+			strings.write_string(&builder, "\"")
+		}
+
+		for state in A11y_State {
+			if state == .Focusable {
+				continue
+			}
+			if state in node.states {
+				strings.write_byte(&builder, ' ')
+				strings.write_string(&builder, state_name(state))
 			}
 		}
-		strings.write_byte(&b, '\n')
+		strings.write_byte(&builder, '\n')
 	}
-	return strings.to_string(b)
+	return strings.to_string(builder)
 }
 
-role_name :: proc(r: Role) -> string {
-	switch r {
+role_name :: proc(role: Role) -> string {
+	switch role {
 	case .None:
 		return "none"
 	case .Group:
@@ -285,8 +327,8 @@ role_name :: proc(r: Role) -> string {
 	return "?"
 }
 
-state_name :: proc(s: A11y_State) -> string {
-	switch s {
+state_name :: proc(state: A11y_State) -> string {
+	switch state {
 	case .Focused:
 		return "focused"
 	case .Selected:

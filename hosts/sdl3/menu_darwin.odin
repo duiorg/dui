@@ -22,24 +22,29 @@ on_pick :: proc "c" (self: NS.id, cmd: NS.SEL, sender: ^AK.MenuItem) {
 
 @(private = "file")
 target_class :: proc() -> objc.Class {
-	if target_cls != nil do return target_cls
-	cls := objc.objc_allocateClassPair(objc.objc_lookUpClass("NSObject"), "DouiMenuTarget", 0)
-	objc.class_addMethod(cls, objc.sel_registerName("douiPick:"), objc.IMP(rawptr(on_pick)), "v@:@")
-	objc.objc_registerClassPair(cls)
-	target_cls = cls
-	return cls
+	if target_cls != nil {
+		return target_cls
+	}
+
+	ns_object := objc.objc_lookUpClass("NSObject")
+	class := objc.objc_allocateClassPair(ns_object, "DouiMenuTarget", 0)
+	objc.class_addMethod(class, objc.sel_registerName("douiPick:"), objc.IMP(rawptr(on_pick)), "v@:@")
+	objc.objc_registerClassPair(class)
+
+	target_cls = class
+	return class
 }
 
 @(private = "file")
-ns_str :: proc(s: string) -> ^NS.String {
-	return NS.String.alloc()->initWithOdinString(s)->autorelease()
+ns_str :: proc(text: string) -> ^NS.String {
+	return NS.String.alloc()->initWithOdinString(text)->autorelease()
 }
 
 @(private = "file")
 key_equivalent :: proc(shortcut: string) -> (key: string, mods: AK.EventModifierFlags, ok: bool) {
-	s := shortcut
-	for len(s) > 0 {
-		r, n := utf8.decode_rune(s)
+	rest := shortcut
+	for len(rest) > 0 {
+		r, rune_size := utf8.decode_rune(rest)
 		switch r {
 		case '⌘':
 			mods += {.Command}
@@ -50,68 +55,98 @@ key_equivalent :: proc(shortcut: string) -> (key: string, mods: AK.EventModifier
 		case '⌃':
 			mods += {.Control}
 		case:
-			if utf8.rune_count(s) != 1 do return "", {}, false
-			return strings.to_lower(s, context.temp_allocator), mods, mods != {}
+			if utf8.rune_count(rest) != 1 {
+				return "", {}, false
+			}
+			return strings.to_lower(rest, context.temp_allocator), mods, mods != {}
 		}
-		s = s[n:]
+		rest = rest[rune_size:]
 	}
 	return "", {}, false
 }
 
 @(private = "file")
 new_menu :: proc() -> ^AK.Menu {
-	m := AK.Menu.alloc()->initWithTitle(ns_str(""))->autorelease()
-	m->setAutoenablesItems(false)
-	return m
+	ns_menu := AK.Menu.alloc()->initWithTitle(ns_str(""))->autorelease()
+	ns_menu->setAutoenablesItems(false)
+	return ns_menu
 }
 
-menu_popup :: proc(h: ^Host, m: ^doui.Native_Menu) -> doui.Id {
-	props := sdl.GetWindowProperties(h.window)
-	win := (^AK.Window)(sdl.GetPointerProperty(props, sdl.PROP_WINDOW_COCOA_WINDOW_POINTER, nil))
-	if win == nil || len(m.items) == 0 do return 0
+menu_popup :: proc(host: ^Host, menu: ^doui.Native_Menu) -> doui.Id {
+	props := sdl.GetWindowProperties(host.window)
+	window_pointer := sdl.GetPointerProperty(props, sdl.PROP_WINDOW_COCOA_WINDOW_POINTER, nil)
+	window := (^AK.Window)(window_pointer)
+	if window == nil || len(menu.items) == 0 {
+		return 0
+	}
+
 	pool := NS.AutoreleasePool.alloc()->init()
 	defer pool->drain()
+
 	target := (^NS.Object)(objc.class_createInstance(target_class(), 0))
 	defer target->release()
 	action := objc.sel_registerName("douiPick:")
+
 	root := new_menu()
 	stack := make([dynamic]^AK.Menu, 0, 4, context.temp_allocator)
 	append(&stack, root)
-	for it, i in m.items {
-		cur := stack[len(stack) - 1]
-		switch it.kind {
+
+	for menu_item, item_idx in menu.items {
+		current_menu := stack[len(stack) - 1]
+		switch menu_item.kind {
 		case .Separator:
-			cur->addItem(AK.MenuItem.separatorItem())
+			current_menu->addItem(AK.MenuItem.separatorItem())
+
 		case .Label:
-			item := AK.MenuItem.alloc()->initWithTitle(ns_str(it.label), nil, ns_str(""))->autorelease()
-			item->setEnabled(false)
-			cur->addItem(item)
+			ns_item := AK.MenuItem.alloc()->initWithTitle(ns_str(menu_item.label), nil, ns_str(""))->autorelease()
+			ns_item->setEnabled(false)
+			current_menu->addItem(ns_item)
+
 		case .Item, .Submenu:
-			key, mods, has_key := key_equivalent(it.shortcut)
-			item := AK.MenuItem.alloc()->initWithTitle(ns_str(it.label), nil, ns_str(has_key ? key : ""))->autorelease()
-			if has_key do item->setKeyEquivalentModifierMask(mods)
-			item->setEnabled(!it.disabled)
-			if it.checked do item->setState(1)
-			cur->addItem(item)
-			if it.kind == .Item {
-				item->setTag(NS.Integer(i))
-				item->setTarget(target)
-				item->setAction(action)
-			} else {
-				sub := new_menu()
-				sub->setTitle(ns_str(it.label))
-				item->setSubmenu(sub)
-				append(&stack, sub)
+			key, mods, has_key := key_equivalent(menu_item.shortcut)
+			key_text := ""
+			if has_key {
+				key_text = key
 			}
+
+			ns_item := AK.MenuItem.alloc()->initWithTitle(ns_str(menu_item.label), nil, ns_str(key_text))->autorelease()
+			if has_key {
+				ns_item->setKeyEquivalentModifierMask(mods)
+			}
+			ns_item->setEnabled(!menu_item.disabled)
+			if menu_item.checked {
+				ns_item->setState(1)
+			}
+			current_menu->addItem(ns_item)
+
+			if menu_item.kind == .Item {
+				ns_item->setTag(NS.Integer(item_idx))
+				ns_item->setTarget(target)
+				ns_item->setAction(action)
+			} else {
+				submenu := new_menu()
+				submenu->setTitle(ns_str(menu_item.label))
+				ns_item->setSubmenu(submenu)
+				append(&stack, submenu)
+			}
+
 		case .Submenu_End:
-			if len(stack) > 1 do pop(&stack)
+			if len(stack) > 1 {
+				pop(&stack)
+			}
 		}
 	}
-	view := win->contentView()
-	p := m.point
-	if !view->isFlipped() do p.y = f32(view->bounds().size.height) - p.y
+
+	view := window->contentView()
+	point := menu.point
+	if !view->isFlipped() {
+		point.y = f32(view->bounds().size.height) - point.y
+	}
+
 	picked = -1
-	root->popUpMenuPositioningItem(nil, {NS.Float(p.x), NS.Float(p.y)}, view)
-	if picked < 0 || picked >= len(m.items) do return 0
-	return m.items[picked].id
+	root->popUpMenuPositioningItem(nil, {NS.Float(point.x), NS.Float(point.y)}, view)
+	if picked < 0 || picked >= len(menu.items) {
+		return 0
+	}
+	return menu.items[picked].id
 }

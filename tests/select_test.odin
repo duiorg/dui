@@ -4,58 +4,68 @@ import doui "../doui"
 import dt "../doui/testing"
 import "core:testing"
 
+FAKE_CHAR_WIDTH: f32 : 14 * 0.6
+
 @(test)
 selectable_shift_keys :: proc(t: ^testing.T) {
-	for p in ([?]doui.Platform{.Mac, .Windows}) {
-		s: Pl_App
-		h: dt.Harness
-		pl_setup(&h, &s, p)
-		n := dt.find(&h, .Static_Text, s.body)
-		cw: f32 = 14 * 0.6
-		dt.click(&h, {n.rect.x + cw * 0.2, n.rect.y + n.rect.h / 2})
-		dt.key(&h, .Right, {.Shift})
-		dt.key(&h, .Right, {.Shift})
-		dt.key(&h, .Right, {.Shift})
-		a, b := sel(&h, .Static_Text, s.body)
-		testing.expect_value(t, a, 0)
-		testing.expect_value(t, b, 3)
-		dt.key(&h, .Right, {.Shift, doui.word_mod(&h.ui)})
-		a, b = sel(&h, .Static_Text, s.body)
-		testing.expect_value(t, a, 0)
-		testing.expect_value(t, b, 5)
-		dt.key(&h, .End, {.Shift})
-		a, b = sel(&h, .Static_Text, s.body)
-		testing.expect_value(t, a, 0)
-		testing.expect_value(t, b, len(s.body))
-		dt.key(&h, .Home, {.Shift})
-		a, b = sel(&h, .Static_Text, s.body)
-		testing.expect_value(t, a, 0)
-		testing.expect_value(t, b, 0)
-		dt.key(&h, .Right)
-		a, b = sel(&h, .Static_Text, s.body)
-		testing.expect_value(t, a, 0)
-		testing.expect_value(t, b, 0)
-		pl_teardown(&h, &s)
+	for platform in ([?]doui.Platform{.Mac, .Windows}) {
+		state: Pl_App
+		harness: dt.Harness
+		pl_setup(&harness, &state, platform)
+
+		body := dt.find(&harness, .Static_Text, state.body)
+		dt.click(&harness, {body.rect.x + FAKE_CHAR_WIDTH * 0.2, body.rect.y + body.rect.h / 2})
+
+		dt.key(&harness, .Right, {.Shift})
+		dt.key(&harness, .Right, {.Shift})
+		dt.key(&harness, .Right, {.Shift})
+		sel_start, sel_end := sel(&harness, .Static_Text, state.body)
+		testing.expect_value(t, sel_start, 0)
+		testing.expect_value(t, sel_end, 3)
+
+		dt.key(&harness, .Right, {.Shift, doui.word_mod(&harness.ui)})
+		sel_start, sel_end = sel(&harness, .Static_Text, state.body)
+		testing.expect_value(t, sel_start, 0)
+		testing.expect_value(t, sel_end, 5)
+
+		dt.key(&harness, .End, {.Shift})
+		sel_start, sel_end = sel(&harness, .Static_Text, state.body)
+		testing.expect_value(t, sel_start, 0)
+		testing.expect_value(t, sel_end, len(state.body))
+
+		dt.key(&harness, .Home, {.Shift})
+		sel_start, sel_end = sel(&harness, .Static_Text, state.body)
+		testing.expect_value(t, sel_start, 0)
+		testing.expect_value(t, sel_end, 0)
+
+		dt.key(&harness, .Right)
+		sel_start, sel_end = sel(&harness, .Static_Text, state.body)
+		testing.expect_value(t, sel_start, 0)
+		testing.expect_value(t, sel_end, 0)
+
+		pl_teardown(&harness, &state)
 	}
 }
 
 @(test)
 selectable_shift_left_and_word :: proc(t: ^testing.T) {
-	s: Pl_App
-	h: dt.Harness
-	pl_setup(&h, &s, .Windows)
-	defer pl_teardown(&h, &s)
-	n := dt.find(&h, .Static_Text, s.body)
-	cw: f32 = 14 * 0.6
-	dt.click(&h, {n.rect.x + cw * 10.2, n.rect.y + n.rect.h / 2})
-	a, b := sel(&h, .Static_Text, s.body)
-	testing.expect_value(t, a, 10)
-	dt.key(&h, .Left, {.Shift, .Ctrl})
-	a, b = sel(&h, .Static_Text, s.body)
-	testing.expect_value(t, a, 6)
-	testing.expect_value(t, b, 10)
-	dt.key(&h, .Left, {.Shift})
-	a, b = sel(&h, .Static_Text, s.body)
-	testing.expect_value(t, a, 5)
-	testing.expect_value(t, b, 10)
+	state: Pl_App
+	harness: dt.Harness
+	pl_setup(&harness, &state, .Windows)
+	defer pl_teardown(&harness, &state)
+
+	body := dt.find(&harness, .Static_Text, state.body)
+	dt.click(&harness, {body.rect.x + FAKE_CHAR_WIDTH * 10.2, body.rect.y + body.rect.h / 2})
+	sel_start, sel_end := sel(&harness, .Static_Text, state.body)
+	testing.expect_value(t, sel_start, 10)
+
+	dt.key(&harness, .Left, {.Shift, .Ctrl})
+	sel_start, sel_end = sel(&harness, .Static_Text, state.body)
+	testing.expect_value(t, sel_start, 6)
+	testing.expect_value(t, sel_end, 10)
+
+	dt.key(&harness, .Left, {.Shift})
+	sel_start, sel_end = sel(&harness, .Static_Text, state.body)
+	testing.expect_value(t, sel_start, 5)
+	testing.expect_value(t, sel_end, 10)
 }

@@ -3,146 +3,217 @@ package doui
 import "core:math"
 
 @(private)
-in_flow :: #force_inline proc(n: ^Node) -> bool {
-	return .Layer not_in n.flags && n.box.position == .Flow
+in_flow :: #force_inline proc(node: ^Node) -> bool {
+	return .Layer not_in node.flags && node.box.position == .Flow
 }
 
 @(private)
-apply_size :: proc(s: Size, pref, mn: f32) -> (f32, f32) {
-	p, m := pref, mn
-	switch s.kind {
+grow_weight :: proc(size: Size) -> f32 {
+	if size.value > 0 {
+		return size.value
+	}
+	return 1
+}
+
+@(private)
+row_gap_of :: proc(node: ^Node) -> f32 {
+	if node.box.row_gap > 0 {
+		return node.box.row_gap
+	}
+	return node.box.gap
+}
+
+@(private)
+total_gap :: proc(gap: f32, count: int) -> f32 {
+	if count > 1 {
+		return gap * f32(count - 1)
+	}
+	return 0
+}
+
+@(private)
+apply_size :: proc(size: Size, pref, min_size: f32) -> (f32, f32) {
+	pref_out := pref
+	min_out := min_size
+	switch size.kind {
 	case .Fixed:
-		return s.value, s.value
+		return size.value, size.value
 	case .Percent:
-		return s.min, s.min
+		return size.min, size.min
 	case .Fit, .Grow:
-		p = max(p, s.min)
-		m = max(m, s.min)
-		if s.max > 0 {
-			p = min(p, s.max)
-			m = min(m, s.max)
+		pref_out = max(pref_out, size.min)
+		min_out = max(min_out, size.min)
+		if size.max > 0 {
+			pref_out = min(pref_out, size.max)
+			min_out = min(min_out, size.max)
 		}
 	}
-	return p, m
+	return pref_out, min_out
 }
 
 @(private)
-clamp_size :: proc(s: Size, v: f32) -> f32 {
-	r := max(v, s.min)
-	if s.max > 0 do r = min(r, s.max)
-	return r
-}
-
-@(private)
-grid_count :: proc(n: ^Node, inner: f32) -> int {
-	if len(n.box.columns) > 0 do return len(n.box.columns)
-	g := n.box.gap
-	k := int(math.floor((inner + g) / (n.box.fill_min + g)))
-	return max(1, k)
-}
-
-@(private)
-measure_w :: proc(ui: ^Context, i: i32) {
-	n := &ui.nodes[i]
-	for c := n.first; c >= 0; c = ui.nodes[c].next {
-		if .Layer in ui.nodes[c].flags do continue
-		measure_w(ui, c)
+clamp_size :: proc(size: Size, value: f32) -> f32 {
+	clamped := max(value, size.min)
+	if size.max > 0 {
+		clamped = min(clamped, size.max)
 	}
-	n = &ui.nodes[i]
-	pad := n.box.padding.left + n.box.padding.right
-	pref, mn: f32
-	switch n.kind {
+	return clamped
+}
+
+@(private)
+grid_count :: proc(node: ^Node, inner: f32) -> int {
+	if len(node.box.columns) > 0 {
+		return len(node.box.columns)
+	}
+
+	gap := node.box.gap
+	fitting := int(math.floor((inner + gap) / (node.box.fill_min + gap)))
+	return max(1, fitting)
+}
+
+@(private)
+measure_w :: proc(ui: ^Context, node_idx: i32) {
+	node := &ui.nodes[node_idx]
+	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+		if .Layer in ui.nodes[child_idx].flags {
+			continue
+		}
+		measure_w(ui, child_idx)
+	}
+
+	node = &ui.nodes[node_idx]
+	padding := node.box.padding.left + node.box.padding.right
+
+	pref, min_size: f32
+	switch node.kind {
 	case .Text:
-		if n.spans != nil {
-			rl := layout_rich(ui, n.spans, n.style, 0, ui.temp)
-			n.rich = rl
-			pref = rl.width + pad
-			mn = (n.wrap ? rl.max_word : rl.width) + pad
+		if node.spans != nil {
+			rich_layout := layout_rich(ui, node.spans, node.style, 0, ui.temp)
+			node.rich = rich_layout
+			pref = rich_layout.width + padding
+
+			min_width := rich_layout.width
+			if node.wrap {
+				min_width = rich_layout.max_word
+			}
+			min_size = min_width + padding
 			break
 		}
-		tl := layout_text(ui, n.text, n.style, 0, ui.temp)
-		n.layout = tl
-		pref = tl.width
-		mn = n.wrap ? tl.max_word : (n.box.clip ? 0 : tl.width)
-		pref += pad
-		mn += pad
+
+		text_layout := layout_text(ui, node.text, node.style, 0, ui.temp)
+		node.layout = text_layout
+		pref = text_layout.width
+		if node.wrap {
+			min_size = text_layout.max_word
+		} else if !node.box.clip {
+			min_size = text_layout.width
+		}
+		pref += padding
+		min_size += padding
+
 	case .Box:
 		count := 0
-		if .Grid in n.flags && len(n.box.columns) > 0 {
-			k := len(n.box.columns)
-			cp := make([]f32, k, ui.temp)
-			cm := make([]f32, k, ui.temp)
-			col := 0
-			for c := n.first; c >= 0; c = ui.nodes[c].next {
-				ch := &ui.nodes[c]
-				if !in_flow(ch) do continue
-				span := clamp(ch.box.span, 1, k)
-				if col + span > k do col = 0
+		if .Grid in node.flags && len(node.box.columns) > 0 {
+			column_count := len(node.box.columns)
+			column_prefs := make([]f32, column_count, ui.temp)
+			column_mins := make([]f32, column_count, ui.temp)
+
+			column := 0
+			for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+				child := &ui.nodes[child_idx]
+				if !in_flow(child) {
+					continue
+				}
+
+				span := clamp(child.box.span, 1, column_count)
+				if column + span > column_count {
+					column = 0
+				}
 				if span == 1 {
-					cp[col] = max(cp[col], ch.pref_w)
-					cm[col] = max(cm[col], ch.min_w)
+					column_prefs[column] = max(column_prefs[column], child.pref_w)
+					column_mins[column] = max(column_mins[column], child.min_w)
 				}
-				col = (col + span) % k
+				column = (column + span) % column_count
 			}
-			for s, j in n.box.columns {
-				if s.kind == .Fixed {
-					cp[j] = s.value
-					cm[j] = s.value
+
+			for column_size, column_idx in node.box.columns {
+				if column_size.kind == .Fixed {
+					column_prefs[column_idx] = column_size.value
+					column_mins[column_idx] = column_size.value
 				}
-				pref += cp[j]
-				mn += cm[j]
+				pref += column_prefs[column_idx]
+				min_size += column_mins[column_idx]
 			}
-			pref += n.box.gap * f32(k - 1)
-			mn += n.box.gap * f32(k - 1)
-		} else if .Grid in n.flags {
-			for c := n.first; c >= 0; c = ui.nodes[c].next {
-				ch := &ui.nodes[c]
-				if !in_flow(ch) do continue
-				pref = max(pref, ch.pref_w)
-				mn = max(mn, ch.min_w)
+
+			pref += node.box.gap * f32(column_count - 1)
+			min_size += node.box.gap * f32(column_count - 1)
+		} else if .Grid in node.flags {
+			for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+				child := &ui.nodes[child_idx]
+				if !in_flow(child) {
+					continue
+				}
+				pref = max(pref, child.pref_w)
+				min_size = max(min_size, child.min_w)
 			}
-			pref = max(pref, n.box.fill_min)
-		} else if n.box.dir == .Row {
-			for c := n.first; c >= 0; c = ui.nodes[c].next {
-				ch := &ui.nodes[c]
-				if !in_flow(ch) do continue
+			pref = max(pref, node.box.fill_min)
+		} else if node.box.dir == .Row {
+			for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+				child := &ui.nodes[child_idx]
+				if !in_flow(child) {
+					continue
+				}
 				count += 1
-				cpref := ch.box.width.kind == .Percent ? ch.min_w : ch.pref_w
-				pref += cpref
-				if n.box.wrap {
-					mn = max(mn, ch.min_w)
+
+				child_pref := child.pref_w
+				if child.box.width.kind == .Percent {
+					child_pref = child.min_w
+				}
+				pref += child_pref
+
+				if node.box.wrap {
+					min_size = max(min_size, child.min_w)
 				} else {
-					mn += ch.min_w
+					min_size += child.min_w
 				}
 			}
+
 			if count > 1 {
-				pref += n.box.gap * f32(count - 1)
-				if !n.box.wrap do mn += n.box.gap * f32(count - 1)
+				pref += node.box.gap * f32(count - 1)
+				if !node.box.wrap {
+					min_size += node.box.gap * f32(count - 1)
+				}
 			}
 		} else {
-			for c := n.first; c >= 0; c = ui.nodes[c].next {
-				ch := &ui.nodes[c]
-				if !in_flow(ch) do continue
-				pref = max(pref, ch.pref_w)
-				mn = max(mn, ch.min_w)
+			for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+				child := &ui.nodes[child_idx]
+				if !in_flow(child) {
+					continue
+				}
+				pref = max(pref, child.pref_w)
+				min_size = max(min_size, child.min_w)
 			}
 		}
-		pref += pad
-		mn += pad
-		if .Scroll_X in n.flags do mn = pad
+
+		pref += padding
+		min_size += padding
+		if .Scroll_X in node.flags {
+			min_size = padding
+		}
 	}
-	n.pref_w, n.min_w = apply_size(n.box.width, pref, mn)
+
+	node.pref_w, node.min_w = apply_size(node.box.width, pref, min_size)
 }
 
 @(private)
-main_size :: proc(s: Size, pref, mn, inner: f32) -> f32 {
-	switch s.kind {
+main_size :: proc(size: Size, pref, min_size, inner: f32) -> f32 {
+	switch size.kind {
 	case .Fixed:
-		return s.value
+		return size.value
 	case .Percent:
-		return clamp_size(s, inner * s.value / 100)
+		return clamp_size(size, inner * size.value / 100)
 	case .Grow:
-		return mn
+		return min_size
 	case .Fit:
 		return pref
 	}
@@ -152,402 +223,581 @@ main_size :: proc(s: Size, pref, mn, inner: f32) -> f32 {
 @(private)
 flex_distribute :: proc(ui: ^Context, sizes: []f32, kinds: []Size, prefs, mins: []f32, inner: f32) {
 	used: f32
-	for s in sizes do used += s
-	rem := inner - used
-	if rem > 0.01 {
+	for size in sizes {
+		used += size
+	}
+
+	remaining := inner - used
+	if remaining > 0.01 {
 		for _ in 0 ..< 4 {
-			total: f32
-			for k, j in kinds {
-				if k.kind != .Grow do continue
-				if k.max > 0 && sizes[j] >= k.max do continue
-				total += k.value > 0 ? k.value : 1
+			total_weight: f32
+			for kind, item_idx in kinds {
+				if kind.kind != .Grow {
+					continue
+				}
+				if kind.max > 0 && sizes[item_idx] >= kind.max {
+					continue
+				}
+				total_weight += grow_weight(kind)
 			}
-			if total <= 0 || rem <= 0.01 do break
+
+			if total_weight <= 0 || remaining <= 0.01 {
+				break
+			}
+
 			given: f32
-			for k, j in kinds {
-				if k.kind != .Grow do continue
-				if k.max > 0 && sizes[j] >= k.max do continue
-				wgt := k.value > 0 ? k.value : 1
-				add := rem * wgt / total
-				if k.max > 0 && sizes[j] + add > k.max do add = k.max - sizes[j]
-				sizes[j] += add
+			for kind, item_idx in kinds {
+				if kind.kind != .Grow {
+					continue
+				}
+				if kind.max > 0 && sizes[item_idx] >= kind.max {
+					continue
+				}
+
+				add := remaining * grow_weight(kind) / total_weight
+				if kind.max > 0 && sizes[item_idx] + add > kind.max {
+					add = kind.max - sizes[item_idx]
+				}
+				sizes[item_idx] += add
 				given += add
 			}
-			rem -= given
+			remaining -= given
 		}
-	} else if rem < -0.01 {
+	} else if remaining < -0.01 {
 		shrinkable: f32
-		for k, j in kinds {
-			if k.kind == .Fit do shrinkable += max(0, sizes[j] - mins[j])
+		for kind, item_idx in kinds {
+			if kind.kind == .Fit {
+				shrinkable += max(0, sizes[item_idx] - mins[item_idx])
+			}
 		}
+
 		if shrinkable > 0 {
-			f := min(1, -rem / shrinkable)
-			for k, j in kinds {
-				if k.kind == .Fit do sizes[j] -= max(0, sizes[j] - mins[j]) * f
+			shrink_factor := min(1, -remaining / shrinkable)
+			for kind, item_idx in kinds {
+				if kind.kind == .Fit {
+					sizes[item_idx] -= max(0, sizes[item_idx] - mins[item_idx]) * shrink_factor
+				}
 			}
 		}
 	}
 }
 
 @(private)
-grid_tracks :: proc(ui: ^Context, n: ^Node, inner: f32) -> []f32 {
-	k := grid_count(n, inner)
-	tracks := make([]f32, k, ui.temp)
-	g := n.box.gap
-	if len(n.box.columns) == 0 {
-		w := (inner - g * f32(k - 1)) / f32(k)
-		for &t in tracks do t = w
+grid_tracks :: proc(ui: ^Context, node: ^Node, inner: f32) -> []f32 {
+	column_count := grid_count(node, inner)
+	tracks := make([]f32, column_count, ui.temp)
+	gap := node.box.gap
+
+	if len(node.box.columns) == 0 {
+		track_width := (inner - gap * f32(column_count - 1)) / f32(column_count)
+		for &track in tracks {
+			track = track_width
+		}
 		return tracks
 	}
-	cp := make([]f32, k, ui.temp)
-	cm := make([]f32, k, ui.temp)
-	col := 0
-	for c := n.first; c >= 0; c = ui.nodes[c].next {
-		ch := &ui.nodes[c]
-		if !in_flow(ch) do continue
-		span := clamp(ch.box.span, 1, k)
-		if col + span > k do col = 0
-		if span == 1 {
-			cp[col] = max(cp[col], ch.pref_w)
-			cm[col] = max(cm[col], ch.min_w)
+
+	column_prefs := make([]f32, column_count, ui.temp)
+	column_mins := make([]f32, column_count, ui.temp)
+
+	column := 0
+	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+		child := &ui.nodes[child_idx]
+		if !in_flow(child) {
+			continue
 		}
-		col = (col + span) % k
+
+		span := clamp(child.box.span, 1, column_count)
+		if column + span > column_count {
+			column = 0
+		}
+		if span == 1 {
+			column_prefs[column] = max(column_prefs[column], child.pref_w)
+			column_mins[column] = max(column_mins[column], child.min_w)
+		}
+		column = (column + span) % column_count
 	}
-	for s, j in n.box.columns {
-		tracks[j] = main_size(s, cp[j], cm[j], inner)
+
+	for column_size, column_idx in node.box.columns {
+		tracks[column_idx] = main_size(column_size, column_prefs[column_idx], column_mins[column_idx], inner)
 	}
-	flex_distribute(ui, tracks, n.box.columns, cp, cm, inner - g * f32(k - 1))
+
+	columns_inner := inner - gap * f32(column_count - 1)
+	flex_distribute(ui, tracks, node.box.columns, column_prefs, column_mins, columns_inner)
 	return tracks
 }
 
 @(private)
-cross_size :: proc(ch: ^Node, s: Size, pref, mn, inner: f32, stretch: bool) -> f32 {
-	switch s.kind {
+cross_size :: proc(child: ^Node, size: Size, pref, min_size, inner: f32, stretch: bool) -> f32 {
+	switch size.kind {
 	case .Fixed:
-		return s.value
+		return size.value
 	case .Percent:
-		return clamp_size(s, inner * s.value / 100)
+		return clamp_size(size, inner * size.value / 100)
 	case .Grow:
-		return clamp_size(s, inner)
+		return clamp_size(size, inner)
 	case .Fit:
-		if stretch do return clamp_size(s, inner)
-		return max(min(pref, inner), mn)
+		if stretch {
+			return clamp_size(size, inner)
+		}
+		return max(min(pref, inner), min_size)
 	}
 	return pref
 }
 
 @(private)
-relayout_text :: proc(ui: ^Context, n: ^Node) {
-	if n.kind != .Text do return
-	pad := n.box.padding.left + n.box.padding.right
-	avail := n.w - pad
-	if n.rich != nil {
-		if n.wrap && avail < n.rich.width - 0.01 do n.rich = layout_rich(ui, n.spans, n.style, max(avail, 1), ui.temp)
+relayout_text :: proc(ui: ^Context, node: ^Node) {
+	if node.kind != .Text {
 		return
 	}
-	if n.layout == nil do return
-	if n.wrap {
-		if avail < n.layout.width - 0.01 do n.layout = layout_text(ui, n.text, n.style, max(avail, 1), ui.temp)
-	} else if n.box.clip && avail < n.layout.width - 0.01 {
-		n.layout = ellipsize(ui, n, avail)
+
+	padding := node.box.padding.left + node.box.padding.right
+	available := node.w - padding
+
+	if node.rich != nil {
+		if node.wrap && available < node.rich.width - 0.01 {
+			node.rich = layout_rich(ui, node.spans, node.style, max(available, 1), ui.temp)
+		}
+		return
+	}
+
+	if node.layout == nil {
+		return
+	}
+
+	too_wide := available < node.layout.width - 0.01
+	if node.wrap {
+		if too_wide {
+			node.layout = layout_text(ui, node.text, node.style, max(available, 1), ui.temp)
+		}
+	} else if node.box.clip && too_wide {
+		node.layout = ellipsize(ui, node, available)
 	}
 }
 
 @(private)
-ellipsize :: proc(ui: ^Context, n: ^Node, avail: f32) -> ^Text_Layout {
-	tl := n.layout
-	if len(tl.lines) == 0 do return tl
-	font := resolve_font(ui, n.style)
-	ell := shape(ui, font, n.style.size, "…")
-	l := tl.lines[0]
-	cut := l.start
-	for c in l.shape.clusters {
-		if c.x + c.w - l.x0 + ell.width > avail do break
-		cut = l.para_start + int(c.offset) + 1
-		for cut < len(n.text) && (n.text[cut] & 0xC0) == 0x80 do cut += 1
+ellipsize :: proc(ui: ^Context, node: ^Node, available: f32) -> ^Text_Layout {
+	text_layout := node.layout
+	if len(text_layout.lines) == 0 {
+		return text_layout
 	}
-	s := concat2(ui, n.text[:min(cut, len(n.text))], "…")
-	return layout_text(ui, s, n.style, 0, ui.temp)
+
+	font := resolve_font(ui, node.style)
+	ellipsis := shape(ui, font, node.style.size, "…")
+	first_line := text_layout.lines[0]
+
+	cut := first_line.start
+	for cluster in first_line.shape.clusters {
+		if cluster.x + cluster.w - first_line.x0 + ellipsis.width > available {
+			break
+		}
+
+		cut = first_line.para_start + int(cluster.offset) + 1
+		for cut < len(node.text) && (node.text[cut] & 0xC0) == 0x80 {
+			cut += 1
+		}
+	}
+
+	shortened := concat2(ui, node.text[:min(cut, len(node.text))], "…")
+	return layout_text(ui, shortened, node.style, 0, ui.temp)
 }
 
 concat2 :: proc(ui: ^Context, a, b: string) -> string {
-	buf := make([]u8, len(a) + len(b), ui.temp)
-	copy(buf, a)
-	copy(buf[len(a):], b)
-	return string(buf)
+	buffer := make([]u8, len(a) + len(b), ui.temp)
+	copy(buffer, a)
+	copy(buffer[len(a):], b)
+	return string(buffer)
 }
 
 @(private)
-distribute_w :: proc(ui: ^Context, i: i32) {
-	n := &ui.nodes[i]
-	if n.kind == .Text {
-		relayout_text(ui, n)
+distribute_w :: proc(ui: ^Context, node_idx: i32) {
+	node := &ui.nodes[node_idx]
+	if node.kind == .Text {
+		relayout_text(ui, node)
 		return
 	}
-	pad := n.box.padding.left + n.box.padding.right
-	inner := max(0, n.w - pad)
+
+	padding := node.box.padding.left + node.box.padding.right
+	inner := max(0, node.w - padding)
+
 	count := 0
-	for c := n.first; c >= 0; c = ui.nodes[c].next {
-		if in_flow(&ui.nodes[c]) do count += 1
-	}
-	if .Grid in n.flags {
-		tracks := grid_tracks(ui, n, inner)
-		n.tracks = tracks
-		k := len(tracks)
-		col := 0
-		for c := n.first; c >= 0; c = ui.nodes[c].next {
-			ch := &ui.nodes[c]
-			if !in_flow(ch) do continue
-			span := clamp(ch.box.span, 1, k)
-			if col + span > k do col = 0
-			w: f32
-			for j in col ..< col + span do w += tracks[j]
-			w += n.box.gap * f32(span - 1)
-			if ch.box.width.kind == .Fixed do w = min(w, ch.box.width.value)
-			ch.w = w
-			col = (col + span) % k
+	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+		if in_flow(&ui.nodes[child_idx]) {
+			count += 1
 		}
-	} else if n.box.dir == .Row && !n.box.wrap {
+	}
+
+	if .Grid in node.flags {
+		tracks := grid_tracks(ui, node, inner)
+		node.tracks = tracks
+		column_count := len(tracks)
+
+		column := 0
+		for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+			child := &ui.nodes[child_idx]
+			if !in_flow(child) {
+				continue
+			}
+
+			span := clamp(child.box.span, 1, column_count)
+			if column + span > column_count {
+				column = 0
+			}
+
+			width: f32
+			for track_idx in column ..< column + span {
+				width += tracks[track_idx]
+			}
+			width += node.box.gap * f32(span - 1)
+			if child.box.width.kind == .Fixed {
+				width = min(width, child.box.width.value)
+			}
+
+			child.w = width
+			column = (column + span) % column_count
+		}
+	} else if node.box.dir == .Row && !node.box.wrap {
 		sizes := make([]f32, count, ui.temp)
 		kinds := make([]Size, count, ui.temp)
 		prefs := make([]f32, count, ui.temp)
 		mins := make([]f32, count, ui.temp)
-		j := 0
-		for c := n.first; c >= 0; c = ui.nodes[c].next {
-			ch := &ui.nodes[c]
-			if !in_flow(ch) do continue
-			kinds[j] = ch.box.width
-			prefs[j] = ch.pref_w
-			mins[j] = ch.min_w
-			sizes[j] = main_size(ch.box.width, ch.pref_w, ch.min_w, inner)
-			j += 1
-		}
-		gaps := count > 1 ? n.box.gap * f32(count - 1) : 0
-		flex_distribute(ui, sizes, kinds, prefs, mins, inner - gaps)
-		j = 0
-		for c := n.first; c >= 0; c = ui.nodes[c].next {
-			ch := &ui.nodes[c]
-			if !in_flow(ch) do continue
-			ch.w = sizes[j]
-			j += 1
-		}
-	} else if n.box.dir == .Row {
-		line_start := n.first
-		x: f32
-		for c := n.first; c >= 0; c = ui.nodes[c].next {
-			ch := &ui.nodes[c]
-			if !in_flow(ch) do continue
-			w := main_size(ch.box.width, ch.pref_w, ch.min_w, inner)
-			if ch.box.width.kind == .Grow do w = max(ch.pref_w, ch.min_w)
-			w = min(w, inner)
-			ch.w = w
-		}
-		_ = line_start
-		_ = x
-		wrap_grow(ui, n, inner)
-	} else {
-		stretch := n.box.align == .Stretch
-		for c := n.first; c >= 0; c = ui.nodes[c].next {
-			ch := &ui.nodes[c]
-			if !in_flow(ch) do continue
-			ch.w = cross_size(ch, ch.box.width, ch.pref_w, ch.min_w, inner, stretch)
-		}
-	}
-	for c := n.first; c >= 0; c = ui.nodes[c].next {
-		ch := &ui.nodes[c]
-		if .Layer in ch.flags do continue
-		if ch.box.position == .Absolute {
-			ch.w = cross_size(ch, ch.box.width, ch.pref_w, ch.min_w, inner, false)
-		}
-		distribute_w(ui, c)
-	}
-}
 
-@(private)
-wrap_grow :: proc(ui: ^Context, n: ^Node, inner: f32) {
-	c := n.first
-	for c >= 0 {
-		for c >= 0 && !in_flow(&ui.nodes[c]) do c = ui.nodes[c].next
-		if c < 0 do break
-		first := c
-		used: f32
-		cnt := 0
-		last := c
-		for c >= 0 {
-			ch := &ui.nodes[c]
-			if !in_flow(ch) {
-				c = ch.next
+		item_idx := 0
+		for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+			child := &ui.nodes[child_idx]
+			if !in_flow(child) {
 				continue
 			}
-			add := ch.w + (cnt > 0 ? n.box.gap : 0)
-			if cnt > 0 && used + add > inner + 0.01 do break
+			kinds[item_idx] = child.box.width
+			prefs[item_idx] = child.pref_w
+			mins[item_idx] = child.min_w
+			sizes[item_idx] = main_size(child.box.width, child.pref_w, child.min_w, inner)
+			item_idx += 1
+		}
+
+		gaps := total_gap(node.box.gap, count)
+		flex_distribute(ui, sizes, kinds, prefs, mins, inner - gaps)
+
+		item_idx = 0
+		for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+			child := &ui.nodes[child_idx]
+			if !in_flow(child) {
+				continue
+			}
+			child.w = sizes[item_idx]
+			item_idx += 1
+		}
+	} else if node.box.dir == .Row {
+		for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+			child := &ui.nodes[child_idx]
+			if !in_flow(child) {
+				continue
+			}
+
+			width := main_size(child.box.width, child.pref_w, child.min_w, inner)
+			if child.box.width.kind == .Grow {
+				width = max(child.pref_w, child.min_w)
+			}
+			child.w = min(width, inner)
+		}
+		wrap_grow(ui, node, inner)
+	} else {
+		stretch := node.box.align == .Stretch
+		for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+			child := &ui.nodes[child_idx]
+			if !in_flow(child) {
+				continue
+			}
+			child.w = cross_size(child, child.box.width, child.pref_w, child.min_w, inner, stretch)
+		}
+	}
+
+	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+		child := &ui.nodes[child_idx]
+		if .Layer in child.flags {
+			continue
+		}
+		if child.box.position == .Absolute {
+			child.w = cross_size(child, child.box.width, child.pref_w, child.min_w, inner, false)
+		}
+		distribute_w(ui, child_idx)
+	}
+}
+
+@(private)
+wrap_grow :: proc(ui: ^Context, node: ^Node, inner: f32) {
+	child_idx := node.first
+	for child_idx >= 0 {
+		for child_idx >= 0 && !in_flow(&ui.nodes[child_idx]) {
+			child_idx = ui.nodes[child_idx].next
+		}
+		if child_idx < 0 {
+			break
+		}
+
+		first := child_idx
+		last := child_idx
+		used: f32
+		line_count := 0
+		for child_idx >= 0 {
+			child := &ui.nodes[child_idx]
+			if !in_flow(child) {
+				child_idx = child.next
+				continue
+			}
+
+			add := child.w
+			if line_count > 0 {
+				add += node.box.gap
+			}
+			if line_count > 0 && used + add > inner + 0.01 {
+				break
+			}
+
 			used += add
-			cnt += 1
-			last = c
-			c = ch.next
+			line_count += 1
+			last = child_idx
+			child_idx = child.next
 		}
-		rem := inner - used
-		total: f32
-		for k := first; k >= 0; k = ui.nodes[k].next {
-			ch := &ui.nodes[k]
-			if in_flow(ch) && ch.box.width.kind == .Grow do total += ch.box.width.value > 0 ? ch.box.width.value : 1
-			if k == last do break
+
+		remaining := inner - used
+
+		total_weight: f32
+		for line_idx := first; line_idx >= 0; line_idx = ui.nodes[line_idx].next {
+			child := &ui.nodes[line_idx]
+			if in_flow(child) && child.box.width.kind == .Grow {
+				total_weight += grow_weight(child.box.width)
+			}
+			if line_idx == last {
+				break
+			}
 		}
-		if rem > 0 && total > 0 {
-			for k := first; k >= 0; k = ui.nodes[k].next {
-				ch := &ui.nodes[k]
-				if in_flow(ch) && ch.box.width.kind == .Grow {
-					wgt := ch.box.width.value > 0 ? ch.box.width.value : 1
-					ch.w = clamp_size(ch.box.width, ch.w + rem * wgt / total)
+
+		if remaining > 0 && total_weight > 0 {
+			for line_idx := first; line_idx >= 0; line_idx = ui.nodes[line_idx].next {
+				child := &ui.nodes[line_idx]
+				if in_flow(child) && child.box.width.kind == .Grow {
+					weight := grow_weight(child.box.width)
+					child.w = clamp_size(child.box.width, child.w + remaining * weight / total_weight)
 				}
-				if k == last do break
+				if line_idx == last {
+					break
+				}
 			}
 		}
 	}
 }
 
 @(private)
-measure_h :: proc(ui: ^Context, i: i32) {
-	n := &ui.nodes[i]
-	for c := n.first; c >= 0; c = ui.nodes[c].next {
-		if .Layer in ui.nodes[c].flags do continue
-		measure_h(ui, c)
+measure_h :: proc(ui: ^Context, node_idx: i32) {
+	node := &ui.nodes[node_idx]
+	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+		if .Layer in ui.nodes[child_idx].flags {
+			continue
+		}
+		measure_h(ui, child_idx)
 	}
-	n = &ui.nodes[i]
-	pad := n.box.padding.top + n.box.padding.bottom
-	pref, mn: f32
-	switch n.kind {
+
+	node = &ui.nodes[node_idx]
+	padding := node.box.padding.top + node.box.padding.bottom
+
+	pref, min_size: f32
+	switch node.kind {
 	case .Text:
-		pref = n.rich != nil ? n.rich.height : n.layout != nil ? n.layout.height : 0
-		mn = pref
+		if node.rich != nil {
+			pref = node.rich.height
+		} else if node.layout != nil {
+			pref = node.layout.height
+		}
+		min_size = pref
+
 	case .Box:
-		if .Grid in n.flags {
-			rows := grid_rows(ui, n)
-			n.row_heights = rows
-			rg := n.box.row_gap > 0 ? n.box.row_gap : n.box.gap
-			for r in rows do pref += r
-			if len(rows) > 1 do pref += rg * f32(len(rows) - 1)
-			mn = pref
-		} else if n.box.dir == .Row && n.box.wrap {
-			pref = wrap_height(ui, n, n.w - n.box.padding.left - n.box.padding.right, false)
-			mn = pref
-		} else if n.box.dir == .Row {
-			for c := n.first; c >= 0; c = ui.nodes[c].next {
-				ch := &ui.nodes[c]
-				if !in_flow(ch) do continue
-				pref = max(pref, ch.pref_h)
-				mn = max(mn, ch.min_h)
+		if .Grid in node.flags {
+			rows := grid_rows(ui, node)
+			node.row_heights = rows
+			row_gap := row_gap_of(node)
+			for row_h in rows {
+				pref += row_h
+			}
+			if len(rows) > 1 {
+				pref += row_gap * f32(len(rows) - 1)
+			}
+			min_size = pref
+		} else if node.box.dir == .Row && node.box.wrap {
+			inner_w := node.w - node.box.padding.left - node.box.padding.right
+			pref = wrap_height(ui, node, inner_w, false)
+			min_size = pref
+		} else if node.box.dir == .Row {
+			for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+				child := &ui.nodes[child_idx]
+				if !in_flow(child) {
+					continue
+				}
+				pref = max(pref, child.pref_h)
+				min_size = max(min_size, child.min_h)
 			}
 		} else {
 			count := 0
-			for c := n.first; c >= 0; c = ui.nodes[c].next {
-				ch := &ui.nodes[c]
-				if !in_flow(ch) do continue
+			for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+				child := &ui.nodes[child_idx]
+				if !in_flow(child) {
+					continue
+				}
 				count += 1
-				pref += ch.box.height.kind == .Percent ? ch.min_h : ch.pref_h
-				mn += ch.min_h
+
+				if child.box.height.kind == .Percent {
+					pref += child.min_h
+				} else {
+					pref += child.pref_h
+				}
+				min_size += child.min_h
 			}
+
 			if count > 1 {
-				pref += n.box.gap * f32(count - 1)
-				mn += n.box.gap * f32(count - 1)
+				pref += node.box.gap * f32(count - 1)
+				min_size += node.box.gap * f32(count - 1)
 			}
 		}
-		if .Scroll_Y in n.flags do mn = 0
+
+		if .Scroll_Y in node.flags {
+			min_size = 0
+		}
 	}
-	pref += pad
-	mn += pad
-	n.pref_h, n.min_h = apply_size(n.box.height, pref, mn)
+
+	pref += padding
+	min_size += padding
+	node.pref_h, node.min_h = apply_size(node.box.height, pref, min_size)
 }
 
 @(private)
-grid_rows :: proc(ui: ^Context, n: ^Node) -> []f32 {
-	k := max(1, len(n.tracks))
+grid_rows :: proc(ui: ^Context, node: ^Node) -> []f32 {
+	column_count := max(1, len(node.tracks))
 	rows := make([dynamic]f32, 0, 8, ui.temp)
-	col := 0
-	cur: f32
+
+	column := 0
+	row_h: f32
 	started := false
-	for c := n.first; c >= 0; c = ui.nodes[c].next {
-		ch := &ui.nodes[c]
-		if !in_flow(ch) do continue
-		span := clamp(ch.box.span, 1, k)
-		if col + span > k || (started && col == 0) {
-			append(&rows, cur)
-			cur = 0
-			col = 0
+	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+		child := &ui.nodes[child_idx]
+		if !in_flow(child) {
+			continue
 		}
+
+		span := clamp(child.box.span, 1, column_count)
+		if column + span > column_count || (started && column == 0) {
+			append(&rows, row_h)
+			row_h = 0
+			column = 0
+		}
+
 		started = true
-		cur = max(cur, ch.pref_h)
-		col += span
-		if col >= k do col = 0
+		row_h = max(row_h, child.pref_h)
+		column += span
+		if column >= column_count {
+			column = 0
+		}
 	}
-	if started do append(&rows, cur)
+
+	if started {
+		append(&rows, row_h)
+	}
 	return rows[:]
 }
 
 @(private)
-wrap_height :: proc(ui: ^Context, n: ^Node, inner: f32, place_children: bool) -> f32 {
+wrap_height :: proc(ui: ^Context, node: ^Node, inner: f32, place_children: bool) -> f32 {
 	total: f32
-	lines := 0
-	c := n.first
-	rg := n.box.row_gap > 0 ? n.box.row_gap : n.box.gap
-	y := n.y + n.box.padding.top
-	for c >= 0 {
-		for c >= 0 && !in_flow(&ui.nodes[c]) do c = ui.nodes[c].next
-		if c < 0 do break
-		first := c
+	line_total := 0
+	row_gap := row_gap_of(node)
+	y := node.y + node.box.padding.top
+
+	child_idx := node.first
+	for child_idx >= 0 {
+		for child_idx >= 0 && !in_flow(&ui.nodes[child_idx]) {
+			child_idx = ui.nodes[child_idx].next
+		}
+		if child_idx < 0 {
+			break
+		}
+
+		first := child_idx
+		last := child_idx
 		used: f32
-		cnt := 0
-		lh: f32
-		last := c
-		for c >= 0 {
-			ch := &ui.nodes[c]
-			if !in_flow(ch) {
-				c = ch.next
+		line_count := 0
+		line_h: f32
+		for child_idx >= 0 {
+			child := &ui.nodes[child_idx]
+			if !in_flow(child) {
+				child_idx = child.next
 				continue
 			}
-			add := ch.w + (cnt > 0 ? n.box.gap : 0)
-			if cnt > 0 && used + add > inner + 0.01 do break
+
+			add := child.w
+			if line_count > 0 {
+				add += node.box.gap
+			}
+			if line_count > 0 && used + add > inner + 0.01 {
+				break
+			}
+
 			used += add
-			cnt += 1
-			lh = max(lh, place_children ? ch.h : ch.pref_h)
-			last = c
-			c = ch.next
+			line_count += 1
+
+			child_h := child.pref_h
+			if place_children {
+				child_h = child.h
+			}
+			line_h = max(line_h, child_h)
+
+			last = child_idx
+			child_idx = child.next
 		}
+
 		if place_children {
 			free := inner - used
-			x := n.x + n.box.padding.left
+			x := node.x + node.box.padding.left
+
 			extra: f32
-			switch n.box.justify {
+			switch node.box.justify {
 			case .Start:
 			case .Center:
 				x += free / 2
 			case .End:
 				x += free
 			case .Between:
-				if cnt > 1 do extra = free / f32(cnt - 1)
-			}
-			for k := first; k >= 0; k = ui.nodes[k].next {
-				ch := &ui.nodes[k]
-				if in_flow(ch) {
-					if n.box.align == .Stretch do ch.h = lh
-					ch.x = x
-					ch.y = y + align_off(n.box.align, lh, ch.h)
-					x += ch.w + n.box.gap + extra
+				if line_count > 1 {
+					extra = free / f32(line_count - 1)
 				}
-				if k == last do break
 			}
-			y += lh + rg
+
+			for line_idx := first; line_idx >= 0; line_idx = ui.nodes[line_idx].next {
+				child := &ui.nodes[line_idx]
+				if in_flow(child) {
+					if node.box.align == .Stretch {
+						child.h = line_h
+					}
+					child.x = x
+					child.y = y + align_off(node.box.align, line_h, child.h)
+					x += child.w + node.box.gap + extra
+				}
+				if line_idx == last {
+					break
+				}
+			}
+			y += line_h + row_gap
 		}
-		if lines > 0 do total += rg
-		total += lh
-		lines += 1
+
+		if line_total > 0 {
+			total += row_gap
+		}
+		total += line_h
+		line_total += 1
 	}
 	return total
 }
 
 @(private)
-align_off :: proc(a: Align, space, size: f32) -> f32 {
-	switch a {
+align_off :: proc(align: Align, space, size: f32) -> f32 {
+	switch align {
 	case .Start, .Stretch:
 		return 0
 	case .Center:
@@ -559,320 +809,449 @@ align_off :: proc(a: Align, space, size: f32) -> f32 {
 }
 
 @(private)
-distribute_h :: proc(ui: ^Context, i: i32) {
-	n := &ui.nodes[i]
-	if n.kind == .Text do return
-	pad := n.box.padding.top + n.box.padding.bottom
-	inner := max(0, n.h - pad)
-	count := 0
-	for c := n.first; c >= 0; c = ui.nodes[c].next {
-		if in_flow(&ui.nodes[c]) do count += 1
+distribute_h :: proc(ui: ^Context, node_idx: i32) {
+	node := &ui.nodes[node_idx]
+	if node.kind == .Text {
+		return
 	}
-	if .Grid in n.flags {
-		k := max(1, len(n.tracks))
-		col := 0
+
+	padding := node.box.padding.top + node.box.padding.bottom
+	inner := max(0, node.h - padding)
+
+	count := 0
+	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+		if in_flow(&ui.nodes[child_idx]) {
+			count += 1
+		}
+	}
+
+	if .Grid in node.flags {
+		column_count := max(1, len(node.tracks))
+		column := 0
 		row := 0
 		started := false
-		for c := n.first; c >= 0; c = ui.nodes[c].next {
-			ch := &ui.nodes[c]
-			if !in_flow(ch) do continue
-			span := clamp(ch.box.span, 1, k)
-			if col + span > k || (started && col == 0) {
-				if started do row += 1
-				col = 0
+		for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+			child := &ui.nodes[child_idx]
+			if !in_flow(child) {
+				continue
+			}
+
+			span := clamp(child.box.span, 1, column_count)
+			if column + span > column_count || (started && column == 0) {
+				if started {
+					row += 1
+				}
+				column = 0
 			}
 			started = true
-			rh := row < len(n.row_heights) ? n.row_heights[row] : ch.pref_h
-			ch.h = cross_size(ch, ch.box.height, ch.pref_h, ch.min_h, rh, n.box.align == .Stretch)
-			col += span
-			if col >= k do col = 0
+
+			row_h := child.pref_h
+			if row < len(node.row_heights) {
+				row_h = node.row_heights[row]
+			}
+
+			stretch := node.box.align == .Stretch
+			child.h = cross_size(child, child.box.height, child.pref_h, child.min_h, row_h, stretch)
+
+			column += span
+			if column >= column_count {
+				column = 0
+			}
 		}
-	} else if n.box.dir == .Column {
+	} else if node.box.dir == .Column {
 		sizes := make([]f32, count, ui.temp)
 		kinds := make([]Size, count, ui.temp)
 		prefs := make([]f32, count, ui.temp)
 		mins := make([]f32, count, ui.temp)
-		j := 0
-		for c := n.first; c >= 0; c = ui.nodes[c].next {
-			ch := &ui.nodes[c]
-			if !in_flow(ch) do continue
-			kinds[j] = ch.box.height
-			prefs[j] = ch.pref_h
-			mins[j] = ch.min_h
-			sizes[j] = main_size(ch.box.height, ch.pref_h, ch.min_h, inner)
-			j += 1
+
+		item_idx := 0
+		for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+			child := &ui.nodes[child_idx]
+			if !in_flow(child) {
+				continue
+			}
+			kinds[item_idx] = child.box.height
+			prefs[item_idx] = child.pref_h
+			mins[item_idx] = child.min_h
+			sizes[item_idx] = main_size(child.box.height, child.pref_h, child.min_h, inner)
+			item_idx += 1
 		}
-		gaps := count > 1 ? n.box.gap * f32(count - 1) : 0
-		if .Scroll_Y in n.flags {
-			for k, jj in kinds {
-				if k.kind == .Grow do sizes[jj] = max(prefs[jj], mins[jj])
+
+		gaps := total_gap(node.box.gap, count)
+		if .Scroll_Y in node.flags {
+			for kind, kind_idx in kinds {
+				if kind.kind == .Grow {
+					sizes[kind_idx] = max(prefs[kind_idx], mins[kind_idx])
+				}
 			}
 		} else {
 			flex_distribute(ui, sizes, kinds, prefs, mins, inner - gaps)
 		}
-		j = 0
-		for c := n.first; c >= 0; c = ui.nodes[c].next {
-			ch := &ui.nodes[c]
-			if !in_flow(ch) do continue
-			ch.h = sizes[j]
-			j += 1
+
+		item_idx = 0
+		for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+			child := &ui.nodes[child_idx]
+			if !in_flow(child) {
+				continue
+			}
+			child.h = sizes[item_idx]
+			item_idx += 1
 		}
-	} else if n.box.wrap {
-		for c := n.first; c >= 0; c = ui.nodes[c].next {
-			ch := &ui.nodes[c]
-			if !in_flow(ch) do continue
-			ch.h = cross_size(ch, ch.box.height, ch.pref_h, ch.min_h, ch.pref_h, false)
+	} else if node.box.wrap {
+		for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+			child := &ui.nodes[child_idx]
+			if !in_flow(child) {
+				continue
+			}
+			child.h = cross_size(child, child.box.height, child.pref_h, child.min_h, child.pref_h, false)
 		}
 	} else {
-		stretch := n.box.align == .Stretch
-		for c := n.first; c >= 0; c = ui.nodes[c].next {
-			ch := &ui.nodes[c]
-			if !in_flow(ch) do continue
-			ch.h = cross_size(ch, ch.box.height, ch.pref_h, ch.min_h, inner, stretch)
+		stretch := node.box.align == .Stretch
+		for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+			child := &ui.nodes[child_idx]
+			if !in_flow(child) {
+				continue
+			}
+			child.h = cross_size(child, child.box.height, child.pref_h, child.min_h, inner, stretch)
 		}
 	}
-	for c := n.first; c >= 0; c = ui.nodes[c].next {
-		ch := &ui.nodes[c]
-		if .Layer in ch.flags do continue
-		if ch.box.position == .Absolute {
-			ch.h = cross_size(ch, ch.box.height, ch.pref_h, ch.min_h, inner, false)
+
+	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+		child := &ui.nodes[child_idx]
+		if .Layer in child.flags {
+			continue
 		}
-		distribute_h(ui, c)
+		if child.box.position == .Absolute {
+			child.h = cross_size(child, child.box.height, child.pref_h, child.min_h, inner, false)
+		}
+		distribute_h(ui, child_idx)
 	}
 }
 
 @(private)
-place :: proc(ui: ^Context, i: i32) {
-	n := &ui.nodes[i]
-	if n.kind == .Text do return
-	pl := n.box.padding.left
-	pt := n.box.padding.top
-	inner_w := max(0, n.w - pl - n.box.padding.right)
-	inner_h := max(0, n.h - pt - n.box.padding.bottom)
-	cx := n.x + pl
-	cy := n.y + pt
-	count := 0
-	for c := n.first; c >= 0; c = ui.nodes[c].next {
-		if in_flow(&ui.nodes[c]) do count += 1
+place :: proc(ui: ^Context, node_idx: i32) {
+	node := &ui.nodes[node_idx]
+	if node.kind == .Text {
+		return
 	}
-	if .Grid in n.flags {
-		k := max(1, len(n.tracks))
-		rg := n.box.row_gap > 0 ? n.box.row_gap : n.box.gap
-		col := 0
+
+	padding_left := node.box.padding.left
+	padding_top := node.box.padding.top
+	inner_w := max(0, node.w - padding_left - node.box.padding.right)
+	inner_h := max(0, node.h - padding_top - node.box.padding.bottom)
+	content_x := node.x + padding_left
+	content_y := node.y + padding_top
+
+	count := 0
+	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+		if in_flow(&ui.nodes[child_idx]) {
+			count += 1
+		}
+	}
+
+	if .Grid in node.flags {
+		column_count := max(1, len(node.tracks))
+		row_gap := row_gap_of(node)
+		column := 0
 		row := 0
-		y := cy
+		y := content_y
 		started := false
-		for c := n.first; c >= 0; c = ui.nodes[c].next {
-			ch := &ui.nodes[c]
-			if !in_flow(ch) do continue
-			span := clamp(ch.box.span, 1, k)
-			if col + span > k || (started && col == 0) {
+		for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+			child := &ui.nodes[child_idx]
+			if !in_flow(child) {
+				continue
+			}
+
+			span := clamp(child.box.span, 1, column_count)
+			if column + span > column_count || (started && column == 0) {
 				if started {
-					y += (row < len(n.row_heights) ? n.row_heights[row] : 0) + rg
+					finished_row_h: f32 = 0
+					if row < len(node.row_heights) {
+						finished_row_h = node.row_heights[row]
+					}
+					y += finished_row_h + row_gap
 					row += 1
 				}
-				col = 0
+				column = 0
 			}
 			started = true
-			x := cx
-			for j in 0 ..< col do x += n.tracks[j] + n.box.gap
-			rh := row < len(n.row_heights) ? n.row_heights[row] : ch.h
-			ch.x = x
-			ch.y = y + align_off(n.box.align, rh, ch.h)
-			col += span
-			if col >= k do col = 0
+
+			x := content_x
+			for track_idx in 0 ..< column {
+				x += node.tracks[track_idx] + node.box.gap
+			}
+
+			row_h := child.h
+			if row < len(node.row_heights) {
+				row_h = node.row_heights[row]
+			}
+
+			child.x = x
+			child.y = y + align_off(node.box.align, row_h, child.h)
+
+			column += span
+			if column >= column_count {
+				column = 0
+			}
 		}
-	} else if n.box.dir == .Row && n.box.wrap {
-		wrap_height(ui, n, inner_w, true)
+	} else if node.box.dir == .Row && node.box.wrap {
+		wrap_height(ui, node, inner_w, true)
 	} else {
-		row := n.box.dir == .Row
+		is_row := node.box.dir == .Row
+
 		used: f32
-		for c := n.first; c >= 0; c = ui.nodes[c].next {
-			ch := &ui.nodes[c]
-			if !in_flow(ch) do continue
-			used += row ? ch.w : ch.h
+		for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+			child := &ui.nodes[child_idx]
+			if !in_flow(child) {
+				continue
+			}
+			if is_row {
+				used += child.w
+			} else {
+				used += child.h
+			}
 		}
-		if count > 1 do used += n.box.gap * f32(count - 1)
-		space := row ? inner_w : inner_h
+		if count > 1 {
+			used += node.box.gap * f32(count - 1)
+		}
+
+		space := inner_h
+		if is_row {
+			space = inner_w
+		}
 		free := space - used
-		off: f32
+
+		offset: f32
 		extra: f32
-		switch n.box.justify {
+		switch node.box.justify {
 		case .Start:
 		case .Center:
-			off = free / 2
+			offset = free / 2
 		case .End:
-			off = free
+			offset = free
 		case .Between:
-			if count > 1 do extra = max(0, free) / f32(count - 1)
+			if count > 1 {
+				extra = max(0, free) / f32(count - 1)
+			}
 		}
-		if free < 0 && (.Scroll_X in n.flags || .Scroll_Y in n.flags) do off = 0
-		for c := n.first; c >= 0; c = ui.nodes[c].next {
-			ch := &ui.nodes[c]
-			if !in_flow(ch) do continue
-			if row {
-				ch.x = cx + off
-				ch.y = cy + align_off(n.box.align, inner_h, ch.h)
-				off += ch.w + n.box.gap + extra
+
+		scrolls := .Scroll_X in node.flags || .Scroll_Y in node.flags
+		if free < 0 && scrolls {
+			offset = 0
+		}
+
+		for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+			child := &ui.nodes[child_idx]
+			if !in_flow(child) {
+				continue
+			}
+
+			if is_row {
+				child.x = content_x + offset
+				child.y = content_y + align_off(node.box.align, inner_h, child.h)
+				offset += child.w + node.box.gap + extra
 			} else {
-				ch.y = cy + off
-				ch.x = cx + align_off(n.box.align, inner_w, ch.w)
-				off += ch.h + n.box.gap + extra
+				child.y = content_y + offset
+				child.x = content_x + align_off(node.box.align, inner_w, child.w)
+				offset += child.h + node.box.gap + extra
 			}
 		}
 	}
+
 	right, bottom: f32
-	for c := n.first; c >= 0; c = ui.nodes[c].next {
-		ch := &ui.nodes[c]
-		if !in_flow(ch) do continue
-		right = max(right, ch.x + ch.w - cx)
-		bottom = max(bottom, ch.y + ch.h - cy)
-	}
-	n.content_w = right + pl + n.box.padding.right
-	n.content_h = bottom + pt + n.box.padding.bottom
-	for c := n.first; c >= 0; c = ui.nodes[c].next {
-		ch := &ui.nodes[c]
-		if .Layer in ch.flags do continue
-		if ch.box.position == .Absolute {
-			ch.x = n.x + ch.box.offset.x
-			ch.y = n.y + ch.box.offset.y
-		} else if n.scroll != {} {
-			shift_tree(ui, c, -n.scroll)
+	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+		child := &ui.nodes[child_idx]
+		if !in_flow(child) {
+			continue
 		}
-		place(ui, c)
+		right = max(right, child.x + child.w - content_x)
+		bottom = max(bottom, child.y + child.h - content_y)
+	}
+	node.content_w = right + padding_left + node.box.padding.right
+	node.content_h = bottom + padding_top + node.box.padding.bottom
+
+	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+		child := &ui.nodes[child_idx]
+		if .Layer in child.flags {
+			continue
+		}
+
+		if child.box.position == .Absolute {
+			child.x = node.x + child.box.offset.x
+			child.y = node.y + child.box.offset.y
+		} else if node.scroll != {} {
+			shift_tree(ui, child_idx, -node.scroll)
+		}
+		place(ui, child_idx)
 	}
 }
 
 @(private)
-shift_tree :: proc(ui: ^Context, i: i32, d: Vec2) {
-	ui.nodes[i].x += d.x
-	ui.nodes[i].y += d.y
+shift_tree :: proc(ui: ^Context, node_idx: i32, delta: Vec2) {
+	ui.nodes[node_idx].x += delta.x
+	ui.nodes[node_idx].y += delta.y
 }
 
 layout :: proc(ui: ^Context) {
-	if len(ui.nodes) == 0 do return
+	if len(ui.nodes) == 0 {
+		return
+	}
+
 	measure_w(ui, 0)
 	root := &ui.nodes[0]
 	root.w = ui.size.x
 	distribute_w(ui, 0)
+
 	measure_h(ui, 0)
 	root = &ui.nodes[0]
 	root.h = ui.size.y
 	distribute_h(ui, 0)
+
 	root = &ui.nodes[0]
 	root.x = 0
 	root.y = 0
 	place(ui, 0)
-	for l in ui.layers {
-		layout_layer(ui, l)
+
+	for layer in ui.layers {
+		layout_layer(ui, layer)
 	}
 }
 
 @(private)
 find_node :: proc(ui: ^Context, id: Id) -> i32 {
-	for n, i in ui.nodes {
-		if n.id == id do return i32(i)
+	for node, node_idx in ui.nodes {
+		if node.id == id {
+			return i32(node_idx)
+		}
 	}
 	return -1
 }
 
-node_rect :: proc(n: ^Node) -> Rect {
-	return {n.x, n.y, n.w, n.h}
+node_rect :: proc(node: ^Node) -> Rect {
+	return {node.x, node.y, node.w, node.h}
 }
 
+LAYER_MARGIN :: 8
+LAYER_MIN_HEIGHT :: 40
+
 @(private)
-layout_layer :: proc(ui: ^Context, l: Layer) {
-	i := l.node
-	margin: f32 = 8
-	vw := ui.size.x
-	vh := ui.size.y
-	measure_w(ui, i)
-	n := &ui.nodes[i]
-	a := l.anchor
-	ar := a.rect
-	if a.to != 0 {
-		if k := find_node(ui, a.to); k >= 0 {
-			ar = node_rect(&ui.nodes[k])
-		} else if p, ok := ui.prev[a.to]; ok {
-			ar = p.rect
+layout_layer :: proc(ui: ^Context, layer: Layer) {
+	node_idx := layer.node
+	margin: f32 = LAYER_MARGIN
+	view_w := ui.size.x
+	view_h := ui.size.y
+
+	measure_w(ui, node_idx)
+	node := &ui.nodes[node_idx]
+
+	anchor := layer.anchor
+	anchor_rect := anchor.rect
+	if anchor.to != 0 {
+		if anchor_idx := find_node(ui, anchor.to); anchor_idx >= 0 {
+			anchor_rect = node_rect(&ui.nodes[anchor_idx])
+		} else if previous, ok := ui.previous[anchor.to]; ok {
+			anchor_rect = previous.rect
 		}
 	}
-	if a.mode == .Fill {
-		n.w = vw
+
+	if anchor.mode == .Fill {
+		node.w = view_w
 	} else {
-		w := n.pref_w
-		if a.match_width do w = max(w, ar.w)
-		n.w = min(w, vw - 2 * margin)
+		width := node.pref_w
+		if anchor.match_width {
+			width = max(width, anchor_rect.w)
+		}
+		node.w = min(width, view_w - 2 * margin)
 	}
-	distribute_w(ui, i)
-	measure_h(ui, i)
-	n = &ui.nodes[i]
-	w := n.w
-	h := n.pref_h
+
+	distribute_w(ui, node_idx)
+	measure_h(ui, node_idx)
+	node = &ui.nodes[node_idx]
+
+	w := node.w
+	h := node.pref_h
 	x, y: f32
-	switch a.mode {
+	switch anchor.mode {
 	case .Fill:
-		x, y = 0, 0
-		h = vh
+		x = 0
+		y = 0
+		h = view_h
 	case .Point, .Rect:
-		side := a.side
-		if a.mode == .Point {
-			ar = {a.rect.x, a.rect.y, 0, 0}
+		side := anchor.side
+		if anchor.mode == .Point {
+			anchor_rect = {anchor.rect.x, anchor.rect.y, 0, 0}
 		}
-		below := vh - margin - (ar.y + ar.h + a.offset)
-		above := ar.y - a.offset - margin
-		right_space := vw - margin - (ar.x + ar.w + a.offset)
-		left_space := ar.x - a.offset - margin
+
+		below := view_h - margin - (anchor_rect.y + anchor_rect.h + anchor.offset)
+		above := anchor_rect.y - anchor.offset - margin
+		right_space := view_w - margin - (anchor_rect.x + anchor_rect.w + anchor.offset)
+		left_space := anchor_rect.x - anchor.offset - margin
+
 		switch side {
 		case .Bottom:
-			if h > below && above > below do side = .Top
+			if h > below && above > below {
+				side = .Top
+			}
 		case .Top:
-			if h > above && below > above do side = .Bottom
+			if h > above && below > above {
+				side = .Bottom
+			}
 		case .Right:
-			if w > right_space && left_space > right_space do side = .Left
+			if w > right_space && left_space > right_space {
+				side = .Left
+			}
 		case .Left:
-			if w > left_space && right_space > left_space do side = .Right
+			if w > left_space && right_space > left_space {
+				side = .Right
+			}
 		}
+
 		switch side {
 		case .Bottom:
-			y = ar.y + ar.h + a.offset
-			h = min(h, max(below, 40))
+			y = anchor_rect.y + anchor_rect.h + anchor.offset
+			h = min(h, max(below, LAYER_MIN_HEIGHT))
 		case .Top:
-			h = min(h, max(above, 40))
-			y = ar.y - a.offset - h
+			h = min(h, max(above, LAYER_MIN_HEIGHT))
+			y = anchor_rect.y - anchor.offset - h
 		case .Right:
-			x = ar.x + ar.w + a.offset
+			x = anchor_rect.x + anchor_rect.w + anchor.offset
 		case .Left:
-			x = ar.x - a.offset - w
+			x = anchor_rect.x - anchor.offset - w
 		}
+
 		if side == .Bottom || side == .Top {
-			switch a.align {
+			switch anchor.align {
 			case .Start, .Stretch:
-				x = ar.x
+				x = anchor_rect.x
 			case .Center:
-				x = ar.x + (ar.w - w) / 2
+				x = anchor_rect.x + (anchor_rect.w - w) / 2
 			case .End:
-				x = ar.x + ar.w - w
+				x = anchor_rect.x + anchor_rect.w - w
 			}
 		} else {
-			h = min(h, vh - 2 * margin)
-			switch a.align {
+			h = min(h, view_h - 2 * margin)
+			switch anchor.align {
 			case .Start, .Stretch:
-				y = ar.y
+				y = anchor_rect.y
 			case .Center:
-				y = ar.y + (ar.h - h) / 2
+				y = anchor_rect.y + (anchor_rect.h - h) / 2
 			case .End:
-				y = ar.y + ar.h - h
+				y = anchor_rect.y + anchor_rect.h - h
 			}
 		}
-		x = clamp(x, margin, max(margin, vw - margin - w))
-		y = clamp(y, margin, max(margin, vh - margin - h))
+
+		x = clamp(x, margin, max(margin, view_w - margin - w))
+		y = clamp(y, margin, max(margin, view_h - margin - h))
 	}
-	n.h = h
-	if h < n.pref_h - 0.5 do n.flags += {.Clip}
-	distribute_h(ui, i)
-	n = &ui.nodes[i]
-	n.x = x
-	n.y = y
-	place(ui, i)
+
+	node.h = h
+	if h < node.pref_h - 0.5 {
+		node.flags += {.Clip}
+	}
+
+	distribute_h(ui, node_idx)
+	node = &ui.nodes[node_idx]
+	node.x = x
+	node.y = y
+	place(ui, node_idx)
 }

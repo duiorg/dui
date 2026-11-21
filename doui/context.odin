@@ -94,10 +94,10 @@ Node :: struct {
 	layout:      ^Text_Layout,
 	spans:       []Span,
 	rich:        ^Rich_Layout,
-	cull_w:      f32,
+	cull_width:  f32,
 	sel_lo:      i32,
 	sel_hi:      i32,
-	draw:        proc(ui: ^Context, n: ^Node),
+	draw:        proc(ui: ^Context, node: ^Node),
 	draw_data:   rawptr,
 	a11y:        A11y_Info,
 	look:        Look,
@@ -134,17 +134,17 @@ Hit :: struct {
 }
 
 Pointer :: struct {
-	pos:          Vec2,
-	inside:       bool,
-	down:         [Mouse_Button]bool,
-	pressed:      [Mouse_Button]bool,
-	released:     [Mouse_Button]bool,
-	press_pos:    Vec2,
-	clicks:       int,
-	last_press_t: f64,
-	last_press_p: Vec2,
-	wheel:        Vec2,
-	moved:        bool,
+	pos:             Vec2,
+	inside:          bool,
+	down:            [Mouse_Button]bool,
+	pressed:         [Mouse_Button]bool,
+	released:        [Mouse_Button]bool,
+	press_pos:       Vec2,
+	clicks:          int,
+	last_press_time: f64,
+	last_press_pos:  Vec2,
+	wheel:           Vec2,
+	moved:           bool,
 }
 
 Event_Kind :: enum u8 {
@@ -211,117 +211,117 @@ Anchor :: struct {
 }
 
 Drag :: struct {
-	source:  Id,
-	active:  bool,
-	start:   Vec2,
-	type:    typeid,
-	payload: [64]u8,
-	size:    int,
-	over:    Id,
-	grab:    Vec2,
+	source:    Id,
+	active:    bool,
+	start:     Vec2,
+	type:      typeid,
+	payload:   [64]u8,
+	size:      int,
+	over:      Id,
+	grab:      Vec2,
 	rect:      Rect,
 	dropped:   bool,
 	cancelled: bool,
 }
 
 Context :: struct {
-	host:           Host,
-	theme:          Theme,
-	allocator:      mem.Allocator,
-	arena:          virtual.Arena,
-	temp:           mem.Allocator,
-	frame:          u64,
-	time:           f64,
-	size:           Vec2,
-	in_frame:       bool,
-	nodes:          [dynamic]Node,
-	stack:          [dynamic]i32,
-	scopes:         [dynamic]Id,
-	seen:           map[Id]u32,
-	traps:          [dynamic]Id,
-	groups:         [dynamic]Id,
-	layers:         [dynamic]Layer,
-	prev:           map[Id]Prev,
-	cur:            map[Id]Prev,
-	hits:           [dynamic]Hit,
-	prev_hits:      [dynamic]Hit,
-	states:         map[Id]State_Entry,
-	shapes:         map[u64]^Shape_Entry,
-	pointer:        Pointer,
-	pending:        [dynamic]Event,
-	events:         [dynamic]Event,
-	pending_text:   [dynamic]u8,
-	chain:          [dynamic]Id,
-	hot:            Id,
-	active:         Id,
-	active_button:  Mouse_Button,
-	right_target:   Id,
-	right_click:    Id,
-	wheel_target:   Id,
-	focus:          Id,
-	focus_visible:  bool,
-	keyboard_mode:  bool,
-	focus_by_key:   bool,
-	window_focused: bool,
-	focus_order:    [dynamic]Focus_Entry,
-	focus_before:   Id,
-	dismissed:      [dynamic]Id,
-	open_layers:    [dynamic]Layer_Prev,
-	commands:       [dynamic]Command,
-	last_hash:      u64,
-	carry_changed:  bool,
-	carry_a11y:     bool,
-	a11y:           [dynamic]A11y_Node,
-	a11y_hash:      u64,
-	a11y_press:     Id,
-	a11y_step:      int,
-	a11y_step_id:   Id,
-	a11y_value_id:  Id,
-	a11y_value:     string,
-	announce:       [dynamic]string,
-	wake_at:        f64,
-	dirty:          bool,
-	cursor:         Cursor,
-	ime:            Ime,
-	drag:           Drag,
-	last_id:        Id,
-	last_node:      i32,
-	tooltip:        Tooltip_State,
-	typeahead:      [dynamic]u8,
-	typeahead_t:    f64,
-	clipboard_buf:  [dynamic]u8,
-	focus_restore:  Id,
-	out:            Output,
-	reruns:         int,
-	layer_order:    u64,
-	pending_focus:  Id,
-	reveal:         Id,
-	paint_alpha:    f32,
-	full_clip:      Rect,
-	drag_cmd_start: int,
-	drag_cmd_end:   int,
-	menu_mode:      bool,
-	mods:           Mods,
-	menus:          [dynamic]^Menu_State,
-	lists:          [dynamic]List_Ctx,
-	close_menus:    bool,
-	menu_right:     bool,
-	menubar:        ^Menubar_State,
-	inert:          int,
-	a11y_menu:      Id,
-	native:         Native_Build,
-	native_items:   [dynamic]Native_Item,
-	native_arena:   virtual.Arena,
-	native_req:     Native_Menu,
-	native_pick:    [2]Id,
-	culled:         map[Id]bool,
-	uncull:         map[Id]bool,
-	no_cull:        bool,
-	cull_disabled:  bool,
-	full_next:      bool,
-	sel_regions:    [dynamic]Sel_Frame,
-	sel_items:      [dynamic]i32,
-	sel_pins:       [dynamic]Id,
+	host:               Host,
+	theme:              Theme,
+	allocator:          mem.Allocator,
+	arena:              virtual.Arena,
+	temp:               mem.Allocator,
+	frame:              u64,
+	time:               f64,
+	size:               Vec2,
+	in_frame:           bool,
+	nodes:              [dynamic]Node,
+	stack:              [dynamic]i32,
+	scopes:             [dynamic]Id,
+	seen:               map[Id]u32,
+	traps:              [dynamic]Id,
+	groups:             [dynamic]Id,
+	layers:             [dynamic]Layer,
+	previous:           map[Id]Prev,
+	current:            map[Id]Prev,
+	hits:               [dynamic]Hit,
+	prev_hits:          [dynamic]Hit,
+	states:             map[Id]State_Entry,
+	shapes:             map[u64]^Shape_Entry,
+	pointer:            Pointer,
+	pending:            [dynamic]Event,
+	events:             [dynamic]Event,
+	pending_text:       [dynamic]u8,
+	chain:              [dynamic]Id,
+	hot:                Id,
+	active:             Id,
+	active_button:      Mouse_Button,
+	right_target:       Id,
+	right_click:        Id,
+	wheel_target:       Id,
+	focus:              Id,
+	focus_visible:      bool,
+	keyboard_mode:      bool,
+	focus_by_key:       bool,
+	window_focused:     bool,
+	focus_order:        [dynamic]Focus_Entry,
+	focus_before:       Id,
+	dismissed:          [dynamic]Id,
+	open_layers:        [dynamic]Layer_Prev,
+	commands:           [dynamic]Command,
+	last_hash:          u64,
+	carry_changed:      bool,
+	carry_a11y:         bool,
+	a11y:               [dynamic]A11y_Node,
+	a11y_hash:          u64,
+	a11y_press:         Id,
+	a11y_step:          int,
+	a11y_step_id:       Id,
+	a11y_value_id:      Id,
+	a11y_value:         string,
+	announce:           [dynamic]string,
+	wake_at:            f64,
+	dirty:              bool,
+	cursor:             Cursor,
+	ime:                Ime,
+	drag:               Drag,
+	last_id:            Id,
+	last_node:          i32,
+	tooltip:            Tooltip_State,
+	typeahead:          [dynamic]u8,
+	typeahead_time:     f64,
+	clipboard_buffer:   [dynamic]u8,
+	focus_restore:      Id,
+	out:                Output,
+	reruns:             int,
+	layer_order:        u64,
+	pending_focus:      Id,
+	reveal:             Id,
+	paint_alpha:        f32,
+	full_clip:          Rect,
+	drag_command_start: int,
+	drag_command_end:   int,
+	menu_mode:          bool,
+	mods:               Mods,
+	menus:              [dynamic]^Menu_State,
+	lists:              [dynamic]List_Ctx,
+	close_menus:        bool,
+	menu_right:         bool,
+	menubar:            ^Menubar_State,
+	inert:              int,
+	a11y_menu:          Id,
+	native:             Native_Build,
+	native_items:       [dynamic]Native_Item,
+	native_arena:       virtual.Arena,
+	native_request:     Native_Menu,
+	native_pick:        [2]Id,
+	culled:             map[Id]bool,
+	uncull:             map[Id]bool,
+	no_cull:            bool,
+	cull_disabled:      bool,
+	full_next:          bool,
+	sel_regions:        [dynamic]Sel_Frame,
+	sel_items:          [dynamic]i32,
+	sel_pins:           [dynamic]Id,
 }
 
 init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
@@ -339,8 +339,8 @@ init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
 	ui.traps = make([dynamic]Id, 0, 8, allocator)
 	ui.groups = make([dynamic]Id, 0, 8, allocator)
 	ui.layers = make([dynamic]Layer, 0, 8, allocator)
-	ui.prev = make(map[Id]Prev, 1024, allocator)
-	ui.cur = make(map[Id]Prev, 1024, allocator)
+	ui.previous = make(map[Id]Prev, 1024, allocator)
+	ui.current = make(map[Id]Prev, 1024, allocator)
 	ui.hits = make([dynamic]Hit, 0, 256, allocator)
 	ui.prev_hits = make([dynamic]Hit, 0, 256, allocator)
 	ui.states = make(map[Id]State_Entry, 64, allocator)
@@ -356,7 +356,7 @@ init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
 	ui.a11y = make([dynamic]A11y_Node, 0, 256, allocator)
 	ui.announce = make([dynamic]string, 0, 4, allocator)
 	ui.typeahead = make([dynamic]u8, 0, 32, allocator)
-	ui.clipboard_buf = make([dynamic]u8, 0, 64, allocator)
+	ui.clipboard_buffer = make([dynamic]u8, 0, 64, allocator)
 	ui.menus = make([dynamic]^Menu_State, 0, 8, allocator)
 	ui.lists = make([dynamic]List_Ctx, 0, 8, allocator)
 	ui.culled = make(map[Id]bool, 64, allocator)
@@ -367,13 +367,15 @@ init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
 }
 
 destroy :: proc(ui: ^Context) {
-	for _, &e in ui.states {
-		state_free(ui, &e)
+	for _, &entry in ui.states {
+		state_free(ui, &entry)
 	}
-	for _, e in ui.shapes {
-		delete(e.shaped.clusters)
-		free(e, ui.allocator)
+
+	for _, shape_entry in ui.shapes {
+		delete(shape_entry.shaped.clusters)
+		free(shape_entry, ui.allocator)
 	}
+
 	delete(ui.nodes)
 	delete(ui.stack)
 	delete(ui.scopes)
@@ -381,8 +383,8 @@ destroy :: proc(ui: ^Context) {
 	delete(ui.traps)
 	delete(ui.groups)
 	delete(ui.layers)
-	delete(ui.prev)
-	delete(ui.cur)
+	delete(ui.previous)
+	delete(ui.current)
 	delete(ui.hits)
 	delete(ui.prev_hits)
 	delete(ui.states)
@@ -398,7 +400,7 @@ destroy :: proc(ui: ^Context) {
 	delete(ui.a11y)
 	delete(ui.announce)
 	delete(ui.typeahead)
-	delete(ui.clipboard_buf)
+	delete(ui.clipboard_buffer)
 	delete(ui.menus)
 	delete(ui.culled)
 	delete(ui.uncull)
@@ -411,11 +413,14 @@ destroy :: proc(ui: ^Context) {
 	virtual.arena_destroy(&ui.arena)
 }
 
-tclone :: proc(ui: ^Context, s: string) -> string {
-	if len(s) == 0 do return ""
-	b := make([]u8, len(s), ui.temp)
-	copy(b, s)
-	return string(b)
+tclone :: proc(ui: ^Context, text: string) -> string {
+	if len(text) == 0 {
+		return ""
+	}
+
+	cloned := make([]u8, len(text), ui.temp)
+	copy(cloned, text)
+	return string(cloned)
 }
 
 request_frame :: proc(ui: ^Context) {
@@ -423,6 +428,11 @@ request_frame :: proc(ui: ^Context) {
 }
 
 wake :: proc(ui: ^Context, at: f64) {
-	if at <= ui.time do return
-	if ui.wake_at == 0 || at < ui.wake_at do ui.wake_at = at
+	if at <= ui.time {
+		return
+	}
+
+	if ui.wake_at == 0 || at < ui.wake_at {
+		ui.wake_at = at
+	}
 }

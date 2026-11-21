@@ -16,20 +16,27 @@ D_App :: struct {
 }
 
 d_app :: proc(ui: ^doui.Context, data: rawptr) {
-	s := (^D_App)(data)
+	state := (^D_App)(data)
 	if doui.column(ui, {padding = doui.all(20), gap = 6, width = doui.fixed(300)}) {
-		for it, k in s.items {
-			doui.scope(ui, it)
+		for item, item_idx in state.items {
+			doui.scope(ui, item)
 			over := doui.drag_over(ui, doui.id(ui, "row"), Item_Drag)
-			if doui.box(ui, {key = 1, width = doui.grow(), padding = doui.all(8), fill = over ? ui.theme.hover : ui.theme.muted, role = .Group, label = it}) {
-				doui.text(ui, it)
+
+			row_fill := ui.theme.muted
+			if over {
+				row_fill = ui.theme.hover
 			}
-			doui.drag_source(ui, Item_Drag{k})
-			if v, ok := doui.drop_target(ui, Item_Drag); ok {
-				moved := s.items[v.from]
-				ordered_remove(&s.items, v.from)
-				inject_at(&s.items, k, moved)
-				s.drops += 1
+
+			if doui.box(ui, {key = 1, width = doui.grow(), padding = doui.all(8), fill = row_fill, role = .Group, label = item}) {
+				doui.text(ui, item)
+			}
+
+			doui.drag_source(ui, Item_Drag{item_idx})
+			if dropped, ok := doui.drop_target(ui, Item_Drag); ok {
+				moved := state.items[dropped.from]
+				ordered_remove(&state.items, dropped.from)
+				inject_at(&state.items, item_idx, moved)
+				state.drops += 1
 			}
 		}
 	}
@@ -37,40 +44,51 @@ d_app :: proc(ui: ^doui.Context, data: rawptr) {
 
 @(test)
 drag_and_drop_reorders :: proc(t: ^testing.T) {
-	s: D_App
-	append(&s.items, "one", "two", "three", "four")
-	defer delete(s.items)
-	h: dt.Harness
-	dt.start(&h, d_app, &s)
-	defer dt.stop(&h)
-	a := dt.find(&h, .Group, "one")
-	c := dt.find(&h, .Group, "three")
-	dt.h_press_drag(&h, dt.center(a), dt.center(c), proc(h: ^dt.Harness) -> bool {
-		_, ok := doui.dragging(&h.ui, Item_Drag)
+	state: D_App
+	append(&state.items, "one", "two", "three", "four")
+	defer delete(state.items)
+
+	harness: dt.Harness
+	dt.start(&harness, d_app, &state)
+	defer dt.stop(&harness)
+
+	one := dt.find(&harness, .Group, "one")
+	three := dt.find(&harness, .Group, "three")
+	dt.h_press_drag(&harness, dt.center(one), dt.center(three), proc(harness: ^dt.Harness) -> bool {
+		_, ok := doui.dragging(&harness.ui, Item_Drag)
 		return ok
 	})
-	testing.expect(t, h.ui.drag.active == false, "drag finished")
-	testing.expect_value(t, s.drops, 1)
-	testing.expect_value(t, s.items[0], "two")
-	testing.expect_value(t, s.items[2], "one")
-	dt.drag(&h, dt.center(dt.find(&h, .Group, "four")), {700, 500})
-	testing.expect_value(t, s.drops, 1)
-	b := dt.find(&h, .Group, "two")
-	dt.move(&h, dt.center(b))
-	dt.press(&h, dt.center(b))
-	dt.move(&h, dt.center(b) + {0, 60})
-	testing.expect(t, h.ui.drag.active, "dragging")
-	cmds := len(h.out.commands)
-	dt.key(&h, .Escape)
-	testing.expect(t, !h.ui.drag.active, "escape cancels")
-	testing.expect(t, len(h.out.commands) < cmds, "preview removed")
-	dt.move(&h, dt.center(b) + {0, 80})
-	testing.expect(t, !h.ui.drag.active, "stays cancelled while held")
-	dt.release(&h, dt.center(b) + {0, 60})
-	testing.expect_value(t, s.drops, 1)
-	dt.drag(&h, dt.center(dt.find(&h, .Group, "four")), dt.center(dt.find(&h, .Group, "two")))
-	testing.expect_value(t, s.drops, 2)
-	testing.expect_value(t, s.items[0], "four")
+	testing.expect(t, harness.ui.drag.active == false, "drag finished")
+	testing.expect_value(t, state.drops, 1)
+	testing.expect_value(t, state.items[0], "two")
+	testing.expect_value(t, state.items[2], "one")
+
+	four := dt.find(&harness, .Group, "four")
+	dt.drag(&harness, dt.center(four), {700, 500})
+	testing.expect_value(t, state.drops, 1)
+
+	two := dt.find(&harness, .Group, "two")
+	two_center := dt.center(two)
+	dt.move(&harness, two_center)
+	dt.press(&harness, two_center)
+	dt.move(&harness, two_center + {0, 60})
+	testing.expect(t, harness.ui.drag.active, "dragging")
+
+	command_count := len(harness.out.commands)
+	dt.key(&harness, .Escape)
+	testing.expect(t, !harness.ui.drag.active, "escape cancels")
+	testing.expect(t, len(harness.out.commands) < command_count, "preview removed")
+
+	dt.move(&harness, two_center + {0, 80})
+	testing.expect(t, !harness.ui.drag.active, "stays cancelled while held")
+	dt.release(&harness, two_center + {0, 60})
+	testing.expect_value(t, state.drops, 1)
+
+	four = dt.find(&harness, .Group, "four")
+	two = dt.find(&harness, .Group, "two")
+	dt.drag(&harness, dt.center(four), dt.center(two))
+	testing.expect_value(t, state.drops, 2)
+	testing.expect_value(t, state.items[0], "four")
 }
 
 Lay_App :: struct {
@@ -78,73 +96,95 @@ Lay_App :: struct {
 }
 
 lay_app :: proc(ui: ^doui.Context, data: rawptr) {
-	s := (^Lay_App)(data)
+	state := (^Lay_App)(data)
 	if doui.column(ui, {width = doui.grow(), height = doui.grow(), padding = doui.all(10), gap = 10}) {
 		if doui.row(ui, {width = doui.grow(), gap = 10, height = doui.fixed(40)}) {
 			_ = doui.leaf(ui, {width = doui.fixed(100), height = doui.grow()})
-			s.ids[0] = doui.last_id(ui)
+			state.ids[0] = doui.last_id(ui)
 			_ = doui.leaf(ui, {width = doui.grow(1)})
-			s.ids[1] = doui.last_id(ui)
+			state.ids[1] = doui.last_id(ui)
 			_ = doui.leaf(ui, {width = doui.grow(3)})
-			s.ids[2] = doui.last_id(ui)
+			state.ids[2] = doui.last_id(ui)
 		}
+
 		if doui.grid(ui, {width = doui.fixed(640), gap = 10, row_gap = 10, fill_min = 150}) {
-			for k in 0 ..< 6 {
-				doui.scope(ui, k)
-				_ = doui.leaf(ui, {height = doui.fixed(30), span = k == 0 ? 2 : 1})
-				if k < 2 do s.ids[3 + k] = doui.last_id(ui)
+			for cell_idx in 0 ..< 6 {
+				doui.scope(ui, cell_idx)
+
+				span := 1
+				if cell_idx == 0 {
+					span = 2
+				}
+				_ = doui.leaf(ui, {height = doui.fixed(30), span = span})
+
+				if cell_idx < 2 {
+					state.ids[3 + cell_idx] = doui.last_id(ui)
+				}
 			}
 		}
+
 		if doui.row(ui, {width = doui.fixed(200), justify = .Between, align = .Center, height = doui.fixed(50)}) {
 			_ = doui.leaf(ui, {width = doui.fixed(20), height = doui.fixed(20)})
 			_ = doui.leaf(ui, {width = doui.fixed(20), height = doui.fixed(10)})
-			s.ids[5] = doui.last_id(ui)
+			state.ids[5] = doui.last_id(ui)
 		}
+
 		doui.text(ui, "the quick brown fox jumps over the lazy dog", {width = doui.fixed(120)})
-		s.ids[6] = doui.last_id(ui)
+		state.ids[6] = doui.last_id(ui)
 	}
 }
 
 @(test)
 layout_flex_grid_text :: proc(t: ^testing.T) {
-	s: Lay_App
-	h: dt.Harness
-	dt.start(&h, lay_app, &s)
-	defer dt.stop(&h)
-	r :: proc(h: ^dt.Harness, id: doui.Id) -> doui.Rect {return doui.rect_of(&h.ui, id)}
-	testing.expect_value(t, r(&h, s.ids[0]), doui.Rect{10, 10, 100, 40})
-	free := f32(780 - 100 - 20)
-	testing.expect_value(t, r(&h, s.ids[1]).w, free / 4)
-	testing.expect_value(t, r(&h, s.ids[2]).w, free * 3 / 4)
-	testing.expect_value(t, r(&h, s.ids[2]).x + r(&h, s.ids[2]).w, 790)
-	g0 := r(&h, s.ids[3])
-	g1 := r(&h, s.ids[4])
-	col := (640 - 30) / f32(4)
-	testing.expect_value(t, g0.w, col * 2 + 10)
-	testing.expect_value(t, g1.x, g0.x + g0.w + 10)
-	testing.expect_value(t, g1.y, g0.y)
-	j := r(&h, s.ids[5])
-	testing.expect_value(t, j.x, 10 + 200 - 20)
-	testing.expect_value(t, j.y - r(&h, s.ids[0]).y, 40 + 10 + 30 + 10 + 30 + 10 + 20)
-	tx := r(&h, s.ids[6])
-	lh := f32(20)
-	testing.expect_value(t, tx.w, 120)
-	testing.expect(t, tx.h >= lh * 4, fmt.tprint("wrapped text height", tx.h))
+	state: Lay_App
+	harness: dt.Harness
+	dt.start(&harness, lay_app, &state)
+	defer dt.stop(&harness)
+
+	rect_of :: proc(harness: ^dt.Harness, id: doui.Id) -> doui.Rect {
+		return doui.rect_of(&harness.ui, id)
+	}
+
+	fixed_leaf := rect_of(&harness, state.ids[0])
+	testing.expect_value(t, fixed_leaf, doui.Rect{10, 10, 100, 40})
+
+	free_width := f32(780 - 100 - 20)
+	grow_one := rect_of(&harness, state.ids[1])
+	grow_three := rect_of(&harness, state.ids[2])
+	testing.expect_value(t, grow_one.w, free_width / 4)
+	testing.expect_value(t, grow_three.w, free_width * 3 / 4)
+	testing.expect_value(t, grow_three.x + grow_three.w, 790)
+
+	first_cell := rect_of(&harness, state.ids[3])
+	second_cell := rect_of(&harness, state.ids[4])
+	column_width := (640 - 30) / f32(4)
+	testing.expect_value(t, first_cell.w, column_width * 2 + 10)
+	testing.expect_value(t, second_cell.x, first_cell.x + first_cell.w + 10)
+	testing.expect_value(t, second_cell.y, first_cell.y)
+
+	justified := rect_of(&harness, state.ids[5])
+	testing.expect_value(t, justified.x, 10 + 200 - 20)
+	testing.expect_value(t, justified.y - fixed_leaf.y, 40 + 10 + 30 + 10 + 30 + 10 + 20)
+
+	wrapped_text := rect_of(&harness, state.ids[6])
+	line_height := f32(20)
+	testing.expect_value(t, wrapped_text.w, 120)
+	testing.expect(t, wrapped_text.h >= line_height * 4, fmt.tprint("wrapped text height", wrapped_text.h))
 }
 
 Idle_App :: struct {
-	frames: int,
-	on:     bool,
-	n:      int,
+	frames:    int,
+	on:        bool,
+	row_count: int,
 }
 
 idle_app :: proc(ui: ^doui.Context, data: rawptr) {
-	s := (^Idle_App)(data)
-	s.frames += 1
+	state := (^Idle_App)(data)
+	state.frames += 1
 	if doui.column(ui, {padding = doui.all(10), gap = 4}) {
-		doui.checkbox(ui, "Toggle", &s.on)
-		for k in 0 ..< s.n {
-			doui.scope(ui, k)
+		doui.checkbox(ui, "Toggle", &state.on)
+		for row_idx in 0 ..< state.row_count {
+			doui.scope(ui, row_idx)
 			if doui.row(ui, {gap = 8, padding = doui.all(4), fill = ui.theme.muted, radius = 4}) {
 				doui.text(ui, "Item label that is reasonably long")
 				doui.button(ui, "Edit", {size = .Small})
@@ -155,76 +195,90 @@ idle_app :: proc(ui: ^doui.Context, data: rawptr) {
 
 @(test)
 idle_is_quiet :: proc(t: ^testing.T) {
-	s: Idle_App
-	s.n = 5
-	h: dt.Harness
-	dt.start(&h, idle_app, &s)
-	defer dt.stop(&h)
-	testing.expect_value(t, h.out.wake_at, 0)
-	testing.expect(t, !h.out.rerun, "settled")
-	dt.advance(&h, 0.1)
-	testing.expect(t, !h.out.changed, "no repaint needed without input")
-	testing.expect(t, !doui.has_input(&h.ui), "no pending input")
-	before := h.runs
-	dt.click_on(&h, .Checkbox, "Toggle")
-	testing.expect(t, h.runs - before <= 8, fmt.tprint("bounded reruns", h.runs - before))
-	testing.expect_value(t, h.out.wake_at, 0)
+	state: Idle_App
+	state.row_count = 5
+	harness: dt.Harness
+	dt.start(&harness, idle_app, &state)
+	defer dt.stop(&harness)
+
+	testing.expect_value(t, harness.out.wake_at, 0)
+	testing.expect(t, !harness.out.rerun, "settled")
+
+	dt.advance(&harness, 0.1)
+	testing.expect(t, !harness.out.changed, "no repaint needed without input")
+	testing.expect(t, !doui.has_input(&harness.ui), "no pending input")
+
+	runs_before := harness.runs
+	dt.click_on(&harness, .Checkbox, "Toggle")
+	click_runs := harness.runs - runs_before
+	testing.expect(t, click_runs <= 8, fmt.tprint("bounded reruns", click_runs))
+	testing.expect_value(t, harness.out.wake_at, 0)
 }
 
 @(test)
 ids_are_stable_and_unique :: proc(t: ^testing.T) {
-	h: dt.Harness
-	dt.start(&h, proc(ui: ^doui.Context, data: rawptr) {
+	harness: dt.Harness
+	dt.start(&harness, proc(ui: ^doui.Context, data: rawptr) {
 			ids := (^[dynamic]doui.Id)(data)
 			clear(ids)
-			for k in 0 ..< 3 {
+			for _ in 0 ..< 3 {
 				doui.button(ui, "Same")
 				append(ids, doui.last_id(ui))
-				_ = k
 			}
-			for k in 0 ..< 3 {
-				doui.scope(ui, k)
+			for key in 0 ..< 3 {
+				doui.scope(ui, key)
 				doui.button(ui, "Keyed")
 				append(ids, doui.last_id(ui))
 			}
 		}, nil)
-	defer dt.stop(&h)
-	a: [dynamic]doui.Id
-	defer delete(a)
-	h.data = &a
-	dt.frame(&h)
-	first := make([]doui.Id, len(a))
+	defer dt.stop(&harness)
+
+	ids: [dynamic]doui.Id
+	defer delete(ids)
+	harness.data = &ids
+	dt.frame(&harness)
+
+	first := make([]doui.Id, len(ids))
 	defer delete(first)
-	copy(first, a[:])
-	dt.frame(&h)
-	for x, i in a do testing.expect_value(t, x, first[i])
-	for i in 0 ..< len(a) {
-		for j in i + 1 ..< len(a) do testing.expect(t, a[i] != a[j], "unique")
+	copy(first, ids[:])
+
+	dt.frame(&harness)
+	for id, id_idx in ids {
+		testing.expect_value(t, id, first[id_idx])
+	}
+
+	for id_idx in 0 ..< len(ids) {
+		for other_idx in id_idx + 1 ..< len(ids) {
+			testing.expect(t, ids[id_idx] != ids[other_idx], "unique")
+		}
 	}
 }
 
 @(test)
 perf_big_ui :: proc(t: ^testing.T) {
-	s: Idle_App
-	s.n = 1000
-	h: dt.Harness
-	dt.start(&h, idle_app, &s)
-	defer dt.stop(&h)
-	nodes := len(h.ui.nodes)
-	N :: 50
-	sw: time.Stopwatch
-	time.stopwatch_start(&sw)
-	for _ in 0 ..< N {
-		h.time += 0.016
-		doui.begin(&h.ui, h.size, h.time)
-		idle_app(&h.ui, &s)
-		_ = doui.end(&h.ui)
+	state: Idle_App
+	state.row_count = 1000
+	harness: dt.Harness
+	dt.start(&harness, idle_app, &state)
+	defer dt.stop(&harness)
+
+	node_count := len(harness.ui.nodes)
+	FRAME_COUNT :: 50
+
+	stopwatch: time.Stopwatch
+	time.stopwatch_start(&stopwatch)
+	for _ in 0 ..< FRAME_COUNT {
+		harness.time += 0.016
+		doui.begin(&harness.ui, harness.size, harness.time)
+		idle_app(&harness.ui, &state)
+		_ = doui.end(&harness.ui)
 	}
-	time.stopwatch_stop(&sw)
-	per := time.duration_microseconds(time.stopwatch_duration(sw)) / N
-	fmt.printfln("perf: %d nodes, %.0f µs per frame", nodes, per)
-	testing.expect(t, nodes > 4000, "big tree")
-	testing.expect(t, per < 16000, "under a frame")
+	time.stopwatch_stop(&stopwatch)
+
+	per_frame_us := time.duration_microseconds(time.stopwatch_duration(stopwatch)) / FRAME_COUNT
+	fmt.printfln("perf: %d nodes, %.0f µs per frame", node_count, per_frame_us)
+	testing.expect(t, node_count > 4000, "big tree")
+	testing.expect(t, per_frame_us < 16000, "under a frame")
 }
 
 Count_App :: struct {
@@ -232,28 +286,32 @@ Count_App :: struct {
 }
 
 count_app :: proc(ui: ^doui.Context, data: rawptr) {
-	s := (^Count_App)(data)
+	state := (^Count_App)(data)
 	if doui.column(ui, {padding = doui.all(20), gap = 8}) {
-		if doui.button(ui, "Add").clicked do s.clicks += 1
-		doui.text(ui, fmt.tprintf("Clicked %d times", s.clicks))
+		if doui.button(ui, "Add").clicked {
+			state.clicks += 1
+		}
+		doui.text(ui, fmt.tprintf("Clicked %d times", state.clicks))
 	}
 }
 
 @(test)
 click_without_move_reports_change :: proc(t: ^testing.T) {
-	s: Count_App
-	h: dt.Harness
-	dt.start(&h, count_app, &s)
-	defer dt.stop(&h)
-	p := dt.center(dt.find(&h, .Button, "Add"))
-	dt.move(&h, p)
-	for i in 1 ..= 3 {
-		dt.press(&h, p)
-		dt.release(&h, p)
-		testing.expect_value(t, s.clicks, i)
-		testing.expect(t, h.out.changed, "the pass the host paints from must report the click")
+	state: Count_App
+	harness: dt.Harness
+	dt.start(&harness, count_app, &state)
+	defer dt.stop(&harness)
+
+	button_center := dt.center(dt.find(&harness, .Button, "Add"))
+	dt.move(&harness, button_center)
+	for expected_clicks in 1 ..= 3 {
+		dt.press(&harness, button_center)
+		dt.release(&harness, button_center)
+		testing.expect_value(t, state.clicks, expected_clicks)
+		testing.expect(t, harness.out.changed, "the pass the host paints from must report the click")
 	}
-	dt.tick(&h)
-	dt.frame(&h)
-	testing.expect(t, !h.out.changed)
+
+	dt.tick(&harness)
+	dt.frame(&harness)
+	testing.expect(t, !harness.out.changed)
 }

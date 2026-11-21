@@ -15,79 +15,116 @@ Scroll_State :: struct {
 }
 
 SCROLL_TAG :: 0x5c011
+SCROLLBAR_TRACK_WIDTH :: 16
+SCROLLBAR_MIN_THUMB :: 40
+SCROLLBAR_FADE_DELAY :: 1.2
+SMOOTH_SCROLL_FACTOR :: 0.3
+SMOOTH_SCROLL_MAX_STEP :: 0.05
+SMOOTH_SCROLL_FIRST_STEP :: 1.0 / 120
+SMOOTH_SCROLL_REST_DISTANCE :: 0.5
+SMOOTH_SCROLL_REST_SPEED :: 20
 
 scroll_state :: proc(ui: ^Context, id: Id) -> ^Scroll_State {
 	return peek_state(ui, sub_id(id, SCROLL_TAG), Scroll_State)
 }
 
 @(private)
-max_offset :: proc(st: ^Scroll_State) -> Vec2 {
-	return {max(0, st.content.x - st.view.x), max(0, st.content.y - st.view.y)}
+max_offset :: proc(scroll_state: ^Scroll_State) -> Vec2 {
+	max_x := max(0, scroll_state.content.x - scroll_state.view.x)
+	max_y := max(0, scroll_state.content.y - scroll_state.view.y)
+	return {max_x, max_y}
 }
 
 @(private)
-scroll_begin :: proc(ui: ^Context, id: Id, b: Box, horizontal: bool) -> i32 {
-	st, _ := get_state(ui, sub_id(id, SCROLL_TAG), Scroll_State)
-	bb := b
-	bb.clip = true
+scroll_begin :: proc(ui: ^Context, id: Id, box: Box, horizontal: bool) -> i32 {
+	scroll_state, _ := get_state(ui, sub_id(id, SCROLL_TAG), Scroll_State)
+
+	clipped_box := box
+	clipped_box.clip = true
+
 	flags: Node_Flags = {.Hit, .Scroll_Y}
-	if horizontal do flags += {.Scroll_X}
-	i := enter_node(ui, id, bb, flags)
+	if horizontal {
+		flags += {.Scroll_X}
+	}
+	new_node_idx := enter_node(ui, id, clipped_box, flags)
+
 	if ui.wheel_target == id && ui.pointer.wheel != {} {
-		w := ui.pointer.wheel
-		if st.pending == {} do st.step_t = ui.time - 1.0 / 120
-		if horizontal do st.pending.x -= w.x
-		st.pending.y -= w.y
-		clamp_pending(st)
-		st.last_active = ui.time
+		wheel := ui.pointer.wheel
+		if scroll_state.pending == {} {
+			scroll_state.step_t = ui.time - SMOOTH_SCROLL_FIRST_STEP
+		}
+
+		if horizontal {
+			scroll_state.pending.x -= wheel.x
+		}
+		scroll_state.pending.y -= wheel.y
+		clamp_pending(scroll_state)
+		scroll_state.last_active = ui.time
+
 		ui.pointer.wheel = {}
 		ui.dirty = true
 	}
-	scroll_step(ui, st)
+
+	scroll_step(ui, scroll_state)
 	if !horizontal {
-		st.offset.x = 0
-		st.pending.x = 0
+		scroll_state.offset.x = 0
+		scroll_state.pending.x = 0
 	}
-	ui.nodes[i].scroll = st.offset
-	return i
+	ui.nodes[new_node_idx].scroll = scroll_state.offset
+	return new_node_idx
 }
 
 @(private)
-clamp_pending :: proc(st: ^Scroll_State) {
-	mo := max_offset(st)
-	st.pending.x = clamp(st.offset.x + st.pending.x, 0, mo.x) - st.offset.x
-	st.pending.y = clamp(st.offset.y + st.pending.y, 0, mo.y) - st.offset.y
+clamp_pending :: proc(scroll_state: ^Scroll_State) {
+	max_scroll := max_offset(scroll_state)
+	target_x := clamp(scroll_state.offset.x + scroll_state.pending.x, 0, max_scroll.x)
+	target_y := clamp(scroll_state.offset.y + scroll_state.pending.y, 0, max_scroll.y)
+	scroll_state.pending.x = target_x - scroll_state.offset.x
+	scroll_state.pending.y = target_y - scroll_state.offset.y
 }
 
 @(private)
-scroll_step :: proc(ui: ^Context, st: ^Scroll_State) {
-	if st.pending == {} {
-		st.vel = {}
+scroll_step :: proc(ui: ^Context, scroll_state: ^Scroll_State) {
+	if scroll_state.pending == {} {
+		scroll_state.vel = {}
 		return
 	}
-	smooth := f32(ui.theme.motion) * 0.3
-	if smooth <= 0 {
-		st.offset += st.pending
-		st.pending = {}
-		st.vel = {}
+
+	smooth_time := f32(ui.theme.motion) * SMOOTH_SCROLL_FACTOR
+	if smooth_time <= 0 {
+		scroll_state.offset += scroll_state.pending
+		scroll_state.pending = {}
+		scroll_state.vel = {}
 		return
 	}
-	dt := f32(min(ui.time - st.step_t, 0.05))
-	if dt <= 0 do return
-	w := 2 / smooth
-	x := w * dt
-	e := 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x)
-	change := -st.pending
-	tmp := (st.vel + w * change) * dt
-	st.vel = (st.vel - w * tmp) * e
-	rest := (change + tmp) * e
-	if abs(rest.x) < 0.5 && abs(rest.y) < 0.5 && abs(st.vel.x) < 20 && abs(st.vel.y) < 20 do rest = {}
-	st.offset += st.pending + rest
-	st.pending = -rest
-	st.step_t = ui.time
-	st.last_active = ui.time
-	if st.pending == {} {
-		st.vel = {}
+
+	step_seconds := f32(min(ui.time - scroll_state.step_t, SMOOTH_SCROLL_MAX_STEP))
+	if step_seconds <= 0 {
+		return
+	}
+
+	omega := 2 / smooth_time
+	x := omega * step_seconds
+	decay := 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x)
+
+	change := -scroll_state.pending
+	temp := (scroll_state.vel + omega * change) * step_seconds
+	scroll_state.vel = (scroll_state.vel - omega * temp) * decay
+	rest := (change + temp) * decay
+
+	rest_is_small := abs(rest.x) < SMOOTH_SCROLL_REST_DISTANCE && abs(rest.y) < SMOOTH_SCROLL_REST_DISTANCE
+	speed_is_small := abs(scroll_state.vel.x) < SMOOTH_SCROLL_REST_SPEED && abs(scroll_state.vel.y) < SMOOTH_SCROLL_REST_SPEED
+	if rest_is_small && speed_is_small {
+		rest = {}
+	}
+
+	scroll_state.offset += scroll_state.pending + rest
+	scroll_state.pending = -rest
+	scroll_state.step_t = ui.time
+	scroll_state.last_active = ui.time
+
+	if scroll_state.pending == {} {
+		scroll_state.vel = {}
 	} else {
 		wake(ui, ui.time + 0.001)
 	}
@@ -95,71 +132,96 @@ scroll_step :: proc(ui: ^Context, st: ^Scroll_State) {
 
 @(private)
 scroll_finish :: proc(ui: ^Context) {
-	i := ui.stack[len(ui.stack) - 1]
-	id := ui.nodes[i].id
-	st := scroll_state(ui, id)
-	prev, ok := ui.prev[id]
-	if st != nil && ok {
-		for &ev in ui.events {
-			if ev.kind != .Key || ev.handled || ev.mods != {} do continue
-			if ui.focus == 0 || !node_in_subtree_open(ui, ui.focus, i) do continue
-			if p, ok2 := ui.prev[ui.focus]; ok2 && .Text_Input in p.flags do continue
-			page := max(40, prev.rect.h - 40)
-			#partial switch ev.key {
+	node_idx := ui.stack[len(ui.stack) - 1]
+	id := ui.nodes[node_idx].id
+	scroll_state := scroll_state(ui, id)
+	previous, ok := ui.previous[id]
+
+	if scroll_state != nil && ok {
+		for &event in ui.events {
+			if event.kind != .Key || event.handled || event.mods != {} {
+				continue
+			}
+			if ui.focus == 0 || !node_in_subtree_open(ui, ui.focus, node_idx) {
+				continue
+			}
+			if focused, focus_ok := ui.previous[ui.focus]; focus_ok && .Text_Input in focused.flags {
+				continue
+			}
+
+			page := max(40, previous.rect.h - 40)
+			#partial switch event.key {
 			case .Page_Down:
-				st.offset.y += page
+				scroll_state.offset.y += page
 			case .Page_Up:
-				st.offset.y -= page
+				scroll_state.offset.y -= page
 			case:
 				continue
 			}
-			ev.handled = true
-			st.pending = {}
-			mo := max_offset(st)
-			st.offset.y = clamp(st.offset.y, 0, mo.y)
-			st.last_active = ui.time
+
+			event.handled = true
+			scroll_state.pending = {}
+			max_scroll := max_offset(scroll_state)
+			scroll_state.offset.y = clamp(scroll_state.offset.y, 0, max_scroll.y)
+			scroll_state.last_active = ui.time
 			ui.dirty = true
 		}
-		view := prev.rect.h
-		content := st.content.y
+
+		view := previous.rect.h
+		content := scroll_state.content.y
 		if content > view + 1 {
-			bar := sub_id(id, 0xba5)
-			r := interact(ui, bar)
-			track := Rect{prev.rect.w - 16, 2, 16, view - 4}
-			thumb_h := min(track.h, max(40, track.h * view / content))
+			bar_id := sub_id(id, 0xba5)
+			bar := interact(ui, bar_id)
+
+			track := Rect{previous.rect.w - SCROLLBAR_TRACK_WIDTH, 2, SCROLLBAR_TRACK_WIDTH, view - 4}
+			thumb_h := min(track.h, max(SCROLLBAR_MIN_THUMB, track.h * view / content))
 			span := max(1, track.h - thumb_h)
-			mo := max_offset(st)
-			thumb_y := mo.y > 0 ? span * st.offset.y / mo.y : 0
-			if r.pressed && ui.pointer.pressed[.Left] {
-				py := ui.pointer.pos.y - (prev.rect.y + track.y)
-				if py >= thumb_y && py <= thumb_y + thumb_h {
-					st.grab = py - thumb_y
-				} else {
-					st.grab = thumb_h / 2
-				}
-				st.drag = true
-				st.pending = {}
+			max_scroll := max_offset(scroll_state)
+
+			thumb_y: f32 = 0
+			if max_scroll.y > 0 {
+				thumb_y = span * scroll_state.offset.y / max_scroll.y
 			}
-			if st.drag {
+
+			if bar.pressed && ui.pointer.pressed[.Left] {
+				pointer_y := ui.pointer.pos.y - (previous.rect.y + track.y)
+				if pointer_y >= thumb_y && pointer_y <= thumb_y + thumb_h {
+					scroll_state.grab = pointer_y - thumb_y
+				} else {
+					scroll_state.grab = thumb_h / 2
+				}
+				scroll_state.drag = true
+				scroll_state.pending = {}
+			}
+
+			if scroll_state.drag {
 				if ui.pointer.down[.Left] {
-					py := ui.pointer.pos.y - (prev.rect.y + track.y) - st.grab
-					no := clamp(py / span * mo.y, 0, mo.y)
-					st.last_active = ui.time
-					if no != st.offset.y {
-						st.offset.y = no
+					pointer_y := ui.pointer.pos.y - (previous.rect.y + track.y) - scroll_state.grab
+					new_offset_y := clamp(pointer_y / span * max_scroll.y, 0, max_scroll.y)
+					scroll_state.last_active = ui.time
+					if new_offset_y != scroll_state.offset.y {
+						scroll_state.offset.y = new_offset_y
 						ui.dirty = true
 					}
-					thumb_y = mo.y > 0 ? span * st.offset.y / mo.y : 0
+
+					thumb_y = 0
+					if max_scroll.y > 0 {
+						thumb_y = span * scroll_state.offset.y / max_scroll.y
+					}
 				} else {
-					st.drag = false
+					scroll_state.drag = false
 				}
 			}
-			recent := ui.time - st.last_active < 1.2
-			if recent do wake(ui, st.last_active + 1.25)
-			if is_hovered(ui, id) || recent || st.drag {
+
+			recent := ui.time - scroll_state.last_active < SCROLLBAR_FADE_DELAY
+			if recent {
+				wake(ui, scroll_state.last_active + 1.25)
+			}
+
+			if is_hovered(ui, id) || recent || scroll_state.drag {
 				add_node(
 					ui,
-					bar,
+					bar_id,
 					.Box,
 					{
 						position = .Absolute,
@@ -170,10 +232,18 @@ scroll_finish :: proc(ui: ^Context) {
 					},
 					{.Hidden_A11y},
 				)
-				col := ui.theme.scrollbar
-				active := r.hovered || st.drag
-				if active do col = with_alpha(col, u8(min(255, int(col.a) * 2)))
-				tw: f32 = active ? 10 : 6
+
+				thumb_color := ui.theme.scrollbar
+				active := bar.hovered || scroll_state.drag
+				if active {
+					thumb_color = with_alpha(thumb_color, u8(min(255, int(thumb_color.a) * 2)))
+				}
+
+				thumb_w: f32 = 6
+				if active {
+					thumb_w = 10
+				}
+
 				if active {
 					add_node(
 						ui,
@@ -189,17 +259,18 @@ scroll_finish :: proc(ui: ^Context) {
 						{.Hidden_A11y},
 					)
 				}
+
 				add_node(
 					ui,
 					sub_id(id, 0x7b),
 					.Box,
 					{
 						position = .Absolute,
-						offset = {track.x + track.w - tw - 3, track.y + thumb_y},
-						width = fixed(tw),
+						offset = {track.x + track.w - thumb_w - 3, track.y + thumb_y},
+						width = fixed(thumb_w),
 						height = fixed(thumb_h),
-						fill = col,
-						radius = tw / 2,
+						fill = thumb_color,
+						radius = thumb_w / 2,
 					},
 					{.Hidden_A11y},
 				)
@@ -211,21 +282,23 @@ scroll_finish :: proc(ui: ^Context) {
 
 @(private)
 node_in_subtree_open :: proc(ui: ^Context, id: Id, root: i32) -> bool {
-	for k in root ..< i32(len(ui.nodes)) {
-		if ui.nodes[k].id == id do return true
+	for node_idx in root ..< i32(len(ui.nodes)) {
+		if ui.nodes[node_idx].id == id {
+			return true
+		}
 	}
 	return false
 }
 
 @(private)
-scroll_end :: proc(ui: ^Context, b: Box, horizontal: bool, loc: runtime.Source_Code_Location) {
+scroll_end :: proc(ui: ^Context, box: Box, horizontal: bool, loc: runtime.Source_Code_Location) {
 	scroll_finish(ui)
 }
 
 @(require_results, deferred_in = scroll_end)
-scroll :: proc(ui: ^Context, b: Box, horizontal := false, loc := #caller_location) -> bool {
-	id := make_id(ui, loc, b.key)
-	scroll_begin(ui, id, b, horizontal)
+scroll :: proc(ui: ^Context, box: Box, horizontal := false, loc := #caller_location) -> bool {
+	id := make_id(ui, loc, box.key)
+	scroll_begin(ui, id, box, horizontal)
 	return true
 }
 
@@ -236,22 +309,38 @@ reveal :: proc(ui: ^Context, id: Id) {
 @(private)
 pick_wheel_target :: proc(ui: ^Context) {
 	ui.wheel_target = 0
-	w := ui.pointer.wheel
-	if w == {} do return
+	wheel := ui.pointer.wheel
+	if wheel == {} {
+		return
+	}
+
 	first: Id
 	for id in ui.chain {
-		p := ui.prev[id]
-		if .Scroll_Y not_in p.flags do continue
-		st := scroll_state(ui, id)
-		if st == nil do continue
-		if first == 0 do first = id
-		mo := max_offset(st)
-		o := st.offset + st.pending
-		if (w.y > 0 && o.y > 0) || (w.y < 0 && o.y < mo.y) {
+		previous := ui.previous[id]
+		if .Scroll_Y not_in previous.flags {
+			continue
+		}
+
+		scroll_state := scroll_state(ui, id)
+		if scroll_state == nil {
+			continue
+		}
+
+		if first == 0 {
+			first = id
+		}
+
+		max_scroll := max_offset(scroll_state)
+		offset := scroll_state.offset + scroll_state.pending
+
+		can_scroll_y := (wheel.y > 0 && offset.y > 0) || (wheel.y < 0 && offset.y < max_scroll.y)
+		if can_scroll_y {
 			ui.wheel_target = id
 			return
 		}
-		if .Scroll_X in p.flags && ((w.x > 0 && o.x > 0) || (w.x < 0 && o.x < mo.x)) {
+
+		can_scroll_x := (wheel.x > 0 && offset.x > 0) || (wheel.x < 0 && offset.x < max_scroll.x)
+		if .Scroll_X in previous.flags && can_scroll_x {
 			ui.wheel_target = id
 			return
 		}
@@ -261,57 +350,79 @@ pick_wheel_target :: proc(ui: ^Context) {
 
 @(private)
 after_layout :: proc(ui: ^Context) {
-	for &n in ui.nodes {
-		if .Scroll_Y not_in n.flags do continue
-		st := scroll_state(ui, n.id)
-		if st == nil do continue
-		st.content = {n.content_w, n.content_h}
-		st.view = {n.w, n.h}
-		mo := max_offset(st)
-		o := Vec2{clamp(st.offset.x, 0, mo.x), clamp(st.offset.y, 0, mo.y)}
-		if o != st.offset {
-			st.offset = o
+	for &node in ui.nodes {
+		if .Scroll_Y not_in node.flags {
+			continue
+		}
+
+		scroll_state := scroll_state(ui, node.id)
+		if scroll_state == nil {
+			continue
+		}
+
+		scroll_state.content = {node.content_w, node.content_h}
+		scroll_state.view = {node.w, node.h}
+
+		max_scroll := max_offset(scroll_state)
+		clamped := Vec2{clamp(scroll_state.offset.x, 0, max_scroll.x), clamp(scroll_state.offset.y, 0, max_scroll.y)}
+		if clamped != scroll_state.offset {
+			scroll_state.offset = clamped
 			ui.dirty = true
 		}
-		clamp_pending(st)
+		clamp_pending(scroll_state)
 	}
+
 	target := ui.reveal
-	if target == 0 && ui.focus_by_key do target = ui.focus
-	if target == 0 do return
+	if target == 0 && ui.focus_by_key {
+		target = ui.focus
+	}
+	if target == 0 {
+		return
+	}
+
 	ui.reveal = 0
 	ui.focus_by_key = false
-	k := find_node(ui, target)
-	if k < 0 do return
-	node := &ui.nodes[k]
-	r := node_rect(node)
-	p := node.parent
-	for p >= 0 {
-		pn := &ui.nodes[p]
-		if .Scroll_Y in pn.flags {
-			st := scroll_state(ui, pn.id)
-			if st != nil {
-				top := pn.y
-				bottom := pn.y + pn.h
-				d: f32
-				if r.y < top + 4 {
-					d = r.y - top - 8
-				} else if r.y + r.h > bottom - 4 {
-					d = r.y + r.h - bottom + 8
+
+	target_idx := find_node(ui, target)
+	if target_idx < 0 {
+		return
+	}
+
+	node := &ui.nodes[target_idx]
+	rect := node_rect(node)
+
+	parent_idx := node.parent
+	for parent_idx >= 0 {
+		parent := &ui.nodes[parent_idx]
+		if .Scroll_Y in parent.flags {
+			scroll_state := scroll_state(ui, parent.id)
+			if scroll_state != nil {
+				top := parent.y
+				bottom := parent.y + parent.h
+
+				delta: f32
+				if rect.y < top + 4 {
+					delta = rect.y - top - 8
+				} else if rect.y + rect.h > bottom - 4 {
+					delta = rect.y + rect.h - bottom + 8
 				}
-				if r.h > pn.h do d = r.y - top
-				if d != 0 {
-					mo := max_offset(st)
-					no := clamp(st.offset.y + d, 0, mo.y)
-					if no != st.offset.y {
-						st.offset.y = no
-						st.pending = {}
-						st.last_active = ui.time
+				if rect.h > parent.h {
+					delta = rect.y - top
+				}
+
+				if delta != 0 {
+					max_scroll := max_offset(scroll_state)
+					new_offset := clamp(scroll_state.offset.y + delta, 0, max_scroll.y)
+					if new_offset != scroll_state.offset.y {
+						scroll_state.offset.y = new_offset
+						scroll_state.pending = {}
+						scroll_state.last_active = ui.time
 						ui.dirty = true
-						r.y -= d
+						rect.y -= delta
 					}
 				}
 			}
 		}
-		p = pn.parent
+		parent_idx = parent.parent
 	}
 }

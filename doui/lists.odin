@@ -3,6 +3,9 @@ package doui
 import "base:runtime"
 import "core:strings"
 
+LIST_LAYER_TAG :: 0x1a
+LIST_SCROLL_TAG :: 0x5c
+
 List_Ctx :: struct {
 	id:       Id,
 	selected: ^int,
@@ -22,39 +25,53 @@ Listbox :: struct {
 }
 
 @(private)
-listbox_end :: proc(ui: ^Context, selected: ^int, o: Listbox, loc: runtime.Source_Code_Location) {
-	lc := &ui.lists[len(ui.lists) - 1]
-	moved := roving_end(ui, lc.id, {vertical = true, typeahead = true, home_end = true})
-	if moved != 0 && lc.follow {
-		for x, k in lc.ids {
-			if x == moved && lc.selected^ != k {
-				lc.selected^ = k
-				lc.changed = true
+listbox_end :: proc(ui: ^Context, selected: ^int, options: Listbox, loc: runtime.Source_Code_Location) {
+	list := &ui.lists[len(ui.lists) - 1]
+	moved := roving_end(ui, list.id, {vertical = true, typeahead = true, home_end = true})
+
+	if moved != 0 && list.follow {
+		for option_id, option_idx in list.ids {
+			if option_id == moved && list.selected^ != option_idx {
+				list.selected^ = option_idx
+				list.changed = true
 				ui.dirty = true
 			}
 		}
 	}
+
 	pop(&ui.lists)
 	scroll_finish(ui)
 }
 
 @(require_results, deferred_in = listbox_end)
-listbox :: proc(ui: ^Context, selected: ^int, o: Listbox = {}, loc := #caller_location) -> bool {
-	t := &ui.theme
-	id := make_id(ui, loc, o.key)
-	b := Box {
-		width        = o.width,
-		height       = o.height,
+listbox :: proc(ui: ^Context, selected: ^int, options: Listbox = {}, loc := #caller_location) -> bool {
+	theme := &ui.theme
+	id := make_id(ui, loc, options.key)
+
+	list_box := Box {
+		width        = options.width,
+		height       = options.height,
 		padding      = all(4),
-		border       = t.border,
+		border       = theme.border,
 		border_width = 1,
-		radius       = t.radius,
+		radius       = theme.radius,
 		role         = .Listbox,
-		label        = o.label,
+		label        = options.label,
 	}
-	if b.width == {} do b.width = grow()
-	i := scroll_begin(ui, id, b, false)
-	append(&ui.lists, List_Ctx{id = id, selected = selected, ids = make([dynamic]Id, 0, 16, ui.temp), commit = -1, follow = true, node = i})
+	if list_box.width == {} {
+		list_box.width = grow()
+	}
+	list_idx := scroll_begin(ui, id, list_box, false)
+
+	list := List_Ctx {
+		id       = id,
+		selected = selected,
+		ids      = make([dynamic]Id, 0, 16, ui.temp),
+		commit   = -1,
+		follow   = true,
+		node     = list_idx,
+	}
+	append(&ui.lists, list)
 	roving_begin(ui, id)
 	return true
 }
@@ -66,29 +83,44 @@ Option :: struct {
 	hint:     string,
 }
 
-option :: proc(ui: ^Context, label: string, o: Option = {}, loc := #caller_location) -> Result {
-	lc := &ui.lists[len(ui.lists) - 1]
-	t := &ui.theme
-	k := lc.count
-	lc.count += 1
-	id := sub_id(lc.id, u64(k) * 7919 + o.key + 1)
-	append(&lc.ids, id)
-	r := interact(ui, id)
-	if r.clicked && !o.disabled {
-		if lc.selected^ != k {
-			lc.selected^ = k
-			lc.changed = true
-			r.changed = true
+option :: proc(ui: ^Context, label: string, options: Option = {}, loc := #caller_location) -> Result {
+	list := &ui.lists[len(ui.lists) - 1]
+	theme := &ui.theme
+
+	option_idx := list.count
+	list.count += 1
+	id := sub_id(list.id, u64(option_idx) * 7919 + options.key + 1)
+	append(&list.ids, id)
+
+	result := interact(ui, id)
+	if result.clicked && !options.disabled {
+		if list.selected^ != option_idx {
+			list.selected^ = option_idx
+			list.changed = true
+			result.changed = true
 		}
-		lc.commit = k
+		list.commit = option_idx
 		ui.dirty = true
 	}
-	sel := lc.selected^ == k
-	hl := r.focused && (ui.focus_visible || r.hovered)
+
+	selected := list.selected^ == option_idx
+	highlighted := result.focused && (ui.focus_visible || result.hovered)
+
 	fill: Color
-	if sel do fill = t.secondary_hover
-	else if hl do fill = t.hover
-	i := enter_node(
+	if selected {
+		fill = theme.secondary_hover
+	} else if highlighted {
+		fill = theme.hover
+	}
+
+	hover := Look {
+		fill = theme.hover,
+	}
+	if selected {
+		hover = {}
+	}
+
+	row_idx := enter_node(
 		ui,
 		id,
 		{
@@ -97,37 +129,49 @@ option :: proc(ui: ^Context, label: string, o: Option = {}, loc := #caller_locat
 			gap = 8,
 			width = grow(),
 			padding = {8, 6, 8, 6},
-			radius = t.radius_sm,
+			radius = theme.radius_sm,
 			clickable = true,
 			focusable = true,
-			disabled = o.disabled,
+			disabled = options.disabled,
 			role = .Option,
 			label = label,
 			fill = fill,
-			hover = sel ? {} : {fill = t.hover},
+			hover = hover,
 			cursor = .Pointer,
 			focus = {border = {1, 1, 1, 0}},
 		},
 		{.Roving_Item},
 	)
-	if sel {
-		ui.nodes[i].a11y.states += {.Selected}
+	if selected {
+		ui.nodes[row_idx].a11y.states += {.Selected}
 		mark_stop(ui, id)
 	}
-	if o.icon != .None do icon_child(ui, id, 1, o.icon, 16)
-	ti := add_node(ui, sub_id(id, 2), .Text, {width = grow()})
-	set_text(ui, ti, label)
-	ui.nodes[ti].wrap = false
-	if len(o.hint) > 0 {
-		hi := add_node(ui, sub_id(id, 3), .Text, {text = {color = t.muted_fg, size = t.small_size}})
-		set_text(ui, hi, o.hint)
-		ui.nodes[hi].wrap = false
+
+	if options.icon != .None {
+		icon_child(ui, id, 1, options.icon, 16)
 	}
-	if sel && !lc.follow do icon_child(ui, id, 4, .Check, 14)
+
+	label_idx := add_node(ui, sub_id(id, 2), .Text, {width = grow()})
+	set_text(ui, label_idx, label)
+	ui.nodes[label_idx].wrap = false
+
+	if len(options.hint) > 0 {
+		hint_idx := add_node(ui, sub_id(id, 3), .Text, {text = {color = theme.muted_fg, size = theme.small_size}})
+		set_text(ui, hint_idx, options.hint)
+		ui.nodes[hint_idx].wrap = false
+	}
+
+	if selected && !list.follow {
+		icon_child(ui, id, 4, .Check, 14)
+	}
+
 	leave(ui)
-	if r.focused && ui.focus_by_key do reveal(ui, id)
-	r.selected = sel
-	return r
+
+	if result.focused && ui.focus_by_key {
+		reveal(ui, id)
+	}
+	result.selected = selected
+	return result
 }
 
 Select :: struct {
@@ -142,33 +186,40 @@ Select_State :: struct {
 	open: bool,
 }
 
-select :: proc(ui: ^Context, value: ^int, options: []string, o: Select = {}, loc := #caller_location) -> Result {
-	t := &ui.theme
-	id := make_id(ui, loc, o.key)
-	st, _ := get_state(ui, sub_id(id, 0x5e1ec7), Select_State)
-	r := interact(ui, id)
-	lid := sub_id(id, 0x1a)
-	if !o.disabled {
-		if r.clicked {
-			st.open = !st.open
+select :: proc(ui: ^Context, value: ^int, options: []string, select_options: Select = {}, loc := #caller_location) -> Result {
+	theme := &ui.theme
+	id := make_id(ui, loc, select_options.key)
+	select_state, _ := get_state(ui, sub_id(id, 0x5e1ec7), Select_State)
+	result := interact(ui, id)
+	layer_id := sub_id(id, LIST_LAYER_TAG)
+
+	if !select_options.disabled {
+		if result.clicked {
+			select_state.open = !select_state.open
 			ui.dirty = true
 		}
-		if r.focused && !st.open {
+
+		if result.focused && !select_state.open {
 			if key_pressed(ui, .Down) || key_pressed(ui, .Up) {
-				st.open = true
+				select_state.open = true
 				ui.dirty = true
 			}
-			for &ev in ui.events {
-				if ev.kind != .Text || ev.handled do continue
-				ev.handled = true
-				q := strings.to_lower(ev.text, ui.temp)
-				n := len(options)
-				for j in 1 ..= n {
-					k := (max(value^, 0) + j) % n
-					if strings.has_prefix(strings.to_lower(options[k], ui.temp), q) {
-						if value^ != k {
-							value^ = k
-							r.changed = true
+
+			for &event in ui.events {
+				if event.kind != .Text || event.handled {
+					continue
+				}
+				event.handled = true
+
+				query := strings.to_lower(event.text, ui.temp)
+				option_count := len(options)
+				for step in 1 ..= option_count {
+					option_idx := (max(value^, 0) + step) % option_count
+					option_label := strings.to_lower(options[option_idx], ui.temp)
+					if strings.has_prefix(option_label, query) {
+						if value^ != option_idx {
+							value^ = option_idx
+							result.changed = true
 							ui.dirty = true
 						}
 						break
@@ -177,74 +228,116 @@ select :: proc(ui: ^Context, value: ^int, options: []string, o: Select = {}, loc
 			}
 		}
 	}
-	if st.open && layer_dismissed(ui, lid) do st.open = false
-	w := o.width
-	if w == {} do w = fixed(200)
-	b := variant_box(ui, .Outline, false)
-	b.dir = .Row
-	b.align = .Center
-	b.gap = 8
-	b.width = w
-	b.height = fixed(t.control_h)
-	b.padding = {12, 0, 10, 0}
-	b.radius = t.radius
-	b.clickable = true
-	b.focusable = true
-	b.disabled = o.disabled
-	b.role = .Combobox
-	b.label = o.label
-	b.cursor = .Pointer
-	i := enter_node(ui, id, b)
-	n := &ui.nodes[i]
-	n.a11y.states += {.Has_Popup}
-	if st.open do n.a11y.states += {.Expanded}
-	cur := o.placeholder
-	has := value^ >= 0 && value^ < len(options)
-	if has do cur = options[value^]
-	n.a11y.value = tclone(ui, cur)
-	ti := add_node(ui, sub_id(id, 1), .Text, {width = grow(), text = {color = has ? {} : t.muted_fg}})
-	set_text(ui, ti, cur)
-	ui.nodes[ti].wrap = false
-	ui.nodes[ti].flags += {.Hidden_A11y}
-	icon_child(ui, id, 2, .Chevron_Down, 14, t.muted_fg)
+
+	if select_state.open && layer_dismissed(ui, layer_id) {
+		select_state.open = false
+	}
+
+	width := select_options.width
+	if width == {} {
+		width = fixed(200)
+	}
+
+	trigger_box := variant_box(ui, .Outline, false)
+	trigger_box.dir = .Row
+	trigger_box.align = .Center
+	trigger_box.gap = 8
+	trigger_box.width = width
+	trigger_box.height = fixed(theme.control_h)
+	trigger_box.padding = {12, 0, 10, 0}
+	trigger_box.radius = theme.radius
+	trigger_box.clickable = true
+	trigger_box.focusable = true
+	trigger_box.disabled = select_options.disabled
+	trigger_box.role = .Combobox
+	trigger_box.label = select_options.label
+	trigger_box.cursor = .Pointer
+
+	trigger_idx := enter_node(ui, id, trigger_box)
+	trigger := &ui.nodes[trigger_idx]
+	trigger.a11y.states += {.Has_Popup}
+	if select_state.open {
+		trigger.a11y.states += {.Expanded}
+	}
+
+	current_label := select_options.placeholder
+	has_value := value^ >= 0 && value^ < len(options)
+	if has_value {
+		current_label = options[value^]
+	}
+	trigger.a11y.value = tclone(ui, current_label)
+
+	label_color := theme.muted_fg
+	if has_value {
+		label_color = {}
+	}
+	label_idx := add_node(ui, sub_id(id, 1), .Text, {width = grow(), text = {color = label_color}})
+	set_text(ui, label_idx, current_label)
+	ui.nodes[label_idx].wrap = false
+	ui.nodes[label_idx].flags += {.Hidden_A11y}
+
+	icon_child(ui, id, 2, .Chevron_Down, 14, theme.muted_fg)
 	leave(ui)
-	if st.open {
-		pb := popover_box(ui, fit(), 4, .Listbox, o.label)
-		pb.gap = 0
-		layer_begin(ui, lid, {anchor = {to = id, side = .Bottom, align = .Start, offset = 4, match_width = true}, dismissable = true, autofocus = true, box = pb})
-		sel := value^
-		sid := sub_id(lid, 0x5c)
-		si := scroll_begin(ui, sid, {width = grow(), height = {kind = .Fit, max = 280}}, false)
-		_ = si
-		append(&ui.lists, List_Ctx{id = lid, selected = (^int)(rawptr(&sel)), ids = make([dynamic]Id, 0, len(options), ui.temp), commit = -1, follow = false})
-		roving_begin(ui, lid)
-		for opt, k in options {
-			orr := option(ui, opt, {key = 0})
-			if k == value^ do ui.nodes[find_node_back(ui, orr.id)].flags += {.Autofocus}
+
+	if select_state.open {
+		popover := popover_box(ui, fit(), 4, .Listbox, select_options.label)
+		popover.gap = 0
+
+		layer_options := Layer_Options {
+			anchor = {to = id, side = .Bottom, align = .Start, offset = 4, match_width = true},
+			dismissable = true,
+			autofocus = true,
+			box = popover,
 		}
-		lc := &ui.lists[len(ui.lists) - 1]
-		roving_end(ui, lid, {vertical = true, typeahead = true, home_end = true})
-		commit := lc.commit
+		layer_begin(ui, layer_id, layer_options)
+
+		selected := value^
+		scroll_id := sub_id(layer_id, LIST_SCROLL_TAG)
+		scroll_begin(ui, scroll_id, {width = grow(), height = {kind = .Fit, max = 280}}, false)
+
+		list := List_Ctx {
+			id       = layer_id,
+			selected = (^int)(rawptr(&selected)),
+			ids      = make([dynamic]Id, 0, len(options), ui.temp),
+			commit   = -1,
+			follow   = false,
+		}
+		append(&ui.lists, list)
+		roving_begin(ui, layer_id)
+
+		for option_label, option_idx in options {
+			option_result := option(ui, option_label, {key = 0})
+			if option_idx == value^ {
+				ui.nodes[find_node_back(ui, option_result.id)].flags += {.Autofocus}
+			}
+		}
+
+		open_list := &ui.lists[len(ui.lists) - 1]
+		roving_end(ui, layer_id, {vertical = true, typeahead = true, home_end = true})
+		commit := open_list.commit
 		pop(&ui.lists)
 		scroll_finish(ui)
+
 		if key_pressed(ui, .Escape) || key_pressed(ui, .Tab) || key_pressed(ui, .Tab, {.Shift}) {
-			st.open = false
+			select_state.open = false
 			ui.dirty = true
 		}
 		layer_end(ui)
+
 		if commit >= 0 {
 			if value^ != commit {
 				value^ = commit
-				r.changed = true
+				result.changed = true
 			}
-			st.open = false
+			select_state.open = false
 			ui.dirty = true
 		}
 	}
+
 	ui.last_id = id
-	ui.last_node = i
-	r.open = st.open
-	return r
+	ui.last_node = trigger_idx
+	result.open = select_state.open
+	return result
 }
 
 Combobox :: struct {
@@ -262,140 +355,223 @@ Combobox_State :: struct {
 }
 
 @(private)
-contains_fold :: proc(ui: ^Context, s, q: string) -> bool {
-	if len(q) == 0 do return true
-	return strings.contains(strings.to_lower(s, ui.temp), strings.to_lower(q, ui.temp))
+contains_fold :: proc(ui: ^Context, text, query: string) -> bool {
+	if len(query) == 0 {
+		return true
+	}
+	return strings.contains(strings.to_lower(text, ui.temp), strings.to_lower(query, ui.temp))
 }
 
-combobox :: proc(ui: ^Context, query: ^strings.Builder, value: ^int, items: []string, o: Combobox = {}, loc := #caller_location) -> Result {
-	t := &ui.theme
-	id := make_id(ui, loc, o.key)
-	st, _ := get_state(ui, sub_id(id, 0xc0b0), Combobox_State)
-	lid := sub_id(id, 0x1a)
-	q := strings.to_string(query^)
-	show_all := value^ >= 0 && value^ < len(items) && items[value^] == q
+combobox :: proc(
+	ui: ^Context,
+	query: ^strings.Builder,
+	value: ^int,
+	items: []string,
+	options: Combobox = {},
+	loc := #caller_location,
+) -> Result {
+	theme := &ui.theme
+	id := make_id(ui, loc, options.key)
+	combobox_state, _ := get_state(ui, sub_id(id, 0xc0b0), Combobox_State)
+	layer_id := sub_id(id, LIST_LAYER_TAG)
+	query_text := strings.to_string(query^)
+
+	show_all := value^ >= 0 && value^ < len(items) && items[value^] == query_text
 	filtered := make([dynamic]int, 0, len(items), ui.temp)
-	for it, k in items {
-		if show_all || contains_fold(ui, it, q) do append(&filtered, k)
+	for item, item_idx in items {
+		if show_all || contains_fold(ui, item, query_text) {
+			append(&filtered, item_idx)
+		}
 	}
-	if st.active >= len(filtered) do st.active = len(filtered) - 1
-	if st.active < 0 do st.active = 0
+
+	if combobox_state.active >= len(filtered) {
+		combobox_state.active = len(filtered) - 1
+	}
+	if combobox_state.active < 0 {
+		combobox_state.active = 0
+	}
+
 	committed := -1
-	focused := st.field_id != 0 && ui.focus == st.field_id
+	focused := combobox_state.field_id != 0 && ui.focus == combobox_state.field_id
 	if focused {
 		if key_peek(ui, .Down) || key_peek(ui, .Up) {
 			down := key_pressed(ui, .Down)
-			if !down do _ = key_pressed(ui, .Up)
-			if !st.open {
-				st.open = true
-				st.active = 0
+			if !down {
+				_ = key_pressed(ui, .Up)
+			}
+
+			if !combobox_state.open {
+				combobox_state.open = true
+				combobox_state.active = 0
 				if show_all {
-					for k, j in filtered {
-						if k == value^ do st.active = j
+					for item_idx, filtered_idx in filtered {
+						if item_idx == value^ {
+							combobox_state.active = filtered_idx
+						}
 					}
 				}
 			} else if len(filtered) > 0 {
-				st.active = (st.active + (down ? 1 : -1) + len(filtered)) % len(filtered)
+				step := -1
+				if down {
+					step = 1
+				}
+				combobox_state.active = (combobox_state.active + step + len(filtered)) % len(filtered)
 			}
 			ui.dirty = true
 		}
-		if st.open && key_peek(ui, .Enter) {
+
+		if combobox_state.open && key_peek(ui, .Enter) {
 			_ = key_pressed(ui, .Enter)
-			if len(filtered) > 0 do committed = filtered[st.active]
+			if len(filtered) > 0 {
+				committed = filtered[combobox_state.active]
+			}
 		}
-		if st.open && key_pressed(ui, .Escape) {
-			st.open = false
+
+		if combobox_state.open && key_pressed(ui, .Escape) {
+			combobox_state.open = false
 			ui.dirty = true
 		}
 	}
-	if st.open && layer_dismissed(ui, lid) do st.open = false
-	w := o.width
-	if w == {} do w = fixed(240)
-	enter_node(ui, id, {width = w})
-	fr := field(ui, query, {placeholder = o.placeholder, label = o.label, width = grow()})
-	st.field_id = fr.id
-	fi := find_node_back(ui, fr.id)
-	ui.nodes[fi].a11y.role = .Combobox
-	ui.nodes[fi].a11y.states += {.Has_Popup}
-	if fr.changed {
-		st.open = true
-		st.active = 0
+
+	if combobox_state.open && layer_dismissed(ui, layer_id) {
+		combobox_state.open = false
+	}
+
+	width := options.width
+	if width == {} {
+		width = fixed(240)
+	}
+	enter_node(ui, id, {width = width})
+
+	field_result := field(ui, query, {placeholder = options.placeholder, label = options.label, width = grow()})
+	combobox_state.field_id = field_result.id
+
+	field_idx := find_node_back(ui, field_result.id)
+	ui.nodes[field_idx].a11y.role = .Combobox
+	ui.nodes[field_idx].a11y.states += {.Has_Popup}
+
+	if field_result.changed {
+		combobox_state.open = true
+		combobox_state.active = 0
 		ui.dirty = true
 	}
-	if fr.clicked && !st.open {
-		st.open = true
+	if field_result.clicked && !combobox_state.open {
+		combobox_state.open = true
 		ui.dirty = true
 	}
-	if !fr.focused && st.open && !is_hovered(ui, lid) do st.open = false
-	if st.open {
-		ui.nodes[fi].a11y.states += {.Expanded}
-		pb := popover_box(ui, fit(), 4, .Listbox, o.label)
-		pb.gap = 0
-		layer_begin(ui, lid, {anchor = {to = id, side = .Bottom, align = .Start, offset = 4, match_width = true}, dismissable = true, box = pb, extra = {.No_Blur}})
-		scroll_begin(ui, sub_id(lid, 0x5c), {width = grow(), height = {kind = .Fit, max = 260}}, false)
+	if !field_result.focused && combobox_state.open && !is_hovered(ui, layer_id) {
+		combobox_state.open = false
+	}
+
+	if combobox_state.open {
+		ui.nodes[field_idx].a11y.states += {.Expanded}
+
+		popover := popover_box(ui, fit(), 4, .Listbox, options.label)
+		popover.gap = 0
+
+		layer_options := Layer_Options {
+			anchor = {to = id, side = .Bottom, align = .Start, offset = 4, match_width = true},
+			dismissable = true,
+			box = popover,
+			extra = {.No_Blur},
+		}
+		layer_begin(ui, layer_id, layer_options)
+		scroll_begin(ui, sub_id(layer_id, LIST_SCROLL_TAG), {width = grow(), height = {kind = .Fit, max = 260}}, false)
+
 		if len(filtered) == 0 {
-			enter_node(ui, sub_id(lid, 0xe), {padding = all(8), text = {color = t.muted_fg}})
-			ei := add_node(ui, sub_id(lid, 0xf), .Text, {})
-			set_text(ui, ei, len(o.empty) > 0 ? o.empty : "No results")
+			enter_node(ui, sub_id(layer_id, 0xe), {padding = all(8), text = {color = theme.muted_fg}})
+			empty_idx := add_node(ui, sub_id(layer_id, 0xf), .Text, {})
+
+			empty_text := "No results"
+			if len(options.empty) > 0 {
+				empty_text = options.empty
+			}
+			set_text(ui, empty_idx, empty_text)
 			leave(ui)
 		}
-		for k, j in filtered {
-			oid := sub_id(lid, u64(k) + 1)
-			r := interact(ui, oid)
-			if r.hovered && ui.pointer.moved do st.active = j
-			if r.clicked do committed = k
-			active := j == st.active
-			sel := k == value^
-			i := enter_node(
+
+		for item_idx, filtered_idx in filtered {
+			option_id := sub_id(layer_id, u64(item_idx) + 1)
+			result := interact(ui, option_id)
+			if result.hovered && ui.pointer.moved {
+				combobox_state.active = filtered_idx
+			}
+			if result.clicked {
+				committed = item_idx
+			}
+
+			active := filtered_idx == combobox_state.active
+			selected := item_idx == value^
+
+			fill: Color
+			if active {
+				fill = theme.hover
+			}
+
+			option_idx := enter_node(
 				ui,
-				oid,
+				option_id,
 				{
 					dir = .Row,
 					align = .Center,
 					gap = 8,
 					width = grow(),
 					padding = {8, 6, 8, 6},
-					radius = t.radius_sm,
+					radius = theme.radius_sm,
 					clickable = true,
 					role = .Option,
-					label = items[k],
-					fill = active ? t.hover : {},
+					label = items[item_idx],
+					fill = fill,
 				},
 			)
+
 			if active {
-				ui.nodes[i].a11y.states += {.Selected}
-				ui.nodes[fi].a11y.active = oid
-				if focused && ui.keyboard_mode do reveal(ui, oid)
+				ui.nodes[option_idx].a11y.states += {.Selected}
+				ui.nodes[field_idx].a11y.active = option_id
+				if focused && ui.keyboard_mode {
+					reveal(ui, option_id)
+				}
 			}
-			ti := add_node(ui, sub_id(oid, 2), .Text, {width = grow()})
-			set_text(ui, ti, items[k])
-			ui.nodes[ti].wrap = false
-			if sel do icon_child(ui, oid, 3, .Check, 14)
+
+			label_idx := add_node(ui, sub_id(option_id, 2), .Text, {width = grow()})
+			set_text(ui, label_idx, items[item_idx])
+			ui.nodes[label_idx].wrap = false
+
+			if selected {
+				icon_child(ui, option_id, 3, .Check, 14)
+			}
 			leave(ui)
 		}
+
 		scroll_finish(ui)
 		layer_end(ui)
 	}
+
 	leave(ui)
-	res := fr
-	res.id = id
+
+	combobox_result := field_result
+	combobox_result.id = id
 	if committed >= 0 {
 		if value^ != committed {
 			value^ = committed
-			res.changed = true
+			combobox_result.changed = true
 		}
+
+		committed_label := items[committed]
 		strings.builder_reset(query)
-		strings.write_string(query, items[committed])
-		set_field_selection(ui, fr.id, len(items[committed]), len(items[committed]))
-		st.open = false
+		strings.write_string(query, committed_label)
+		set_field_selection(ui, field_result.id, len(committed_label), len(committed_label))
+
+		combobox_state.open = false
 		ui.dirty = true
-		res.submitted = true
+		combobox_result.submitted = true
 	} else {
-		res.changed = false
+		combobox_result.changed = false
 	}
-	res.open = st.open
+
+	combobox_result.open = combobox_state.open
 	ui.last_id = id
-	return res
+	return combobox_result
 }
 
 Tabs :: struct {
@@ -405,65 +581,101 @@ Tabs :: struct {
 }
 
 @(private)
-tabs_end :: proc(ui: ^Context, selected: ^int, labels: []string, o: Tabs, loc: runtime.Source_Code_Location) {
+tabs_end :: proc(ui: ^Context, selected: ^int, labels: []string, options: Tabs, loc: runtime.Source_Code_Location) {
 	leave(ui)
 	leave(ui)
 }
 
 @(require_results, deferred_in = tabs_end)
-tabs :: proc(ui: ^Context, selected: ^int, labels: []string, o: Tabs = {}, loc := #caller_location) -> bool {
-	t := &ui.theme
-	id := make_id(ui, loc, o.key)
-	w := o.width
-	if w == {} do w = grow()
-	enter_node(ui, id, {width = w, gap = 12})
-	lid := sub_id(id, 1)
-	enter_node(ui, lid, {dir = .Row, padding = all(4), gap = 4, fill = t.muted, radius = t.radius, role = .Tab_List, label = o.label})
-	roving_begin(ui, lid)
-	ids := make([]Id, len(labels), ui.temp)
-	for lab, k in labels {
-		tid := sub_id(id, u64(k) + 100)
-		ids[k] = tid
-		r := interact(ui, tid)
-		if r.clicked && selected^ != k {
-			selected^ = k
+tabs :: proc(ui: ^Context, selected: ^int, labels: []string, options: Tabs = {}, loc := #caller_location) -> bool {
+	theme := &ui.theme
+	id := make_id(ui, loc, options.key)
+
+	width := options.width
+	if width == {} {
+		width = grow()
+	}
+	enter_node(ui, id, {width = width, gap = 12})
+
+	list_id := sub_id(id, 1)
+	list_box := Box {
+		dir     = .Row,
+		padding = all(4),
+		gap     = 4,
+		fill    = theme.muted,
+		radius  = theme.radius,
+		role    = .Tab_List,
+		label   = options.label,
+	}
+	enter_node(ui, list_id, list_box)
+	roving_begin(ui, list_id)
+
+	tab_ids := make([]Id, len(labels), ui.temp)
+	for tab_label, tab_idx in labels {
+		tab_id := sub_id(id, u64(tab_idx) + 100)
+		tab_ids[tab_idx] = tab_id
+
+		result := interact(ui, tab_id)
+		if result.clicked && selected^ != tab_idx {
+			selected^ = tab_idx
 			ui.dirty = true
 		}
-		sel := selected^ == k
-		b := Box {
+
+		is_selected := selected^ == tab_idx
+
+		text_color := theme.muted_fg
+		hover := Look {
+			text = theme.fg,
+		}
+		if is_selected {
+			text_color = theme.fg
+			hover = {}
+		}
+
+		tab_box := Box {
 			padding   = {12, 5, 12, 5},
-			radius    = t.radius_sm,
+			radius    = theme.radius_sm,
 			clickable = true,
 			focusable = true,
 			role      = .Tab,
 			cursor    = .Pointer,
-			text      = {weight = .Medium, color = sel ? t.fg : t.muted_fg},
-			hover     = sel ? {} : {text = t.fg},
+			text      = {weight = .Medium, color = text_color},
+			hover     = hover,
 		}
-		if sel {
-			b.fill = t.bg
-			b.shadow = {color = with_alpha(t.shadow, t.shadow.a / 2), offset = {0, 1}, blur = 2}
+		if is_selected {
+			tab_box.fill = theme.bg
+			tab_box.shadow = {
+				color  = with_alpha(theme.shadow, theme.shadow.a / 2),
+				offset = {0, 1},
+				blur   = 2,
+			}
 		}
-		i := enter_node(ui, tid, b, {.Roving_Item})
-		if sel {
-			ui.nodes[i].a11y.states += {.Selected}
-			mark_stop(ui, tid)
+
+		tab_node_idx := enter_node(ui, tab_id, tab_box, {.Roving_Item})
+		if is_selected {
+			ui.nodes[tab_node_idx].a11y.states += {.Selected}
+			mark_stop(ui, tab_id)
 		}
-		ti := add_node(ui, sub_id(tid, 1), .Text, {})
-		set_text(ui, ti, lab)
-		ui.nodes[ti].wrap = false
+
+		label_idx := add_node(ui, sub_id(tab_id, 1), .Text, {})
+		set_text(ui, label_idx, tab_label)
+		ui.nodes[label_idx].wrap = false
 		leave(ui)
 	}
-	moved := roving_end(ui, lid, {horizontal = true, loop = true, home_end = true})
-	for x, k in ids {
-		if x == moved && selected^ != k {
-			selected^ = k
+
+	moved := roving_end(ui, list_id, {horizontal = true, loop = true, home_end = true})
+	for tab_id, tab_idx in tab_ids {
+		if tab_id == moved && selected^ != tab_idx {
+			selected^ = tab_idx
 			ui.dirty = true
 		}
 	}
 	leave(ui)
-	label := ""
-	if selected^ >= 0 && selected^ < len(labels) do label = labels[selected^]
-	enter_node(ui, sub_id(id, 2), {width = grow(), gap = 12, role = .Tab_Panel, label = label})
+
+	panel_label := ""
+	if selected^ >= 0 && selected^ < len(labels) {
+		panel_label = labels[selected^]
+	}
+	enter_node(ui, sub_id(id, 2), {width = grow(), gap = 12, role = .Tab_Panel, label = panel_label})
 	return true
 }

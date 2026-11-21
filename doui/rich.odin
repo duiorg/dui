@@ -59,219 +59,330 @@ Rich_Break :: struct {
 
 @(private)
 Rich_Builder :: struct {
-	rl:         ^Rich_Layout,
+	layout:     ^Rich_Layout,
 	frags:      [dynamic]Rich_Frag,
 	lines:      [dynamic]Rich_Line,
 	tail:       [dynamic]Rich_Frag,
 	line_first: int,
 	x:          f32,
 	solid_x:    f32,
-	brk:        Rich_Break,
-	has_brk:    bool,
+	break_at:   Rich_Break,
+	has_break:  bool,
 	word:       f32,
 }
 
 @(private)
-rich_emit :: proc(b: ^Rich_Builder, width: f32, fallback: int) {
-	l := Rich_Line {
-		first = i32(b.line_first),
-		count = i32(len(b.frags) - b.line_first),
+rich_emit :: proc(builder: ^Rich_Builder, width: f32, fallback: int) {
+	line := Rich_Line {
+		first = i32(builder.line_first),
+		count = i32(len(builder.frags) - builder.line_first),
 		width = width,
 	}
-	for f in b.frags[b.line_first:] {
-		r := b.rl.runs[f.span]
-		l.h = max(l.h, r.line_h)
-		l.ascent = max(l.ascent, r.ascent)
-		l.descent = max(l.descent, r.descent)
+
+	for frag in builder.frags[builder.line_first:] {
+		run := builder.layout.runs[frag.span]
+		line.h = max(line.h, run.line_h)
+		line.ascent = max(line.ascent, run.ascent)
+		line.descent = max(line.descent, run.descent)
 	}
-	if l.count == 0 && fallback >= 0 {
-		r := b.rl.runs[fallback]
-		l.h = r.line_h
-		l.ascent = r.ascent
-		l.descent = r.descent
+
+	if line.count == 0 && fallback >= 0 {
+		run := builder.layout.runs[fallback]
+		line.h = run.line_h
+		line.ascent = run.ascent
+		line.descent = run.descent
 	}
-	append(&b.lines, l)
-	b.line_first = len(b.frags)
-	b.has_brk = false
+
+	append(&builder.lines, line)
+	builder.line_first = len(builder.frags)
+	builder.has_break = false
 }
 
 @(private)
-rich_break :: proc(b: ^Rich_Builder, bp: Rich_Break) {
-	clear(&b.tail)
-	f := b.frags[bp.frag]
-	if bp.at < f.end {
-		append(&b.tail, Rich_Frag{span = f.span, start = bp.at, end = f.end, x = bp.x, w = f.x + f.w - bp.x})
+rich_break :: proc(builder: ^Rich_Builder, break_point: Rich_Break) {
+	clear(&builder.tail)
+
+	frag := builder.frags[break_point.frag]
+	if break_point.at < frag.end {
+		tail_frag := Rich_Frag {
+			span  = frag.span,
+			start = break_point.at,
+			end   = frag.end,
+			x     = break_point.x,
+			w     = frag.x + frag.w - break_point.x,
+		}
+		append(&builder.tail, tail_frag)
 	}
-	for k in bp.frag + 1 ..< len(b.frags) do append(&b.tail, b.frags[k])
-	b.frags[bp.frag].end = bp.at
-	b.frags[bp.frag].w = bp.x - f.x
-	resize(&b.frags, bp.frag + 1)
-	rich_emit(b, bp.width, int(f.span))
-	for t in b.tail {
-		tt := t
-		tt.x -= bp.x
-		append(&b.frags, tt)
+
+	for frag_idx in break_point.frag + 1 ..< len(builder.frags) {
+		append(&builder.tail, builder.frags[frag_idx])
 	}
-	b.x -= bp.x
-	b.solid_x = max(0, b.solid_x - bp.x)
+
+	builder.frags[break_point.frag].end = break_point.at
+	builder.frags[break_point.frag].w = break_point.x - frag.x
+	resize(&builder.frags, break_point.frag + 1)
+	rich_emit(builder, break_point.width, int(frag.span))
+
+	for tail_frag in builder.tail {
+		moved := tail_frag
+		moved.x -= break_point.x
+		append(&builder.frags, moved)
+	}
+
+	builder.x -= break_point.x
+	builder.solid_x = max(0, builder.solid_x - break_point.x)
 }
 
 layout_rich :: proc(ui: ^Context, spans: []Span, base: Text_Style, max_w: f32, allocator := context.allocator) -> ^Rich_Layout {
-	rl := new(Rich_Layout, allocator)
-	rl.spans = spans
-	rl.runs = make([]Rich_Run, len(spans), allocator)
-	rl.base = make([]i32, len(spans), allocator)
-	at: i32
-	for sp, k in spans {
-		rl.base[k] = at
-		at += i32(len(sp.text))
+	rich_layout := new(Rich_Layout, allocator)
+	rich_layout.spans = spans
+	rich_layout.runs = make([]Rich_Run, len(spans), allocator)
+
+	rich_layout.base = make([]i32, len(spans), allocator)
+	text_offset: i32
+	for span, span_idx in spans {
+		rich_layout.base[span_idx] = text_offset
+		text_offset += i32(len(span.text))
 	}
-	for sp, k in spans {
-		st := merge_style(base, sp.style)
-		font := resolve_font(ui, st)
-		e := shape(ui, font, st.size, "")
-		rl.runs[k] = {font, st.size, st.color, sp.fill, sp.underline, line_height_of(st), e.ascent, e.descent}
+
+	for span, span_idx in spans {
+		style := merge_style(base, span.style)
+		font := resolve_font(ui, style)
+		empty_shape := shape(ui, font, style.size, "")
+		rich_layout.runs[span_idx] = {
+			font      = font,
+			size      = style.size,
+			color     = style.color,
+			fill      = span.fill,
+			underline = span.underline,
+			line_h    = line_height_of(style),
+			ascent    = empty_shape.ascent,
+			descent   = empty_shape.descent,
+		}
 	}
-	b := Rich_Builder {
-		rl    = rl,
-		frags = make([dynamic]Rich_Frag, 0, len(spans) + 4, allocator),
-		lines = make([dynamic]Rich_Line, 0, 4, allocator),
-		tail  = make([dynamic]Rich_Frag, 0, 8, allocator),
+
+	builder := Rich_Builder {
+		layout = rich_layout,
+		frags  = make([dynamic]Rich_Frag, 0, len(spans) + 4, allocator),
+		lines  = make([dynamic]Rich_Line, 0, 4, allocator),
+		tail   = make([dynamic]Rich_Frag, 0, 8, allocator),
 	}
-	for sp, k in spans {
-		r := rl.runs[k]
-		s := sp.text
-		seg := 0
+
+	for span, span_idx in spans {
+		run := rich_layout.runs[span_idx]
+		text := span.text
+		segment_start := 0
+
 		for {
-			nl := strings.index_byte(s[seg:], '\n')
-			seg_end := nl < 0 ? len(s) : seg + nl
-			if seg_end > seg {
-				sh := shape(ui, r.font, r.size, s[seg:seg_end])
-				cl := sh.clusters[:]
-				ci := 0
-				for ci < len(cl) {
-					c := cl[ci]
-					off := i32(seg) + c.offset
-					next := ci + 1 < len(cl) ? i32(seg) + cl[ci + 1].offset : i32(seg_end)
-					ch := s[off]
-					space := is_break_space(ch)
-					if !space && max_w > 0 && b.x + c.w > max_w + 0.01 && len(b.frags) > b.line_first && b.x > 0 {
-						if b.has_brk {
-							rich_break(&b, b.brk)
+			newline := strings.index_byte(text[segment_start:], '\n')
+
+			segment_end := len(text)
+			if newline >= 0 {
+				segment_end = segment_start + newline
+			}
+
+			if segment_end > segment_start {
+				shaped := shape(ui, run.font, run.size, text[segment_start:segment_end])
+				clusters := shaped.clusters[:]
+
+				cluster_idx := 0
+				for cluster_idx < len(clusters) {
+					cluster := clusters[cluster_idx]
+					offset := i32(segment_start) + cluster.offset
+
+					next := i32(segment_end)
+					if cluster_idx + 1 < len(clusters) {
+						next = i32(segment_start) + clusters[cluster_idx + 1].offset
+					}
+
+					char := text[offset]
+					is_space := is_break_space(char)
+
+					overflows := max_w > 0 && builder.x + cluster.w > max_w + 0.01
+					line_has_frags := len(builder.frags) > builder.line_first && builder.x > 0
+					if !is_space && overflows && line_has_frags {
+						if builder.has_break {
+							rich_break(&builder, builder.break_at)
 						} else {
-							last := len(b.frags) - 1
-							rich_break(&b, {frag = last, at = b.frags[last].end, x = b.x, width = b.solid_x})
+							last_idx := len(builder.frags) - 1
+							line_end := Rich_Break {
+								frag  = last_idx,
+								at    = builder.frags[last_idx].end,
+								x     = builder.x,
+								width = builder.solid_x,
+							}
+							rich_break(&builder, line_end)
 						}
 						continue
 					}
-					n := len(b.frags)
-					if n > b.line_first && b.frags[n - 1].span == i32(k) && b.frags[n - 1].end == off {
-						b.frags[n - 1].end = next
-						b.frags[n - 1].w += c.w
-					} else {
-						append(&b.frags, Rich_Frag{span = i32(k), start = off, end = next, x = b.x, w = c.w})
+
+					frag_count := len(builder.frags)
+					extends_last := false
+					if frag_count > builder.line_first {
+						last_frag := builder.frags[frag_count - 1]
+						extends_last = last_frag.span == i32(span_idx) && last_frag.end == offset
 					}
-					b.x += c.w
-					if space {
-						b.brk = {frag = len(b.frags) - 1, at = next, x = b.x, width = b.solid_x}
-						b.has_brk = true
-						b.word = 0
+
+					if extends_last {
+						builder.frags[frag_count - 1].end = next
+						builder.frags[frag_count - 1].w += cluster.w
 					} else {
-						b.solid_x = b.x
-						b.word += c.w
-						rl.max_word = max(rl.max_word, b.word)
-						if ch == '-' {
-							b.brk = {frag = len(b.frags) - 1, at = next, x = b.x, width = b.x}
-							b.has_brk = true
-							b.word = 0
+						new_frag := Rich_Frag {
+							span  = i32(span_idx),
+							start = offset,
+							end   = next,
+							x     = builder.x,
+							w     = cluster.w,
+						}
+						append(&builder.frags, new_frag)
+					}
+
+					builder.x += cluster.w
+
+					if is_space {
+						builder.break_at = {frag = len(builder.frags) - 1, at = next, x = builder.x, width = builder.solid_x}
+						builder.has_break = true
+						builder.word = 0
+					} else {
+						builder.solid_x = builder.x
+						builder.word += cluster.w
+						rich_layout.max_word = max(rich_layout.max_word, builder.word)
+
+						if char == '-' {
+							builder.break_at = {frag = len(builder.frags) - 1, at = next, x = builder.x, width = builder.x}
+							builder.has_break = true
+							builder.word = 0
 						}
 					}
-					ci += 1
+					cluster_idx += 1
 				}
 			}
-			if nl < 0 do break
-			rich_emit(&b, b.solid_x, k)
-			b.x = 0
-			b.solid_x = 0
-			b.word = 0
-			seg = seg_end + 1
+
+			if newline < 0 {
+				break
+			}
+
+			rich_emit(&builder, builder.solid_x, span_idx)
+			builder.x = 0
+			builder.solid_x = 0
+			builder.word = 0
+			segment_start = segment_end + 1
 		}
 	}
-	if len(b.frags) > b.line_first || len(b.lines) == 0 {
-		rich_emit(&b, b.solid_x, len(spans) > 0 ? len(spans) - 1 : -1)
+
+	if len(builder.frags) > builder.line_first || len(builder.lines) == 0 {
+		last_span := -1
+		if len(spans) > 0 {
+			last_span = len(spans) - 1
+		}
+		rich_emit(&builder, builder.solid_x, last_span)
 	}
+
 	y: f32
-	for &l in b.lines {
-		if l.h == 0 {
-			l.h = line_height_of(base)
-			e := shape(ui, resolve_font(ui, base), base.size, "")
-			l.ascent = e.ascent
-			l.descent = e.descent
+	for &line in builder.lines {
+		if line.h == 0 {
+			line.h = line_height_of(base)
+			empty_shape := shape(ui, resolve_font(ui, base), base.size, "")
+			line.ascent = empty_shape.ascent
+			line.descent = empty_shape.descent
 		}
-		l.y = y
-		y += l.h
-		rl.width = max(rl.width, l.width)
+
+		line.y = y
+		y += line.h
+		rich_layout.width = max(rich_layout.width, line.width)
 	}
-	rl.frags = b.frags[:]
-	rl.lines = b.lines[:]
-	rl.height = y
-	return rl
+
+	rich_layout.frags = builder.frags[:]
+	rich_layout.lines = builder.lines[:]
+	rich_layout.height = y
+	return rich_layout
 }
 
-draw_rich :: proc(ui: ^Context, rl: ^Rich_Layout, x, y, w: f32, align: Align, clip: Rect) {
-	for l in rl.lines {
-		top := y + l.y
-		if top + l.h < clip.y || top > clip.y + clip.h do continue
-		lx := x
+draw_rich :: proc(ui: ^Context, rich_layout: ^Rich_Layout, x, y, w: f32, align: Align, clip: Rect) {
+	for line in rich_layout.lines {
+		top := y + line.y
+		if top + line.h < clip.y || top > clip.y + clip.h {
+			continue
+		}
+
+		line_x := x
 		#partial switch align {
 		case .Center:
-			lx += (w - l.width) / 2
+			line_x += (w - line.width) / 2
 		case .End:
-			lx += w - l.width
+			line_x += w - line.width
 		}
-		baseline := top + (l.h - (l.ascent + l.descent)) / 2 + l.ascent
-		for f in rl.frags[l.first:l.first + l.count] {
-			if f.end <= f.start do continue
-			r := rl.runs[f.span]
-			ty := baseline - r.ascent
-			if r.fill.a > 0 do draw_rect(ui, {lx + f.x, ty, f.w, r.ascent + r.descent}, r.fill)
-			draw_text(ui, {lx + f.x, ty}, rl.spans[f.span].text[f.start:f.end], r.font, r.size, r.color)
-			if r.underline.a > 0 {
-				uy := baseline + max(1, r.size * 0.08)
-				draw_line(ui, {lx + f.x, uy}, {lx + f.x + f.w, uy}, 1, r.underline)
+
+		baseline := top + (line.h - (line.ascent + line.descent)) / 2 + line.ascent
+
+		for frag in rich_layout.frags[line.first:line.first + line.count] {
+			if frag.end <= frag.start {
+				continue
+			}
+
+			run := rich_layout.runs[frag.span]
+			frag_x := line_x + frag.x
+			text_y := baseline - run.ascent
+
+			if run.fill.a > 0 {
+				draw_rect(ui, {frag_x, text_y, frag.w, run.ascent + run.descent}, run.fill)
+			}
+
+			frag_text := rich_layout.spans[frag.span].text[frag.start:frag.end]
+			draw_text(ui, {frag_x, text_y}, frag_text, run.font, run.size, run.color)
+
+			if run.underline.a > 0 {
+				underline_y := baseline + max(1, run.size * 0.08)
+				draw_line(ui, {frag_x, underline_y}, {frag_x + frag.w, underline_y}, 1, run.underline)
 			}
 		}
 	}
 }
 
-rich_text :: proc(ui: ^Context, spans: []Span, o: Text_Options = {}, loc := #caller_location) -> Result {
-	id := make_id(ui, loc, o.key)
-	if try_cull(ui, id, {width = o.width}) do return {id = id}
-	b := Box {
-		width = o.width,
-		text = {font = o.font, size = o.size, color = o.color, weight = o.weight, line_height = o.line_height, mono = o.mono},
-		role = o.role,
+rich_text :: proc(ui: ^Context, spans: []Span, options: Text_Options = {}, loc := #caller_location) -> Result {
+	id := make_id(ui, loc, options.key)
+	if try_cull(ui, id, {width = options.width}) {
+		return {id = id}
 	}
-	i := add_node(ui, id, .Text, b)
-	n := &ui.nodes[i]
-	total := 0
-	for sp in spans do total += len(sp.text)
-	buf := make([]u8, total, ui.temp)
-	cp := make([]Span, len(spans), ui.temp)
+
+	box := Box {
+		width = options.width,
+		text = {
+			font = options.font,
+			size = options.size,
+			color = options.color,
+			weight = options.weight,
+			line_height = options.line_height,
+			mono = options.mono,
+		},
+		role = options.role,
+	}
+	new_node_idx := add_node(ui, id, .Text, box)
+	node := &ui.nodes[new_node_idx]
+
+	total_len := 0
+	for span in spans {
+		total_len += len(span.text)
+	}
+
+	text_buffer := make([]u8, total_len, ui.temp)
+	span_copies := make([]Span, len(spans), ui.temp)
 	at := 0
-	for sp, k in spans {
-		copy(buf[at:], sp.text)
-		cp[k] = sp
-		cp[k].text = string(buf[at:at + len(sp.text)])
-		at += len(sp.text)
+	for span, span_idx in spans {
+		copy(text_buffer[at:], span.text)
+		span_copies[span_idx] = span
+		span_copies[span_idx].text = string(text_buffer[at:at + len(span.text)])
+		at += len(span.text)
 	}
-	n.text = string(buf)
-	n.spans = cp
-	n.wrap = !o.nowrap
-	n.text_align = o.align
-	n.a11y.label = n.text
+
+	node.text = string(text_buffer)
+	node.spans = span_copies
+	node.wrap = !options.nowrap
+	node.text_align = options.align
+	node.a11y.label = node.text
+
 	ui.last_id = id
-	ui.last_node = i
-	sel_register(ui, i)
+	ui.last_node = new_node_idx
+	sel_register(ui, new_node_idx)
 	return interact(ui, id)
 }

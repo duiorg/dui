@@ -3,6 +3,9 @@ package doui
 import "core:fmt"
 import "core:mem/virtual"
 
+MAX_RERUNS :: 4
+MAX_UNCULL_RERUNS :: 16
+
 begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 	assert(!ui.in_frame, "doui: begin called twice")
 	ui.frame += 1
@@ -32,46 +35,61 @@ begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 	ui.layer_order = 0
 	ui.inert = 0
 	take_events(ui)
-	p := &ui.pointer
-	ui.dirty = len(ui.events) > 0 || p.pressed != {} || p.released != {} || p.wheel != {}
-	if ui.dirty || p.moved do ui.reruns = 0
-	for ev in ui.events {
-		if ev.kind != .A11y do continue
-		switch ev.action {
+
+	pointer := &ui.pointer
+	pointer_changed := pointer.pressed != {} || pointer.released != {} || pointer.wheel != {}
+	ui.dirty = len(ui.events) > 0 || pointer_changed
+	if ui.dirty || pointer.moved {
+		ui.reruns = 0
+	}
+
+	for event in ui.events {
+		if event.kind != .A11y {
+			continue
+		}
+
+		switch event.action {
 		case .None:
 		case .Press:
-			ui.a11y_press = ev.target
+			ui.a11y_press = event.target
 		case .Show_Menu:
-			ui.a11y_press = ev.target
-			ui.a11y_menu = ev.target
+			ui.a11y_press = event.target
+			ui.a11y_menu = event.target
 		case .Focus:
-			set_focus(ui, ev.target, true)
+			set_focus(ui, event.target, true)
 		case .Increment:
-			ui.a11y_step_id = ev.target
+			ui.a11y_step_id = event.target
 			ui.a11y_step = 1
 		case .Decrement:
-			ui.a11y_step_id = ev.target
+			ui.a11y_step_id = event.target
 			ui.a11y_step = -1
 		case .Set_Value:
-			ui.a11y_value_id = ev.target
-			ui.a11y_value = ev.text
+			ui.a11y_value_id = event.target
+			ui.a11y_value = event.text
 		}
 	}
+
 	ui.no_cull = ui.reveal != 0 || ui.focus_by_key || ui.full_next
 	ui.full_next = false
-	for ev in ui.events do if ev.kind == .Key && ev.key == .Tab do ui.no_cull = true
+	for event in ui.events {
+		if event.kind == .Key && event.key == .Tab {
+			ui.no_cull = true
+		}
+	}
+
 	compute_chain(ui)
 	process_pointer(ui)
 	pick_wheel_target(ui)
 	drag_frame_begin(ui)
-	t := ui.theme
+
+	theme := ui.theme
 	enter_node(
 		ui,
 		Id(0x600d),
 		{
 			width = fixed(size.x),
 			height = fixed(size.y),
-			text = {font = t.font, size = t.text_size, color = t.fg, weight = .Regular},
+			text = {font = theme.font, size = theme.text_size, color = theme.fg, weight = .Regular},
 		},
 	)
 	evict_shapes(ui)
@@ -79,15 +97,26 @@ begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 
 end :: proc(ui: ^Context) -> ^Output {
 	if len(ui.stack) != 1 {
-		n := &ui.nodes[ui.stack[len(ui.stack) - 1]]
-		fmt.panicf("doui: %d node(s) left open at end of frame (innermost id %x, label %q)", len(ui.stack) - 1, u64(n.id), n.box.label)
+		open_count := len(ui.stack) - 1
+		innermost := &ui.nodes[ui.stack[open_count]]
+		fmt.panicf(
+			"doui: %d node(s) left open at end of frame (innermost id %x, label %q)",
+			open_count,
+			u64(innermost.id),
+			innermost.box.label,
+		)
 	}
 	pop(&ui.stack)
 	pop(&ui.scopes)
 	ui.nodes[0].end = i32(len(ui.nodes) - 1)
 
-	if key_pressed(ui, .Tab) do focus_next(ui, false)
-	if key_pressed(ui, .Tab, {.Shift}) do focus_next(ui, true)
+	if key_pressed(ui, .Tab) {
+		focus_next(ui, false)
+	}
+	if key_pressed(ui, .Tab, {.Shift}) {
+		focus_next(ui, true)
+	}
+
 	drag_frame_end(ui)
 	gc_states(ui)
 	fix_focus(ui)
@@ -96,12 +125,18 @@ end :: proc(ui: ^Context) -> ^Output {
 	after_layout(ui)
 	paint_all(ui)
 	check_culled(ui)
-	ui.prev, ui.cur = ui.cur, ui.prev
+	ui.previous, ui.current = ui.current, ui.previous
 	ui.prev_hits, ui.hits = ui.hits, ui.prev_hits
 
 	clear(&ui.open_layers)
-	for l in ui.layers {
-		append(&ui.open_layers, Layer_Prev{id = l.id, anchor = l.anchor.to, dismissable = l.dismissable, menu = l.menu})
+	for layer in ui.layers {
+		open_layer := Layer_Prev {
+			id          = layer.id,
+			anchor      = layer.anchor.to,
+			dismissable = layer.dismissable,
+			menu        = layer.menu,
+		}
+		append(&ui.open_layers, open_layer)
 	}
 
 	a11y_changed := build_a11y(ui)
@@ -109,9 +144,9 @@ end :: proc(ui: ^Context) -> ^Output {
 
 	out := &ui.out
 	out.commands = ui.commands[:]
-	h := hash_commands(ui)
-	out.changed = h != ui.last_hash || ui.carry_changed
-	ui.last_hash = h
+	commands_hash := hash_commands(ui)
+	out.changed = commands_hash != ui.last_hash || ui.carry_changed
+	ui.last_hash = commands_hash
 	out.cursor = pick_cursor(ui)
 	out.ime = ui.ime
 	out.a11y = ui.a11y[:]
@@ -119,15 +154,21 @@ end :: proc(ui: ^Context) -> ^Output {
 	out.a11y_focus = ui.focus
 	out.announce = ui.announce[:]
 	out.clear_color = ui.theme.bg
-	out.menu = ui.native_req.menu != 0 ? &ui.native_req : nil
+	out.menu = nil
+	if ui.native_request.menu != 0 {
+		out.menu = &ui.native_request
+	}
 
 	old_hot := ui.hot
 	compute_chain(ui)
-	if ui.pointer.inside && ui.hot != old_hot do ui.dirty = true
+	if ui.pointer.inside && ui.hot != old_hot {
+		ui.dirty = true
+	}
 
 	if ui.dirty {
 		ui.reruns += 1
-		out.rerun = ui.reruns <= 4 || len(ui.uncull) > 0 && ui.reruns <= 16
+		uncull_budget_left := len(ui.uncull) > 0 && ui.reruns <= MAX_UNCULL_RERUNS
+		out.rerun = ui.reruns <= MAX_RERUNS || uncull_budget_left
 	} else {
 		ui.reruns = 0
 		out.rerun = false
@@ -136,12 +177,15 @@ end :: proc(ui: ^Context) -> ^Output {
 	ui.carry_a11y = out.rerun && out.a11y_changed
 	out.wake_at = ui.wake_at
 
-	p := &ui.pointer
-	p.pressed = {}
-	p.released = {}
-	p.wheel = {}
-	p.moved = false
-	if ui.active != 0 && !p.down[ui.active_button] do ui.active = 0
+	pointer := &ui.pointer
+	pointer.pressed = {}
+	pointer.released = {}
+	pointer.wheel = {}
+	pointer.moved = false
+	if ui.active != 0 && !pointer.down[ui.active_button] {
+		ui.active = 0
+	}
+
 	ui.right_target = 0
 	ui.right_click = 0
 	ui.a11y_press = 0
@@ -158,8 +202,8 @@ end :: proc(ui: ^Context) -> ^Output {
 fix_focus :: proc(ui: ^Context) {
 	if ui.focus != 0 {
 		found := false
-		for e in ui.focus_order {
-			if e.id == ui.focus {
+		for entry in ui.focus_order {
+			if entry.id == ui.focus {
 				found = true
 				break
 			}
@@ -171,35 +215,54 @@ fix_focus :: proc(ui: ^Context) {
 		}
 	}
 	if ui.focus == 0 && ui.focus_restore != 0 {
-		for e in ui.focus_order {
-			if e.id == ui.focus_restore {
-				set_focus(ui, e.id, ui.keyboard_mode)
+		for entry in ui.focus_order {
+			if entry.id == ui.focus_restore {
+				set_focus(ui, entry.id, ui.keyboard_mode)
 				break
 			}
 		}
 	}
 	ui.focus_restore = 0
-	for &l in ui.layers {
-		if !l.autofocus do continue
-		l.autofocus = false
-		n := &ui.nodes[l.node]
-		first: Id
-		auto: Id
-		for e in ui.focus_order {
-			if e.node < l.node || e.node > n.end do continue
-			if !e.tab && .Autofocus not_in ui.nodes[e.node].flags do continue
-			if first == 0 do first = e.id
-			if .Autofocus in ui.nodes[e.node].flags && auto == 0 do auto = e.id
+	for &layer in ui.layers {
+		if !layer.autofocus {
+			continue
 		}
-		target := auto != 0 ? auto : first
-		if target != 0 && !(ui.focus != 0 && node_in_subtree(ui, ui.focus, l.node)) {
+		layer.autofocus = false
+
+		layer_node := &ui.nodes[layer.node]
+		first: Id
+		autofocus: Id
+		for entry in ui.focus_order {
+			if entry.node < layer.node || entry.node > layer_node.end {
+				continue
+			}
+
+			wants_autofocus := .Autofocus in ui.nodes[entry.node].flags
+			if !entry.tab && !wants_autofocus {
+				continue
+			}
+			if first == 0 {
+				first = entry.id
+			}
+			if wants_autofocus && autofocus == 0 {
+				autofocus = entry.id
+			}
+		}
+
+		target := first
+		if autofocus != 0 {
+			target = autofocus
+		}
+
+		focus_inside := ui.focus != 0 && node_in_subtree(ui, ui.focus, layer.node)
+		if target != 0 && !focus_inside {
 			set_focus(ui, target, ui.keyboard_mode)
 		}
 	}
 	if ui.pending_focus != 0 {
-		for e in ui.focus_order {
-			if e.id == ui.pending_focus {
-				set_focus(ui, e.id, ui.keyboard_mode)
+		for entry in ui.focus_order {
+			if entry.id == ui.pending_focus {
+				set_focus(ui, entry.id, ui.keyboard_mode)
 				break
 			}
 		}
@@ -209,23 +272,35 @@ fix_focus :: proc(ui: ^Context) {
 
 @(private)
 node_in_subtree :: proc(ui: ^Context, id: Id, root: i32) -> bool {
-	n := &ui.nodes[root]
-	for i in root ..= n.end {
-		if ui.nodes[i].id == id do return true
+	root_node := &ui.nodes[root]
+	for node_idx in root ..= root_node.end {
+		if ui.nodes[node_idx].id == id {
+			return true
+		}
 	}
 	return false
 }
 
 @(private)
 pick_cursor :: proc(ui: ^Context) -> Cursor {
-	if ui.drag.active do return .Grabbing
-	if ui.active != 0 {
-		if p, ok := ui.prev[ui.active]; ok && p.cursor != .Default do return p.cursor
+	if ui.drag.active {
+		return .Grabbing
 	}
+
+	if ui.active != 0 {
+		if previous, ok := ui.previous[ui.active]; ok && previous.cursor != .Default {
+			return previous.cursor
+		}
+	}
+
 	for id in ui.chain {
-		p := ui.prev[id]
-		if .Disabled in p.flags do return .Default
-		if p.cursor != .Default do return p.cursor
+		previous := ui.previous[id]
+		if .Disabled in previous.flags {
+			return .Default
+		}
+		if previous.cursor != .Default {
+			return previous.cursor
+		}
 	}
 	return ui.cursor
 }

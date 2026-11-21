@@ -31,191 +31,323 @@ Paint_State :: struct {
 }
 
 @(private)
-fade :: proc(ui: ^Context, c: Color) -> Color {
-	a := ui_alpha(ui)
-	if a >= 1 do return c
-	return {c.r, c.g, c.b, u8(f32(c.a) * a)}
+fade :: proc(ui: ^Context, color: Color) -> Color {
+	alpha := ui_alpha(ui)
+	if alpha >= 1 {
+		return color
+	}
+	return {color.r, color.g, color.b, u8(f32(color.a) * alpha)}
 }
 
 @(private)
 ui_alpha :: proc(ui: ^Context) -> f32 {
-	return ui.paint_alpha <= 0 ? 1 : ui.paint_alpha
+	if ui.paint_alpha <= 0 {
+		return 1
+	}
+	return ui.paint_alpha
 }
 
-draw_rect :: proc(ui: ^Context, r: Rect, fill: Color, radius: f32 = 0, border: Color = {}, border_width: f32 = 0) {
-	if fill.a == 0 && (border.a == 0 || border_width <= 0) do return
-	append(&ui.commands, Command{kind = .Rect, rect = r, color = fade(ui, fill), border = fade(ui, border), border_width = border_width, radius = radius})
+draw_rect :: proc(ui: ^Context, rect: Rect, fill: Color, radius: f32 = 0, border: Color = {}, border_width: f32 = 0) {
+	has_border := border.a != 0 && border_width > 0
+	if fill.a == 0 && !has_border {
+		return
+	}
+
+	command := Command {
+		kind         = .Rect,
+		rect         = rect,
+		color        = fade(ui, fill),
+		border       = fade(ui, border),
+		border_width = border_width,
+		radius       = radius,
+	}
+	append(&ui.commands, command)
 }
 
 draw_line :: proc(ui: ^Context, a, b: Vec2, width: f32, color: Color) {
-	append(&ui.commands, Command{kind = .Line, a = a, b = b, width = width, color = fade(ui, color)})
+	command := Command {
+		kind  = .Line,
+		a     = a,
+		b     = b,
+		width = width,
+		color = fade(ui, color),
+	}
+	append(&ui.commands, command)
 }
 
-draw_text :: proc(ui: ^Context, pos: Vec2, s: string, font: Font, size: f32, color: Color) {
-	if len(s) == 0 do return
-	append(&ui.commands, Command{kind = .Text, rect = {pos.x, pos.y, 0, 0}, text = s, font = font, size = size, color = fade(ui, color)})
+draw_text :: proc(ui: ^Context, pos: Vec2, text: string, font: Font, size: f32, color: Color) {
+	if len(text) == 0 {
+		return
+	}
+
+	command := Command {
+		kind  = .Text,
+		rect  = {pos.x, pos.y, 0, 0},
+		text  = text,
+		font  = font,
+		size  = size,
+		color = fade(ui, color),
+	}
+	append(&ui.commands, command)
 }
 
-draw_shadow :: proc(ui: ^Context, r: Rect, radius: f32, s: Shadow) {
-	if s.color.a == 0 do return
-	rr := Rect{r.x + s.offset.x - s.spread, r.y + s.offset.y - s.spread, r.w + 2 * s.spread, r.h + 2 * s.spread}
-	append(&ui.commands, Command{kind = .Shadow, rect = rr, radius = radius + s.spread, width = s.blur, color = fade(ui, s.color)})
+draw_shadow :: proc(ui: ^Context, rect: Rect, radius: f32, shadow: Shadow) {
+	if shadow.color.a == 0 {
+		return
+	}
+
+	shadow_rect := Rect {
+		rect.x + shadow.offset.x - shadow.spread,
+		rect.y + shadow.offset.y - shadow.spread,
+		rect.w + 2 * shadow.spread,
+		rect.h + 2 * shadow.spread,
+	}
+	command := Command {
+		kind   = .Shadow,
+		rect   = shadow_rect,
+		radius = radius + shadow.spread,
+		width  = shadow.blur,
+		color  = fade(ui, shadow.color),
+	}
+	append(&ui.commands, command)
 }
 
-draw_host :: proc(ui: ^Context, r: Rect, user: rawptr) {
-	append(&ui.commands, Command{kind = .Host, rect = r, user = user})
+draw_host :: proc(ui: ^Context, rect: Rect, user: rawptr) {
+	append(&ui.commands, Command{kind = .Host, rect = rect, user = user})
 }
 
 @(private)
-set_clip :: proc(ui: ^Context, r: Rect, on: bool) {
-	c := Command{kind = .Clip, rect = r}
-	if !on do c.rect = {0, 0, -1, -1}
-	if len(ui.commands) > 0 && ui.commands[len(ui.commands) - 1].kind == .Clip {
-		ui.commands[len(ui.commands) - 1] = c
+set_clip :: proc(ui: ^Context, rect: Rect, on: bool) {
+	command := Command {
+		kind = .Clip,
+		rect = rect,
+	}
+	if !on {
+		command.rect = {0, 0, -1, -1}
+	}
+
+	command_count := len(ui.commands)
+	if command_count > 0 && ui.commands[command_count - 1].kind == .Clip {
+		ui.commands[command_count - 1] = command
 		return
 	}
-	append(&ui.commands, c)
+	append(&ui.commands, command)
 }
 
-text_origin :: proc(tl: ^Text_Layout, l: Line, x, y: f32) -> Vec2 {
-	return {x, y + l.y + (tl.line_h - (tl.ascent + tl.descent)) / 2}
+text_origin :: proc(text_layout: ^Text_Layout, line: Line, x, y: f32) -> Vec2 {
+	glyph_height := text_layout.ascent + text_layout.descent
+	return {x, y + line.y + (text_layout.line_h - glyph_height) / 2}
 }
 
-draw_layout :: proc(ui: ^Context, tl: ^Text_Layout, x, y, w: f32, align: Align, color: Color) {
-	for l in tl.lines {
-		if l.end <= l.start do continue
-		s := tl.text[l.start:l.end]
-		lx := x
+draw_layout :: proc(ui: ^Context, text_layout: ^Text_Layout, x, y, w: f32, align: Align, color: Color) {
+	for line in text_layout.lines {
+		if line.end <= line.start {
+			continue
+		}
+
+		line_text := text_layout.text[line.start:line.end]
+
+		line_x := x
 		switch align {
 		case .Start, .Stretch:
 		case .Center:
-			lx += (w - l.width) / 2
+			line_x += (w - line.width) / 2
 		case .End:
-			lx += w - l.width
+			line_x += w - line.width
 		}
-		draw_text(ui, text_origin(tl, l, lx, y), s, tl.font, tl.size, color)
+
+		origin := text_origin(text_layout, line, line_x, y)
+		draw_text(ui, origin, line_text, text_layout.font, text_layout.size, color)
 	}
 }
 
-draw_selection :: proc(ui: ^Context, tl: ^Text_Layout, x, y: f32, a, b: int, color: Color) {
-	lo := min(a, b)
-	hi := max(a, b)
-	if lo == hi do return
-	for l, li in tl.lines {
-		s := max(lo, l.start)
-		e := min(hi, l.end)
-		if s > e || (s == e && !(hi > l.end && li + 1 < len(tl.lines))) do continue
-		x0 := line_x(tl, li, s)
-		x1 := line_x(tl, li, e)
-		if hi > l.end && li + 1 < len(tl.lines) && !l.soft do x1 += tl.size * 0.35
-		if x1 <= x0 do continue
-		draw_rect(ui, {x + x0, y + l.y, x1 - x0, tl.line_h}, color)
+draw_selection :: proc(ui: ^Context, text_layout: ^Text_Layout, x, y: f32, a, b: int, color: Color) {
+	low := min(a, b)
+	high := max(a, b)
+	if low == high {
+		return
+	}
+
+	for line, line_idx in text_layout.lines {
+		start := max(low, line.start)
+		end := min(high, line.end)
+
+		continues_below := high > line.end && line_idx + 1 < len(text_layout.lines)
+		if start > end || (start == end && !continues_below) {
+			continue
+		}
+
+		x0 := line_x(text_layout, line_idx, start)
+		x1 := line_x(text_layout, line_idx, end)
+		if continues_below && !line.soft {
+			x1 += text_layout.size * 0.35
+		}
+		if x1 <= x0 {
+			continue
+		}
+
+		draw_rect(ui, {x + x0, y + line.y, x1 - x0, text_layout.line_h}, color)
 	}
 }
 
 @(private)
-paint_node :: proc(ui: ^Context, i: i32, clip: Rect, parent: Id) {
-	n := &ui.nodes[i]
-	r := node_rect(n)
-	n.clip_rect = clip
+paint_node :: proc(ui: ^Context, node_idx: i32, clip: Rect, parent: Id) {
+	node := &ui.nodes[node_idx]
+	rect := node_rect(node)
+	node.clip_rect = clip
+
 	saved_alpha := ui.paint_alpha
-	if .Disabled in n.flags do ui.paint_alpha = ui_alpha(ui) * 0.5
-	if n.box.opacity > 0 && n.box.opacity < 1 do ui.paint_alpha = ui_alpha(ui) * n.box.opacity
-	if .Hit in n.flags {
-		hr := rect_intersect(r, clip)
-		append(&ui.hits, Hit{id = n.id, rect = hr, flags = n.flags})
+	if .Disabled in node.flags {
+		ui.paint_alpha = ui_alpha(ui) * 0.5
 	}
-	ui.cur[n.id] = Prev {
-		rect   = r,
+	if node.box.opacity > 0 && node.box.opacity < 1 {
+		ui.paint_alpha = ui_alpha(ui) * node.box.opacity
+	}
+
+	if .Hit in node.flags {
+		hit_rect := rect_intersect(rect, clip)
+		append(&ui.hits, Hit{id = node.id, rect = hit_rect, flags = node.flags})
+	}
+
+	ui.current[node.id] = Prev {
+		rect   = rect,
 		clip   = clip,
 		parent = parent,
-		flags  = n.flags,
-		cursor = n.box.cursor,
+		flags  = node.flags,
+		cursor = node.box.cursor,
 	}
-	if n.id == ui.drag.source && ui.drag.active do ui.drag_cmd_start = len(ui.commands)
-	visible := rect_intersect(r, clip).w > 0 && rect_intersect(r, clip).h > 0
-	if visible || .Layer in n.flags {
-		if n.box.shadow.color.a > 0 do draw_shadow(ui, r, n.box.radius, n.box.shadow)
-		draw_rect(ui, r, n.look.fill, n.box.radius, n.look.border, n.box.border_width)
-		if n.look.tint.a > 0 do draw_rect(ui, r, n.look.tint, n.box.radius)
-		if n.kind == .Text && n.layout != nil {
-			px := n.x + n.box.padding.left
-			py := n.y + n.box.padding.top
-			if n.selectable do paint_text_selection(ui, n, px, py)
-			if n.sel_hi > n.sel_lo do draw_selection(ui, n.layout, px, py, int(n.sel_lo), int(n.sel_hi), ui.theme.selection)
-			draw_layout(ui, n.layout, px, py, n.w - n.box.padding.left - n.box.padding.right, n.text_align, n.style.color)
-		}
-		if n.kind == .Text && n.rich != nil {
-			if n.sel_hi > n.sel_lo do draw_rich_selection(ui, n.rich, n.x + n.box.padding.left, n.y + n.box.padding.top, n.w - n.box.padding.left - n.box.padding.right, n.text_align, n.sel_lo, n.sel_hi, ui.theme.selection)
-			draw_rich(ui, n.rich, n.x + n.box.padding.left, n.y + n.box.padding.top, n.w - n.box.padding.left - n.box.padding.right, n.text_align, clip)
-		}
-		if n.draw != nil do n.draw(ui, n)
+
+	is_drag_source := node.id == ui.drag.source && ui.drag.active
+	if is_drag_source {
+		ui.drag_command_start = len(ui.commands)
 	}
-	cclip := clip
-	clipped := .Clip in n.flags
+
+	visible_rect := rect_intersect(rect, clip)
+	visible := visible_rect.w > 0 && visible_rect.h > 0
+	if visible || .Layer in node.flags {
+		if node.box.shadow.color.a > 0 {
+			draw_shadow(ui, rect, node.box.radius, node.box.shadow)
+		}
+
+		draw_rect(ui, rect, node.look.fill, node.box.radius, node.look.border, node.box.border_width)
+		if node.look.tint.a > 0 {
+			draw_rect(ui, rect, node.look.tint, node.box.radius)
+		}
+
+		content_x := node.x + node.box.padding.left
+		content_y := node.y + node.box.padding.top
+		content_w := node.w - node.box.padding.left - node.box.padding.right
+
+		if node.kind == .Text && node.layout != nil {
+			if node.selectable {
+				paint_text_selection(ui, node, content_x, content_y)
+			}
+			if node.sel_hi > node.sel_lo {
+				draw_selection(ui, node.layout, content_x, content_y, int(node.sel_lo), int(node.sel_hi), ui.theme.selection)
+			}
+			draw_layout(ui, node.layout, content_x, content_y, content_w, node.text_align, node.style.color)
+		}
+
+		if node.kind == .Text && node.rich != nil {
+			if node.sel_hi > node.sel_lo {
+				draw_rich_selection(ui, node.rich, content_x, content_y, content_w, node.text_align, node.sel_lo, node.sel_hi, ui.theme.selection)
+			}
+			draw_rich(ui, node.rich, content_x, content_y, content_w, node.text_align, clip)
+		}
+
+		if node.draw != nil {
+			node.draw(ui, node)
+		}
+	}
+
+	child_clip := clip
+	clipped := .Clip in node.flags
 	if clipped {
-		cclip = rect_intersect(clip, r)
-		set_clip(ui, cclip, true)
+		child_clip = rect_intersect(clip, rect)
+		set_clip(ui, child_clip, true)
 	}
-	for c := n.first; c >= 0; c = ui.nodes[c].next {
-		if .Layer in ui.nodes[c].flags do continue
-		paint_node(ui, c, cclip, n.id)
+
+	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+		if .Layer in ui.nodes[child_idx].flags {
+			continue
+		}
+		paint_node(ui, child_idx, child_clip, node.id)
 	}
-	n = &ui.nodes[i]
+
+	node = &ui.nodes[node_idx]
 	if clipped {
 		set_clip(ui, clip, clip != ui.full_clip)
 	}
-	if n.id == ui.focus && ui.focus_visible && .Focusable in n.flags && .Text_Input not_in n.flags && .Selectable not_in n.flags && n.box.focus == {} {
-		draw_rect(ui, {r.x - 3, r.y - 3, r.w + 6, r.h + 6}, {}, n.box.radius + 3, ui.theme.ring, 2)
+
+	shows_ring := ui.focus_visible && .Focusable in node.flags && node.box.focus == {}
+	draws_own_focus := .Text_Input in node.flags || .Selectable in node.flags
+	if node.id == ui.focus && shows_ring && !draws_own_focus {
+		ring_rect := Rect{rect.x - 3, rect.y - 3, rect.w + 6, rect.h + 6}
+		draw_rect(ui, ring_rect, {}, node.box.radius + 3, ui.theme.ring, 2)
 	}
-	if n.id == ui.drag.source && ui.drag.active do ui.drag_cmd_end = len(ui.commands)
+
+	if node.id == ui.drag.source && ui.drag.active {
+		ui.drag_command_end = len(ui.commands)
+	}
 	ui.paint_alpha = saved_alpha
 }
 
 @(private)
-layer_parent :: proc(ui: ^Context, i: i32) -> Id {
-	p := ui.nodes[i].parent
-	if p < 0 do return 0
-	return ui.nodes[p].id
+layer_parent :: proc(ui: ^Context, node_idx: i32) -> Id {
+	parent_idx := ui.nodes[node_idx].parent
+	if parent_idx < 0 {
+		return 0
+	}
+	return ui.nodes[parent_idx].id
 }
 
 paint_all :: proc(ui: ^Context) {
 	clear(&ui.commands)
 	clear(&ui.hits)
-	clear(&ui.cur)
+	clear(&ui.current)
+
 	ui.paint_alpha = 1
 	ui.full_clip = {0, 0, ui.size.x, ui.size.y}
-	ui.drag_cmd_start = -1
-	ui.drag_cmd_end = -1
-	if len(ui.nodes) == 0 do return
+	ui.drag_command_start = -1
+	ui.drag_command_end = -1
+	if len(ui.nodes) == 0 {
+		return
+	}
+
 	paint_node(ui, 0, ui.full_clip, 0)
-	order := make([dynamic]Layer, 0, len(ui.layers), ui.temp)
-	for l in ui.layers do append(&order, l)
-	for a in 1 ..< len(order) {
-		for b := a; b > 0 && order[b].order < order[b - 1].order; b -= 1 {
-			order[b], order[b - 1] = order[b - 1], order[b]
+
+	sorted_layers := make([dynamic]Layer, 0, len(ui.layers), ui.temp)
+	for layer in ui.layers {
+		append(&sorted_layers, layer)
+	}
+
+	for a in 1 ..< len(sorted_layers) {
+		for b := a; b > 0 && sorted_layers[b].order < sorted_layers[b - 1].order; b -= 1 {
+			sorted_layers[b], sorted_layers[b - 1] = sorted_layers[b - 1], sorted_layers[b]
 		}
 	}
-	for l in order {
-		paint_node(ui, l.node, ui.full_clip, layer_parent(ui, l.node))
+
+	for layer in sorted_layers {
+		paint_node(ui, layer.node, ui.full_clip, layer_parent(ui, layer.node))
 	}
+
 	paint_drag_preview(ui)
 }
 
 @(private)
 hash_commands :: proc(ui: ^Context) -> u64 {
-	h: u64 = 1469598103934665603
-	for c in ui.commands {
-		h = mix(h, u64(c.kind))
-		h = mix(h, u64(transmute(u32)c.rect.x) | u64(transmute(u32)c.rect.y) << 32)
-		h = mix(h, u64(transmute(u32)c.rect.w) | u64(transmute(u32)c.rect.h) << 32)
-		h = mix(h, u64(transmute(u32)c.color) | u64(transmute(u32)c.border) << 32)
-		h = mix(h, u64(transmute(u32)c.radius) | u64(transmute(u32)c.width) << 32)
-		h = mix(h, u64(transmute(u32)c.a.x) | u64(transmute(u32)c.b.y) << 32)
-		h = mix(h, u64(transmute(u32)c.a.y) | u64(transmute(u32)c.b.x) << 32)
-		h = mix(h, u64(c.font) | u64(transmute(u32)c.size) << 32)
-		h = mix(h, hash_string(c.text))
-		h = mix(h, u64(uintptr(c.user)))
+	hash: u64 = 1469598103934665603
+	for command in ui.commands {
+		hash = mix(hash, u64(command.kind))
+		hash = mix(hash, u64(transmute(u32)command.rect.x) | u64(transmute(u32)command.rect.y) << 32)
+		hash = mix(hash, u64(transmute(u32)command.rect.w) | u64(transmute(u32)command.rect.h) << 32)
+		hash = mix(hash, u64(transmute(u32)command.color) | u64(transmute(u32)command.border) << 32)
+		hash = mix(hash, u64(transmute(u32)command.radius) | u64(transmute(u32)command.width) << 32)
+		hash = mix(hash, u64(transmute(u32)command.a.x) | u64(transmute(u32)command.b.y) << 32)
+		hash = mix(hash, u64(transmute(u32)command.a.y) | u64(transmute(u32)command.b.x) << 32)
+		hash = mix(hash, u64(command.font) | u64(transmute(u32)command.size) << 32)
+		hash = mix(hash, hash_string(command.text))
+		hash = mix(hash, u64(uintptr(command.user)))
 	}
-	return h
+	return hash
 }

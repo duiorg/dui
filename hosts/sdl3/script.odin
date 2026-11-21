@@ -9,8 +9,8 @@ import sdl "vendor:sdl3"
 
 @(private)
 Pending :: struct {
-	ev: sdl.Event,
-	at: f64,
+	event: sdl.Event,
+	at:    f64,
 }
 
 Script :: struct {
@@ -29,133 +29,193 @@ Script :: struct {
 	pos:          [2]f32,
 }
 
-script_load :: proc(s: ^Script) {
-	src := os.get_env("DOUI_DO", context.temp_allocator)
-	if sz := os.get_env("DOUI_SIZE", context.temp_allocator); len(sz) > 0 {
-		parts := strings.split(sz, "x", context.temp_allocator)
+STEP_GAP :: 0.03
+TYPE_GAP :: 0.01
+DRAG_STEPS :: 10
+DRAG_STEP_GAP :: 0.02
+IDLE_SECONDS :: 3
+RESIZE_SETTLE_SECONDS :: 0.1
+
+script_load :: proc(script: ^Script) {
+	source := os.get_env("DOUI_DO", context.temp_allocator)
+
+	size_spec := os.get_env("DOUI_SIZE", context.temp_allocator)
+	if len(size_spec) > 0 {
+		parts := strings.split(size_spec, "x", context.temp_allocator)
 		if len(parts) == 2 {
-			w, _ := strconv.parse_int(parts[0])
-			h, _ := strconv.parse_int(parts[1])
-			s.size = {i32(w), i32(h)}
+			width, _ := strconv.parse_int(parts[0])
+			height, _ := strconv.parse_int(parts[1])
+			script.size = {i32(width), i32(height)}
 		}
 	}
-	if len(src) == 0 do return
-	s.active = true
-	for part in strings.split(src, ";", context.temp_allocator) {
-		p := strings.trim_space(part)
-		if len(p) == 0 do continue
-		append(&s.steps, strings.clone(p))
+
+	if len(source) == 0 {
+		return
+	}
+
+	script.active = true
+	for part in strings.split(source, ";", context.temp_allocator) {
+		step := strings.trim_space(part)
+		if len(step) == 0 {
+			continue
+		}
+		append(&script.steps, strings.clone(step))
 	}
 }
 
-script_free :: proc(s: ^Script) {
-	for x in s.steps do delete(x)
-	delete(s.steps)
-	delete(s.queue)
-	for c in s.keep do delete(c)
-	delete(s.keep)
-	if s.pending_shot != "" do delete(s.pending_shot)
+script_free :: proc(script: ^Script) {
+	for step in script.steps {
+		delete(step)
+	}
+	delete(script.steps)
+	delete(script.queue)
+
+	for kept in script.keep {
+		delete(kept)
+	}
+	delete(script.keep)
+
+	if script.pending_shot != "" {
+		delete(script.pending_shot)
+	}
 }
 
-script_timeout :: proc(h: ^Host) -> i32 {
-	s := &h.script
-	t := now(h)
-	if len(s.queue) > 0 do return clamp(i32((s.queue[0].at - t) * 1000), 0, 50)
-	if t < s.wait_until do return clamp(i32((s.wait_until - t) * 1000) + 1, 0, 1000)
-	if s.idle do return 20
+script_timeout :: proc(host: ^Host) -> i32 {
+	script := &host.script
+	current := now(host)
+
+	if len(script.queue) > 0 {
+		until_next := i32((script.queue[0].at - current) * 1000)
+		return clamp(until_next, 0, 50)
+	}
+	if current < script.wait_until {
+		until_wait := i32((script.wait_until - current) * 1000) + 1
+		return clamp(until_wait, 0, 1000)
+	}
+	if script.idle {
+		return 20
+	}
 	return 0
 }
 
 @(private)
-push_at :: proc(h: ^Host, ev: sdl.Event, delay: f64) {
-	s := &h.script
-	base := now(h)
-	if len(s.queue) > 0 do base = max(base, s.queue[len(s.queue) - 1].at)
-	append(&s.queue, Pending{ev, base + delay})
-}
+push_at :: proc(host: ^Host, event: sdl.Event, delay: f64) {
+	script := &host.script
 
-@(private)
-ev_move :: proc(h: ^Host, p: [2]f32) -> sdl.Event {
-	e: sdl.Event
-	e.type = .MOUSE_MOTION
-	e.motion.windowID = sdl.GetWindowID(h.window)
-	e.motion.x = p.x
-	e.motion.y = p.y
-	return e
-}
-
-@(private)
-ev_button :: proc(h: ^Host, p: [2]f32, button: u8, down: bool) -> sdl.Event {
-	e: sdl.Event
-	e.type = down ? .MOUSE_BUTTON_DOWN : .MOUSE_BUTTON_UP
-	e.button.windowID = sdl.GetWindowID(h.window)
-	e.button.button = button
-	e.button.down = down
-	e.button.clicks = 1
-	e.button.x = p.x
-	e.button.y = p.y
-	return e
-}
-
-@(private)
-ev_key :: proc(h: ^Host, k: sdl.Keycode, m: sdl.Keymod, down: bool) -> sdl.Event {
-	e: sdl.Event
-	e.type = down ? .KEY_DOWN : .KEY_UP
-	e.key.windowID = sdl.GetWindowID(h.window)
-	e.key.key = k
-	e.key.mod = m
-	e.key.down = down
-	return e
-}
-
-@(private)
-ev_text :: proc(h: ^Host, t: string, editing: bool) -> sdl.Event {
-	c := strings.clone_to_cstring(t)
-	append(&h.script.keep, c)
-	e: sdl.Event
-	if editing {
-		e.type = .TEXT_EDITING
-		e.edit.windowID = sdl.GetWindowID(h.window)
-		e.edit.text = c
-		e.edit.start = i32(strings.rune_count(t))
-		e.edit.length = 0
-	} else {
-		e.type = .TEXT_INPUT
-		e.text.windowID = sdl.GetWindowID(h.window)
-		e.text.text = c
+	base := now(host)
+	if len(script.queue) > 0 {
+		last_pending := script.queue[len(script.queue) - 1]
+		base = max(base, last_pending.at)
 	}
-	return e
+
+	append(&script.queue, Pending{event, base + delay})
+}
+
+@(private)
+ev_move :: proc(host: ^Host, pos: [2]f32) -> sdl.Event {
+	event: sdl.Event
+	event.type = .MOUSE_MOTION
+	event.motion.windowID = sdl.GetWindowID(host.window)
+	event.motion.x = pos.x
+	event.motion.y = pos.y
+	return event
+}
+
+@(private)
+ev_button :: proc(host: ^Host, pos: [2]f32, button: u8, down: bool) -> sdl.Event {
+	event: sdl.Event
+	event.type = .MOUSE_BUTTON_UP
+	if down {
+		event.type = .MOUSE_BUTTON_DOWN
+	}
+	event.button.windowID = sdl.GetWindowID(host.window)
+	event.button.button = button
+	event.button.down = down
+	event.button.clicks = 1
+	event.button.x = pos.x
+	event.button.y = pos.y
+	return event
+}
+
+@(private)
+ev_key :: proc(host: ^Host, keycode: sdl.Keycode, keymod: sdl.Keymod, down: bool) -> sdl.Event {
+	event: sdl.Event
+	event.type = .KEY_UP
+	if down {
+		event.type = .KEY_DOWN
+	}
+	event.key.windowID = sdl.GetWindowID(host.window)
+	event.key.key = keycode
+	event.key.mod = keymod
+	event.key.down = down
+	return event
+}
+
+@(private)
+ev_text :: proc(host: ^Host, text: string, editing: bool) -> sdl.Event {
+	ctext := strings.clone_to_cstring(text)
+	append(&host.script.keep, ctext)
+
+	event: sdl.Event
+	if editing {
+		event.type = .TEXT_EDITING
+		event.edit.windowID = sdl.GetWindowID(host.window)
+		event.edit.text = ctext
+		event.edit.start = i32(strings.rune_count(text))
+		event.edit.length = 0
+	} else {
+		event.type = .TEXT_INPUT
+		event.text.windowID = sdl.GetWindowID(host.window)
+		event.text.text = ctext
+	}
+	return event
 }
 
 @(private)
 find_label :: proc(nodes: []doui.A11y_Node, spec: string) -> (doui.A11y_Node, bool) {
 	label := spec
 	role_name := ""
-	if i := strings.index_byte(spec, ':'); i > 0 {
-		role_name = spec[:i]
-		label = spec[i + 1:]
+	if colon_idx := strings.index_byte(spec, ':'); colon_idx > 0 {
+		role_name = spec[:colon_idx]
+		label = spec[colon_idx + 1:]
 	}
-	match :: proc(n: doui.A11y_Node, role_name: string) -> bool {
-		return role_name == "" || doui.role_name(n.role) == role_name
+
+	role_matches :: proc(node: doui.A11y_Node, role_name: string) -> bool {
+		return role_name == "" || doui.role_name(node.role) == role_name
 	}
-	for n in nodes do if n.label == label && match(n, role_name) && n.rect.w > 0 do return n, true
-	for n in nodes do if strings.has_prefix(n.label, label) && match(n, role_name) && n.rect.w > 0 do return n, true
+
+	for node in nodes {
+		if node.label == label && role_matches(node, role_name) && node.rect.w > 0 {
+			return node, true
+		}
+	}
+
+	for node in nodes {
+		if strings.has_prefix(node.label, label) && role_matches(node, role_name) && node.rect.w > 0 {
+			return node, true
+		}
+	}
+
 	return {}, false
 }
 
 @(private)
-target :: proc(h: ^Host, spec: string) -> ([2]f32, bool) {
+target :: proc(host: ^Host, spec: string) -> ([2]f32, bool) {
 	if strings.has_prefix(spec, "@") {
-		n, ok := find_label(h.out.a11y, spec[1:])
+		node, ok := find_label(host.out.a11y, spec[1:])
 		if !ok {
 			fmt.println("FAIL target", spec, "not found")
-			h.script.fails += 1
+			host.script.fails += 1
 			return {}, false
 		}
-		return {n.rect.x + n.rect.w / 2, n.rect.y + n.rect.h / 2}, true
+		return {node.rect.x + node.rect.w / 2, node.rect.y + node.rect.h / 2}, true
 	}
+
 	parts := strings.split(spec, ",", context.temp_allocator)
-	if len(parts) < 2 do return {}, false
+	if len(parts) < 2 {
+		return {}, false
+	}
+
 	x, _ := strconv.parse_f32(strings.trim_space(parts[0]))
 	y, _ := strconv.parse_f32(strings.trim_space(parts[1]))
 	return {x, y}, true
@@ -163,220 +223,309 @@ target :: proc(h: ^Host, spec: string) -> ([2]f32, bool) {
 
 @(private)
 parse_key :: proc(spec: string) -> (sdl.Keycode, sdl.Keymod) {
-	m: sdl.Keymod
-	k: sdl.Keycode
-	for p in strings.split(strings.to_lower(spec, context.temp_allocator), "+", context.temp_allocator) {
-		switch p {
+	keymod: sdl.Keymod
+	keycode: sdl.Keycode
+
+	lower_spec := strings.to_lower(spec, context.temp_allocator)
+	for part in strings.split(lower_spec, "+", context.temp_allocator) {
+		switch part {
 		case "cmd":
-			m += {.LGUI}
+			keymod += {.LGUI}
 		case "shift":
-			m += {.LSHIFT}
+			keymod += {.LSHIFT}
 		case "alt", "opt":
-			m += {.LALT}
+			keymod += {.LALT}
 		case "ctrl":
-			m += {.LCTRL}
+			keymod += {.LCTRL}
 		case "enter", "return":
-			k = sdl.K_RETURN
+			keycode = sdl.K_RETURN
 		case "esc", "escape":
-			k = sdl.K_ESCAPE
+			keycode = sdl.K_ESCAPE
 		case "tab":
-			k = sdl.K_TAB
+			keycode = sdl.K_TAB
 		case "backspace":
-			k = sdl.K_BACKSPACE
+			keycode = sdl.K_BACKSPACE
 		case "delete":
-			k = sdl.K_DELETE
+			keycode = sdl.K_DELETE
 		case "space":
-			k = sdl.K_SPACE
+			keycode = sdl.K_SPACE
 		case "left":
-			k = sdl.K_LEFT
+			keycode = sdl.K_LEFT
 		case "right":
-			k = sdl.K_RIGHT
+			keycode = sdl.K_RIGHT
 		case "up":
-			k = sdl.K_UP
+			keycode = sdl.K_UP
 		case "down":
-			k = sdl.K_DOWN
+			keycode = sdl.K_DOWN
 		case "home":
-			k = sdl.K_HOME
+			keycode = sdl.K_HOME
 		case "end":
-			k = sdl.K_END
+			keycode = sdl.K_END
 		case "pageup":
-			k = sdl.K_PAGEUP
+			keycode = sdl.K_PAGEUP
 		case "pagedown":
-			k = sdl.K_PAGEDOWN
+			keycode = sdl.K_PAGEDOWN
 		case "f10":
-			k = sdl.K_F10
+			keycode = sdl.K_F10
 		case "menu", "application":
-			k = sdl.K_APPLICATION
+			keycode = sdl.K_APPLICATION
 		case:
-			if len(p) == 1 do k = sdl.Keycode(p[0])
+			if len(part) == 1 {
+				keycode = sdl.Keycode(part[0])
+			}
 		}
 	}
-	return k, m
+	return keycode, keymod
 }
 
 @(private)
-snapshot :: proc(h: ^Host) {
-	depth := make([]int, len(h.out.a11y), context.temp_allocator)
-	for n, i in h.out.a11y {
-		d := n.parent >= 0 ? depth[n.parent] + 1 : 0
-		depth[i] = d
-		for _ in 0 ..< d do fmt.print("  ")
-		fmt.printf("%s", doui.role_name(n.role))
-		if len(n.label) > 0 do fmt.printf(" %q", n.label)
-		if len(n.value) > 0 do fmt.printf(" value=%q", n.value)
-		for st in doui.A11y_State {
-			if st != .Focusable && st in n.states do fmt.printf(" %s", doui.state_name(st))
+snapshot :: proc(host: ^Host) {
+	depths := make([]int, len(host.out.a11y), context.temp_allocator)
+	for node, node_idx in host.out.a11y {
+		depth := 0
+		if node.parent >= 0 {
+			depth = depths[node.parent] + 1
 		}
-		fmt.printfln(" @%.0f,%.0f", n.rect.x + n.rect.w / 2, n.rect.y + n.rect.h / 2)
+		depths[node_idx] = depth
+
+		for _ in 0 ..< depth {
+			fmt.print("  ")
+		}
+		fmt.printf("%s", doui.role_name(node.role))
+		if len(node.label) > 0 {
+			fmt.printf(" %q", node.label)
+		}
+		if len(node.value) > 0 {
+			fmt.printf(" value=%q", node.value)
+		}
+		for state in doui.A11y_State {
+			if state != .Focusable && state in node.states {
+				fmt.printf(" %s", doui.state_name(state))
+			}
+		}
+		fmt.printfln(" @%.0f,%.0f", node.rect.x + node.rect.w / 2, node.rect.y + node.rect.h / 2)
 	}
 }
 
 @(private)
-check :: proc(h: ^Host, want: string, negate: bool) {
-	dump := doui.a11y_dump(h.out.a11y, context.temp_allocator)
+check :: proc(host: ^Host, want: string, negate: bool) {
+	dump := doui.a11y_dump(host.out.a11y, context.temp_allocator)
 	found := strings.contains(dump, want)
+
+	suffix := ""
+	if negate {
+		suffix = "-not"
+	}
+
 	if found != negate {
-		fmt.printfln("ok   expect%s %s", negate ? "-not" : "", want)
-		h.script.passes += 1
+		fmt.printfln("ok   expect%s %s", suffix, want)
+		host.script.passes += 1
 	} else {
-		fmt.printfln("FAIL expect%s %s\n%s", negate ? "-not" : "", want, dump)
-		h.script.fails += 1
+		fmt.printfln("FAIL expect%s %s\n%s", suffix, want, dump)
+		host.script.fails += 1
 	}
 }
 
-script_step :: proc(h: ^Host) {
-	s := &h.script
-	t := now(h)
-	if len(s.queue) > 0 {
-		if s.queue[0].at <= t {
-			ev := s.queue[0].ev
-			ordered_remove(&s.queue, 0)
-			_ = sdl.PushEvent(&ev)
+script_step :: proc(host: ^Host) {
+	script := &host.script
+	current := now(host)
+
+	if len(script.queue) > 0 {
+		if script.queue[0].at <= current {
+			event := script.queue[0].event
+			ordered_remove(&script.queue, 0)
+			_ = sdl.PushEvent(&event)
 		}
 		return
 	}
-	if t < s.wait_until do return
-	if h.out.rerun do return
-	if s.idle {
-		if h.out.wake_at > 0 && t < s.idle_until do return
-		s.idle = false
-	}
-	if s.at >= len(s.steps) {
-		fmt.printfln("done: %d ok, %d failed, %d frames, %d paints", s.passes, s.fails, h.frames, h.paints)
-		h.quit = true
+
+	if current < script.wait_until {
 		return
 	}
-	step := s.steps[s.at]
-	s.at += 1
-	cmd := step
+	if host.out.rerun {
+		return
+	}
+
+	if script.idle {
+		if host.out.wake_at > 0 && current < script.idle_until {
+			return
+		}
+		script.idle = false
+	}
+
+	if script.at >= len(script.steps) {
+		fmt.printfln("done: %d ok, %d failed, %d frames, %d paints", script.passes, script.fails, host.frames, host.paints)
+		host.quit = true
+		return
+	}
+
+	step := script.steps[script.at]
+	script.at += 1
+
+	command := step
 	arg := ""
-	if i := strings.index_byte(step, ':'); i >= 0 {
-		cmd = step[:i]
-		arg = step[i + 1:]
+	if colon_idx := strings.index_byte(step, ':'); colon_idx >= 0 {
+		command = step[:colon_idx]
+		arg = step[colon_idx + 1:]
 	}
-	gap :: 0.03
-	switch cmd {
+
+	switch command {
 	case "click", "dbl", "rclick", "hover", "move":
-		p, ok := target(h, arg)
-		if !ok do return
-		push_at(h, ev_move(h, p), 0)
-		if cmd == "hover" || cmd == "move" do return
-		btn: u8 = cmd == "rclick" ? sdl.BUTTON_RIGHT : sdl.BUTTON_LEFT
-		n := cmd == "dbl" ? 2 : 1
-		for _ in 0 ..< n {
-			push_at(h, ev_button(h, p, btn, true), gap)
-			push_at(h, ev_button(h, p, btn, false), gap)
+		pos, ok := target(host, arg)
+		if !ok {
+			return
 		}
-		s.wait_until = 0
+
+		push_at(host, ev_move(host, pos), 0)
+		if command == "hover" || command == "move" {
+			return
+		}
+
+		button: u8 = sdl.BUTTON_LEFT
+		if command == "rclick" {
+			button = sdl.BUTTON_RIGHT
+		}
+
+		click_count := 1
+		if command == "dbl" {
+			click_count = 2
+		}
+
+		for _ in 0 ..< click_count {
+			push_at(host, ev_button(host, pos, button, true), STEP_GAP)
+			push_at(host, ev_button(host, pos, button, false), STEP_GAP)
+		}
+		script.wait_until = 0
+
 	case "drag":
 		ends := strings.split(arg, ">", context.temp_allocator)
-		if len(ends) != 2 do return
-		a, ok1 := target(h, ends[0])
-		b, ok2 := target(h, ends[1])
-		if !ok1 || !ok2 do return
-		push_at(h, ev_move(h, a), 0)
-		push_at(h, ev_button(h, a, sdl.BUTTON_LEFT, true), gap)
-		for k in 1 ..= 10 {
-			f := f32(k) / 10
-			push_at(h, ev_move(h, a + (b - a) * f), 0.02)
+		if len(ends) != 2 {
+			return
 		}
-		push_at(h, ev_button(h, b, sdl.BUTTON_LEFT, false), gap)
+
+		from, from_ok := target(host, ends[0])
+		to, to_ok := target(host, ends[1])
+		if !from_ok || !to_ok {
+			return
+		}
+
+		push_at(host, ev_move(host, from), 0)
+		push_at(host, ev_button(host, from, sdl.BUTTON_LEFT, true), STEP_GAP)
+		for step_idx in 1 ..= DRAG_STEPS {
+			progress := f32(step_idx) / DRAG_STEPS
+			push_at(host, ev_move(host, from + (to - from) * progress), DRAG_STEP_GAP)
+		}
+		push_at(host, ev_button(host, to, sdl.BUTTON_LEFT, false), STEP_GAP)
+
 	case "wheel":
 		parts := strings.split(arg, "|", context.temp_allocator)
-		if len(parts) != 2 do return
-		p, ok := target(h, parts[0])
-		if !ok do return
-		dy, _ := strconv.parse_f32(parts[1])
-		push_at(h, ev_move(h, p), 0)
-		e: sdl.Event
-		e.type = .MOUSE_WHEEL
-		e.wheel.windowID = sdl.GetWindowID(h.window)
-		e.wheel.y = dy / 24
-		e.wheel.mouse_x = p.x
-		e.wheel.mouse_y = p.y
-		push_at(h, e, gap)
+		if len(parts) != 2 {
+			return
+		}
+
+		pos, ok := target(host, parts[0])
+		if !ok {
+			return
+		}
+
+		delta_y, _ := strconv.parse_f32(parts[1])
+		push_at(host, ev_move(host, pos), 0)
+
+		event: sdl.Event
+		event.type = .MOUSE_WHEEL
+		event.wheel.windowID = sdl.GetWindowID(host.window)
+		event.wheel.y = delta_y / WHEEL_STEP
+		event.wheel.mouse_x = pos.x
+		event.wheel.mouse_y = pos.y
+		push_at(host, event, STEP_GAP)
+
 	case "type":
 		for r in arg {
-			buf: [4]u8
-			n := 0
-			b, w := utf8_encode(r)
-			buf = b
-			n = w
-			push_at(h, ev_text(h, string(buf[:n]), false), 0.01)
+			encoded, byte_count := utf8_encode(r)
+			push_at(host, ev_text(host, string(encoded[:byte_count]), false), TYPE_GAP)
 		}
+
 	case "paste":
-		push_at(h, ev_text(h, arg, false), 0.01)
+		push_at(host, ev_text(host, arg, false), TYPE_GAP)
+
 	case "compose":
-		push_at(h, ev_text(h, arg, true), 0.01)
+		push_at(host, ev_text(host, arg, true), TYPE_GAP)
+
 	case "key":
-		k, m := parse_key(arg)
-		push_at(h, ev_key(h, k, m, true), 0.01)
-		push_at(h, ev_key(h, k, m, false), 0.01)
+		keycode, keymod := parse_key(arg)
+		push_at(host, ev_key(host, keycode, keymod, true), TYPE_GAP)
+		push_at(host, ev_key(host, keycode, keymod, false), TYPE_GAP)
+
 	case "wait":
 		ms, _ := strconv.parse_int(arg)
-		s.wait_until = t + f64(ms) / 1000
+		script.wait_until = current + f64(ms) / 1000
+
 	case "idle":
-		s.idle = true
-		s.idle_until = t + 3
+		script.idle = true
+		script.idle_until = current + IDLE_SECONDS
+
 	case "shot":
-		if s.pending_shot != "" do delete(s.pending_shot)
-		s.pending_shot = strings.clone(arg)
-		h.painted = false
-		wake_frame(h)
+		if script.pending_shot != "" {
+			delete(script.pending_shot)
+		}
+		script.pending_shot = strings.clone(arg)
+		host.painted = false
+		wake_frame(host)
+
 	case "snapshot":
-		snapshot(h)
+		snapshot(host)
+
 	case "expect":
-		check(h, arg, false)
+		check(host, arg, false)
+
 	case "expect-not":
-		check(h, arg, true)
+		check(host, arg, true)
+
 	case "focus":
-		fmt.println("focus:", h.ui.focus)
-		for n in h.out.a11y do if .Focused in n.states do fmt.printfln("focus: %s %q", doui.role_name(n.role), n.label)
+		fmt.println("focus:", host.ui.focus)
+		for node in host.out.a11y {
+			if .Focused in node.states {
+				fmt.printfln("focus: %s %q", doui.role_name(node.role), node.label)
+			}
+		}
+
 	case "log":
 		fmt.println("log:", arg)
+
 	case "motion":
-		v, _ := strconv.parse_f32(arg)
-		h.ui.theme.motion = v
+		motion, _ := strconv.parse_f32(arg)
+		host.ui.theme.motion = motion
+
 	case "theme":
-		doui.set_theme(&h.ui, arg == "dark" ? doui.theme_dark() : doui.theme_light())
-		wake_frame(h)
+		theme := doui.theme_light()
+		if arg == "dark" {
+			theme = doui.theme_dark()
+		}
+		doui.set_theme(&host.ui, theme)
+		wake_frame(host)
+
 	case "size":
 		parts := strings.split(arg, "x", context.temp_allocator)
 		if len(parts) == 2 {
-			w, _ := strconv.parse_int(parts[0])
-			hh, _ := strconv.parse_int(parts[1])
-			_ = sdl.SetWindowSize(h.window, i32(w), i32(hh))
-			s.wait_until = t + 0.1
+			width, _ := strconv.parse_int(parts[0])
+			height, _ := strconv.parse_int(parts[1])
+			_ = sdl.SetWindowSize(host.window, i32(width), i32(height))
+			script.wait_until = current + RESIZE_SETTLE_SECONDS
 		}
+
 	case "a11y":
 		parts := strings.split(arg, "|", context.temp_allocator)
-		if len(parts) < 2 do return
-		n, ok := find_label(h.out.a11y, strings.trim_prefix(parts[1], "@"))
-		if !ok {
-			fmt.println("FAIL a11y target", parts[1])
-			s.fails += 1
+		if len(parts) < 2 {
 			return
 		}
+
+		node, ok := find_label(host.out.a11y, strings.trim_prefix(parts[1], "@"))
+		if !ok {
+			fmt.println("FAIL a11y target", parts[1])
+			script.fails += 1
+			return
+		}
+
 		action: doui.A11y_Action
 		switch parts[0] {
 		case "press":
@@ -390,37 +539,44 @@ script_step :: proc(h: ^Host) {
 		case "set":
 			action = .Set_Value
 		}
-		doui.input_a11y(&h.ui, n.id, action, len(parts) > 2 ? parts[2] : "")
-		wake_frame(h)
+
+		value := ""
+		if len(parts) > 2 {
+			value = parts[2]
+		}
+		doui.input_a11y(&host.ui, node.id, action, value)
+		wake_frame(host)
+
 	case "quit":
-		s.at = len(s.steps)
+		script.at = len(script.steps)
+
 	case:
 		fmt.println("FAIL unknown step", step)
-		s.fails += 1
+		script.fails += 1
 	}
 }
 
 @(private)
 utf8_encode :: proc(r: rune) -> ([4]u8, int) {
-	buf: [4]u8
-	c := u32(r)
+	encoded: [4]u8
+	code := u32(r)
 	switch {
-	case c < 0x80:
-		buf[0] = u8(c)
-		return buf, 1
-	case c < 0x800:
-		buf[0] = u8(0xC0 | (c >> 6))
-		buf[1] = u8(0x80 | (c & 0x3F))
-		return buf, 2
-	case c < 0x10000:
-		buf[0] = u8(0xE0 | (c >> 12))
-		buf[1] = u8(0x80 | ((c >> 6) & 0x3F))
-		buf[2] = u8(0x80 | (c & 0x3F))
-		return buf, 3
+	case code < 0x80:
+		encoded[0] = u8(code)
+		return encoded, 1
+	case code < 0x800:
+		encoded[0] = u8(0xC0 | (code >> 6))
+		encoded[1] = u8(0x80 | (code & 0x3F))
+		return encoded, 2
+	case code < 0x10000:
+		encoded[0] = u8(0xE0 | (code >> 12))
+		encoded[1] = u8(0x80 | ((code >> 6) & 0x3F))
+		encoded[2] = u8(0x80 | (code & 0x3F))
+		return encoded, 3
 	}
-	buf[0] = u8(0xF0 | (c >> 18))
-	buf[1] = u8(0x80 | ((c >> 12) & 0x3F))
-	buf[2] = u8(0x80 | ((c >> 6) & 0x3F))
-	buf[3] = u8(0x80 | (c & 0x3F))
-	return buf, 4
+	encoded[0] = u8(0xF0 | (code >> 18))
+	encoded[1] = u8(0x80 | ((code >> 12) & 0x3F))
+	encoded[2] = u8(0x80 | ((code >> 6) & 0x3F))
+	encoded[3] = u8(0x80 | (code & 0x3F))
+	return encoded, 4
 }

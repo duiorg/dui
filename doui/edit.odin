@@ -4,31 +4,51 @@ import "core:strings"
 import "core:unicode"
 import "core:unicode/utf8"
 
-next_grapheme :: proc(s: string, i: int) -> int {
-	if i >= len(s) do return len(s)
-	if s[i] == '\n' do return i + 1
-	it := utf8.decode_grapheme_iterator_make(s[i:])
-	text, _, ok := utf8.decode_grapheme_iterate(&it)
-	if !ok || len(text) == 0 do return min(len(s), i + 1)
-	n := i + len(text)
-	for k in i ..< n {
-		if s[k] == '\n' do return max(k, i + 1)
+next_grapheme :: proc(text: string, offset: int) -> int {
+	if offset >= len(text) {
+		return len(text)
 	}
-	return n
+	if text[offset] == '\n' {
+		return offset + 1
+	}
+
+	iterator := utf8.decode_grapheme_iterator_make(text[offset:])
+	grapheme, _, ok := utf8.decode_grapheme_iterate(&iterator)
+	if !ok || len(grapheme) == 0 {
+		return min(len(text), offset + 1)
+	}
+
+	grapheme_end := offset + len(grapheme)
+	for k in offset ..< grapheme_end {
+		if text[k] == '\n' {
+			return max(k, offset + 1)
+		}
+	}
+	return grapheme_end
 }
 
-prev_grapheme :: proc(s: string, i: int) -> int {
-	if i <= 0 do return 0
-	if s[i - 1] == '\n' do return i - 1
-	start := i - 1
-	for start > 0 && s[start - 1] != '\n' do start -= 1
-	last := start
-	j := start
-	for j < i {
-		n := next_grapheme(s, j)
-		if n >= i do break
-		last = n
-		j = n
+prev_grapheme :: proc(text: string, offset: int) -> int {
+	if offset <= 0 {
+		return 0
+	}
+	if text[offset - 1] == '\n' {
+		return offset - 1
+	}
+
+	line_start := offset - 1
+	for line_start > 0 && text[line_start - 1] != '\n' {
+		line_start -= 1
+	}
+
+	last := line_start
+	cursor := line_start
+	for cursor < offset {
+		next := next_grapheme(text, cursor)
+		if next >= offset {
+			break
+		}
+		last = next
+		cursor = next
 	}
 	return last
 }
@@ -40,135 +60,178 @@ Char_Class :: enum u8 {
 }
 
 class_of :: proc(r: rune) -> Char_Class {
-	if r == ' ' || r == '\t' || r == '\n' || unicode.is_space(r) do return .Space
-	if unicode.is_letter(r) || unicode.is_digit(r) || r == '_' || r == '\'' do return .Word
+	if r == ' ' || r == '\t' || r == '\n' || unicode.is_space(r) {
+		return .Space
+	}
+	if unicode.is_letter(r) || unicode.is_digit(r) || r == '_' || r == '\'' {
+		return .Word
+	}
 	return .Punct
 }
 
 @(private)
-rune_at :: proc(s: string, i: int) -> (rune, int) {
-	if i >= len(s) do return 0, 0
-	return utf8.decode_rune_in_string(s[i:])
+rune_at :: proc(text: string, offset: int) -> (rune, int) {
+	if offset >= len(text) {
+		return 0, 0
+	}
+	return utf8.decode_rune_in_string(text[offset:])
 }
 
 @(private)
-rune_before :: proc(s: string, i: int) -> (rune, int) {
-	if i <= 0 do return 0, 0
-	return utf8.decode_last_rune_in_string(s[:i])
+rune_before :: proc(text: string, offset: int) -> (rune, int) {
+	if offset <= 0 {
+		return 0, 0
+	}
+	return utf8.decode_last_rune_in_string(text[:offset])
 }
 
-word_right :: proc(s: string, i: int) -> int {
-	j := i
-	for j < len(s) {
-		r, n := rune_at(s, j)
-		if class_of(r) == .Word do break
-		j += n
+word_right :: proc(text: string, offset: int) -> int {
+	cursor := offset
+	for cursor < len(text) {
+		r, size := rune_at(text, cursor)
+		if class_of(r) == .Word {
+			break
+		}
+		cursor += size
 	}
-	for j < len(s) {
-		r, n := rune_at(s, j)
-		if class_of(r) != .Word do break
-		j += n
+
+	for cursor < len(text) {
+		r, size := rune_at(text, cursor)
+		if class_of(r) != .Word {
+			break
+		}
+		cursor += size
 	}
-	return j
+	return cursor
 }
 
-word_left :: proc(s: string, i: int) -> int {
-	j := i
-	for j > 0 {
-		r, n := rune_before(s, j)
-		if class_of(r) == .Word do break
-		j -= n
+word_left :: proc(text: string, offset: int) -> int {
+	cursor := offset
+	for cursor > 0 {
+		r, size := rune_before(text, cursor)
+		if class_of(r) == .Word {
+			break
+		}
+		cursor -= size
 	}
-	for j > 0 {
-		r, n := rune_before(s, j)
-		if class_of(r) != .Word do break
-		j -= n
+
+	for cursor > 0 {
+		r, size := rune_before(text, cursor)
+		if class_of(r) != .Word {
+			break
+		}
+		cursor -= size
 	}
-	return j
+	return cursor
 }
 
-word_at :: proc(s: string, i: int) -> (int, int) {
-	if len(s) == 0 do return 0, 0
-	at := min(i, len(s))
-	r, _ := rune_at(s, at)
-	if at >= len(s) || r == '\n' {
+word_at :: proc(text: string, offset: int) -> (int, int) {
+	if len(text) == 0 {
+		return 0, 0
+	}
+
+	at := min(offset, len(text))
+	r, _ := rune_at(text, at)
+	if at >= len(text) || r == '\n' {
 		if at > 0 {
-			pr, pn := rune_before(s, at)
-			if pr == '\n' do return at, at
-			at -= pn
-			r, _ = rune_at(s, at)
+			previous_rune, previous_size := rune_before(text, at)
+			if previous_rune == '\n' {
+				return at, at
+			}
+			at -= previous_size
+			r, _ = rune_at(text, at)
 		} else {
 			return 0, 0
 		}
 	}
-	c := class_of(r)
-	a := at
-	for a > 0 {
-		pr, pn := rune_before(s, a)
-		if pr == '\n' || class_of(pr) != c do break
-		a -= pn
+
+	class := class_of(r)
+
+	word_start := at
+	for word_start > 0 {
+		previous_rune, previous_size := rune_before(text, word_start)
+		if previous_rune == '\n' || class_of(previous_rune) != class {
+			break
+		}
+		word_start -= previous_size
 	}
-	b := at
-	for b < len(s) {
-		nr, nn := rune_at(s, b)
-		if nr == '\n' || class_of(nr) != c do break
-		b += nn
+
+	word_end := at
+	for word_end < len(text) {
+		next_rune, next_size := rune_at(text, word_end)
+		if next_rune == '\n' || class_of(next_rune) != class {
+			break
+		}
+		word_end += next_size
 	}
-	return a, b
+	return word_start, word_end
 }
 
-para_start :: proc(s: string, i: int) -> int {
-	j := min(i, len(s))
-	for j > 0 && s[j - 1] != '\n' do j -= 1
-	return j
+para_start :: proc(text: string, offset: int) -> int {
+	cursor := min(offset, len(text))
+	for cursor > 0 && text[cursor - 1] != '\n' {
+		cursor -= 1
+	}
+	return cursor
 }
 
-para_end :: proc(s: string, i: int) -> int {
-	j := max(0, i)
-	for j < len(s) && s[j] != '\n' do j += 1
-	return j
+para_end :: proc(text: string, offset: int) -> int {
+	cursor := max(0, offset)
+	for cursor < len(text) && text[cursor] != '\n' {
+		cursor += 1
+	}
+	return cursor
 }
 
-visual_line_bounds :: proc(tl: ^Text_Layout, head: int) -> (int, int) {
-	li := line_of(tl, head)
-	l := tl.lines[li]
-	end := l.end
-	if l.soft && end > l.start && is_break_space(tl.text[end - 1]) do end -= 1
-	return l.start, end
+visual_line_bounds :: proc(text_layout: ^Text_Layout, head: int) -> (int, int) {
+	line_idx := line_of(text_layout, head)
+	line := text_layout.lines[line_idx]
+
+	end := line.end
+	if line.soft && end > line.start && is_break_space(text_layout.text[end - 1]) {
+		end -= 1
+	}
+	return line.start, end
 }
 
 MASK_CHAR :: "•"
 
-mask_text :: proc(ui: ^Context, s: string) -> string {
-	b := strings.builder_make(ui.temp)
-	for i := 0; i < len(s); i = next_grapheme(s, i) do strings.write_string(&b, MASK_CHAR)
-	return strings.to_string(b)
-}
-
-mask_offset :: proc(s: string, i: int) -> int {
-	n := 0
-	for j := 0; j < i && j < len(s); j = next_grapheme(s, j) do n += 1
-	return n * len(MASK_CHAR)
-}
-
-unmask_offset :: proc(s: string, m: int) -> int {
-	j := 0
-	for _ in 0 ..< m / len(MASK_CHAR) {
-		if j >= len(s) do break
-		j = next_grapheme(s, j)
+mask_text :: proc(ui: ^Context, text: string) -> string {
+	builder := strings.builder_make(ui.temp)
+	for offset := 0; offset < len(text); offset = next_grapheme(text, offset) {
+		strings.write_string(&builder, MASK_CHAR)
 	}
-	return j
+	return strings.to_string(builder)
 }
 
-buf_replace :: proc(buf: ^[dynamic]u8, lo, hi: int, ins: string) {
-	old := len(buf)
-	d := len(ins) - (hi - lo)
-	if d > 0 {
-		resize(buf, old + d)
-		copy(buf[hi + d:], buf[hi:old])
-	} else if d < 0 {
-		copy(buf[hi + d:], buf[hi:old])
-		resize(buf, old + d)
+mask_offset :: proc(text: string, offset: int) -> int {
+	grapheme_count := 0
+	for cursor := 0; cursor < offset && cursor < len(text); cursor = next_grapheme(text, cursor) {
+		grapheme_count += 1
 	}
-	copy(buf[lo:], ins)
+	return grapheme_count * len(MASK_CHAR)
+}
+
+unmask_offset :: proc(text: string, masked_offset: int) -> int {
+	cursor := 0
+	for _ in 0 ..< masked_offset / len(MASK_CHAR) {
+		if cursor >= len(text) {
+			break
+		}
+		cursor = next_grapheme(text, cursor)
+	}
+	return cursor
+}
+
+buf_replace :: proc(buf: ^[dynamic]u8, lo, hi: int, insert: string) {
+	old_len := len(buf)
+	delta := len(insert) - (hi - lo)
+	if delta > 0 {
+		resize(buf, old_len + delta)
+		copy(buf[hi + delta:], buf[hi:old_len])
+	} else if delta < 0 {
+		copy(buf[hi + delta:], buf[hi:old_len])
+		resize(buf, old_len + delta)
+	}
+	copy(buf[lo:], insert)
 }

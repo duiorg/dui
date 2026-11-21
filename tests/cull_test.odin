@@ -18,135 +18,166 @@ Cull_Mark :: struct {
 }
 
 cull_app :: proc(ui: ^doui.Context, data: rawptr) {
-	s := (^Cull_App)(data)
-	ui.cull_disabled = s.off
+	state := (^Cull_App)(data)
+	ui.cull_disabled = state.off
 	if doui.scroll(ui, {width = doui.grow(), height = doui.fixed(300), role = .Scroll_Area, label = "List"}) {
-		for k in 0 ..< s.count {
-			if doui.column(ui, {key = u64(k), width = doui.grow(), padding = doui.all(4)}) {
-				if s.buttons {
-					doui.button(ui, fmt.tprintf("Btn %d", k), {key = u64(k)})
+		for row_idx in 0 ..< state.count {
+			if doui.column(ui, {key = u64(row_idx), width = doui.grow(), padding = doui.all(4)}) {
+				if state.buttons {
+					doui.button(ui, fmt.tprintf("Btn %d", row_idx), {key = u64(row_idx)})
 				} else {
-					doui.text(ui, fmt.tprintf("Item %d says something long enough to wrap when the window gets narrow", k), {key = u64(k), width = doui.grow()})
+					doui.text(ui, fmt.tprintf("Item %d says something long enough to wrap when the window gets narrow", row_idx), {key = u64(row_idx), width = doui.grow()})
 				}
-				if k == 3 {
-					m := doui.state(ui, Cull_Mark)
-					if m.v == 0 {
-						s.next += 1
-						m.v = s.next
+
+				if row_idx == 3 {
+					mark := doui.state(ui, Cull_Mark)
+					if mark.v == 0 {
+						state.next += 1
+						mark.v = state.next
 					}
-					s.mark = m.v
+					state.mark = mark.v
 				}
 			}
 		}
 	}
 }
 
-cull_item :: proc(h: ^dt.Harness, k: int) -> doui.A11y_Node {
-	return dt.find(h, .Static_Text, fmt.tprintf("Item %d says something long enough to wrap when the window gets narrow", k))
+cull_item :: proc(harness: ^dt.Harness, row_idx: int) -> doui.A11y_Node {
+	label := fmt.tprintf("Item %d says something long enough to wrap when the window gets narrow", row_idx)
+	return dt.find(harness, .Static_Text, label)
 }
 
 @(test)
 cull_skips_offscreen :: proc(t: ^testing.T) {
-	s := Cull_App {
+	state := Cull_App {
 		count = 400,
 	}
-	h: dt.Harness
-	dt.start(&h, cull_app, &s)
-	defer dt.stop(&h)
-	dt.advance(&h, 0.1)
-	testing.expect(t, doui.culled_count(&h.ui) > 300, "most rows skipped")
-	testing.expect(t, len(h.ui.nodes) < s.count + 100, "skipped rows are single placeholder nodes")
-	area := dt.find(&h, .Scroll_Area, "List")
-	dt.wheel(&h, dt.center(area), {0, -6000})
-	a := cull_item(&h, 230)
-	s.off = true
-	dt.advance(&h, 0.1)
-	testing.expect_value(t, doui.culled_count(&h.ui), 0)
-	b := cull_item(&h, 230)
-	testing.expect_value(t, a.rect, b.rect)
+	harness: dt.Harness
+	dt.start(&harness, cull_app, &state)
+	defer dt.stop(&harness)
+
+	dt.advance(&harness, 0.1)
+	testing.expect(t, doui.culled_count(&harness.ui) > 300, "most rows skipped")
+	testing.expect(t, len(harness.ui.nodes) < state.count + 100, "skipped rows are single placeholder nodes")
+
+	area := dt.find(&harness, .Scroll_Area, "List")
+	dt.wheel(&harness, dt.center(area), {0, -6000})
+	culled_item := cull_item(&harness, 230)
+
+	state.off = true
+	dt.advance(&harness, 0.1)
+	testing.expect_value(t, doui.culled_count(&harness.ui), 0)
+
+	full_item := cull_item(&harness, 230)
+	testing.expect_value(t, culled_item.rect, full_item.rect)
 }
 
 @(test)
 cull_keeps_state :: proc(t: ^testing.T) {
-	s := Cull_App {
+	state := Cull_App {
 		count = 400,
 	}
-	h: dt.Harness
-	dt.start(&h, cull_app, &s)
-	defer dt.stop(&h)
-	first := s.mark
-	area := dt.find(&h, .Scroll_Area, "List")
-	dt.wheel(&h, dt.center(area), {0, -8000})
-	dt.advance(&h, 0.5)
-	dt.wheel(&h, dt.center(area), {0, 100000})
-	testing.expect_value(t, s.mark, first)
-	testing.expect_value(t, s.next, 1)
+	harness: dt.Harness
+	dt.start(&harness, cull_app, &state)
+	defer dt.stop(&harness)
+
+	first := state.mark
+	area := dt.find(&harness, .Scroll_Area, "List")
+	dt.wheel(&harness, dt.center(area), {0, -8000})
+	dt.advance(&harness, 0.5)
+	dt.wheel(&harness, dt.center(area), {0, 100000})
+
+	testing.expect_value(t, state.mark, first)
+	testing.expect_value(t, state.next, 1)
 }
 
 @(test)
 cull_resize_matches_full_layout :: proc(t: ^testing.T) {
-	a := Cull_App {
+	culled_state := Cull_App {
 		count = 300,
 	}
-	b := Cull_App {
+	full_state := Cull_App {
 		count = 300,
 		off   = true,
 	}
-	ha, hb: dt.Harness
-	dt.start(&ha, cull_app, &a)
-	dt.start(&hb, cull_app, &b)
-	defer {dt.stop(&ha); dt.stop(&hb)}
-	for h in ([]^dt.Harness{&ha, &hb}) {
-		area := dt.find(h, .Scroll_Area, "List")
-		dt.wheel(h, dt.center(area), {0, -5000})
-		h.size = {260, 600}
-		dt.advance(h, 0.1)
+
+	culled_harness, full_harness: dt.Harness
+	dt.start(&culled_harness, cull_app, &culled_state)
+	dt.start(&full_harness, cull_app, &full_state)
+	defer {
+		dt.stop(&culled_harness)
+		dt.stop(&full_harness)
 	}
-	testing.expect(t, doui.culled_count(&ha.ui) > 0, "still skipping after resize")
-	for k in 0 ..< 300 {
-		if !dt.has(&hb, .Static_Text, fmt.tprintf("Item %d says something long enough to wrap when the window gets narrow", k)) do continue
-		ra := cull_item(&hb, k).rect
-		if ra.h == 0 do continue
-		testing.expect_value(t, cull_item(&ha, k).rect, ra)
+
+	for harness in ([]^dt.Harness{&culled_harness, &full_harness}) {
+		area := dt.find(harness, .Scroll_Area, "List")
+		dt.wheel(harness, dt.center(area), {0, -5000})
+		harness.size = {260, 600}
+		dt.advance(harness, 0.1)
+	}
+	testing.expect(t, doui.culled_count(&culled_harness.ui) > 0, "still skipping after resize")
+
+	for row_idx in 0 ..< 300 {
+		label := fmt.tprintf("Item %d says something long enough to wrap when the window gets narrow", row_idx)
+		if !dt.has(&full_harness, .Static_Text, label) {
+			continue
+		}
+
+		full_rect := cull_item(&full_harness, row_idx).rect
+		if full_rect.h == 0 {
+			continue
+		}
+
+		testing.expect_value(t, cull_item(&culled_harness, row_idx).rect, full_rect)
 		break
 	}
 }
 
 @(test)
 cull_tab_reaches_skipped_rows :: proc(t: ^testing.T) {
-	s := Cull_App {
+	state := Cull_App {
 		count   = 200,
 		buttons = true,
 	}
-	h: dt.Harness
-	dt.start(&h, cull_app, &s)
-	defer dt.stop(&h)
-	dt.advance(&h, 0.1)
-	dt.click_on(&h, .Button, "Btn 0")
-	for _ in 0 ..< 40 do dt.key(&h, .Tab)
-	f := dt.focused(&h)
-	testing.expect_value(t, f.label, "Btn 40")
-	area := dt.find(&h, .Scroll_Area, "List")
-	testing.expect(t, f.rect.h > 0 && f.rect.y >= area.rect.y && f.rect.y + f.rect.h <= area.rect.y + area.rect.h + 1, "focused row visible")
+	harness: dt.Harness
+	dt.start(&harness, cull_app, &state)
+	defer dt.stop(&harness)
+
+	dt.advance(&harness, 0.1)
+	dt.click_on(&harness, .Button, "Btn 0")
+	for _ in 0 ..< 40 {
+		dt.key(&harness, .Tab)
+	}
+
+	focused := dt.focused(&harness)
+	testing.expect_value(t, focused.label, "Btn 40")
+
+	area := dt.find(&harness, .Scroll_Area, "List")
+	focused_top_inside := focused.rect.y >= area.rect.y
+	focused_bottom_inside := focused.rect.y + focused.rect.h <= area.rect.y + area.rect.h + 1
+	testing.expect(t, focused.rect.h > 0 && focused_top_inside && focused_bottom_inside, "focused row visible")
 }
 
 @(test)
 cull_thumb_drag_builds_visible_rows :: proc(t: ^testing.T) {
-	s := Cull_App {
+	state := Cull_App {
 		count = 2000,
 	}
-	h: dt.Harness
-	dt.start(&h, cull_app, &s)
-	defer dt.stop(&h)
-	area := dt.find(&h, .Scroll_Area, "List")
-	x := area.rect.x + area.rect.w - 6
-	dt.move(&h, {x, area.rect.y + 10})
-	dt.press(&h, {x, area.rect.y + 10})
-	for k in 1 ..= 40 {
-		dt.move(&h, {x, area.rect.y + 10 + f32(k) * 6})
-		testing.expect_value(t, len(h.ui.uncull), 0)
+	harness: dt.Harness
+	dt.start(&harness, cull_app, &state)
+	defer dt.stop(&harness)
+
+	area := dt.find(&harness, .Scroll_Area, "List")
+	bar_x := area.rect.x + area.rect.w - 6
+	dt.move(&harness, {bar_x, area.rect.y + 10})
+	dt.press(&harness, {bar_x, area.rect.y + 10})
+
+	for step in 1 ..= 40 {
+		dt.move(&harness, {bar_x, area.rect.y + 10 + f32(step) * 6})
+		testing.expect_value(t, len(harness.ui.uncull), 0)
 	}
-	st := doui.scroll_state(&h.ui, area.id)
-	testing.expect(t, st.offset.y > 1000, "thumb drag scrolls")
-	dt.release(&h, {x, area.rect.y + 250})
+
+	scroll := doui.scroll_state(&harness.ui, area.id)
+	testing.expect(t, scroll.offset.y > 1000, "thumb drag scrolls")
+	dt.release(&harness, {bar_x, area.rect.y + 250})
 }

@@ -11,199 +11,262 @@ M_App :: struct {
 }
 
 m_app :: proc(ui: ^doui.Context, data: rawptr) {
-	s := (^M_App)(data)
+	state := (^M_App)(data)
 	if doui.column(ui, {padding = doui.all(20), gap = 10, width = doui.grow()}) {
 		if doui.menubar(ui) {
 			if doui.menubar_menu(ui, "File") {
-				if doui.menu_item(ui, "New", {shortcut = "⌘N"}) do s.last = "file.new"
-				if doui.menu_item(ui, "Open") do s.last = "file.open"
+				if doui.menu_item(ui, "New", {shortcut = "⌘N"}) {
+					state.last = "file.new"
+				}
+				if doui.menu_item(ui, "Open") {
+					state.last = "file.open"
+				}
 			}
 			if doui.menubar_menu(ui, "Edit") {
-				if doui.menu_item(ui, "Undo") do s.last = "edit.undo"
-				if doui.menu_item(ui, "Redo") do s.last = "edit.redo"
+				if doui.menu_item(ui, "Undo") {
+					state.last = "edit.undo"
+				}
+				if doui.menu_item(ui, "Redo") {
+					state.last = "edit.redo"
+				}
 			}
 			if doui.menubar_menu(ui, "View") {
-				if doui.menu_check(ui, "Grid", &s.grid) do s.last = "view.grid"
+				if doui.menu_check(ui, "Grid", &state.grid) {
+					state.last = "view.grid"
+				}
 			}
 		}
-		r := doui.menu_button(ui, "Actions")
-		if doui.menu(ui, r) {
-			if doui.menu_item(ui, "Copy") do s.last = "copy"
-			if doui.menu_item(ui, "Cut") do s.last = "cut"
-			if doui.menu_item(ui, "Delete", {disabled = true}) do s.last = "delete"
+		actions := doui.menu_button(ui, "Actions")
+		if doui.menu(ui, actions) {
+			if doui.menu_item(ui, "Copy") {
+				state.last = "copy"
+			}
+			if doui.menu_item(ui, "Cut") {
+				state.last = "cut"
+			}
+			if doui.menu_item(ui, "Delete", {disabled = true}) {
+				state.last = "delete"
+			}
 			doui.menu_separator(ui)
 			if doui.submenu(ui, "Share") {
-				if doui.menu_item(ui, "Email") do s.last = "email"
-				if doui.menu_item(ui, "Messages") do s.last = "messages"
+				if doui.menu_item(ui, "Email") {
+					state.last = "email"
+				}
+				if doui.menu_item(ui, "Messages") {
+					state.last = "messages"
+				}
 			}
-			if doui.menu_item(ui, "Paste") do s.last = "paste"
+			if doui.menu_item(ui, "Paste") {
+				state.last = "paste"
+			}
 		}
 		if doui.box(ui, {width = doui.fixed(300), height = doui.fixed(300), fill = ui.theme.muted, role = .Group, label = "Canvas"}) {
 		}
 		if doui.context_menu(ui) {
-			if doui.menu_item(ui, "Inspect") do s.last = "inspect"
-			if doui.menu_item(ui, "Reload") do s.last = "reload"
+			if doui.menu_item(ui, "Inspect") {
+				state.last = "inspect"
+			}
+			if doui.menu_item(ui, "Reload") {
+				state.last = "reload"
+			}
 		}
-		if doui.button(ui, "Outside").clicked do s.outside += 1
+		if doui.button(ui, "Outside").clicked {
+			state.outside += 1
+		}
 	}
 }
 
 @(test)
 dropdown_menu_keyboard :: proc(t: ^testing.T) {
-	s: M_App
-	h: dt.Harness
-	dt.start(&h, m_app, &s)
-	defer dt.stop(&h)
-	dt.click_on(&h, .Button, "Actions")
-	testing.expect(t, dt.has(&h, .Menu, ""), "menu open")
-	testing.expect(t, .Expanded in dt.find(&h, .Button, "Actions").states, "expanded")
-	dt.key(&h, .Down)
-	testing.expect_value(t, dt.focused(&h).label, "Copy")
-	dt.key(&h, .Down)
-	dt.key(&h, .Down)
-	testing.expect_value(t, dt.focused(&h).label, "Share")
-	dt.key(&h, .Down)
-	testing.expect_value(t, dt.focused(&h).label, "Paste")
-	dt.key(&h, .Down)
-	testing.expect_value(t, dt.focused(&h).label, "Copy")
-	dt.paste_text(&h, "p")
-	testing.expect_value(t, dt.focused(&h).label, "Paste")
-	dt.key(&h, .Enter)
-	testing.expect_value(t, s.last, "paste")
-	testing.expect(t, !dt.has(&h, .Menu, ""), "closed")
-	testing.expect_value(t, dt.focused(&h).label, "Actions")
-	dt.key(&h, .Down)
-	testing.expect_value(t, dt.focused(&h).label, "Copy")
-	dt.key(&h, .Escape)
-	testing.expect(t, !dt.has(&h, .Menu, ""), "escape closes")
-	testing.expect_value(t, dt.focused(&h).label, "Actions")
+	state: M_App
+	harness: dt.Harness
+	dt.start(&harness, m_app, &state)
+	defer dt.stop(&harness)
+
+	dt.click_on(&harness, .Button, "Actions")
+	testing.expect(t, dt.has(&harness, .Menu, ""), "menu open")
+	testing.expect(t, .Expanded in dt.find(&harness, .Button, "Actions").states, "expanded")
+
+	dt.key(&harness, .Down)
+	testing.expect_value(t, dt.focused(&harness).label, "Copy")
+
+	dt.key(&harness, .Down)
+	dt.key(&harness, .Down)
+	testing.expect_value(t, dt.focused(&harness).label, "Share")
+
+	dt.key(&harness, .Down)
+	testing.expect_value(t, dt.focused(&harness).label, "Paste")
+
+	dt.key(&harness, .Down)
+	testing.expect_value(t, dt.focused(&harness).label, "Copy")
+
+	dt.paste_text(&harness, "p")
+	testing.expect_value(t, dt.focused(&harness).label, "Paste")
+
+	dt.key(&harness, .Enter)
+	testing.expect_value(t, state.last, "paste")
+	testing.expect(t, !dt.has(&harness, .Menu, ""), "closed")
+	testing.expect_value(t, dt.focused(&harness).label, "Actions")
+
+	dt.key(&harness, .Down)
+	testing.expect_value(t, dt.focused(&harness).label, "Copy")
+
+	dt.key(&harness, .Escape)
+	testing.expect(t, !dt.has(&harness, .Menu, ""), "escape closes")
+	testing.expect_value(t, dt.focused(&harness).label, "Actions")
 }
 
 @(test)
 submenu_keyboard_and_hover :: proc(t: ^testing.T) {
-	s: M_App
-	h: dt.Harness
-	dt.start(&h, m_app, &s)
-	defer dt.stop(&h)
-	dt.click_on(&h, .Button, "Actions")
-	dt.key(&h, .Down)
-	dt.key(&h, .Down)
-	dt.key(&h, .Down)
-	dt.key(&h, .Right)
-	testing.expect_value(t, dt.focused(&h).label, "Email")
-	testing.expect(t, .Expanded in dt.find(&h, .Menu_Item, "Share").states, "share expanded")
-	dt.key(&h, .Left)
-	testing.expect_value(t, dt.focused(&h).label, "Share")
-	testing.expect(t, !dt.has(&h, .Menu_Item, "Email"), "submenu closed")
-	dt.hover_on(&h, .Menu_Item, "Share")
-	testing.expect(t, dt.has(&h, .Menu_Item, "Email"), "hover opens submenu")
-	email := dt.find(&h, .Menu_Item, "Email")
-	share := dt.find(&h, .Menu_Item, "Share")
+	state: M_App
+	harness: dt.Harness
+	dt.start(&harness, m_app, &state)
+	defer dt.stop(&harness)
+
+	dt.click_on(&harness, .Button, "Actions")
+	dt.key(&harness, .Down)
+	dt.key(&harness, .Down)
+	dt.key(&harness, .Down)
+	dt.key(&harness, .Right)
+	testing.expect_value(t, dt.focused(&harness).label, "Email")
+	testing.expect(t, .Expanded in dt.find(&harness, .Menu_Item, "Share").states, "share expanded")
+
+	dt.key(&harness, .Left)
+	testing.expect_value(t, dt.focused(&harness).label, "Share")
+	testing.expect(t, !dt.has(&harness, .Menu_Item, "Email"), "submenu closed")
+
+	dt.hover_on(&harness, .Menu_Item, "Share")
+	testing.expect(t, dt.has(&harness, .Menu_Item, "Email"), "hover opens submenu")
+
+	email := dt.find(&harness, .Menu_Item, "Email")
+	share := dt.find(&harness, .Menu_Item, "Share")
 	testing.expect(t, email.rect.x >= share.rect.x + share.rect.w - 8, "submenu to the right")
-	dt.click_on(&h, .Menu_Item, "Messages")
-	testing.expect_value(t, s.last, "messages")
-	testing.expect(t, !dt.has(&h, .Menu, ""), "all menus closed")
+
+	dt.click_on(&harness, .Menu_Item, "Messages")
+	testing.expect_value(t, state.last, "messages")
+	testing.expect(t, !dt.has(&harness, .Menu, ""), "all menus closed")
 }
 
 @(test)
 submenu_safe_triangle :: proc(t: ^testing.T) {
-	s: M_App
-	h: dt.Harness
-	dt.start(&h, m_app, &s)
-	defer dt.stop(&h)
-	dt.click_on(&h, .Button, "Actions")
-	dt.hover_on(&h, .Menu_Item, "Share")
-	share := dt.find(&h, .Menu_Item, "Share")
-	paste := dt.find(&h, .Menu_Item, "Paste")
+	state: M_App
+	harness: dt.Harness
+	dt.start(&harness, m_app, &state)
+	defer dt.stop(&harness)
+
+	dt.click_on(&harness, .Button, "Actions")
+	dt.hover_on(&harness, .Menu_Item, "Share")
+	share := dt.find(&harness, .Menu_Item, "Share")
+	paste := dt.find(&harness, .Menu_Item, "Paste")
 	start := doui.Vec2{share.rect.x + share.rect.w - 30, share.rect.y + share.rect.h / 2}
-	dt.move(&h, start)
-	dt.move(&h, {share.rect.x + share.rect.w - 6, paste.rect.y + 4})
-	testing.expect(t, dt.has(&h, .Menu_Item, "Email"), "submenu stays open inside triangle")
-	dt.advance(&h, 0.5)
-	testing.expect(t, !dt.has(&h, .Menu_Item, "Email"), "closes after grace period")
-	testing.expect_value(t, dt.focused(&h).label, "Paste")
+	dt.move(&harness, start)
+	dt.move(&harness, {share.rect.x + share.rect.w - 6, paste.rect.y + 4})
+	testing.expect(t, dt.has(&harness, .Menu_Item, "Email"), "submenu stays open inside triangle")
+
+	dt.advance(&harness, 0.5)
+	testing.expect(t, !dt.has(&harness, .Menu_Item, "Email"), "closes after grace period")
+	testing.expect_value(t, dt.focused(&harness).label, "Paste")
 }
 
 @(test)
 menu_click_outside_is_consumed :: proc(t: ^testing.T) {
-	s: M_App
-	h: dt.Harness
-	dt.start(&h, m_app, &s)
-	defer dt.stop(&h)
-	dt.click_on(&h, .Button, "Actions")
-	dt.click_on(&h, .Button, "Outside")
-	testing.expect(t, !dt.has(&h, .Menu, ""), "closed")
-	testing.expect_value(t, s.outside, 0)
-	dt.click_on(&h, .Button, "Outside")
-	testing.expect_value(t, s.outside, 1)
-	dt.click_on(&h, .Button, "Actions")
-	dt.click_on(&h, .Menu_Item, "Delete")
-	testing.expect_value(t, s.last, "")
+	state: M_App
+	harness: dt.Harness
+	dt.start(&harness, m_app, &state)
+	defer dt.stop(&harness)
+
+	dt.click_on(&harness, .Button, "Actions")
+	dt.click_on(&harness, .Button, "Outside")
+	testing.expect(t, !dt.has(&harness, .Menu, ""), "closed")
+	testing.expect_value(t, state.outside, 0)
+
+	dt.click_on(&harness, .Button, "Outside")
+	testing.expect_value(t, state.outside, 1)
+
+	dt.click_on(&harness, .Button, "Actions")
+	dt.click_on(&harness, .Menu_Item, "Delete")
+	testing.expect_value(t, state.last, "")
 }
 
 @(test)
 context_menu_right_click :: proc(t: ^testing.T) {
-	s: M_App
-	h: dt.Harness
-	dt.start(&h, m_app, &s)
-	defer dt.stop(&h)
-	c := dt.find(&h, .Group, "Canvas")
-	p := doui.Vec2{c.rect.x + 40, c.rect.y + 30}
-	dt.click(&h, p, .Right)
-	testing.expect(t, dt.has(&h, .Menu_Item, "Inspect"), "context menu open")
-	m := dt.find(&h, .Menu, "")
-	testing.expect(t, abs(m.rect.x - p.x) < 1 && m.rect.y >= p.y, "opens at pointer")
-	dt.key(&h, .Down)
-	dt.key(&h, .Down)
-	dt.key(&h, .Enter)
-	testing.expect_value(t, s.last, "reload")
+	state: M_App
+	harness: dt.Harness
+	dt.start(&harness, m_app, &state)
+	defer dt.stop(&harness)
+
+	canvas := dt.find(&harness, .Group, "Canvas")
+	click_pos := doui.Vec2{canvas.rect.x + 40, canvas.rect.y + 30}
+	dt.click(&harness, click_pos, .Right)
+	testing.expect(t, dt.has(&harness, .Menu_Item, "Inspect"), "context menu open")
+
+	menu_node := dt.find(&harness, .Menu, "")
+	opens_at_pointer := abs(menu_node.rect.x - click_pos.x) < 1 && menu_node.rect.y >= click_pos.y
+	testing.expect(t, opens_at_pointer, "opens at pointer")
+
+	dt.key(&harness, .Down)
+	dt.key(&harness, .Down)
+	dt.key(&harness, .Enter)
+	testing.expect_value(t, state.last, "reload")
 }
 
 @(test)
 menubar_navigation :: proc(t: ^testing.T) {
-	s: M_App
-	h: dt.Harness
-	dt.start(&h, m_app, &s)
-	defer dt.stop(&h)
-	dt.click_on(&h, .Menu_Item, "File")
-	testing.expect(t, dt.has(&h, .Menu_Item, "New"), "file open")
-	dt.hover_on(&h, .Menu_Item, "Edit")
-	testing.expect(t, dt.has(&h, .Menu_Item, "Undo"), "hover switches")
-	testing.expect(t, !dt.has(&h, .Menu_Item, "New"), "file closed")
-	dt.key(&h, .Down)
-	testing.expect_value(t, dt.focused(&h).label, "Undo")
-	dt.key(&h, .Right)
-	testing.expect(t, dt.has(&h, .Menu_Item, "Grid"), "right moves to View")
-	testing.expect_value(t, dt.focused(&h).label, "Grid")
-	dt.key(&h, .Enter)
-	testing.expect(t, s.grid, "grid toggled")
-	testing.expect_value(t, s.last, "view.grid")
-	testing.expect_value(t, dt.focused(&h).label, "View")
-	dt.key(&h, .Left)
-	testing.expect_value(t, dt.focused(&h).label, "Edit")
-	dt.key(&h, .Down)
-	testing.expect_value(t, dt.focused(&h).label, "Undo")
-	dt.key(&h, .Left)
-	testing.expect_value(t, dt.focused(&h).label, "New")
-	dt.key(&h, .Escape)
-	testing.expect_value(t, dt.focused(&h).label, "File")
-	testing.expect(t, !dt.has(&h, .Menu, ""), "closed")
+	state: M_App
+	harness: dt.Harness
+	dt.start(&harness, m_app, &state)
+	defer dt.stop(&harness)
+
+	dt.click_on(&harness, .Menu_Item, "File")
+	testing.expect(t, dt.has(&harness, .Menu_Item, "New"), "file open")
+
+	dt.hover_on(&harness, .Menu_Item, "Edit")
+	testing.expect(t, dt.has(&harness, .Menu_Item, "Undo"), "hover switches")
+	testing.expect(t, !dt.has(&harness, .Menu_Item, "New"), "file closed")
+
+	dt.key(&harness, .Down)
+	testing.expect_value(t, dt.focused(&harness).label, "Undo")
+
+	dt.key(&harness, .Right)
+	testing.expect(t, dt.has(&harness, .Menu_Item, "Grid"), "right moves to View")
+	testing.expect_value(t, dt.focused(&harness).label, "Grid")
+
+	dt.key(&harness, .Enter)
+	testing.expect(t, state.grid, "grid toggled")
+	testing.expect_value(t, state.last, "view.grid")
+	testing.expect_value(t, dt.focused(&harness).label, "View")
+
+	dt.key(&harness, .Left)
+	testing.expect_value(t, dt.focused(&harness).label, "Edit")
+
+	dt.key(&harness, .Down)
+	testing.expect_value(t, dt.focused(&harness).label, "Undo")
+
+	dt.key(&harness, .Left)
+	testing.expect_value(t, dt.focused(&harness).label, "New")
+
+	dt.key(&harness, .Escape)
+	testing.expect_value(t, dt.focused(&harness).label, "File")
+	testing.expect(t, !dt.has(&harness, .Menu, ""), "closed")
 }
 
 @(test)
 menu_typeahead_from_pointer_open :: proc(t: ^testing.T) {
-	s: M_App
-	h: dt.Harness
-	dt.start(&h, m_app, &s)
-	defer dt.stop(&h)
-	dt.click_on(&h, .Button, "Actions")
-	dt.type(&h, "p")
-	testing.expect(t, dt.focused(&h).label == "Paste", "typeahead focuses Paste")
-	dt.advance(&h, 1)
-	dt.type(&h, "c")
-	testing.expect(t, dt.focused(&h).label == "Copy", "typeahead focuses Copy")
-	dt.key(&h, .Enter)
-	testing.expect_value(t, s.last, "copy")
+	state: M_App
+	harness: dt.Harness
+	dt.start(&harness, m_app, &state)
+	defer dt.stop(&harness)
+
+	dt.click_on(&harness, .Button, "Actions")
+	dt.type(&harness, "p")
+	testing.expect(t, dt.focused(&harness).label == "Paste", "typeahead focuses Paste")
+
+	dt.advance(&harness, 1)
+	dt.type(&harness, "c")
+	testing.expect(t, dt.focused(&harness).label == "Copy", "typeahead focuses Copy")
+
+	dt.key(&harness, .Enter)
+	testing.expect_value(t, state.last, "copy")
 }
 
 @(test)
@@ -212,38 +275,43 @@ click_handler_change_is_rerun :: proc(t: ^testing.T) {
 		items: [dynamic]string,
 	}
 	app :: proc(ui: ^doui.Context, data: rawptr) {
-		s := (^App)(data)
+		state := (^App)(data)
 		if doui.column(ui, {}) {
-			for it, k in s.items {
-				if doui.button(ui, it, {key = u64(k)}).clicked {
-					ordered_remove(&s.items, k)
+			for item, item_idx in state.items {
+				if doui.button(ui, item, {key = u64(item_idx)}).clicked {
+					ordered_remove(&state.items, item_idx)
 				}
 			}
 		}
 	}
-	s: App
-	defer delete(s.items)
-	append(&s.items, "a", "b", "c")
-	h: dt.Harness
-	dt.start(&h, app, &s)
-	defer dt.stop(&h)
-	dt.click_on(&h, .Button, "c")
-	testing.expect(t, !dt.has(&h, .Button, "c"), "removed row is gone from the tree")
-	testing.expect(t, dt.has(&h, .Button, "b"), "other rows stay")
+
+	state: App
+	defer delete(state.items)
+
+	append(&state.items, "a", "b", "c")
+	harness: dt.Harness
+	dt.start(&harness, app, &state)
+	defer dt.stop(&harness)
+
+	dt.click_on(&harness, .Button, "c")
+	testing.expect(t, !dt.has(&harness, .Button, "c"), "removed row is gone from the tree")
+	testing.expect(t, dt.has(&harness, .Button, "b"), "other rows stay")
 }
 
 @(test)
 submenu_pick_restores_root_trigger :: proc(t: ^testing.T) {
-	s: M_App
-	h: dt.Harness
-	dt.start(&h, m_app, &s)
-	defer dt.stop(&h)
-	dt.click_on(&h, .Button, "Actions")
-	dt.type(&h, "s")
-	dt.key(&h, .Right)
-	testing.expect(t, dt.focused(&h).label == "Email", "submenu focused")
-	dt.key(&h, .Enter)
-	testing.expect_value(t, s.last, "email")
-	testing.expect(t, !dt.has(&h, .Menu, ""), "menus closed")
-	testing.expect(t, dt.focused(&h).label == "Actions", "focus back on Actions")
+	state: M_App
+	harness: dt.Harness
+	dt.start(&harness, m_app, &state)
+	defer dt.stop(&harness)
+
+	dt.click_on(&harness, .Button, "Actions")
+	dt.type(&harness, "s")
+	dt.key(&harness, .Right)
+	testing.expect(t, dt.focused(&harness).label == "Email", "submenu focused")
+
+	dt.key(&harness, .Enter)
+	testing.expect_value(t, state.last, "email")
+	testing.expect(t, !dt.has(&harness, .Menu, ""), "menus closed")
+	testing.expect(t, dt.focused(&harness).label == "Actions", "focus back on Actions")
 }

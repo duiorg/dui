@@ -11,16 +11,16 @@ import sdl "vendor:sdl3"
 App_Proc :: proc(ui: ^doui.Context, data: rawptr)
 
 Config :: struct {
-	title:       cstring,
-	size:        [2]i32,
-	font:        cstring,
-	font_medium: cstring,
-	font_bold:   cstring,
-	font_mono:   cstring,
-	font_italic: cstring,
+	title:            cstring,
+	size:             [2]i32,
+	font:             cstring,
+	font_medium:      cstring,
+	font_bold:        cstring,
+	font_mono:        cstring,
+	font_italic:      cstring,
 	font_bold_italic: cstring,
-	fallbacks:   []cstring,
-	dark:        bool,
+	fallbacks:        []cstring,
+	dark:             bool,
 }
 
 Stats :: struct {
@@ -35,140 +35,230 @@ Stats :: struct {
 }
 
 Host :: struct {
-	stats:     Stats,
-	window:    ^sdl.Window,
-	renderer:  ^sdl.Renderer,
-	rd:        dr.Renderer,
-	ui:        doui.Context,
-	out:       ^doui.Output,
-	cursors:   [doui.Cursor]^sdl.Cursor,
-	cursor:    doui.Cursor,
-	clip:      [dynamic]u8,
-	use_fake:  bool,
-	ime_on:    bool,
-	ime_rect:  doui.Rect,
-	quit:      bool,
-	start:     u64,
-	painted:   bool,
-	script:    Script,
-	frames:    int,
-	paints:    int,
-	wake_user: u32,
-	a11y:      rawptr,
-	announce:  [dynamic]string,
-	app:       App_Proc,
-	data:      rawptr,
+	stats:        Stats,
+	window:       ^sdl.Window,
+	sdl_renderer: ^sdl.Renderer,
+	renderer:     dr.Renderer,
+	ui:           doui.Context,
+	out:          ^doui.Output,
+	cursors:      [doui.Cursor]^sdl.Cursor,
+	cursor:       doui.Cursor,
+	clip:         [dynamic]u8,
+	use_fake:     bool,
+	ime_on:       bool,
+	ime_rect:     doui.Rect,
+	quit:         bool,
+	start:        u64,
+	painted:      bool,
+	script:       Script,
+	frames:       int,
+	paints:       int,
+	wake_user:    u32,
+	a11y:         rawptr,
+	announce:     [dynamic]string,
+	app:          App_Proc,
+	data:         rawptr,
 }
 
-now :: proc(h: ^Host) -> f64 {
-	return f64(sdl.GetTicksNS() - h.start) / 1e9
+DEFAULT_WINDOW_SIZE :: [2]i32{1100, 760}
+DEFAULT_FONT :: "/System/Library/Fonts/SFNS.ttf"
+DEFAULT_MONO_FONT :: "/System/Library/Fonts/SFNSMono.ttf"
+WHEEL_STEP :: 24
+MAX_RERUNS :: 5
+NS_PER_SECOND :: 1e9
+NS_PER_MS :: 1e6
+
+now :: proc(host: ^Host) -> f64 {
+	return f64(sdl.GetTicksNS() - host.start) / NS_PER_SECOND
 }
 
 @(private)
 clip_get :: proc(user: rawptr, allocator: mem.Allocator) -> string {
-	h := (^Host)(user)
-	if h.use_fake do return strings.clone(string(h.clip[:]), allocator)
-	p := sdl.GetClipboardText()
-	if p == nil do return ""
-	defer sdl.free(p)
-	return strings.clone(string(cstring(p)), allocator)
+	host := (^Host)(user)
+	if host.use_fake {
+		return strings.clone(string(host.clip[:]), allocator)
+	}
+
+	clipboard_text := sdl.GetClipboardText()
+	if clipboard_text == nil {
+		return ""
+	}
+	defer sdl.free(clipboard_text)
+
+	return strings.clone(string(cstring(clipboard_text)), allocator)
 }
 
 @(private)
 clip_set :: proc(user: rawptr, text: string) {
-	h := (^Host)(user)
-	if h.use_fake {
-		clear(&h.clip)
-		append(&h.clip, text)
+	host := (^Host)(user)
+	if host.use_fake {
+		clear(&host.clip)
+		append(&host.clip, text)
 		return
 	}
-	c := strings.clone_to_cstring(text, context.temp_allocator)
-	_ = sdl.SetClipboardText(c)
+
+	ctext := strings.clone_to_cstring(text, context.temp_allocator)
+	_ = sdl.SetClipboardText(ctext)
 }
 
 @(private)
 shape_tramp :: proc(user: rawptr, font: doui.Font, size: f32, text: string, out: ^doui.Shaped) {
-	h := (^Host)(user)
-	dr.shape(&h.rd, font, size, text, out)
+	host := (^Host)(user)
+	dr.shape(&host.renderer, font, size, text, out)
 }
 
-open :: proc(h: ^Host, cfg: Config) -> bool {
+open :: proc(host: ^Host, config: Config) -> bool {
 	_ = sdl.SetHint(sdl.HINT_MAC_SCROLL_MOMENTUM, "1")
 	if !sdl.Init({.VIDEO}) {
 		fmt.eprintln("SDL_Init:", sdl.GetError())
 		return false
 	}
-	h.start = sdl.GetTicksNS()
-	script_load(&h.script)
-	h.use_fake = h.script.active
+
+	host.start = sdl.GetTicksNS()
+	script_load(&host.script)
+	host.use_fake = host.script.active
+
 	flags: sdl.WindowFlags = {.RESIZABLE, .HIGH_PIXEL_DENSITY}
 	show := len(os.get_env("DOUI_SHOW", context.temp_allocator)) > 0
-	if h.script.active && !show do flags += {.HIDDEN}
-	size := cfg.size
-	if size == {} do size = {1100, 760}
-	if h.script.size != {} do size = h.script.size
-	h.window = sdl.CreateWindow(cfg.title, size.x, size.y, flags)
-	if h.window == nil {
+	if host.script.active && !show {
+		flags += {.HIDDEN}
+	}
+
+	size := config.size
+	if size == {} {
+		size = DEFAULT_WINDOW_SIZE
+	}
+	if host.script.size != {} {
+		size = host.script.size
+	}
+
+	host.window = sdl.CreateWindow(config.title, size.x, size.y, flags)
+	if host.window == nil {
 		fmt.eprintln("SDL_CreateWindow:", sdl.GetError())
 		return false
 	}
-	if !h.script.active do _ = sdl.RaiseWindow(h.window)
-	h.renderer = sdl.CreateRenderer(h.window, nil)
-	if h.renderer == nil {
+	if !host.script.active {
+		_ = sdl.RaiseWindow(host.window)
+	}
+
+	host.sdl_renderer = sdl.CreateRenderer(host.window, nil)
+	if host.sdl_renderer == nil {
 		fmt.eprintln("SDL_CreateRenderer:", sdl.GetError())
 		return false
 	}
-	_ = sdl.SetRenderVSync(h.renderer, 1)
-	if !dr.init(&h.rd, h.renderer, sdl.GetWindowPixelDensity(h.window)) {
+	_ = sdl.SetRenderVSync(host.sdl_renderer, 1)
+
+	density := sdl.GetWindowPixelDensity(host.window)
+	if !dr.init(&host.renderer, host.sdl_renderer, density) {
 		fmt.eprintln("TTF init:", sdl.GetError())
 		return false
 	}
-	regular := cfg.font != nil ? cfg.font : "/System/Library/Fonts/SFNS.ttf"
-	bold := cfg.font_bold != nil ? cfg.font_bold : regular
-	mono := cfg.font_mono != nil ? cfg.font_mono : "/System/Library/Fonts/SFNSMono.ttf"
-	f0 := dr.add_font(&h.rd, regular)
-	f1 := dr.add_font(&h.rd, cfg.font_medium != nil ? cfg.font_medium : regular)
-	f2 := dr.add_font(&h.rd, bold, cfg.font_bold == nil)
-	f3 := dr.add_font(&h.rd, mono)
-	f4 := dr.add_font(&h.rd, cfg.font_italic != nil ? cfg.font_italic : regular, false, cfg.font_italic == nil)
-	f5 := cfg.font_bold_italic != nil ? dr.add_font(&h.rd, cfg.font_bold_italic) : dr.add_font(&h.rd, bold, cfg.font_bold == nil, true)
-	fallbacks := cfg.fallbacks
-	if fallbacks == nil do fallbacks = default_fallbacks[:]
-	for f in fallbacks do dr.add_fallback(&h.rd, f)
-	doui.init(&h.ui, {user = h, platform = host_platform(), shape = shape_tramp, clipboard_get = clip_get, clipboard_set = clip_set, native_menus = ODIN_OS == .Darwin && !h.script.active})
-	if cfg.dark do doui.set_theme(&h.ui, doui.theme_dark())
-	h.ui.theme.font = f0
-	h.ui.theme.font_medium = f1
-	h.ui.theme.font_bold = f2
-	h.ui.theme.font_mono = f3
-	h.ui.theme.font_italic = f4
-	h.ui.theme.font_bold_italic = f5
-	for c in doui.Cursor do h.cursors[c] = sdl.CreateSystemCursor(sdl_cursor(c))
-	h.wake_user = sdl.RegisterEvents(1)
-	_ = sdl.StartTextInput(h.window)
-	h.ime_on = true
-	a11y_attach(h)
+
+	regular: cstring = DEFAULT_FONT
+	if config.font != nil {
+		regular = config.font
+	}
+
+	bold := regular
+	if config.font_bold != nil {
+		bold = config.font_bold
+	}
+
+	mono: cstring = DEFAULT_MONO_FONT
+	if config.font_mono != nil {
+		mono = config.font_mono
+	}
+
+	medium := regular
+	if config.font_medium != nil {
+		medium = config.font_medium
+	}
+
+	italic := regular
+	if config.font_italic != nil {
+		italic = config.font_italic
+	}
+
+	synthetic_bold := config.font_bold == nil
+	regular_font := dr.add_font(&host.renderer, regular)
+	medium_font := dr.add_font(&host.renderer, medium)
+	bold_font := dr.add_font(&host.renderer, bold, synthetic_bold)
+	mono_font := dr.add_font(&host.renderer, mono)
+	italic_font := dr.add_font(&host.renderer, italic, false, config.font_italic == nil)
+
+	bold_italic_font: doui.Font
+	if config.font_bold_italic != nil {
+		bold_italic_font = dr.add_font(&host.renderer, config.font_bold_italic)
+	} else {
+		bold_italic_font = dr.add_font(&host.renderer, bold, synthetic_bold, true)
+	}
+
+	fallbacks := config.fallbacks
+	if fallbacks == nil {
+		fallbacks = default_fallbacks[:]
+	}
+	for fallback in fallbacks {
+		dr.add_fallback(&host.renderer, fallback)
+	}
+
+	doui_host := doui.Host {
+		user          = host,
+		platform      = host_platform(),
+		shape         = shape_tramp,
+		clipboard_get = clip_get,
+		clipboard_set = clip_set,
+		native_menus  = ODIN_OS == .Darwin && !host.script.active,
+	}
+	doui.init(&host.ui, doui_host)
+	if config.dark {
+		doui.set_theme(&host.ui, doui.theme_dark())
+	}
+
+	theme := &host.ui.theme
+	theme.font = regular_font
+	theme.font_medium = medium_font
+	theme.font_bold = bold_font
+	theme.font_mono = mono_font
+	theme.font_italic = italic_font
+	theme.font_bold_italic = bold_italic_font
+
+	for cursor in doui.Cursor {
+		host.cursors[cursor] = sdl.CreateSystemCursor(sdl_cursor(cursor))
+	}
+
+	host.wake_user = sdl.RegisterEvents(1)
+	_ = sdl.StartTextInput(host.window)
+	host.ime_on = true
+
+	a11y_attach(host)
 	return true
 }
 
 default_fallbacks := [?]cstring{"/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc", "/System/Library/Fonts/Apple Symbols.ttf"}
 
-close :: proc(h: ^Host) {
-	a11y_detach(h)
-	doui.destroy(&h.ui)
-	dr.destroy(&h.rd)
-	for c in h.cursors do if c != nil do sdl.DestroyCursor(c)
-	delete(h.clip)
-	delete(h.announce)
-	script_free(&h.script)
-	sdl.DestroyRenderer(h.renderer)
-	sdl.DestroyWindow(h.window)
+close :: proc(host: ^Host) {
+	a11y_detach(host)
+	doui.destroy(&host.ui)
+	dr.destroy(&host.renderer)
+
+	for cursor in host.cursors {
+		if cursor != nil {
+			sdl.DestroyCursor(cursor)
+		}
+	}
+
+	delete(host.clip)
+	delete(host.announce)
+	script_free(&host.script)
+
+	sdl.DestroyRenderer(host.sdl_renderer)
+	sdl.DestroyWindow(host.window)
 	sdl.Quit()
 }
 
 @(private)
-sdl_cursor :: proc(c: doui.Cursor) -> sdl.SystemCursor {
-	switch c {
+sdl_cursor :: proc(cursor: doui.Cursor) -> sdl.SystemCursor {
+	switch cursor {
 	case .Default:
 		return .DEFAULT
 	case .Pointer:
@@ -189,21 +279,29 @@ sdl_cursor :: proc(c: doui.Cursor) -> sdl.SystemCursor {
 	return .DEFAULT
 }
 
-mods_of :: proc(m: sdl.Keymod) -> doui.Mods {
-	r: doui.Mods
-	if m & {.LSHIFT, .RSHIFT} != {} do r += {.Shift}
-	if m & {.LCTRL, .RCTRL} != {} do r += {.Ctrl}
-	if m & {.LALT, .RALT} != {} do r += {.Alt}
-	if m & {.LGUI, .RGUI} != {} do r += {.Cmd}
-	return r
+mods_of :: proc(keymod: sdl.Keymod) -> doui.Mods {
+	mods: doui.Mods
+	if keymod & {.LSHIFT, .RSHIFT} != {} {
+		mods += {.Shift}
+	}
+	if keymod & {.LCTRL, .RCTRL} != {} {
+		mods += {.Ctrl}
+	}
+	if keymod & {.LALT, .RALT} != {} {
+		mods += {.Alt}
+	}
+	if keymod & {.LGUI, .RGUI} != {} {
+		mods += {.Cmd}
+	}
+	return mods
 }
 
-key_of :: proc(k: sdl.Keycode) -> doui.Key {
-	switch k {
+key_of :: proc(keycode: sdl.Keycode) -> doui.Key {
+	switch keycode {
 	case 'a' ..= 'z':
-		return doui.Key(int(doui.Key.A) + int(k - 'a'))
+		return doui.Key(int(doui.Key.A) + int(keycode - 'a'))
 	case '0' ..= '9':
-		return doui.Key(int(doui.Key.N0) + int(k - '0'))
+		return doui.Key(int(doui.Key.N0) + int(keycode - '0'))
 	case sdl.K_RETURN, sdl.K_KP_ENTER:
 		return .Enter
 	case sdl.K_ESCAPE:
@@ -261,180 +359,256 @@ host_platform :: proc() -> doui.Platform {
 }
 
 @(private)
-char_to_byte :: proc(s: string, chars: int) -> int {
-	n := 0
-	for _, i in s {
-		if n == chars do return i
-		n += 1
+char_to_byte :: proc(text: string, chars: int) -> int {
+	char_count := 0
+	for _, byte_offset in text {
+		if char_count == chars {
+			return byte_offset
+		}
+		char_count += 1
 	}
-	return len(s)
+	return len(text)
 }
 
-handle :: proc(h: ^Host, ev: ^sdl.Event) {
-	ui := &h.ui
-	#partial switch ev.type {
+handle :: proc(host: ^Host, event: ^sdl.Event) {
+	ui := &host.ui
+	#partial switch event.type {
 	case .QUIT, .WINDOW_CLOSE_REQUESTED:
-		h.quit = true
+		host.quit = true
+
 	case .MOUSE_MOTION:
-		doui.input_pointer_move(ui, {ev.motion.x, ev.motion.y})
+		doui.input_pointer_move(ui, {event.motion.x, event.motion.y})
+
 	case .MOUSE_BUTTON_DOWN, .MOUSE_BUTTON_UP:
-		b: doui.Mouse_Button
-		switch ev.button.button {
+		button: doui.Mouse_Button
+		switch event.button.button {
 		case sdl.BUTTON_LEFT:
-			b = .Left
+			button = .Left
 		case sdl.BUTTON_RIGHT:
-			b = .Right
+			button = .Right
 		case sdl.BUTTON_MIDDLE:
-			b = .Middle
+			button = .Middle
 		case:
 			return
 		}
+
 		doui.input_mods(ui, mods_of(sdl.GetModState()))
-		doui.input_pointer_button(ui, b, ev.type == .MOUSE_BUTTON_DOWN, {ev.button.x, ev.button.y})
+		is_down := event.type == .MOUSE_BUTTON_DOWN
+		doui.input_pointer_button(ui, button, is_down, {event.button.x, event.button.y})
+
 	case .MOUSE_WHEEL:
-		dx, dy := ev.wheel.x, ev.wheel.y
-		if ev.wheel.direction == .FLIPPED {
-			dx = -dx
-			dy = -dy
+		delta_x := event.wheel.x
+		delta_y := event.wheel.y
+		if event.wheel.direction == .FLIPPED {
+			delta_x = -delta_x
+			delta_y = -delta_y
 		}
-		doui.input_wheel(ui, {dx * 24, dy * 24}, {ev.wheel.mouse_x, ev.wheel.mouse_y})
+
+		delta := doui.Vec2{delta_x * WHEEL_STEP, delta_y * WHEEL_STEP}
+		doui.input_wheel(ui, delta, {event.wheel.mouse_x, event.wheel.mouse_y})
+
 	case .WINDOW_MOUSE_LEAVE:
 		doui.input_pointer_leave(ui)
+
 	case .WINDOW_FOCUS_GAINED:
 		doui.input_window_focus(ui, true)
-		a11y_window_focus(h, true)
+		a11y_window_focus(host, true)
+
 	case .WINDOW_FOCUS_LOST:
 		doui.input_window_focus(ui, false)
-		a11y_window_focus(h, false)
+		a11y_window_focus(host, false)
+
 	case .WINDOW_PIXEL_SIZE_CHANGED, .WINDOW_DISPLAY_SCALE_CHANGED:
-		dr.set_density(&h.rd, sdl.GetWindowPixelDensity(h.window))
+		dr.set_density(&host.renderer, sdl.GetWindowPixelDensity(host.window))
 		clear(&ui.shapes)
-		h.painted = false
-		a11y_update(h)
+		host.painted = false
+		a11y_update(host)
+
 	case .WINDOW_RESIZED, .WINDOW_EXPOSED:
-		h.painted = false
+		host.painted = false
+
 	case .KEY_DOWN, .KEY_UP:
-		k := key_of(ev.key.key)
-		m := mods_of(ev.key.mod)
-		doui.input_mods(ui, m)
-		if k == .None do return
-		doui.input_key(ui, k, m, ev.type == .KEY_DOWN, ev.key.repeat)
+		key := key_of(event.key.key)
+		mods := mods_of(event.key.mod)
+		doui.input_mods(ui, mods)
+		if key == .None {
+			return
+		}
+		doui.input_key(ui, key, mods, event.type == .KEY_DOWN, event.key.repeat)
+
 	case .TEXT_INPUT:
-		doui.input_text(ui, string(ev.text.text))
+		doui.input_text(ui, string(event.text.text))
+
 	case .TEXT_EDITING:
-		s := string(ev.edit.text)
-		cur := len(s)
-		if ev.edit.start >= 0 do cur = char_to_byte(s, int(ev.edit.start))
-		doui.input_compose(ui, s, cur)
+		composition := string(event.edit.text)
+		cursor := len(composition)
+		if event.edit.start >= 0 {
+			cursor = char_to_byte(composition, int(event.edit.start))
+		}
+		doui.input_compose(ui, composition, cursor)
 	}
 }
 
-frame :: proc(h: ^Host) {
-	w, hh: i32
-	_ = sdl.GetWindowSize(h.window, &w, &hh)
+frame :: proc(host: ^Host) {
+	window_width, window_height: i32
+	_ = sdl.GetWindowSize(host.window, &window_width, &window_height)
+	window_size := doui.Vec2{f32(window_width), f32(window_height)}
+
 	a11y_dirty := false
-	clear(&h.announce)
+	clear(&host.announce)
+
 	build_ns, end_ns: u64
-	for _ in 0 ..< 5 {
-		doui.begin(&h.ui, {f32(w), f32(hh)}, now(h))
-		t0 := sdl.GetTicksNS()
-		h.app(&h.ui, h.data)
-		t1 := sdl.GetTicksNS()
-		h.out = doui.end(&h.ui)
-		end_ns += sdl.GetTicksNS() - t1
-		build_ns += t1 - t0
-		h.frames += 1
-		h.stats.builds += 1
-		a11y_dirty ||= h.out.a11y_changed
-		for m in h.out.announce do append(&h.announce, strings.clone(m, context.temp_allocator))
-		if !h.out.rerun do break
+	for _ in 0 ..< MAX_RERUNS {
+		doui.begin(&host.ui, window_size, now(host))
+
+		build_start := sdl.GetTicksNS()
+		host.app(&host.ui, host.data)
+		build_end := sdl.GetTicksNS()
+		host.out = doui.end(&host.ui)
+		end_ns += sdl.GetTicksNS() - build_end
+		build_ns += build_end - build_start
+
+		host.frames += 1
+		host.stats.builds += 1
+		a11y_dirty ||= host.out.a11y_changed
+		for message in host.out.announce {
+			append(&host.announce, strings.clone(message, context.temp_allocator))
+		}
+
+		if !host.out.rerun {
+			break
+		}
 	}
-	out := h.out
-	h.stats.build_ms = f64(build_ns) / 1e6
-	h.stats.end_ms = f64(end_ns) / 1e6
-	h.stats.nodes = len(h.ui.nodes)
-	h.stats.commands = len(out.commands)
-	if out.changed || !h.painted {
-		t2 := sdl.GetTicksNS()
-		dr.render(&h.rd, out.commands, out.clear_color)
-		t3 := sdl.GetTicksNS()
-		if h.script.pending_shot != "" {
-			if dr.screenshot(&h.rd, h.script.pending_shot) {
-				fmt.println("shot", h.script.pending_shot)
+
+	out := host.out
+	host.stats.build_ms = f64(build_ns) / NS_PER_MS
+	host.stats.end_ms = f64(end_ns) / NS_PER_MS
+	host.stats.nodes = len(host.ui.nodes)
+	host.stats.commands = len(out.commands)
+
+	if out.changed || !host.painted {
+		render_start := sdl.GetTicksNS()
+		dr.render(&host.renderer, out.commands, out.clear_color)
+		render_end := sdl.GetTicksNS()
+
+		if host.script.pending_shot != "" {
+			if dr.screenshot(&host.renderer, host.script.pending_shot) {
+				fmt.println("shot", host.script.pending_shot)
 			} else {
-				fmt.println("FAIL shot", h.script.pending_shot, sdl.GetError())
-				h.script.fails += 1
+				fmt.println("FAIL shot", host.script.pending_shot, sdl.GetError())
+				host.script.fails += 1
 			}
-			delete(h.script.pending_shot)
-			h.script.pending_shot = ""
+			delete(host.script.pending_shot)
+			host.script.pending_shot = ""
 		}
-		_ = sdl.RenderPresent(h.renderer)
-		h.stats.render_ms = f64(t3 - t2) / 1e6
-		h.stats.present_ms = f64(sdl.GetTicksNS() - t3) / 1e6
-		h.stats.paints += 1
-		h.painted = true
-		h.paints += 1
+
+		_ = sdl.RenderPresent(host.sdl_renderer)
+		host.stats.render_ms = f64(render_end - render_start) / NS_PER_MS
+		host.stats.present_ms = f64(sdl.GetTicksNS() - render_end) / NS_PER_MS
+		host.stats.paints += 1
+		host.painted = true
+		host.paints += 1
 	}
-	if out.cursor != h.cursor {
-		h.cursor = out.cursor
-		_ = sdl.SetCursor(h.cursors[out.cursor])
+
+	if out.cursor != host.cursor {
+		host.cursor = out.cursor
+		_ = sdl.SetCursor(host.cursors[out.cursor])
 	}
+
 	if out.ime.active {
-		r := out.ime.rect
-		if r != h.ime_rect {
-			h.ime_rect = r
-			rr := sdl.Rect{i32(r.x), i32(r.y), i32(max(r.w, 1)), i32(r.h)}
-			_ = sdl.SetTextInputArea(h.window, &rr, 0)
+		ime_rect := out.ime.rect
+		if ime_rect != host.ime_rect {
+			host.ime_rect = ime_rect
+			input_area := sdl.Rect{i32(ime_rect.x), i32(ime_rect.y), i32(max(ime_rect.w, 1)), i32(ime_rect.h)}
+			_ = sdl.SetTextInputArea(host.window, &input_area, 0)
 		}
 	}
-	if a11y_dirty || len(h.announce) > 0 do a11y_update(h)
+
+	if a11y_dirty || len(host.announce) > 0 {
+		a11y_update(host)
+	}
+
 	if out.menu != nil {
-		pick := menu_popup(h, out.menu)
-		doui.input_menu_result(&h.ui, pick)
-		if h.ui.pointer.down[.Right] do doui.input_pointer_button(&h.ui, .Right, false, h.ui.pointer.pos)
-		frame(h)
+		pick := menu_popup(host, out.menu)
+		doui.input_menu_result(&host.ui, pick)
+		if host.ui.pointer.down[.Right] {
+			doui.input_pointer_button(&host.ui, .Right, false, host.ui.pointer.pos)
+		}
+		frame(host)
 	}
 }
 
 stats :: proc(ui: ^doui.Context) -> Stats {
-	return (^Host)(ui.host.user).stats
+	host := (^Host)(ui.host.user)
+	return host.stats
 }
 
-wake_frame :: proc(h: ^Host) {
-	ev: sdl.Event
-	ev.type = sdl.EventType(h.wake_user)
-	_ = sdl.PushEvent(&ev)
+wake_frame :: proc(host: ^Host) {
+	event: sdl.Event
+	event.type = sdl.EventType(host.wake_user)
+	_ = sdl.PushEvent(&event)
 }
 
-run :: proc(cfg: Config, app: App_Proc, data: rawptr = nil) -> int {
-	h := new(Host)
-	defer free(h)
-	h.app = app
-	h.data = data
-	if !open(h, cfg) do return 1
-	defer close(h)
-	frame(h)
-	ev: sdl.Event
-	for !h.quit {
+run :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
+	host := new(Host)
+	defer free(host)
+
+	host.app = app
+	host.data = data
+	if !open(host, config) {
+		return 1
+	}
+	defer close(host)
+
+	frame(host)
+
+	event: sdl.Event
+	for !host.quit {
 		timeout: i32 = -1
-		if h.out.rerun do timeout = 0
-		if h.out.wake_at > 0 {
-			ms := i32((h.out.wake_at - now(h)) * 1000) + 1
-			timeout = timeout < 0 ? max(ms, 0) : min(timeout, max(ms, 0))
+		if host.out.rerun {
+			timeout = 0
 		}
-		if h.script.active {
-			st := script_timeout(h)
-			timeout = timeout < 0 ? st : min(timeout, st)
+
+		if host.out.wake_at > 0 {
+			wake_ms := i32((host.out.wake_at - now(host)) * 1000) + 1
+			wake_timeout := max(wake_ms, 0)
+			if timeout < 0 {
+				timeout = wake_timeout
+			} else {
+				timeout = min(timeout, wake_timeout)
+			}
 		}
-		got := sdl.WaitEventTimeout(&ev, timeout)
-		if got {
-			handle(h, &ev)
-			for sdl.PollEvent(&ev) do handle(h, &ev)
+
+		if host.script.active {
+			script_wait := script_timeout(host)
+			if timeout < 0 {
+				timeout = script_wait
+			} else {
+				timeout = min(timeout, script_wait)
+			}
 		}
-		if h.quit do break
-		frame(h)
-		if h.script.active do script_step(h)
+
+		got_event := sdl.WaitEventTimeout(&event, timeout)
+		if got_event {
+			handle(host, &event)
+			for sdl.PollEvent(&event) {
+				handle(host, &event)
+			}
+		}
+
+		if host.quit {
+			break
+		}
+
+		frame(host)
+		if host.script.active {
+			script_step(host)
+		}
 		free_all(context.temp_allocator)
 	}
-	return h.script.fails > 0 ? 1 : 0
+
+	if host.script.fails > 0 {
+		return 1
+	}
+	return 0
 }

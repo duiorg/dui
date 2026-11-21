@@ -221,29 +221,37 @@ when ODIN_OS == .Darwin {
 	}
 }
 
-set_label :: proc(n: ^Node, s: string) {
-	if len(s) > 0 do node_set_label_with_length(n, raw_data(s), len(s))
+set_label :: proc(node: ^Node, text: string) {
+	if len(text) > 0 {
+		node_set_label_with_length(node, raw_data(text), len(text))
+	}
 }
 
 @(private)
 empty := [1]u8{}
 
-set_value :: proc(n: ^Node, s: string) {
-	if len(s) == 0 {
-		node_set_value_with_length(n, &empty[0], 0)
+set_value :: proc(node: ^Node, text: string) {
+	if len(text) == 0 {
+		node_set_value_with_length(node, &empty[0], 0)
 		return
 	}
-	node_set_value_with_length(n, raw_data(s), len(s))
+	node_set_value_with_length(node, raw_data(text), len(text))
 }
 
-set_description :: proc(n: ^Node, s: string) {
-	if len(s) > 0 do node_set_description_with_length(n, raw_data(s), len(s))
+set_description :: proc(node: ^Node, text: string) {
+	if len(text) > 0 {
+		node_set_description_with_length(node, raw_data(text), len(text))
+	}
 }
 
-set_placeholder :: proc(n: ^Node, s: string) {
-	if len(s) > 0 do node_set_placeholder_with_length(n, raw_data(s), len(s))
+set_placeholder :: proc(node: ^Node, text: string) {
+	if len(text) > 0 {
+		node_set_placeholder_with_length(node, raw_data(text), len(text))
+	}
 }
 
-set_keyboard_shortcut :: proc(n: ^Node, s: string) {
-	if len(s) > 0 do node_set_keyboard_shortcut_with_length(n, raw_data(s), len(s))
+set_keyboard_shortcut :: proc(node: ^Node, text: string) {
+	if len(text) > 0 {
+		node_set_keyboard_shortcut_with_length(node, raw_data(text), len(text))
+	}
 }

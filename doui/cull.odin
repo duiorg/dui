@@ -8,65 +8,122 @@ focus_within :: proc(ui: ^Context, id: Id) -> bool {
 }
 
 @(private)
-within :: proc(ui: ^Context, node, id: Id) -> bool {
-	f := node
+within :: proc(ui: ^Context, node_id, id: Id) -> bool {
+	ancestor_id := node_id
 	for _ in 0 ..< 256 {
-		if f == 0 do return false
-		if f == id do return true
-		p, ok := ui.prev[f]
-		if !ok do return false
-		f = p.parent
+		if ancestor_id == 0 {
+			return false
+		}
+		if ancestor_id == id {
+			return true
+		}
+
+		previous, ok := ui.previous[ancestor_id]
+		if !ok {
+			return false
+		}
+		ancestor_id = previous.parent
 	}
 	return false
 }
 
 @(private)
-try_cull :: proc(ui: ^Context, id: Id, b: Box) -> bool {
-	if ui.cull_disabled || ui.no_cull || b.position == .Absolute do return false
-	p, ok := ui.prev[id]
-	if !ok || .Layer in p.flags do return false
-	if id in ui.uncull do return false
-	c := p.clip
-	m := max(c.h, 200)
-	r := p.rect
-	if r.y + r.h >= c.y - m && r.y <= c.y + c.h + m && r.x + r.w >= c.x - m && r.x <= c.x + c.w + m do return false
-	if ui.focus != 0 && focus_within(ui, id) do return false
-	for pin in ui.sel_pins do if within(ui, pin, id) do return false
-	pp, pok := ui.prev[p.parent]
-	if !pok do return false
-	w := b.width
-	if w.kind == .Fit do w = fixed(r.w)
-	i := add_node(ui, id, .Box, {width = w, height = fixed(r.h), span = b.span}, {.Culled, .Hidden_A11y})
-	ui.nodes[i].cull_w = pp.rect.w
+try_cull :: proc(ui: ^Context, id: Id, box: Box) -> bool {
+	if ui.cull_disabled || ui.no_cull || box.position == .Absolute {
+		return false
+	}
+
+	previous, ok := ui.previous[id]
+	if !ok || .Layer in previous.flags {
+		return false
+	}
+	if id in ui.uncull {
+		return false
+	}
+
+	clip := previous.clip
+	margin := max(clip.h, 200)
+	rect := previous.rect
+	near_y := rect.y + rect.h >= clip.y - margin && rect.y <= clip.y + clip.h + margin
+	near_x := rect.x + rect.w >= clip.x - margin && rect.x <= clip.x + clip.w + margin
+	if near_y && near_x {
+		return false
+	}
+
+	if ui.focus != 0 && focus_within(ui, id) {
+		return false
+	}
+
+	for pin in ui.sel_pins {
+		if within(ui, pin, id) {
+			return false
+		}
+	}
+
+	previous_parent, parent_ok := ui.previous[previous.parent]
+	if !parent_ok {
+		return false
+	}
+
+	width := box.width
+	if width.kind == .Fit {
+		width = fixed(rect.w)
+	}
+
+	culled_box := Box {
+		width  = width,
+		height = fixed(rect.h),
+		span   = box.span,
+	}
+	new_node_idx := add_node(ui, id, .Box, culled_box, {.Culled, .Hidden_A11y})
+	ui.nodes[new_node_idx].cull_width = previous_parent.rect.w
+
 	ui.culled[id] = true
 	ui.last_id = id
-	ui.last_node = i
+	ui.last_node = new_node_idx
 	return true
 }
 
 @(private)
-enter_or_cull :: proc(ui: ^Context, b: Box, loc: runtime.Source_Code_Location) -> bool {
-	id := make_id(ui, loc, b.key)
-	if try_cull(ui, id, b) do return false
-	if b.select_text {
-		region_begin(ui, id, b)
+enter_or_cull :: proc(ui: ^Context, box: Box, loc: runtime.Source_Code_Location) -> bool {
+	id := make_id(ui, loc, box.key)
+	if try_cull(ui, id, box) {
+		return false
+	}
+
+	if box.select_text {
+		region_begin(ui, id, box)
 		return true
 	}
-	enter_node(ui, id, b)
+
+	enter_node(ui, id, box)
 	return true
 }
 
 @(private)
 check_culled :: proc(ui: ^Context) {
 	clear(&ui.uncull)
-	if len(ui.culled) == 0 do return
-	for &n in ui.nodes {
-		if .Culled not_in n.flags do continue
-		r := node_rect(&n)
-		v := rect_intersect(r, n.clip_rect)
-		pw := n.parent >= 0 ? ui.nodes[n.parent].w : n.w
-		if v.w > 0 && v.h > 0 || abs(pw - n.cull_w) > 0.5 {
-			ui.uncull[n.id] = true
+	if len(ui.culled) == 0 {
+		return
+	}
+
+	for &node in ui.nodes {
+		if .Culled not_in node.flags {
+			continue
+		}
+
+		rect := node_rect(&node)
+		visible := rect_intersect(rect, node.clip_rect)
+
+		parent_width := node.w
+		if node.parent >= 0 {
+			parent_width = ui.nodes[node.parent].w
+		}
+
+		is_visible := visible.w > 0 && visible.h > 0
+		parent_resized := abs(parent_width - node.cull_width) > 0.5
+		if is_visible || parent_resized {
+			ui.uncull[node.id] = true
 			ui.dirty = true
 		}
 	}

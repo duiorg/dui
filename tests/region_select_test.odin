@@ -10,108 +10,128 @@ Sel_App :: struct {
 	count: int,
 }
 
-sel_line :: proc(k: int) -> string {
-	return fmt.tprintf("Para %d has some words in it", k)
+sel_line :: proc(para_idx: int) -> string {
+	return fmt.tprintf("Para %d has some words in it", para_idx)
 }
 
 sel_app :: proc(ui: ^doui.Context, data: rawptr) {
-	s := (^Sel_App)(data)
+	state := (^Sel_App)(data)
 	if doui.scroll(ui, {width = doui.grow(), height = doui.fixed(300), role = .Scroll_Area, label = "Doc"}) {
 		if doui.column(ui, {width = doui.grow(), select_text = true}) {
-			for k in 0 ..< s.count {
-				if doui.column(ui, {key = u64(k), width = doui.grow(), padding = doui.all(4)}) {
-					spans := []doui.Span{{text = fmt.tprintf("Para %d ", k)}, {text = "has some words", style = {weight = .Bold}}, {text = " in it"}}
-					doui.rich_text(ui, spans, {key = u64(k), width = doui.grow()})
+			for para_idx in 0 ..< state.count {
+				if doui.column(ui, {key = u64(para_idx), width = doui.grow(), padding = doui.all(4)}) {
+					spans := []doui.Span {
+						{text = fmt.tprintf("Para %d ", para_idx)},
+						{text = "has some words", style = {weight = .Bold}},
+						{text = " in it"},
+					}
+					doui.rich_text(ui, spans, {key = u64(para_idx), width = doui.grow()})
 				}
 			}
 		}
 	}
 }
 
-sel_rect :: proc(h: ^dt.Harness, k: int) -> doui.Rect {
-	return dt.find(h, .Static_Text, sel_line(k)).rect
+sel_rect :: proc(harness: ^dt.Harness, para_idx: int) -> doui.Rect {
+	return dt.find(harness, .Static_Text, sel_line(para_idx)).rect
 }
 
 @(test)
 select_drag_across_paragraphs :: proc(t: ^testing.T) {
-	s := Sel_App {
+	state := Sel_App {
 		count = 50,
 	}
-	h: dt.Harness
-	dt.start(&h, sel_app, &s)
-	defer dt.stop(&h)
-	a := sel_rect(&h, 1)
-	b := sel_rect(&h, 3)
-	dt.drag(&h, {a.x + 1, a.y + a.h / 2}, {b.x + 400, b.y + b.h / 2})
-	dt.key(&h, .C, {.Cmd})
-	testing.expect_value(t, dt.clipboard(&h), "Para 1 has some words in it\nPara 2 has some words in it\nPara 3 has some words in it")
+	harness: dt.Harness
+	dt.start(&harness, sel_app, &state)
+	defer dt.stop(&harness)
+
+	first := sel_rect(&harness, 1)
+	last := sel_rect(&harness, 3)
+	dt.drag(&harness, {first.x + 1, first.y + first.h / 2}, {last.x + 400, last.y + last.h / 2})
+	dt.key(&harness, .C, {.Cmd})
+
+	want := "Para 1 has some words in it\nPara 2 has some words in it\nPara 3 has some words in it"
+	testing.expect_value(t, dt.clipboard(&harness), want)
 }
 
 @(test)
 select_word_in_rich_span :: proc(t: ^testing.T) {
-	s := Sel_App {
+	state := Sel_App {
 		count = 10,
 	}
-	h: dt.Harness
-	dt.start(&h, sel_app, &s)
-	defer dt.stop(&h)
-	a := sel_rect(&h, 2)
-	dt.double_click(&h, {a.x + 14 * 0.6 * 8.5, a.y + a.h / 2})
-	dt.key(&h, .C, {.Cmd})
-	testing.expect_value(t, dt.clipboard(&h), "has")
+	harness: dt.Harness
+	dt.start(&harness, sel_app, &state)
+	defer dt.stop(&harness)
+
+	para := sel_rect(&harness, 2)
+	dt.double_click(&harness, {para.x + FAKE_CHAR_WIDTH * 8.5, para.y + para.h / 2})
+	dt.key(&harness, .C, {.Cmd})
+	testing.expect_value(t, dt.clipboard(&harness), "has")
 }
 
 @(test)
 select_copy_includes_skipped_rows :: proc(t: ^testing.T) {
-	s := Sel_App {
+	state := Sel_App {
 		count = 600,
 	}
-	h: dt.Harness
-	dt.start(&h, sel_app, &s)
-	defer dt.stop(&h)
-	a := sel_rect(&h, 0)
-	dt.click(&h, {a.x + 1, a.y + a.h / 2})
-	area := dt.find(&h, .Scroll_Area, "Doc")
-	dt.wheel(&h, dt.center(area), {0, -20000})
-	dt.advance(&h, 0.1)
-	testing.expect(t, doui.culled_count(&h.ui) > 100, "rows skipped while scrolled")
-	k := 0
-	for j in 0 ..< 600 {
-		if dt.has(&h, .Static_Text, sel_line(j)) && sel_rect(&h, j).y > area.rect.y + 20 {
-			k = j
+	harness: dt.Harness
+	dt.start(&harness, sel_app, &state)
+	defer dt.stop(&harness)
+
+	first := sel_rect(&harness, 0)
+	dt.click(&harness, {first.x + 1, first.y + first.h / 2})
+
+	area := dt.find(&harness, .Scroll_Area, "Doc")
+	dt.wheel(&harness, dt.center(area), {0, -20000})
+	dt.advance(&harness, 0.1)
+	testing.expect(t, doui.culled_count(&harness.ui) > 100, "rows skipped while scrolled")
+
+	visible_idx := 0
+	for para_idx in 0 ..< 600 {
+		if !dt.has(&harness, .Static_Text, sel_line(para_idx)) {
+			continue
+		}
+		if sel_rect(&harness, para_idx).y > area.rect.y + 20 {
+			visible_idx = para_idx
 			break
 		}
 	}
-	testing.expect(t, k > 300, "scrolled far")
-	b := sel_rect(&h, k)
-	h.time += 0.6
-	doui.input_pointer_move(&h.ui, {b.x + 20, b.y + b.h / 2})
-	dt.frame(&h)
-	h.ui.mods = {.Shift}
-	dt.press(&h, {b.x + 20, b.y + b.h / 2})
-	dt.release(&h, {b.x + 20, b.y + b.h / 2})
-	h.ui.mods = {}
-	dt.key(&h, .C, {.Cmd})
-	got := dt.clipboard(&h)
-	testing.expect_value(t, strings.count(got, "\n"), k)
-	testing.expect(t, strings.contains(got, sel_line(150)), "middle row copied")
-	testing.expect(t, doui.culled_count(&h.ui) > 100, "skipping resumes after copy")
+	testing.expect(t, visible_idx > 300, "scrolled far")
+
+	visible := sel_rect(&harness, visible_idx)
+	click_pos := doui.Vec2{visible.x + 20, visible.y + visible.h / 2}
+	harness.time += 0.6
+	doui.input_pointer_move(&harness.ui, click_pos)
+	dt.frame(&harness)
+
+	harness.ui.mods = {.Shift}
+	dt.press(&harness, click_pos)
+	dt.release(&harness, click_pos)
+	harness.ui.mods = {}
+	dt.key(&harness, .C, {.Cmd})
+
+	copied := dt.clipboard(&harness)
+	testing.expect_value(t, strings.count(copied, "\n"), visible_idx)
+	testing.expect(t, strings.contains(copied, sel_line(150)), "middle row copied")
+	testing.expect(t, doui.culled_count(&harness.ui) > 100, "skipping resumes after copy")
 }
 
 @(test)
 select_all_copies_everything :: proc(t: ^testing.T) {
-	s := Sel_App {
+	state := Sel_App {
 		count = 400,
 	}
-	h: dt.Harness
-	dt.start(&h, sel_app, &s)
-	defer dt.stop(&h)
-	a := sel_rect(&h, 0)
-	dt.click(&h, {a.x + 1, a.y + a.h / 2})
-	dt.key(&h, .A, {.Cmd})
-	dt.key(&h, .C, {.Cmd})
-	got := dt.clipboard(&h)
-	testing.expect(t, strings.has_prefix(got, sel_line(0)), "starts at first row")
-	testing.expect(t, strings.has_suffix(got, sel_line(399)), "ends at last row")
-	testing.expect_value(t, strings.count(got, "\n"), 399)
+	harness: dt.Harness
+	dt.start(&harness, sel_app, &state)
+	defer dt.stop(&harness)
+
+	first := sel_rect(&harness, 0)
+	dt.click(&harness, {first.x + 1, first.y + first.h / 2})
+	dt.key(&harness, .A, {.Cmd})
+	dt.key(&harness, .C, {.Cmd})
+
+	copied := dt.clipboard(&harness)
+	testing.expect(t, strings.has_prefix(copied, sel_line(0)), "starts at first row")
+	testing.expect(t, strings.has_suffix(copied, sel_line(399)), "ends at last row")
+	testing.expect_value(t, strings.count(copied, "\n"), 399)
 }
