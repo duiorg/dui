@@ -65,3 +65,5 @@ mise run vm:open linux  # build the gallery in a UTM VM and open it on its scree
 The UTM VMs are `doui-win` (Windows 11 ARM, the x64 build runs under emulation) and `doui-linux` (Ubuntu with GNOME on Wayland). Their setup files are in `~/VMs`.
 
 `DOUI_DO` scripts the SDL host, for example `DOUI_DO='click:@Save;expect:text "Saved";shot:out.png' ./build/gallery`. Steps are listed in `hosts/sdl3/script.odin`.
+
+`DOUI_TRACE=trace.tsv` writes per-frame timings and counters, and prints p50/p95/p99 and the slowest frames on exit. For a fast scrollbar drag in the spec demo: `DOUI_SHOW=1 DOUI_TRACE=trace.tsv DOUI_DO='wait:1500;sweep:@HTML Standard|6|1.5' ./build/spec-demo`.

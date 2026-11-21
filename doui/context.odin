@@ -127,6 +127,14 @@ Prev :: struct {
 	cursor: Cursor,
 }
 
+Remembered :: struct {
+	rect:          Rect,
+	clip:          Rect,
+	scroll_offset: Vec2,
+	scroller:      Id,
+	parent_width:  f32,
+}
+
 Hit :: struct {
 	id:    Id,
 	rect:  Rect,
@@ -316,6 +324,9 @@ Context :: struct {
 	native_pick:        [2]Id,
 	culled:             map[Id]bool,
 	uncull:             map[Id]bool,
+	remembered:         map[Id]Remembered,
+	paint_scroller:     Id,
+	paint_scroll:       Vec2,
 	no_cull:            bool,
 	cull_disabled:      bool,
 	full_next:          bool,
@@ -361,6 +372,7 @@ init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
 	ui.lists = make([dynamic]List_Ctx, 0, 8, allocator)
 	ui.culled = make(map[Id]bool, 64, allocator)
 	ui.uncull = make(map[Id]bool, 64, allocator)
+	ui.remembered = make(map[Id]Remembered, 1024, allocator)
 	ui.sel_regions = make([dynamic]Sel_Frame, 0, 4, allocator)
 	ui.sel_items = make([dynamic]i32, 0, 256, allocator)
 	ui.sel_pins = make([dynamic]Id, 0, 4, allocator)
@@ -404,6 +416,7 @@ destroy :: proc(ui: ^Context) {
 	delete(ui.menus)
 	delete(ui.culled)
 	delete(ui.uncull)
+	delete(ui.remembered)
 	delete(ui.sel_regions)
 	delete(ui.sel_items)
 	delete(ui.sel_pins)

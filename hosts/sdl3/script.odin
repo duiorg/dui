@@ -35,6 +35,8 @@ DRAG_STEPS :: 10
 DRAG_STEP_GAP :: 0.02
 IDLE_SECONDS :: 3
 RESIZE_SETTLE_SECONDS :: 0.1
+SWEEP_HZ :: 120
+SCROLLBAR_INSET :: 6
 
 script_load :: proc(script: ^Script) {
 	source := os.get_env("DOUI_DO", context.temp_allocator)
@@ -417,6 +419,9 @@ script_step :: proc(host: ^Host) {
 		}
 		push_at(host, ev_button(host, to, sdl.BUTTON_LEFT, false), STEP_GAP)
 
+	case "sweep":
+		push_sweep(host, arg)
+
 	case "wheel":
 		parts := strings.split(arg, "|", context.temp_allocator)
 		if len(parts) != 2 {
@@ -579,4 +584,50 @@ utf8_encode :: proc(r: rune) -> ([4]u8, int) {
 	encoded[2] = u8(0x80 | ((code >> 6) & 0x3F))
 	encoded[3] = u8(0x80 | (code & 0x3F))
 	return encoded, 4
+}
+
+@(private)
+push_sweep :: proc(host: ^Host, arg: string) {
+	parts := strings.split(arg, "|", context.temp_allocator)
+	if len(parts) != 3 {
+		fmt.println("FAIL sweep wants @label|seconds|period")
+		host.script.fails += 1
+		return
+	}
+
+	label := strings.trim_prefix(parts[0], "@")
+	area, found := find_label(host.out.a11y, label)
+	if !found {
+		fmt.println("FAIL sweep target", parts[0], "not found")
+		host.script.fails += 1
+		return
+	}
+
+	seconds, _ := strconv.parse_f32(parts[1])
+	period, _ := strconv.parse_f32(parts[2])
+
+	track_x := area.rect.x + area.rect.w - SCROLLBAR_INSET
+	track_top := area.rect.y + 12
+	track_bottom := area.rect.y + area.rect.h - 12
+	track_span := track_bottom - track_top
+
+	start := [2]f32{track_x, track_top}
+	push_at(host, ev_move(host, start), 0)
+	push_at(host, ev_button(host, start, sdl.BUTTON_LEFT, true), STEP_GAP)
+
+	move_count := int(seconds * SWEEP_HZ)
+	pos := start
+	for move_idx in 1 ..= move_count {
+		elapsed := f32(move_idx) / SWEEP_HZ
+		cycles := elapsed / period
+		phase := cycles - f32(int(cycles))
+		triangle := phase * 2
+		if phase > 0.5 {
+			triangle = 2 - phase * 2
+		}
+		pos = {track_x, track_top + track_span * triangle}
+		push_at(host, ev_move(host, pos), 1.0 / SWEEP_HZ)
+	}
+
+	push_at(host, ev_button(host, pos, sdl.BUTTON_LEFT, false), STEP_GAP)
 }

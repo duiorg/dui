@@ -58,6 +58,7 @@ Host :: struct {
 	announce:     [dynamic]string,
 	app:          App_Proc,
 	data:         rawptr,
+	trace:        Trace,
 }
 
 DEFAULT_WINDOW_SIZE :: [2]i32{1100, 760}
@@ -231,12 +232,14 @@ open :: proc(host: ^Host, config: Config) -> bool {
 	host.ime_on = true
 
 	a11y_attach(host)
+	trace_open(host)
 	return true
 }
 
 default_fallbacks := [?]cstring{"/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc", "/System/Library/Fonts/Apple Symbols.ttf"}
 
 close :: proc(host: ^Host) {
+	trace_close(host)
 	a11y_detach(host)
 	doui.destroy(&host.ui)
 	dr.destroy(&host.renderer)
@@ -449,6 +452,19 @@ handle :: proc(host: ^Host, event: ^sdl.Event) {
 	}
 }
 
+@(private)
+run_app :: proc(host: ^Host) {
+	doui.zone(.App)
+	doui.count(.Builds)
+	host.app(&host.ui, host.data)
+}
+
+@(private)
+present :: proc(host: ^Host) {
+	doui.zone(.Present)
+	_ = sdl.RenderPresent(host.sdl_renderer)
+}
+
 frame :: proc(host: ^Host) {
 	window_width, window_height: i32
 	_ = sdl.GetWindowSize(host.window, &window_width, &window_height)
@@ -462,7 +478,7 @@ frame :: proc(host: ^Host) {
 		doui.begin(&host.ui, window_size, now(host))
 
 		build_start := sdl.GetTicksNS()
-		host.app(&host.ui, host.data)
+		run_app(host)
 		build_end := sdl.GetTicksNS()
 		host.out = doui.end(&host.ui)
 		end_ns += sdl.GetTicksNS() - build_end
@@ -502,7 +518,7 @@ frame :: proc(host: ^Host) {
 			host.script.pending_shot = ""
 		}
 
-		_ = sdl.RenderPresent(host.sdl_renderer)
+		present(host)
 		host.stats.render_ms = f64(render_end - render_start) / NS_PER_MS
 		host.stats.present_ms = f64(sdl.GetTicksNS() - render_end) / NS_PER_MS
 		host.stats.paints += 1
@@ -525,6 +541,7 @@ frame :: proc(host: ^Host) {
 	}
 
 	if a11y_dirty || len(host.announce) > 0 {
+		doui.zone(.A11y_Update)
 		a11y_update(host)
 	}
 
@@ -560,7 +577,9 @@ run :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 	}
 	defer close(host)
 
+	trace_work_start(host)
 	frame(host)
+	trace_work_end(host)
 
 	event: sdl.Event
 	for !host.quit {
@@ -589,6 +608,7 @@ run :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 		}
 
 		got_event := sdl.WaitEventTimeout(&event, timeout)
+		trace_work_start(host)
 		if got_event {
 			handle(host, &event)
 			for sdl.PollEvent(&event) {
@@ -601,6 +621,7 @@ run :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 		}
 
 		frame(host)
+		trace_work_end(host)
 		if host.script.active {
 			script_step(host)
 		}

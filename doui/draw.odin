@@ -217,6 +217,18 @@ paint_node :: proc(ui: ^Context, node_idx: i32, clip: Rect, parent: Id) {
 		cursor = node.box.cursor,
 	}
 
+	parent_width := node.w
+	if node.parent >= 0 {
+		parent_width = ui.nodes[node.parent].w
+	}
+	ui.remembered[node.id] = Remembered {
+		rect          = rect,
+		clip          = clip,
+		scroll_offset = ui.paint_scroll,
+		scroller      = ui.paint_scroller,
+		parent_width  = parent_width,
+	}
+
 	is_drag_source := node.id == ui.drag.source && ui.drag.active
 	if is_drag_source {
 		ui.drag_command_start = len(ui.commands)
@@ -267,12 +279,21 @@ paint_node :: proc(ui: ^Context, node_idx: i32, clip: Rect, parent: Id) {
 		set_clip(ui, child_clip, true)
 	}
 
+	saved_scroller := ui.paint_scroller
+	saved_scroll := ui.paint_scroll
+	if .Scroll_Y in node.flags {
+		ui.paint_scroller = node.id
+		ui.paint_scroll = node.scroll
+	}
+
 	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
 		if .Layer in ui.nodes[child_idx].flags {
 			continue
 		}
 		paint_node(ui, child_idx, child_clip, node.id)
 	}
+	ui.paint_scroller = saved_scroller
+	ui.paint_scroll = saved_scroll
 
 	node = &ui.nodes[node_idx]
 	if clipped {
@@ -301,12 +322,21 @@ layer_parent :: proc(ui: ^Context, node_idx: i32) -> Id {
 	return ui.nodes[parent_idx].id
 }
 
+REMEMBERED_LIMIT :: 1 << 21
+
 paint_all :: proc(ui: ^Context) {
+	zone(.Paint)
+
 	clear(&ui.commands)
 	clear(&ui.hits)
 	clear(&ui.current)
 
 	ui.paint_alpha = 1
+	ui.paint_scroller = 0
+	ui.paint_scroll = {}
+	if len(ui.remembered) > REMEMBERED_LIMIT {
+		clear(&ui.remembered)
+	}
 	ui.full_clip = {0, 0, ui.size.x, ui.size.y}
 	ui.drag_command_start = -1
 	ui.drag_command_end = -1
@@ -336,6 +366,8 @@ paint_all :: proc(ui: ^Context) {
 
 @(private)
 hash_commands :: proc(ui: ^Context) -> u64 {
+	zone(.Hash)
+
 	hash: u64 = 1469598103934665603
 	for command in ui.commands {
 		hash = mix(hash, u64(command.kind))

@@ -176,6 +176,8 @@ a11y_walk :: proc(ui: ^Context, node_idx: i32, parent: i32, hidden: bool) {
 }
 
 build_a11y :: proc(ui: ^Context) -> bool {
+	zone(.A11y)
+
 	clear(&ui.a11y)
 	if len(ui.nodes) > 0 {
 		a11y_walk(ui, 0, -1, false)

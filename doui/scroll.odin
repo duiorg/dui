@@ -66,6 +66,7 @@ scroll_begin :: proc(ui: ^Context, id: Id, box: Box, horizontal: bool) -> i32 {
 	}
 
 	scroll_step(ui, scroll_state)
+	drag_thumb(ui, id, scroll_state)
 	if !horizontal {
 		scroll_state.offset.x = 0
 		scroll_state.pending.x = 0
@@ -131,6 +132,45 @@ scroll_step :: proc(ui: ^Context, scroll_state: ^Scroll_State) {
 }
 
 @(private)
+Scrollbar_Geometry :: struct {
+	track:   Rect,
+	thumb_h: f32,
+	span:    f32,
+}
+
+@(private)
+scrollbar_geometry :: proc(view_rect: Rect, scroll_state: ^Scroll_State) -> Scrollbar_Geometry {
+	view := view_rect.h
+	content := scroll_state.content.y
+
+	track := Rect{view_rect.w - SCROLLBAR_TRACK_WIDTH, 2, SCROLLBAR_TRACK_WIDTH, view - 4}
+	thumb_h := min(track.h, max(SCROLLBAR_MIN_THUMB, track.h * view / content))
+	span := max(1, track.h - thumb_h)
+	return Scrollbar_Geometry{track = track, thumb_h = thumb_h, span = span}
+}
+
+@(private)
+drag_thumb :: proc(ui: ^Context, id: Id, scroll_state: ^Scroll_State) {
+	if !scroll_state.drag || !ui.pointer.down[.Left] {
+		return
+	}
+
+	previous, ok := ui.previous[id]
+	if !ok {
+		return
+	}
+
+	geometry := scrollbar_geometry(previous.rect, scroll_state)
+	max_scroll := max_offset(scroll_state)
+
+	track_top := previous.rect.y + geometry.track.y
+	pointer_y := ui.pointer.pos.y - track_top - scroll_state.grab
+	new_offset_y := pointer_y / geometry.span * max_scroll.y
+	scroll_state.offset.y = clamp(new_offset_y, 0, max_scroll.y)
+	scroll_state.last_active = ui.time
+}
+
+@(private)
 scroll_finish :: proc(ui: ^Context) {
 	node_idx := ui.stack[len(ui.stack) - 1]
 	id := ui.nodes[node_idx].id
@@ -173,9 +213,10 @@ scroll_finish :: proc(ui: ^Context) {
 			bar_id := sub_id(id, 0xba5)
 			bar := interact(ui, bar_id)
 
-			track := Rect{previous.rect.w - SCROLLBAR_TRACK_WIDTH, 2, SCROLLBAR_TRACK_WIDTH, view - 4}
-			thumb_h := min(track.h, max(SCROLLBAR_MIN_THUMB, track.h * view / content))
-			span := max(1, track.h - thumb_h)
+			geometry := scrollbar_geometry(previous.rect, scroll_state)
+			track := geometry.track
+			thumb_h := geometry.thumb_h
+			span := geometry.span
 			max_scroll := max_offset(scroll_state)
 
 			thumb_y: f32 = 0
@@ -192,25 +233,11 @@ scroll_finish :: proc(ui: ^Context) {
 				}
 				scroll_state.drag = true
 				scroll_state.pending = {}
+				ui.dirty = true
 			}
 
-			if scroll_state.drag {
-				if ui.pointer.down[.Left] {
-					pointer_y := ui.pointer.pos.y - (previous.rect.y + track.y) - scroll_state.grab
-					new_offset_y := clamp(pointer_y / span * max_scroll.y, 0, max_scroll.y)
-					scroll_state.last_active = ui.time
-					if new_offset_y != scroll_state.offset.y {
-						scroll_state.offset.y = new_offset_y
-						ui.dirty = true
-					}
-
-					thumb_y = 0
-					if max_scroll.y > 0 {
-						thumb_y = span * scroll_state.offset.y / max_scroll.y
-					}
-				} else {
-					scroll_state.drag = false
-				}
+			if scroll_state.drag && !ui.pointer.down[.Left] {
+				scroll_state.drag = false
 			}
 
 			recent := ui.time - scroll_state.last_active < SCROLLBAR_FADE_DELAY
@@ -350,6 +377,8 @@ pick_wheel_target :: proc(ui: ^Context) {
 
 @(private)
 after_layout :: proc(ui: ^Context) {
+	zone(.After_Layout)
+
 	for &node in ui.nodes {
 		if .Scroll_Y not_in node.flags {
 			continue

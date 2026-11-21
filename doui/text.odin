@@ -20,6 +20,10 @@ shape :: proc(ui: ^Context, font: Font, size: f32, text: string) -> ^Shaped {
 		return &cached.shaped
 	}
 
+	zone(.Shape)
+	count(.Shape_Misses)
+	count(.Shaped_Bytes, len(text))
+
 	entry := new(Shape_Entry, ui.allocator)
 	entry.shaped.clusters = make([dynamic]Cluster, 0, len(text), ui.allocator)
 	if ui.host.shape != nil {

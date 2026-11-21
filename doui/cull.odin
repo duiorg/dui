@@ -33,17 +33,39 @@ try_cull :: proc(ui: ^Context, id: Id, box: Box) -> bool {
 		return false
 	}
 
-	previous, ok := ui.previous[id]
-	if !ok || .Layer in previous.flags {
+	if previous, ok := ui.previous[id]; ok && .Layer in previous.flags {
 		return false
 	}
 	if id in ui.uncull {
 		return false
 	}
 
-	clip := previous.clip
+	remembered, remembered_ok := ui.remembered[id]
+	if !remembered_ok {
+		return false
+	}
+
+	parent_idx := ui.stack[len(ui.stack) - 1]
+	parent_id := ui.nodes[parent_idx].id
+	parent_remembered, parent_ok := ui.remembered[parent_id]
+	if !parent_ok {
+		return false
+	}
+
+	parent_resized := abs(parent_remembered.rect.w - remembered.parent_width) > 0.5
+	if parent_resized {
+		return false
+	}
+
+	scroller, scroll_offset := current_scroller(ui)
+	rect := remembered.rect
+	if remembered.scroller == scroller {
+		rect.x -= scroll_offset.x - remembered.scroll_offset.x
+		rect.y -= scroll_offset.y - remembered.scroll_offset.y
+	}
+
+	clip := remembered.clip
 	margin := max(clip.h, 200)
-	rect := previous.rect
 	near_y := rect.y + rect.h >= clip.y - margin && rect.y <= clip.y + clip.h + margin
 	near_x := rect.x + rect.w >= clip.x - margin && rect.x <= clip.x + clip.w + margin
 	if near_y && near_x {
@@ -60,11 +82,6 @@ try_cull :: proc(ui: ^Context, id: Id, box: Box) -> bool {
 		}
 	}
 
-	previous_parent, parent_ok := ui.previous[previous.parent]
-	if !parent_ok {
-		return false
-	}
-
 	width := box.width
 	if width.kind == .Fit {
 		width = fixed(rect.w)
@@ -76,12 +93,23 @@ try_cull :: proc(ui: ^Context, id: Id, box: Box) -> bool {
 		span   = box.span,
 	}
 	new_node_idx := add_node(ui, id, .Box, culled_box, {.Culled, .Hidden_A11y})
-	ui.nodes[new_node_idx].cull_width = previous_parent.rect.w
+	ui.nodes[new_node_idx].cull_width = remembered.parent_width
 
 	ui.culled[id] = true
 	ui.last_id = id
 	ui.last_node = new_node_idx
 	return true
+}
+
+@(private)
+current_scroller :: proc(ui: ^Context) -> (Id, Vec2) {
+	for stack_pos := len(ui.stack) - 1; stack_pos >= 0; stack_pos -= 1 {
+		node := &ui.nodes[ui.stack[stack_pos]]
+		if .Scroll_Y in node.flags {
+			return node.id, node.scroll
+		}
+	}
+	return 0, {}
 }
 
 @(private)
@@ -102,6 +130,8 @@ enter_or_cull :: proc(ui: ^Context, box: Box, loc: runtime.Source_Code_Location)
 
 @(private)
 check_culled :: proc(ui: ^Context) {
+	zone(.Cull_Check)
+
 	clear(&ui.uncull)
 	if len(ui.culled) == 0 {
 		return
@@ -127,6 +157,7 @@ check_culled :: proc(ui: ^Context) {
 			ui.dirty = true
 		}
 	}
+	count(.Uncull, len(ui.uncull))
 }
 
 culled_count :: proc(ui: ^Context) -> int {

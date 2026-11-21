@@ -238,6 +238,7 @@ text_for :: proc(renderer: ^Renderer, font: doui.Font, size: f32, text: string) 
 		return nil
 	}
 
+	doui.count(.Text_Misses)
 	ttf_text := ttf.CreateText(renderer.engine, ttf_font, raw_data(text), uint(len(text)))
 	if ttf_text == nil {
 		return nil
@@ -496,7 +497,24 @@ scale_rect :: proc(rect: doui.Rect, density: f32) -> doui.Rect {
 	return {rect.x * density, rect.y * density, rect.w * density, rect.h * density}
 }
 
+@(private)
+draw_text :: proc(renderer: ^Renderer, command: doui.Command) {
+	doui.zone(.Render_Text)
+
+	ttf_text := text_for(renderer, command.font, command.size, command.text)
+	if ttf_text == nil {
+		return
+	}
+
+	_ = ttf.SetTextColor(ttf_text, command.color.r, command.color.g, command.color.b, command.color.a)
+	text_x := math.round(command.rect.x * renderer.density)
+	text_y := math.round(command.rect.y * renderer.density)
+	_ = ttf.DrawRendererText(ttf_text, text_x, text_y)
+}
+
 render :: proc(renderer: ^Renderer, commands: []doui.Command, clear_color: doui.Color) {
+	doui.zone(.Render)
+
 	renderer.frame += 1
 	density := renderer.density
 
@@ -526,13 +544,7 @@ render :: proc(renderer: ^Renderer, commands: []doui.Command, clear_color: doui.
 
 		case .Text:
 			flush(renderer)
-			ttf_text := text_for(renderer, command.font, command.size, command.text)
-			if ttf_text != nil {
-				_ = ttf.SetTextColor(ttf_text, command.color.r, command.color.g, command.color.b, command.color.a)
-				text_x := math.round(command.rect.x * density)
-				text_y := math.round(command.rect.y * density)
-				_ = ttf.DrawRendererText(ttf_text, text_x, text_y)
-			}
+			draw_text(renderer, command)
 
 		case .Clip:
 			flush(renderer)

@@ -1093,6 +1093,8 @@ shift_tree :: proc(ui: ^Context, node_idx: i32, delta: Vec2) {
 }
 
 layout :: proc(ui: ^Context) {
+	zone(.Layout)
+
 	if len(ui.nodes) == 0 {
 		return
 	}
