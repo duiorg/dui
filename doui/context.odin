@@ -67,6 +67,7 @@ Node_Flag :: enum u8 {
 	Clip,
 	Hidden_A11y,
 	No_Blur,
+	Inert,
 }
 
 Node_Flags :: bit_set[Node_Flag;u32]
@@ -297,6 +298,7 @@ Context :: struct {
 	close_menus:    bool,
 	menu_right:     bool,
 	menubar:        ^Menubar_State,
+	inert:          int,
 }
 
 init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {

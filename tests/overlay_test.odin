@@ -130,3 +130,36 @@ tooltip_delay_uses_wake :: proc(t: ^testing.T) {
 	dt.key(&h, .Escape)
 	testing.expect(t, !dt.has(&h, .Tooltip, "Opens a dialog"), "escape hides")
 }
+
+@(test)
+overlays_fade_out_without_taking_input :: proc(t: ^testing.T) {
+	s: O_App
+	h: dt.Harness
+	dt.start(&h, o_app, &s)
+	defer dt.stop(&h)
+	h.ui.theme.motion = 0.15
+	dt.click_on(&h, .Button, "Options")
+	dt.advance(&h, 0.3)
+	inner := dt.center(dt.find(&h, .Button, "Inner"))
+	testing.expect_value(t, dt.focused(&h).label, "Inner")
+	dt.key(&h, .Escape)
+	testing.expect(t, !s.pop)
+	testing.expect_value(t, dt.focused(&h).label, "Options")
+	testing.expect(t, h.out.wake_at > 0, "keeps animating while it fades")
+	testing.expect(t, !dt.has(&h, .Button, "Inner"), "closing popover is hidden from accessibility")
+	hidden := 0
+	for c in h.out.commands {
+		if c.kind == .Text && c.text == "Popover body" do hidden += 1
+	}
+	testing.expect_value(t, hidden, 1)
+	outside := s.outside
+	dt.move(&h, inner)
+	dt.press(&h, inner)
+	dt.release(&h, inner)
+	testing.expect(t, !s.pop)
+	testing.expect_value(t, s.outside, outside + 1)
+	dt.advance(&h, 0.3)
+	for c in h.out.commands {
+		testing.expect(t, !(c.kind == .Text && c.text == "Popover body"), "gone after the fade")
+	}
+}

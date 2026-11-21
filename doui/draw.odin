@@ -137,6 +137,7 @@ paint_node :: proc(ui: ^Context, i: i32, clip: Rect, parent: Id) {
 	if visible || .Layer in n.flags {
 		if n.box.shadow.color.a > 0 do draw_shadow(ui, r, n.box.radius, n.box.shadow)
 		draw_rect(ui, r, n.look.fill, n.box.radius, n.look.border, n.box.border_width)
+		if n.look.tint.a > 0 do draw_rect(ui, r, n.look.tint, n.box.radius)
 		if n.kind == .Text && n.layout != nil {
 			px := n.x + n.box.padding.left
 			py := n.y + n.box.padding.top

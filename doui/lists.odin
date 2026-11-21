@@ -105,6 +105,7 @@ option :: proc(ui: ^Context, label: string, o: Option = {}, loc := #caller_locat
 			label = label,
 			fill = fill,
 			hover = sel ? {} : {fill = t.hover},
+			cursor = .Pointer,
 			focus = {border = {1, 1, 1, 0}},
 		},
 		{.Roving_Item},

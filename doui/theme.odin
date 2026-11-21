@@ -28,6 +28,7 @@ Theme :: struct {
 	radius_sm:    f32,
 	radius_lg:    f32,
 	control_h:    f32,
+	motion:       f32,
 	text_size:    f32,
 	small_size:   f32,
 	font:         Font,
@@ -51,7 +52,7 @@ theme_light :: proc() -> Theme {
 		primary_hover = rgb(0x3f3f46),
 		secondary = rgb(0xf4f4f5),
 		secondary_hover = rgb(0xe4e4e7),
-		hover = rgb(0xf4f4f5),
+		hover = {0, 0, 0, 12},
 		danger = rgb(0xdc2626),
 		danger_hover = rgb(0xb91c1c),
 		danger_fg = rgb(0xffffff),
@@ -65,6 +66,7 @@ theme_light :: proc() -> Theme {
 		radius_sm = 4,
 		radius_lg = 10,
 		control_h = 32,
+		motion = 0.15,
 		text_size = 14,
 		small_size = 12,
 	}
@@ -85,7 +87,7 @@ theme_dark :: proc() -> Theme {
 	t.primary_hover = rgb(0xd4d4d8)
 	t.secondary = rgb(0x27272a)
 	t.secondary_hover = rgb(0x3f3f46)
-	t.hover = rgb(0x27272a)
+	t.hover = {255, 255, 255, 18}
 	t.danger = rgb(0xdc2626)
 	t.danger_hover = rgb(0xef4444)
 	t.popover = rgb(0x18181b)

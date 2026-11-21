@@ -26,6 +26,7 @@ begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 	ui.ime = {}
 	ui.menu_mode = false
 	ui.layer_order = 0
+	ui.inert = 0
 	take_events(ui)
 	p := &ui.pointer
 	ui.dirty = len(ui.events) > 0 || p.pressed != {} || p.released != {} || p.wheel != {}

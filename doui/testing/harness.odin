@@ -53,6 +53,7 @@ start :: proc(h: ^Harness, app: App, data: rawptr = nil, size := doui.Vec2{800, 
 	h.size = size
 	h.time = 1
 	doui.init(&h.ui, {user = h, shape = fake_shape, clipboard_get = fake_clip_get, clipboard_set = fake_clip_set})
+	h.ui.theme.motion = 0
 	frame(h)
 }
 

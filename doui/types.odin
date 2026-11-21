@@ -149,6 +149,7 @@ Look :: struct {
 	fill:   Color,
 	border: Color,
 	text:   Color,
+	tint:   Color,
 }
 
 Weight :: enum u8 {

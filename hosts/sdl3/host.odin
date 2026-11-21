@@ -11,13 +11,14 @@ import sdl "vendor:sdl3"
 App_Proc :: proc(ui: ^doui.Context, data: rawptr)
 
 Config :: struct {
-	title:     cstring,
-	size:      [2]i32,
-	font:      cstring,
-	font_bold: cstring,
-	font_mono: cstring,
-	fallbacks: []cstring,
-	dark:      bool,
+	title:       cstring,
+	size:        [2]i32,
+	font:        cstring,
+	font_medium: cstring,
+	font_bold:   cstring,
+	font_mono:   cstring,
+	fallbacks:   []cstring,
+	dark:        bool,
 }
 
 Host :: struct {
@@ -96,6 +97,7 @@ open :: proc(h: ^Host, cfg: Config) -> bool {
 		fmt.eprintln("SDL_CreateWindow:", sdl.GetError())
 		return false
 	}
+	if !h.script.active do _ = sdl.RaiseWindow(h.window)
 	h.renderer = sdl.CreateRenderer(h.window, nil)
 	if h.renderer == nil {
 		fmt.eprintln("SDL_CreateRenderer:", sdl.GetError())
@@ -110,7 +112,7 @@ open :: proc(h: ^Host, cfg: Config) -> bool {
 	bold := cfg.font_bold != nil ? cfg.font_bold : regular
 	mono := cfg.font_mono != nil ? cfg.font_mono : "/System/Library/Fonts/SFNSMono.ttf"
 	f0 := dr.add_font(&h.rd, regular)
-	f1 := dr.add_font(&h.rd, regular)
+	f1 := dr.add_font(&h.rd, cfg.font_medium != nil ? cfg.font_medium : regular)
 	f2 := dr.add_font(&h.rd, bold, cfg.font_bold == nil)
 	f3 := dr.add_font(&h.rd, mono)
 	fallbacks := cfg.fallbacks

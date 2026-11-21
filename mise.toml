@@ -1,9 +1,9 @@
 [env]
-SDL_FLAGS = "-extra-linker-flags:-L/opt/homebrew/opt/sdl3/lib -L/opt/homebrew/opt/sdl3_ttf/lib -Wl,-rpath,/opt/homebrew/opt/sdl3/lib -Wl,-rpath,/opt/homebrew/opt/sdl3_ttf/lib"
+SDL_FLAGS = "-extra-linker-flags:-L/opt/homebrew/opt/sdl3/lib -L/opt/homebrew/opt/sdl3_ttf/lib -Wl,-rpath,/opt/homebrew/opt/sdl3/lib -Wl,-rpath,/opt/homebrew/opt/sdl3_ttf/lib -Wl,-no_warn_duplicate_libraries"
 
 [tasks.gallery]
 description = "Run the gallery"
-run = 'odin run examples/gallery -o:speed "$SDL_FLAGS"'
+run = 'mkdir -p build && odin run examples/gallery -o:none -out:build/gallery-dev "$SDL_FLAGS"'
 
 [tasks.build]
 description = "Build the gallery into build/gallery"

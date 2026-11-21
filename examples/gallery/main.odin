@@ -366,9 +366,11 @@ main :: proc() {
 	}
 	s.todos[1].done = true
 	cfg := host.Config {
-		title     = "doui gallery",
-		size      = {1100, 760},
-		font      = "examples/gallery/assets/InterVariable.ttf",
+		title       = "doui gallery",
+		size        = {1100, 760},
+		font        = "examples/gallery/assets/Inter-Regular.ttf",
+		font_medium = "examples/gallery/assets/Inter-Medium.ttf",
+		font_bold   = "examples/gallery/assets/Inter-SemiBold.ttf",
 	}
 	code := host.run(cfg, app, &s)
 	if code != 0 do os.exit(code)

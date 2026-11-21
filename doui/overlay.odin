@@ -11,6 +11,7 @@ Layer_Options :: struct {
 	passthrough: bool,
 	box:         Box,
 	extra:       Node_Flags,
+	closing:     bool,
 }
 
 Layer_State :: struct {
@@ -39,13 +40,25 @@ layer_dismissed :: proc(ui: ^Context, id: Id) -> bool {
 }
 
 layer_begin :: proc(ui: ^Context, id: Id, o: Layer_Options) -> i32 {
-	st, fresh := get_state(ui, sub_id(id, LAYER_TAG), Layer_State, layer_state_destroy)
-	if fresh do st.restore = ui.focus
+	o := o
+	fresh := false
+	if o.closing {
+		o.modal = false
+		o.dismissable = false
+		o.autofocus = false
+		o.passthrough = true
+		o.extra += {.Inert, .Hidden_A11y}
+	} else {
+		st: ^Layer_State
+		st, fresh = get_state(ui, sub_id(id, LAYER_TAG), Layer_State, layer_state_destroy)
+		if fresh do st.restore = ui.focus
+	}
 	if o.modal do append(&ui.traps, id)
 	flags: Node_Flags = {.Layer} + o.extra
 	if !o.passthrough do flags += {.Hit}
 	if o.modal do flags += {.Modal}
 	i := enter_node(ui, id, o.box, flags)
+	if o.closing do ui.inert += 1
 	ui.layer_order += 1
 	append(
 		&ui.layers,
@@ -67,6 +80,7 @@ layer_begin :: proc(ui: ^Context, id: Id, o: Layer_Options) -> i32 {
 layer_end :: proc(ui: ^Context) {
 	i := ui.stack[len(ui.stack) - 1]
 	if .Modal in ui.nodes[i].flags && len(ui.traps) > 0 do pop(&ui.traps)
+	if .Inert in ui.nodes[i].flags do ui.inert -= 1
 	leave(ui)
 }
 
@@ -136,19 +150,23 @@ popover :: proc(ui: ^Context, open: ^bool, o: Popover = {}, loc := #caller_locat
 		open^ = false
 		ui.dirty = true
 	}
-	if !open^ do return false
+	shown := presence(ui, id, open^)
+	if !open^ && shown <= 0 do return false
 	w := o.width
 	if w == {} do w = fit()
 	p := o.pad != 0 ? o.pad : 16
+	b := popover_box(ui, w, p, .Popover, o.label)
+	b.opacity = max(shown, 0.01)
 	layer_begin(
 		ui,
 		id,
 		{
-			anchor = {to = anchor, side = o.side, align = o.align, offset = 6},
+			anchor = {to = anchor, side = o.side, align = o.align, offset = 6 - 6 * (1 - shown)},
 			dismissable = true,
 			autofocus = true,
 			modal = o.modal,
-			box = popover_box(ui, w, p, .Popover, o.label),
+			box = b,
+			closing = !open^,
 		},
 	)
 	return true
@@ -178,12 +196,14 @@ dialog_end :: proc(ui: ^Context, open: ^bool, o: Dialog, loc: runtime.Source_Cod
 dialog :: proc(ui: ^Context, open: ^bool, o: Dialog = {}, loc := #caller_location) -> bool {
 	t := &ui.theme
 	id := make_id(ui, loc)
-	if !open^ do return false
-	if !o.alert && ui.pointer.pressed[.Left] && ui.hot == id {
+	if open^ && !o.alert && ui.pointer.pressed[.Left] && ui.hot == id {
 		open^ = false
 		ui.dirty = true
-		return false
 	}
+	shown := presence(ui, id, open^)
+	if !open^ && shown <= 0 do return false
+	pad := all(16)
+	pad.top += 24 * (1 - shown)
 	layer_begin(
 		ui,
 		id,
@@ -191,7 +211,8 @@ dialog :: proc(ui: ^Context, open: ^bool, o: Dialog = {}, loc := #caller_locatio
 			anchor = {mode = .Fill},
 			modal = true,
 			autofocus = true,
-			box = {fill = t.overlay, align = .Center, justify = .Center, padding = all(16)},
+			box = {fill = t.overlay, align = .Center, justify = .Center, padding = pad, opacity = max(shown, 0.01)},
+			closing = !open^,
 		},
 	)
 	w := o.width > 0 ? o.width : 440

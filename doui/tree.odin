@@ -93,21 +93,18 @@ add_node :: proc(ui: ^Context, id: Id, kind: Node_Kind, b: Box, extra: Node_Flag
 	n.a11y.label = n.box.label
 	if .Disabled in n.flags do n.a11y.states += {.Disabled}
 
-	look := Look{b.fill, b.border, {}}
+	look := Look{fill = b.fill, border = b.border}
 	if .Disabled not_in n.flags {
-		hovered := is_hovered(ui, id)
-		pressed := ui.active == id && ui.pointer.down[.Left]
-		if hovered && b.hover.fill.a > 0 do look.fill = b.hover.fill
-		if hovered && b.hover.border.a > 0 do look.border = b.hover.border
-		if hovered && b.hover.text.a > 0 do look.text = b.hover.text
-		if pressed && b.pressed.fill.a > 0 do look.fill = b.pressed.fill
-		if pressed && b.pressed.border.a > 0 do look.border = b.pressed.border
-		if pressed && b.pressed.text.a > 0 do look.text = b.pressed.text
+		hovered := is_hovered(ui, id) && ui.inert == 0
+		pressed := hovered && ui.active == id && ui.pointer.down[.Left]
+		if b.hover != {} do look = mix_look(look, b.hover, n.style.color, presence(ui, sub_id(id, 0x40e5), hovered))
+		if b.pressed != {} do look = mix_look(look, b.pressed, n.style.color, presence(ui, sub_id(id, 0x9e55), pressed))
 		if ui.focus == id && b.focus.fill.a > 0 do look.fill = b.focus.fill
 		if ui.focus == id && b.focus.border.a > 0 do look.border = b.focus.border
 		if ui.focus == id && b.focus.text.a > 0 do look.text = b.focus.text
 	}
 	n.look = look
+	if ui.inert > 0 do n.flags -= {.Hit, .Clickable, .Focusable}
 	if look.text.a > 0 do n.style.color = look.text
 
 	idx := link_node(ui, n, parent)

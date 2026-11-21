@@ -352,6 +352,9 @@ script_step :: proc(h: ^Host) {
 		for n in h.out.a11y do if .Focused in n.states do fmt.printfln("focus: %s %q", doui.role_name(n.role), n.label)
 	case "log":
 		fmt.println("log:", arg)
+	case "motion":
+		v, _ := strconv.parse_f32(arg)
+		h.ui.theme.motion = v
 	case "theme":
 		doui.set_theme(&h.ui, arg == "dark" ? doui.theme_dark() : doui.theme_light())
 		wake_frame(h)
