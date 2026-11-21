@@ -53,6 +53,13 @@ measure_w :: proc(ui: ^Context, i: i32) {
 	pref, mn: f32
 	switch n.kind {
 	case .Text:
+		if n.spans != nil {
+			rl := layout_rich(ui, n.spans, n.style, 0, ui.temp)
+			n.rich = rl
+			pref = rl.width + pad
+			mn = (n.wrap ? rl.max_word : rl.width) + pad
+			break
+		}
 		tl := layout_text(ui, n.text, n.style, 0, ui.temp)
 		n.layout = tl
 		pref = tl.width
@@ -231,9 +238,14 @@ cross_size :: proc(ch: ^Node, s: Size, pref, mn, inner: f32, stretch: bool) -> f
 
 @(private)
 relayout_text :: proc(ui: ^Context, n: ^Node) {
-	if n.kind != .Text || n.layout == nil do return
+	if n.kind != .Text do return
 	pad := n.box.padding.left + n.box.padding.right
 	avail := n.w - pad
+	if n.rich != nil {
+		if n.wrap && avail < n.rich.width - 0.01 do n.rich = layout_rich(ui, n.spans, n.style, max(avail, 1), ui.temp)
+		return
+	}
+	if n.layout == nil do return
 	if n.wrap {
 		if avail < n.layout.width - 0.01 do n.layout = layout_text(ui, n.text, n.style, max(avail, 1), ui.temp)
 	} else if n.box.clip && avail < n.layout.width - 0.01 {
@@ -406,7 +418,7 @@ measure_h :: proc(ui: ^Context, i: i32) {
 	pref, mn: f32
 	switch n.kind {
 	case .Text:
-		pref = n.layout != nil ? n.layout.height : 0
+		pref = n.rich != nil ? n.rich.height : n.layout != nil ? n.layout.height : 0
 		mn = pref
 	case .Box:
 		if .Grid in n.flags {

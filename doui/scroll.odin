@@ -9,6 +9,9 @@ Scroll_State :: struct {
 	last_active: f64,
 	drag:        bool,
 	grab:        f32,
+	pending:     Vec2,
+	vel:         Vec2,
+	step_t:      f64,
 }
 
 SCROLL_TAG :: 0x5c011
@@ -32,20 +35,62 @@ scroll_begin :: proc(ui: ^Context, id: Id, b: Box, horizontal: bool) -> i32 {
 	i := enter_node(ui, id, bb, flags)
 	if ui.wheel_target == id && ui.pointer.wheel != {} {
 		w := ui.pointer.wheel
-		if horizontal {
-			st.offset.x -= w.x
-		}
-		st.offset.y -= w.y
-		mo := max_offset(st)
-		st.offset.x = clamp(st.offset.x, 0, mo.x)
-		st.offset.y = clamp(st.offset.y, 0, mo.y)
+		if st.pending == {} do st.step_t = ui.time - 1.0 / 120
+		if horizontal do st.pending.x -= w.x
+		st.pending.y -= w.y
+		clamp_pending(st)
 		st.last_active = ui.time
 		ui.pointer.wheel = {}
 		ui.dirty = true
 	}
-	if !horizontal do st.offset.x = 0
+	scroll_step(ui, st)
+	if !horizontal {
+		st.offset.x = 0
+		st.pending.x = 0
+	}
 	ui.nodes[i].scroll = st.offset
 	return i
+}
+
+@(private)
+clamp_pending :: proc(st: ^Scroll_State) {
+	mo := max_offset(st)
+	st.pending.x = clamp(st.offset.x + st.pending.x, 0, mo.x) - st.offset.x
+	st.pending.y = clamp(st.offset.y + st.pending.y, 0, mo.y) - st.offset.y
+}
+
+@(private)
+scroll_step :: proc(ui: ^Context, st: ^Scroll_State) {
+	if st.pending == {} {
+		st.vel = {}
+		return
+	}
+	smooth := f32(ui.theme.motion) * 0.3
+	if smooth <= 0 {
+		st.offset += st.pending
+		st.pending = {}
+		st.vel = {}
+		return
+	}
+	dt := f32(min(ui.time - st.step_t, 0.05))
+	if dt <= 0 do return
+	w := 2 / smooth
+	x := w * dt
+	e := 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x)
+	change := -st.pending
+	tmp := (st.vel + w * change) * dt
+	st.vel = (st.vel - w * tmp) * e
+	rest := (change + tmp) * e
+	if abs(rest.x) < 0.5 && abs(rest.y) < 0.5 && abs(st.vel.x) < 20 && abs(st.vel.y) < 20 do rest = {}
+	st.offset += st.pending + rest
+	st.pending = -rest
+	st.step_t = ui.time
+	st.last_active = ui.time
+	if st.pending == {} {
+		st.vel = {}
+	} else {
+		wake(ui, ui.time + 0.001)
+	}
 }
 
 @(private)
@@ -69,6 +114,7 @@ scroll_finish :: proc(ui: ^Context) {
 				continue
 			}
 			ev.handled = true
+			st.pending = {}
 			mo := max_offset(st)
 			st.offset.y = clamp(st.offset.y, 0, mo.y)
 			st.last_active = ui.time
@@ -79,8 +125,8 @@ scroll_finish :: proc(ui: ^Context) {
 		if content > view + 1 {
 			bar := sub_id(id, 0xba5)
 			r := interact(ui, bar)
-			track := Rect{prev.rect.w - 10, 2, 8, view - 4}
-			thumb_h := max(24, track.h * view / content)
+			track := Rect{prev.rect.w - 16, 2, 16, view - 4}
+			thumb_h := min(track.h, max(40, track.h * view / content))
 			span := max(1, track.h - thumb_h)
 			mo := max_offset(st)
 			thumb_y := mo.y > 0 ? span * st.offset.y / mo.y : 0
@@ -92,13 +138,17 @@ scroll_finish :: proc(ui: ^Context) {
 					st.grab = thumb_h / 2
 				}
 				st.drag = true
+				st.pending = {}
 			}
 			if st.drag {
 				if ui.pointer.down[.Left] {
 					py := ui.pointer.pos.y - (prev.rect.y + track.y) - st.grab
-					st.offset.y = clamp(py / span * mo.y, 0, mo.y)
+					no := clamp(py / span * mo.y, 0, mo.y)
 					st.last_active = ui.time
-					ui.dirty = true
+					if no != st.offset.y {
+						st.offset.y = no
+						ui.dirty = true
+					}
 					thumb_y = mo.y > 0 ? span * st.offset.y / mo.y : 0
 				} else {
 					st.drag = false
@@ -121,18 +171,35 @@ scroll_finish :: proc(ui: ^Context) {
 					{.Hidden_A11y},
 				)
 				col := ui.theme.scrollbar
-				if r.hovered || st.drag do col = with_alpha(col, min(255, col.a * 2))
+				active := r.hovered || st.drag
+				if active do col = with_alpha(col, u8(min(255, int(col.a) * 2)))
+				tw: f32 = active ? 10 : 6
+				if active {
+					add_node(
+						ui,
+						sub_id(id, 0x7c),
+						.Box,
+						{
+							position = .Absolute,
+							offset = {track.x, 0},
+							width = fixed(track.w),
+							height = fixed(view),
+							fill = with_alpha(ui.theme.scrollbar, ui.theme.scrollbar.a / 4),
+						},
+						{.Hidden_A11y},
+					)
+				}
 				add_node(
 					ui,
 					sub_id(id, 0x7b),
 					.Box,
 					{
 						position = .Absolute,
-						offset = {track.x + 2, track.y + thumb_y},
-						width = fixed(track.w - 4),
+						offset = {track.x + track.w - tw - 3, track.y + thumb_y},
+						width = fixed(tw),
 						height = fixed(thumb_h),
 						fill = col,
-						radius = 2,
+						radius = tw / 2,
 					},
 					{.Hidden_A11y},
 				)
@@ -179,11 +246,12 @@ pick_wheel_target :: proc(ui: ^Context) {
 		if st == nil do continue
 		if first == 0 do first = id
 		mo := max_offset(st)
-		if (w.y > 0 && st.offset.y > 0) || (w.y < 0 && st.offset.y < mo.y) {
+		o := st.offset + st.pending
+		if (w.y > 0 && o.y > 0) || (w.y < 0 && o.y < mo.y) {
 			ui.wheel_target = id
 			return
 		}
-		if .Scroll_X in p.flags && ((w.x > 0 && st.offset.x > 0) || (w.x < 0 && st.offset.x < mo.x)) {
+		if .Scroll_X in p.flags && ((w.x > 0 && o.x > 0) || (w.x < 0 && o.x < mo.x)) {
 			ui.wheel_target = id
 			return
 		}
@@ -205,6 +273,7 @@ after_layout :: proc(ui: ^Context) {
 			st.offset = o
 			ui.dirty = true
 		}
+		clamp_pending(st)
 	}
 	target := ui.reveal
 	if target == 0 && ui.focus_by_key do target = ui.focus
@@ -235,6 +304,7 @@ after_layout :: proc(ui: ^Context) {
 					no := clamp(st.offset.y + d, 0, mo.y)
 					if no != st.offset.y {
 						st.offset.y = no
+						st.pending = {}
 						st.last_active = ui.time
 						ui.dirty = true
 						r.y -= d

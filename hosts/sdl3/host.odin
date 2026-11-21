@@ -17,11 +17,25 @@ Config :: struct {
 	font_medium: cstring,
 	font_bold:   cstring,
 	font_mono:   cstring,
+	font_italic: cstring,
+	font_bold_italic: cstring,
 	fallbacks:   []cstring,
 	dark:        bool,
 }
 
+Stats :: struct {
+	build_ms:   f64,
+	end_ms:     f64,
+	render_ms:  f64,
+	present_ms: f64,
+	builds:     int,
+	paints:     int,
+	nodes:      int,
+	commands:   int,
+}
+
 Host :: struct {
+	stats:     Stats,
 	window:    ^sdl.Window,
 	renderer:  ^sdl.Renderer,
 	rd:        dr.Renderer,
@@ -79,6 +93,7 @@ shape_tramp :: proc(user: rawptr, font: doui.Font, size: f32, text: string, out:
 }
 
 open :: proc(h: ^Host, cfg: Config) -> bool {
+	_ = sdl.SetHint(sdl.HINT_MAC_SCROLL_MOMENTUM, "1")
 	if !sdl.Init({.VIDEO}) {
 		fmt.eprintln("SDL_Init:", sdl.GetError())
 		return false
@@ -115,6 +130,8 @@ open :: proc(h: ^Host, cfg: Config) -> bool {
 	f1 := dr.add_font(&h.rd, cfg.font_medium != nil ? cfg.font_medium : regular)
 	f2 := dr.add_font(&h.rd, bold, cfg.font_bold == nil)
 	f3 := dr.add_font(&h.rd, mono)
+	f4 := dr.add_font(&h.rd, cfg.font_italic != nil ? cfg.font_italic : regular, false, cfg.font_italic == nil)
+	f5 := cfg.font_bold_italic != nil ? dr.add_font(&h.rd, cfg.font_bold_italic) : dr.add_font(&h.rd, bold, cfg.font_bold == nil, true)
 	fallbacks := cfg.fallbacks
 	if fallbacks == nil do fallbacks = default_fallbacks[:]
 	for f in fallbacks do dr.add_fallback(&h.rd, f)
@@ -124,6 +141,8 @@ open :: proc(h: ^Host, cfg: Config) -> bool {
 	h.ui.theme.font_medium = f1
 	h.ui.theme.font_bold = f2
 	h.ui.theme.font_mono = f3
+	h.ui.theme.font_italic = f4
+	h.ui.theme.font_bold_italic = f5
 	for c in doui.Cursor do h.cursors[c] = sdl.CreateSystemCursor(sdl_cursor(c))
 	h.wake_user = sdl.RegisterEvents(1)
 	_ = sdl.StartTextInput(h.window)
@@ -315,18 +334,30 @@ frame :: proc(h: ^Host) {
 	_ = sdl.GetWindowSize(h.window, &w, &hh)
 	a11y_dirty := false
 	clear(&h.announce)
+	build_ns, end_ns: u64
 	for _ in 0 ..< 5 {
 		doui.begin(&h.ui, {f32(w), f32(hh)}, now(h))
+		t0 := sdl.GetTicksNS()
 		h.app(&h.ui, h.data)
+		t1 := sdl.GetTicksNS()
 		h.out = doui.end(&h.ui)
+		end_ns += sdl.GetTicksNS() - t1
+		build_ns += t1 - t0
 		h.frames += 1
+		h.stats.builds += 1
 		a11y_dirty ||= h.out.a11y_changed
 		for m in h.out.announce do append(&h.announce, strings.clone(m, context.temp_allocator))
 		if !h.out.rerun do break
 	}
 	out := h.out
+	h.stats.build_ms = f64(build_ns) / 1e6
+	h.stats.end_ms = f64(end_ns) / 1e6
+	h.stats.nodes = len(h.ui.nodes)
+	h.stats.commands = len(out.commands)
 	if out.changed || !h.painted {
+		t2 := sdl.GetTicksNS()
 		dr.render(&h.rd, out.commands, out.clear_color)
+		t3 := sdl.GetTicksNS()
 		if h.script.pending_shot != "" {
 			if dr.screenshot(&h.rd, h.script.pending_shot) {
 				fmt.println("shot", h.script.pending_shot)
@@ -338,6 +369,9 @@ frame :: proc(h: ^Host) {
 			h.script.pending_shot = ""
 		}
 		_ = sdl.RenderPresent(h.renderer)
+		h.stats.render_ms = f64(t3 - t2) / 1e6
+		h.stats.present_ms = f64(sdl.GetTicksNS() - t3) / 1e6
+		h.stats.paints += 1
 		h.painted = true
 		h.paints += 1
 	}
@@ -360,6 +394,10 @@ frame :: proc(h: ^Host) {
 		if h.ui.pointer.down[.Right] do doui.input_pointer_button(&h.ui, .Right, false, h.ui.pointer.pos)
 		frame(h)
 	}
+}
+
+stats :: proc(ui: ^doui.Context) -> Stats {
+	return (^Host)(ui.host.user).stats
 }
 
 wake_frame :: proc(h: ^Host) {

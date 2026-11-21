@@ -8,8 +8,9 @@ import sdl "vendor:sdl3"
 import ttf "vendor:sdl3/ttf"
 
 Font_Spec :: struct {
-	path: cstring,
-	bold: bool,
+	path:   cstring,
+	bold:   bool,
+	italic: bool,
 }
 
 @(private)
@@ -63,8 +64,8 @@ destroy :: proc(rd: ^Renderer) {
 	if rd.engine != nil do ttf.DestroyRendererTextEngine(rd.engine)
 }
 
-add_font :: proc(rd: ^Renderer, path: cstring, bold := false) -> doui.Font {
-	append(&rd.specs, Font_Spec{path, bold})
+add_font :: proc(rd: ^Renderer, path: cstring, bold := false, italic := false) -> doui.Font {
+	append(&rd.specs, Font_Spec{path, bold, italic})
 	return doui.Font(len(rd.specs) - 1)
 }
 
@@ -89,7 +90,10 @@ get_font :: proc(rd: ^Renderer, font: doui.Font, px: f32) -> ^ttf.Font {
 	spec := rd.specs[idx]
 	f := ttf.OpenFont(spec.path, px)
 	if f == nil do return nil
-	if spec.bold do ttf.SetFontStyle(f, {.BOLD})
+	style: ttf.FontStyleFlags
+	if spec.bold do style += {.BOLD}
+	if spec.italic do style += {.ITALIC}
+	if style != {} do ttf.SetFontStyle(f, style)
 	ttf.SetFontHinting(f, .LIGHT_SUBPIXEL)
 	for fb in rd.fallbacks {
 		ff := ttf.OpenFont(fb, px)
@@ -125,7 +129,14 @@ shape :: proc(user: rawptr, font: doui.Font, size: f32, text: string, out: ^doui
 	ok := ttf.GetTextSubString(t, 0, &sub)
 	for n := 0; ok && n <= len(text); n += 1 {
 		if sub.length > 0 {
-			append(&out.clusters, doui.Cluster{offset = sub.offset, x = f32(sub.rect.x) / d, w = f32(sub.rect.w) / d})
+			append(
+				&out.clusters,
+				doui.Cluster {
+					offset = sub.offset,
+					x = f32(sub.rect.x) / d,
+					w = f32(sub.rect.w) / d,
+				},
+			)
 		}
 		if sub.flags.text_end || int(sub.offset + sub.length) >= len(text) do break
 		nx: ttf.SubString
@@ -177,7 +188,14 @@ fcol :: proc(c: doui.Color, a: f32 = 1) -> sdl.FColor {
 @(private)
 flush :: proc(rd: ^Renderer) {
 	if len(rd.idx) == 0 do return
-	_ = sdl.RenderGeometry(rd.r, nil, raw_data(rd.verts), i32(len(rd.verts)), raw_data(rd.idx), i32(len(rd.idx)))
+	_ = sdl.RenderGeometry(
+		rd.r,
+		nil,
+		raw_data(rd.verts),
+		i32(len(rd.verts)),
+		raw_data(rd.idx),
+		i32(len(rd.idx)),
+	)
 	clear(&rd.verts)
 	clear(&rd.idx)
 }
@@ -193,7 +211,12 @@ contour :: proc(pts, nrm: ^[dynamic][2]f32, r: doui.Rect, radius: f32, segs: int
 	clear(pts)
 	clear(nrm)
 	rr := clamp(radius, 0, min(r.w, r.h) / 2)
-	centers := [4][2]f32{{r.x + r.w - rr, r.y + r.h - rr}, {r.x + rr, r.y + r.h - rr}, {r.x + rr, r.y + rr}, {r.x + r.w - rr, r.y + rr}}
+	centers := [4][2]f32 {
+		{r.x + r.w - rr, r.y + r.h - rr},
+		{r.x + rr, r.y + r.h - rr},
+		{r.x + rr, r.y + rr},
+		{r.x + r.w - rr, r.y + rr},
+	}
 	for c, k in centers {
 		a0 := f32(k) * math.PI / 2
 		if rr < 0.01 {

@@ -138,38 +138,35 @@ leave :: proc(ui: ^Context) {
 }
 
 @(private)
-box_end :: proc(ui: ^Context, b: Box, loc: runtime.Source_Code_Location) {
-	leave(ui)
+box_end :: proc(ui: ^Context, b: Box, loc: runtime.Source_Code_Location, ok: bool) {
+	if ok && b.select_text do region_end(ui)
+	if ok do leave(ui)
 }
 
-@(require_results, deferred_in = box_end)
+@(require_results, deferred_in_out = box_end)
 box :: proc(ui: ^Context, b: Box, loc := #caller_location) -> bool {
-	enter(ui, b, loc)
-	return true
+	return enter_or_cull(ui, b, loc)
 }
 
-@(require_results, deferred_in = box_end)
+@(require_results, deferred_in_out = box_end)
 row :: proc(ui: ^Context, b: Box, loc := #caller_location) -> bool {
 	bb := b
 	bb.dir = .Row
-	enter(ui, bb, loc)
-	return true
+	return enter_or_cull(ui, bb, loc)
 }
 
-@(require_results, deferred_in = box_end)
+@(require_results, deferred_in_out = box_end)
 column :: proc(ui: ^Context, b: Box, loc := #caller_location) -> bool {
 	bb := b
 	bb.dir = .Column
-	enter(ui, bb, loc)
-	return true
+	return enter_or_cull(ui, bb, loc)
 }
 
-@(require_results, deferred_in = box_end)
+@(require_results, deferred_in_out = box_end)
 grid :: proc(ui: ^Context, b: Box, loc := #caller_location) -> bool {
 	bb := b
 	if len(bb.columns) == 0 && bb.fill_min == 0 do bb.fill_min = 200
-	enter(ui, bb, loc)
-	return true
+	return enter_or_cull(ui, bb, loc)
 }
 
 leaf :: proc(ui: ^Context, b: Box, loc := #caller_location) -> Result {
@@ -182,6 +179,7 @@ leaf :: proc(ui: ^Context, b: Box, loc := #caller_location) -> Result {
 
 text :: proc(ui: ^Context, s: string, o: Text_Options = {}, loc := #caller_location) -> Result {
 	id := make_id(ui, loc, o.key)
+	if !o.selectable && try_cull(ui, id, {width = o.width}) do return {id = id}
 	b := Box {
 		width = o.width,
 		text = {font = o.font, size = o.size, color = o.color, weight = o.weight, line_height = o.line_height, mono = o.mono},
@@ -204,6 +202,7 @@ text :: proc(ui: ^Context, s: string, o: Text_Options = {}, loc := #caller_locat
 	n.a11y.label = n.text
 	ui.last_id = id
 	ui.last_node = i
+	if !o.selectable do sel_register(ui, i)
 	r := interact(ui, id)
 	if o.selectable do selectable_text(ui, i, r, !o.no_context_menu)
 	return r

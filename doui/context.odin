@@ -71,6 +71,7 @@ Node_Flag :: enum u8 {
 	Hidden_A11y,
 	No_Blur,
 	Inert,
+	Culled,
 }
 
 Node_Flags :: bit_set[Node_Flag;u32]
@@ -91,6 +92,11 @@ Node :: struct {
 	text_align:  Align,
 	selectable:  bool,
 	layout:      ^Text_Layout,
+	spans:       []Span,
+	rich:        ^Rich_Layout,
+	cull_w:      f32,
+	sel_lo:      i32,
+	sel_hi:      i32,
 	draw:        proc(ui: ^Context, n: ^Node),
 	draw_data:   rawptr,
 	a11y:        A11y_Info,
@@ -308,6 +314,14 @@ Context :: struct {
 	native_arena:   virtual.Arena,
 	native_req:     Native_Menu,
 	native_pick:    [2]Id,
+	culled:         map[Id]bool,
+	uncull:         map[Id]bool,
+	no_cull:        bool,
+	cull_disabled:  bool,
+	full_next:      bool,
+	sel_regions:    [dynamic]Sel_Frame,
+	sel_items:      [dynamic]i32,
+	sel_pins:       [dynamic]Id,
 }
 
 init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
@@ -345,6 +359,11 @@ init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
 	ui.clipboard_buf = make([dynamic]u8, 0, 64, allocator)
 	ui.menus = make([dynamic]^Menu_State, 0, 8, allocator)
 	ui.lists = make([dynamic]List_Ctx, 0, 8, allocator)
+	ui.culled = make(map[Id]bool, 64, allocator)
+	ui.uncull = make(map[Id]bool, 64, allocator)
+	ui.sel_regions = make([dynamic]Sel_Frame, 0, 4, allocator)
+	ui.sel_items = make([dynamic]i32, 0, 256, allocator)
+	ui.sel_pins = make([dynamic]Id, 0, 4, allocator)
 }
 
 destroy :: proc(ui: ^Context) {
@@ -381,6 +400,11 @@ destroy :: proc(ui: ^Context) {
 	delete(ui.typeahead)
 	delete(ui.clipboard_buf)
 	delete(ui.menus)
+	delete(ui.culled)
+	delete(ui.uncull)
+	delete(ui.sel_regions)
+	delete(ui.sel_items)
+	delete(ui.sel_pins)
 	delete(ui.native_items)
 	virtual.arena_destroy(&ui.native_arena)
 	delete(ui.lists)

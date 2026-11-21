@@ -142,7 +142,12 @@ paint_node :: proc(ui: ^Context, i: i32, clip: Rect, parent: Id) {
 			px := n.x + n.box.padding.left
 			py := n.y + n.box.padding.top
 			if n.selectable do paint_text_selection(ui, n, px, py)
+			if n.sel_hi > n.sel_lo do draw_selection(ui, n.layout, px, py, int(n.sel_lo), int(n.sel_hi), ui.theme.selection)
 			draw_layout(ui, n.layout, px, py, n.w - n.box.padding.left - n.box.padding.right, n.text_align, n.style.color)
+		}
+		if n.kind == .Text && n.rich != nil {
+			if n.sel_hi > n.sel_lo do draw_rich_selection(ui, n.rich, n.x + n.box.padding.left, n.y + n.box.padding.top, n.w - n.box.padding.left - n.box.padding.right, n.text_align, n.sel_lo, n.sel_hi, ui.theme.selection)
+			draw_rich(ui, n.rich, n.x + n.box.padding.left, n.y + n.box.padding.top, n.w - n.box.padding.left - n.box.padding.right, n.text_align, clip)
 		}
 		if n.draw != nil do n.draw(ui, n)
 	}

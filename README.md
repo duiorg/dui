@@ -9,6 +9,7 @@ Immediate-mode UI library for Odin. It works like the web: focus, Tab order, tex
 - `hosts/sdl3/` is the SDL3 host: window, input, clipboard, IME, screen readers through [AccessKit](https://accesskit.dev) (macOS for now) and `DOUI_DO` scripting.
 - `hosts/sdl_renderer/` draws commands with SDL_Renderer and SDL3_ttf.
 - `examples/gallery/` shows every widget.
+- `examples/spec/` renders the whole WHATWG HTML Standard with its styles, with frame timings. `convert.py` turns the page into blocks and styled spans.
 
 ## Use
 
@@ -31,8 +32,12 @@ main :: proc() {
 
 Containers are `if` blocks that close themselves. Ids come from the call site plus the scope; inside loops, pass `key`.
 
+Off-screen content is skipped automatically. A `box`, `row`, `column`, `grid` or non-selectable `text` that was more than a screen away from view last frame returns `false` and keeps its last size, so its body does not run. Widget state inside it is kept. Tab, `reveal` and resizes rebuild what they need. Set `ui.cull_disabled` to build everything.
+
+Set `select_text = true` on a box to make every `text` and `rich_text` inside it selectable as one document: drag across paragraphs, double-click a word, triple-click a paragraph, Cmd/Ctrl+C, Cmd/Ctrl+A and a context menu. Copy and select all include skipped content.
+
 **Widgets:**
-- Basics: `button`, `icon_button`, `link`, `text`, `heading`, `label`, `muted`, `badge`, `kbd`, `card`, `divider`.
+- Basics: `button`, `icon_button`, `link`, `text`, `rich_text` (styled spans that wrap together), `heading`, `label`, `muted`, `badge`, `kbd`, `card`, `divider`.
 - Inputs: `field`, `text_area`, `selectable_text`, `checkbox`, `toggle_switch`, `radio_group`, `slider`, `progress`.
 - Lists: `listbox`/`option`, `select`, `combobox`, `tabs`, `disclosure`.
 - Overlays: `popover`, `dialog`, `tooltip`.
@@ -47,6 +52,7 @@ SDL3 and SDL3_ttf come from Homebrew. AccessKit's prebuilt libraries are downloa
 mise run gallery        # run the gallery
 mise run build          # build it into build/gallery
 mise run test           # headless unit tests
+mise run spec           # render the HTML Standard (downloaded once into build/spec)
 mise run e2e            # gallery driven with real SDL events, shots in build/e2e
 mise run e2e:a11y       # through the macOS Accessibility API (needs Accessibility permission)
 mise run e2e:linux      # tests + e2e in the OrbStack VM vm-1, on X11 and Wayland

@@ -5,6 +5,21 @@ State_Entry :: struct {
 	type:    typeid,
 	frame:   u64,
 	destroy: proc(ui: ^Context, data: rawptr),
+	path:    [16]Id,
+	depth:   int,
+}
+
+@(private)
+state_path :: proc(ui: ^Context, e: ^State_Entry) {
+	e.depth = min(len(ui.stack), len(e.path))
+	for k in 0 ..< e.depth do e.path[k] = ui.nodes[ui.stack[k]].id
+}
+
+@(private)
+state_hidden :: proc(ui: ^Context, e: ^State_Entry) -> bool {
+	if len(ui.culled) == 0 do return false
+	for k in 0 ..< e.depth do if e.path[k] in ui.culled do return true
+	return false
 }
 
 get_state :: proc(
@@ -19,6 +34,7 @@ get_state :: proc(
 	if e, ok := &ui.states[id]; ok {
 		if e.type == T {
 			e.frame = ui.frame
+			state_path(ui, e)
 			return (^T)(e.data), false
 		}
 		state_free(ui, e)
@@ -31,6 +47,7 @@ get_state :: proc(
 		frame   = ui.frame,
 		destroy = destroy,
 	}
+	state_path(ui, &ui.states[id])
 	return p, true
 }
 
@@ -53,8 +70,8 @@ state_free :: proc(ui: ^Context, e: ^State_Entry) {
 
 gc_states :: proc(ui: ^Context) {
 	dead := make([dynamic]Id, 0, 8, ui.temp)
-	for k, e in ui.states {
-		if e.frame < ui.frame do append(&dead, k)
+	for k, &e in ui.states {
+		if e.frame < ui.frame && !state_hidden(ui, &e) do append(&dead, k)
 	}
 	for k in dead {
 		e := &ui.states[k]

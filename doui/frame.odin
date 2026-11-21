@@ -22,6 +22,10 @@ begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 	clear(&ui.dismissed)
 	ui.dirty = false
 	ui.wake_at = 0
+	clear(&ui.culled)
+	clear(&ui.sel_regions)
+	clear(&ui.sel_items)
+	clear(&ui.sel_pins)
 	ui.cursor = .Default
 	ui.ime = {}
 	ui.menu_mode = false
@@ -30,6 +34,7 @@ begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 	take_events(ui)
 	p := &ui.pointer
 	ui.dirty = len(ui.events) > 0 || p.pressed != {} || p.released != {} || p.wheel != {}
+	if ui.dirty || p.moved do ui.reruns = 0
 	for ev in ui.events {
 		if ev.kind != .A11y do continue
 		switch ev.action {
@@ -52,6 +57,9 @@ begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 			ui.a11y_value = ev.text
 		}
 	}
+	ui.no_cull = ui.reveal != 0 || ui.focus_by_key || ui.full_next
+	ui.full_next = false
+	for ev in ui.events do if ev.kind == .Key && ev.key == .Tab do ui.no_cull = true
 	compute_chain(ui)
 	process_pointer(ui)
 	pick_wheel_target(ui)
@@ -87,6 +95,7 @@ end :: proc(ui: ^Context) -> ^Output {
 	layout(ui)
 	after_layout(ui)
 	paint_all(ui)
+	check_culled(ui)
 	ui.prev, ui.cur = ui.cur, ui.prev
 	ui.prev_hits, ui.hits = ui.hits, ui.prev_hits
 
@@ -118,7 +127,7 @@ end :: proc(ui: ^Context) -> ^Output {
 
 	if ui.dirty {
 		ui.reruns += 1
-		out.rerun = ui.reruns <= 4
+		out.rerun = ui.reruns <= 4 || len(ui.uncull) > 0 && ui.reruns <= 16
 	} else {
 		ui.reruns = 0
 		out.rerun = false

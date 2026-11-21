@@ -173,6 +173,7 @@ Text_Style :: struct {
 	weight:      Weight,
 	line_height: f32,
 	mono:        bool,
+	italic:      bool,
 }
 
 Box :: struct {
@@ -205,6 +206,7 @@ Box :: struct {
 	label:        string,
 	clickable:    bool,
 	focusable:    bool,
+	select_text:  bool,
 	disabled:     bool,
 	cursor:       Cursor,
 	key:          u64,

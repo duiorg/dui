@@ -51,3 +51,12 @@ run = 'tests/vm.sh start ${usage_os:-windows linux}'
 description = "Shut down UTM VMs cleanly"
 usage = 'arg "[os]..." help="windows, linux, or both if empty"'
 run = 'tests/vm.sh stop ${usage_os:-windows linux}'
+
+[tasks.spec]
+description = "Render the WHATWG HTML Standard (downloaded once, cached in build/spec)"
+run = '''
+mkdir -p build/spec
+[ -f build/spec/index.html ] || curl -sSL -o build/spec/index.html https://html.spec.whatwg.org/
+[ build/spec/spec.txt -nt examples/spec/convert.py ] || python3 -I examples/spec/convert.py build/spec/index.html build/spec/spec.txt
+odin build examples/spec -vet -o:speed -out:build/spec-demo "$SDL_FLAGS" && ./build/spec-demo
+'''

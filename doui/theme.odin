@@ -35,6 +35,8 @@ Theme :: struct {
 	font_medium:  Font,
 	font_bold:    Font,
 	font_mono:    Font,
+	font_italic:  Font,
+	font_bold_italic: Font,
 }
 
 theme_light :: proc() -> Theme {
@@ -100,18 +102,24 @@ theme_dark :: proc() -> Theme {
 }
 
 set_theme :: proc(ui: ^Context, t: Theme) {
-	fonts := [4]Font{ui.theme.font, ui.theme.font_medium, ui.theme.font_bold, ui.theme.font_mono}
+	fonts := [6]Font{ui.theme.font, ui.theme.font_medium, ui.theme.font_bold, ui.theme.font_mono, ui.theme.font_italic, ui.theme.font_bold_italic}
 	ui.theme = t
 	if ui.theme.font == 0 do ui.theme.font = fonts[0]
 	if ui.theme.font_medium == 0 do ui.theme.font_medium = fonts[1]
 	if ui.theme.font_bold == 0 do ui.theme.font_bold = fonts[2]
 	if ui.theme.font_mono == 0 do ui.theme.font_mono = fonts[3]
+	if ui.theme.font_italic == 0 do ui.theme.font_italic = fonts[4]
+	if ui.theme.font_bold_italic == 0 do ui.theme.font_bold_italic = fonts[5]
 }
 
 resolve_font :: proc(ui: ^Context, s: Text_Style) -> Font {
 	if s.font != 0 do return s.font
 	t := &ui.theme
 	if s.mono && t.font_mono != 0 do return t.font_mono
+	if s.italic {
+		if s.weight == .Bold && t.font_bold_italic != 0 do return t.font_bold_italic
+		if s.weight != .Bold && t.font_italic != 0 do return t.font_italic
+	}
 	#partial switch s.weight {
 	case .Medium:
 		if t.font_medium != 0 do return t.font_medium
@@ -135,5 +143,6 @@ merge_style :: proc(parent, child: Text_Style) -> Text_Style {
 	if child.weight != .Inherit do r.weight = child.weight
 	if child.line_height != 0 do r.line_height = child.line_height
 	if child.mono do r.mono = true
+	if child.italic do r.italic = true
 	return r
 }

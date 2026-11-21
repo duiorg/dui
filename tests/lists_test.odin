@@ -156,3 +156,29 @@ scroll_wheel_keyboard_scrollbar :: proc(t: ^testing.T) {
 	dt.advance(&h, 0.1)
 	testing.expect_value(t, dt.find(&h, .Button, "Row 0").rect.y, r0.rect.y)
 }
+
+@(test)
+scroll_wheel_smooth :: proc(t: ^testing.T) {
+	s: L_App
+	h: dt.Harness
+	l_setup(&h, &s)
+	defer {dt.stop(&h); strings.builder_destroy(&s.q)}
+	h.ui.theme.motion = 0.15
+	area := dt.find(&h, .Scroll_Area, "Rows")
+	r0 := dt.find(&h, .Button, "Row 9").rect.y
+	dt.wheel(&h, dt.center(area), {0, -60})
+	y1 := dt.find(&h, .Button, "Row 9").rect.y
+	testing.expect(t, y1 < r0 && y1 > r0 - 60, "first frame moves part of the way")
+	testing.expect(t, h.out.wake_at > h.time, "keeps animating")
+	prev := y1
+	for _ in 0 ..< 8 {
+		dt.advance(&h, 1.0 / 120)
+		y := dt.find(&h, .Button, "Row 9").rect.y
+		testing.expect(t, y <= prev, "moves one way")
+		prev = y
+	}
+	dt.advance(&h, 1)
+	testing.expect_value(t, dt.find(&h, .Button, "Row 9").rect.y, r0 - 60)
+	dt.advance(&h, 2)
+	testing.expect_value(t, h.out.wake_at, 0)
+}
