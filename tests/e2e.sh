@@ -77,7 +77,16 @@ run lists "idle;click:@option:Lists;idle;
 	click:@Advanced settings;expect:Enable experimental features;theme:dark;wait:50;shot:$out/lists-dark.png"
 
 run text "idle;click:@option:Text;idle;dbl:@text:Immediate mode;key:cmd+c;wait:50;shot:$out/text-select.png;
+	rclick:@text:Immediate mode;wait:50;expect:menuitem \"Copy\";expect-not:menuitem \"Paste\";key:esc;
+	key:shift+right;key:menu;expect:menuitem \"Select All\";key:esc;
 	click:@option:Forms;idle;click:@textbox:Name;key:cmd+v;expect:value=\"data\""
+
+run password "idle;click:@option:Forms;idle;
+	click:@password:Password;type:hunter2;expect-not:value=\"hunter2\";shot:$out/password.png;
+	key:cmd+a;key:cmd+x;expect:password \"Password\" focused;
+	rclick:@password:Password;wait:50;expect:menuitem \"Cut\" disabled;expect:menuitem \"Copy\" disabled;expect:menuitem \"Paste\";
+	shot:$out/password-menu.png;key:esc;expect:password \"Password\" focused;
+	key:menu;expect:menuitem \"Select All\";key:esc;expect-not:menuitem \"Select All\""
 
 run layout "idle;click:@option:Layout;idle;wheel:@scrollarea:Log|-300;wait:100;expect-not:text \"Log line 1:\";shot:$out/layout.png;
 	size:700x600;wait:200;shot:$out/layout-narrow.png"

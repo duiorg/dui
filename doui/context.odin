@@ -5,6 +5,7 @@ import "core:mem/virtual"
 
 Host :: struct {
 	user:          rawptr,
+	platform:      Platform,
 	shape:         proc(user: rawptr, font: Font, size: f32, text: string, out: ^Shaped),
 	clipboard_get: proc(user: rawptr, allocator: mem.Allocator) -> string,
 	clipboard_set: proc(user: rawptr, text: string),

@@ -118,7 +118,7 @@ open :: proc(h: ^Host, cfg: Config) -> bool {
 	fallbacks := cfg.fallbacks
 	if fallbacks == nil do fallbacks = default_fallbacks[:]
 	for f in fallbacks do dr.add_fallback(&h.rd, f)
-	doui.init(&h.ui, {user = h, shape = shape_tramp, clipboard_get = clip_get, clipboard_set = clip_set})
+	doui.init(&h.ui, {user = h, platform = host_platform(), shape = shape_tramp, clipboard_get = clip_get, clipboard_set = clip_set})
 	if cfg.dark do doui.set_theme(&h.ui, doui.theme_dark())
 	h.ui.theme.font = f0
 	h.ui.theme.font_medium = f1
@@ -225,8 +225,20 @@ key_of :: proc(k: sdl.Keycode) -> doui.Key {
 		return .Minus
 	case sdl.K_EQUALS:
 		return .Equals
+	case sdl.K_APPLICATION, sdl.K_MENU:
+		return .Menu
 	}
 	return .None
+}
+
+host_platform :: proc() -> doui.Platform {
+	#partial switch ODIN_OS {
+	case .Darwin:
+		return .Mac
+	case .Windows:
+		return .Windows
+	}
+	return .Linux
 }
 
 @(private)

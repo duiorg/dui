@@ -45,6 +45,13 @@ Key :: enum u8 {
 	Slash,
 	Minus,
 	Equals,
+	Menu,
+}
+
+Platform :: enum u8 {
+	Mac,
+	Windows,
+	Linux,
 }
 
 Mouse_Button :: enum u8 {

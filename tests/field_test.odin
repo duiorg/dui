@@ -34,7 +34,6 @@ field_teardown :: proc(h: ^dt.Harness, s: ^Field_App) {
 	strings.builder_destroy(&s.notes)
 }
 
-@(private)
 sel :: proc(h: ^dt.Harness, role: doui.Role, label: string) -> (int, int) {
 	n := dt.find(h, role, label)
 	return int(n.sel_start), int(n.sel_end)

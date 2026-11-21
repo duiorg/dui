@@ -1,5 +1,6 @@
 package doui
 
+import "core:strings"
 import "core:unicode"
 import "core:unicode/utf8"
 
@@ -125,6 +126,37 @@ para_start :: proc(s: string, i: int) -> int {
 para_end :: proc(s: string, i: int) -> int {
 	j := max(0, i)
 	for j < len(s) && s[j] != '\n' do j += 1
+	return j
+}
+
+visual_line_bounds :: proc(tl: ^Text_Layout, head: int) -> (int, int) {
+	li := line_of(tl, head)
+	l := tl.lines[li]
+	end := l.end
+	if l.soft && end > l.start && is_break_space(tl.text[end - 1]) do end -= 1
+	return l.start, end
+}
+
+MASK_CHAR :: "•"
+
+mask_text :: proc(ui: ^Context, s: string) -> string {
+	b := strings.builder_make(ui.temp)
+	for i := 0; i < len(s); i = next_grapheme(s, i) do strings.write_string(&b, MASK_CHAR)
+	return strings.to_string(b)
+}
+
+mask_offset :: proc(s: string, i: int) -> int {
+	n := 0
+	for j := 0; j < i && j < len(s); j = next_grapheme(s, j) do n += 1
+	return n * len(MASK_CHAR)
+}
+
+unmask_offset :: proc(s: string, m: int) -> int {
+	j := 0
+	for _ in 0 ..< m / len(MASK_CHAR) {
+		if j >= len(s) do break
+		j = next_grapheme(s, j)
+	}
 	return j
 }
 

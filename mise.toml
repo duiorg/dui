@@ -11,7 +11,7 @@ run = 'mkdir -p build && odin build examples/gallery -vet -o:speed -out:build/ga
 
 [tasks.test]
 description = "Headless unit tests"
-run = "odin test tests -vet -out:build/tests"
+run = "mkdir -p build && odin test tests -vet -out:build/tests"
 
 [tasks.e2e]
 description = "Gallery driven with real SDL events, shots in build/e2e"

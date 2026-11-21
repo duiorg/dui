@@ -149,15 +149,25 @@ key_peek :: proc(ui: ^Context, key: Key, mods: Mods = {}) -> bool {
 	return false
 }
 
-text_input_keys :: proc(e: Event) -> bool {
+primary_mod :: proc(ui: ^Context) -> Mod {
+	return ui.host.platform == .Mac ? .Cmd : .Ctrl
+}
+
+word_mod :: proc(ui: ^Context) -> Mod {
+	return ui.host.platform == .Mac ? .Alt : .Ctrl
+}
+
+text_input_keys :: proc(ui: ^Context, e: Event) -> bool {
 	if e.mods == {} || e.mods == {.Shift} do return true
+	prim := primary_mod(ui)
+	mac := ui.host.platform == .Mac
 	#partial switch e.key {
 	case .Left, .Right, .Up, .Down, .Home, .End, .Backspace, .Delete:
 		return true
 	case .A, .C, .X, .V, .Z, .Y:
-		return e.mods == {.Cmd} || e.mods == {.Cmd, .Shift} || e.mods == {.Ctrl}
+		return e.mods == {prim} || e.mods == {prim, .Shift} || (mac && e.mods == {.Ctrl})
 	case .E, .K, .H, .D, .B, .F, .N, .P:
-		return e.mods == {.Ctrl}
+		return mac && e.mods == {.Ctrl}
 	}
 	return false
 }
@@ -167,7 +177,7 @@ shortcut :: proc(ui: ^Context, mods: Mods, key: Key) -> bool {
 	if p, ok := ui.prev[ui.focus]; ok && .Text_Input in p.flags do in_text = true
 	for &e in ui.events {
 		if e.kind != .Key || e.handled || e.key != key || e.mods != mods do continue
-		if in_text && text_input_keys(e) do continue
+		if in_text && text_input_keys(ui, e) do continue
 		e.handled = true
 		return true
 	}

@@ -14,6 +14,7 @@ Role :: enum u8 {
 	Slider,
 	Text_Field,
 	Text_Area,
+	Password_Field,
 	Static_Text,
 	Heading,
 	Tab_List,
@@ -241,6 +242,8 @@ role_name :: proc(r: Role) -> string {
 		return "textbox"
 	case .Text_Area:
 		return "textarea"
+	case .Password_Field:
+		return "password"
 	case .Static_Text:
 		return "text"
 	case .Heading:

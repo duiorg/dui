@@ -115,7 +115,7 @@ role_string :: proc(r: doui.Role) -> NS.id {
 		s = NS.AT("AXRadioGroup")
 	case .Slider:
 		s = NS.AT("AXSlider")
-	case .Text_Field:
+	case .Text_Field, .Password_Field:
 		s = NS.AT("AXTextField")
 	case .Text_Area:
 		s = NS.AT("AXTextArea")
@@ -160,13 +160,15 @@ subrole_string :: proc(r: doui.Role) -> NS.id {
 		return NS.id(NS.AT("AXUserInterfaceTooltip"))
 	case .Tab_Panel:
 		return NS.id(NS.AT("AXTabPanel"))
+	case .Password_Field:
+		return NS.id(NS.AT("AXSecureTextField"))
 	}
 	return nil
 }
 
 @(private = "file")
 is_text :: proc(r: doui.Role) -> bool {
-	return r == .Text_Field || r == .Text_Area || r == .Combobox
+	return r == .Text_Field || r == .Text_Area || r == .Password_Field || r == .Combobox
 }
 
 @(private = "file")
@@ -234,6 +236,8 @@ ax_value :: proc "c" (self: NS.id, cmd: NS.SEL) -> NS.id {
 		return NS.id(NS.Number.numberWithInt(on ? 1 : 0))
 	case .Slider:
 		return NS.id(NS.Number.numberWithDouble(n.num))
+	case .Password_Field:
+		return nil
 	case .Text_Field, .Text_Area, .Combobox:
 		if len(n.value) == 0 do return NS.id(NS.AT(""))
 		return ns_string(n.value)
@@ -380,7 +384,7 @@ ax_selector_allowed :: proc "c" (self: NS.id, cmd: NS.SEL, s: NS.SEL) -> NS.BOOL
 	switch s {
 	case sel("accessibilityPerformPress"):
 		#partial switch r {
-		case .Button, .Link, .Checkbox, .Switch, .Radio, .Tab, .Menu_Item, .Option, .Combobox, .Text_Field, .Text_Area:
+		case .Button, .Link, .Checkbox, .Switch, .Radio, .Tab, .Menu_Item, .Option, .Combobox, .Text_Field, .Text_Area, .Password_Field:
 			return .Disabled not_in n.states
 		}
 		return false

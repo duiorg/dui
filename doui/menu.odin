@@ -389,7 +389,7 @@ context_menu :: proc(ui: ^Context, o: Menu = {}, loc := #caller_location) -> boo
 		st.sub = 0
 		ui.dirty = true
 	}
-	if target != 0 && ui.focus == target && key_pressed(ui, .F10, {.Shift}) {
+	if target != 0 && ui.focus == target && (key_pressed(ui, .F10, {.Shift}) || key_pressed(ui, .Menu)) {
 		st.open = true
 		st.by_key = true
 		st.point = rect_center(rect_of(ui, target))

@@ -21,7 +21,10 @@ State :: struct {
 	clicks:    int,
 	name:      strings.Builder,
 	email:     strings.Builder,
+	password:  strings.Builder,
 	bio:       strings.Builder,
+	note:      strings.Builder,
+	scratch:   strings.Builder,
 	agree:     bool,
 	notify:    bool,
 	plan:      int,
@@ -77,7 +80,7 @@ page_buttons :: proc(ui: ^doui.Context, s: ^State) {
 			doui.badge(ui, "New")
 			doui.badge(ui, "Primary", .Primary)
 			doui.badge(ui, "Danger", .Danger)
-			doui.kbd(ui, "⌘K")
+			doui.kbd(ui, ui.host.platform == .Mac ? "⌘K" : "Ctrl+K")
 			doui.link(ui, "A link")
 		}
 		doui.progress(ui, f32(s.clicks % 11) / 10, "Progress")
@@ -91,6 +94,8 @@ page_forms :: proc(ui: ^doui.Context, s: ^State) {
 		doui.field(ui, &s.name, {label = "Name", placeholder = "Ada Lovelace", width = doui.grow()})
 		doui.label(ui, "Email")
 		doui.field(ui, &s.email, {label = "Email", placeholder = "ada@example.com", width = doui.grow()})
+		doui.label(ui, "Password")
+		doui.field(ui, &s.password, {label = "Password", placeholder = "At least 8 characters", password = true, width = doui.grow()})
 		doui.label(ui, "Bio")
 		doui.text_area(ui, &s.bio, {label = "Bio", placeholder = "Tell us about yourself", rows = 4})
 		doui.checkbox(ui, "I agree to the terms", &s.agree)
@@ -240,7 +245,7 @@ page_lists :: proc(ui: ^doui.Context, s: ^State) {
 	}
 }
 
-LOREM :: "Immediate mode UIs rebuild the tree every frame from your data. doui keeps the state that belongs to the UI, like focus, carets, scroll offsets and open menus, so the app keeps only its own data. Select this text with the mouse, double click a word, or triple click a paragraph, then press Cmd+C."
+LOREM :: "Immediate mode UIs rebuild the tree every frame from your data. doui keeps the state that belongs to the UI, like focus, carets, scroll offsets and open menus, so the app keeps only its own data. Select this text with the mouse, double click a word, or triple click a paragraph, then copy it."
 
 page_text :: proc(ui: ^doui.Context, s: ^State) {
 	section(ui, "Text", "Wrapping, selection, mixed scripts.")
@@ -249,6 +254,8 @@ page_text :: proc(ui: ^doui.Context, s: ^State) {
 		doui.divider(ui)
 		doui.text(ui, "Unicode: café, naïve, 日本語のテキスト, Ελληνικά, symbols ✓ → ★.", {selectable = true})
 		doui.text(ui, "Monospace: let x = compute(42) // fixed width", {mono = true, selectable = true})
+		doui.field(ui, &s.note, {label = "Notes", placeholder = "Right-click for Cut, Copy and Paste", width = doui.grow()})
+		doui.field(ui, &s.scratch, {label = "Scratch", placeholder = "No context menu", no_context_menu = true, width = doui.grow()})
 		doui.text(ui, "A long line that gets cut off with an ellipsis because it does not fit", {ellipsis = true, width = doui.fixed(300)})
 	}
 }
@@ -317,7 +324,7 @@ page_todo :: proc(ui: ^doui.Context, s: ^State) {
 
 app :: proc(ui: ^doui.Context, data: rawptr) {
 	s := (^State)(data)
-	if doui.shortcut(ui, {.Cmd}, .K) do s.page = (s.page + 1) % len(PAGES)
+	if doui.shortcut(ui, {doui.primary_mod(ui)}, .K) do s.page = (s.page + 1) % len(PAGES)
 	if doui.row(ui, {width = doui.grow(), height = doui.grow()}) {
 		if doui.column(ui, {width = doui.fixed(220), height = doui.grow(), padding = doui.all(12), gap = 12, fill = ui.theme.muted}) {
 			if doui.row(ui, {gap = 8, align = .Center, width = doui.grow(), padding = {4, 4, 0, 4}}) {
@@ -331,7 +338,7 @@ app :: proc(ui: ^doui.Context, data: rawptr) {
 			if doui.listbox(ui, &s.page, {label = "Pages", height = doui.grow()}) {
 				for p in PAGES do doui.option(ui, p)
 			}
-			doui.muted(ui, "⌘K next page")
+			doui.muted(ui, ui.host.platform == .Mac ? "⌘K next page" : "Ctrl+K next page")
 		}
 		if doui.scroll(ui, {width = doui.grow(), height = doui.grow(), padding = doui.all(28), gap = 16, role = .Scroll_Area, label = "Content"}) {
 			switch s.page {

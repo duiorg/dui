@@ -47,12 +47,12 @@ fake_clip_set :: proc(user: rawptr, text: string) {
 	append(&h.clip, text)
 }
 
-start :: proc(h: ^Harness, app: App, data: rawptr = nil, size := doui.Vec2{800, 600}) {
+start :: proc(h: ^Harness, app: App, data: rawptr = nil, size := doui.Vec2{800, 600}, platform := doui.Platform.Mac) {
 	h.app = app
 	h.data = data
 	h.size = size
 	h.time = 1
-	doui.init(&h.ui, {user = h, shape = fake_shape, clipboard_get = fake_clip_get, clipboard_set = fake_clip_set})
+	doui.init(&h.ui, {user = h, platform = platform, shape = fake_shape, clipboard_get = fake_clip_get, clipboard_set = fake_clip_set})
 	h.ui.theme.motion = 0
 	frame(h)
 }

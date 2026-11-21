@@ -3,19 +3,20 @@ package doui
 import "base:runtime"
 
 Text_Options :: struct {
-	size:        f32,
-	color:       Color,
-	weight:      Weight,
-	font:        Font,
-	mono:        bool,
-	line_height: f32,
-	nowrap:      bool,
-	ellipsis:    bool,
-	align:       Align,
-	selectable:  bool,
-	width:       Size,
-	role:        Role,
-	key:         u64,
+	size:            f32,
+	color:           Color,
+	weight:          Weight,
+	font:            Font,
+	mono:            bool,
+	line_height:     f32,
+	nowrap:          bool,
+	ellipsis:        bool,
+	align:           Align,
+	selectable:      bool,
+	no_context_menu: bool,
+	width:           Size,
+	role:            Role,
+	key:             u64,
 }
 
 @(private)
@@ -204,7 +205,7 @@ text :: proc(ui: ^Context, s: string, o: Text_Options = {}, loc := #caller_locat
 	ui.last_id = id
 	ui.last_node = i
 	r := interact(ui, id)
-	if o.selectable do selectable_text(ui, i, r)
+	if o.selectable do selectable_text(ui, i, r, !o.no_context_menu)
 	return r
 }
 

@@ -205,6 +205,8 @@ parse_key :: proc(spec: string) -> (sdl.Keycode, sdl.Keymod) {
 			k = sdl.K_PAGEDOWN
 		case "f10":
 			k = sdl.K_F10
+		case "menu", "application":
+			k = sdl.K_APPLICATION
 		case:
 			if len(p) == 1 do k = sdl.Keycode(p[0])
 		}
