@@ -6,7 +6,7 @@ Immediate-mode UI library for Odin. It works like the web: focus, Tab order, tex
 
 - `doui/` holds the core, with no platform code.
 - `doui/testing/` is a headless harness for tests.
-- `hosts/sdl3/` is the SDL3 host: window, input, clipboard, IME, the VoiceOver bridge and `DOUI_DO` scripting.
+- `hosts/sdl3/` is the SDL3 host: window, input, clipboard, IME, screen readers through [AccessKit](https://accesskit.dev) (macOS for now) and `DOUI_DO` scripting.
 - `hosts/sdl_renderer/` draws commands with SDL_Renderer and SDL3_ttf.
 - `examples/gallery/` shows every widget.
 
@@ -41,7 +41,7 @@ Containers are `if` blocks that close themselves. Ids come from the call site pl
 
 ## Tasks
 
-SDL3 and SDL3_ttf come from Homebrew. Tasks run with [mise](https://mise.jdx.dev); `mise tasks` lists them.
+SDL3 and SDL3_ttf come from Homebrew. AccessKit's prebuilt libraries are downloaded into `hosts/sdl3/accesskit/lib` by `mise run accesskit`, which the build tasks run first. Tasks run with [mise](https://mise.jdx.dev); `mise tasks` lists them.
 
 ```sh
 mise run gallery        # run the gallery

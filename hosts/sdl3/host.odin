@@ -118,7 +118,7 @@ open :: proc(h: ^Host, cfg: Config) -> bool {
 	fallbacks := cfg.fallbacks
 	if fallbacks == nil do fallbacks = default_fallbacks[:]
 	for f in fallbacks do dr.add_fallback(&h.rd, f)
-	doui.init(&h.ui, {user = h, platform = host_platform(), shape = shape_tramp, clipboard_get = clip_get, clipboard_set = clip_set})
+	doui.init(&h.ui, {user = h, platform = host_platform(), shape = shape_tramp, clipboard_get = clip_get, clipboard_set = clip_set, native_menus = ODIN_OS == .Darwin && !h.script.active})
 	if cfg.dark do doui.set_theme(&h.ui, doui.theme_dark())
 	h.ui.theme.font = f0
 	h.ui.theme.font_medium = f1
@@ -283,12 +283,15 @@ handle :: proc(h: ^Host, ev: ^sdl.Event) {
 		doui.input_pointer_leave(ui)
 	case .WINDOW_FOCUS_GAINED:
 		doui.input_window_focus(ui, true)
+		a11y_window_focus(h, true)
 	case .WINDOW_FOCUS_LOST:
 		doui.input_window_focus(ui, false)
+		a11y_window_focus(h, false)
 	case .WINDOW_PIXEL_SIZE_CHANGED, .WINDOW_DISPLAY_SCALE_CHANGED:
 		dr.set_density(&h.rd, sdl.GetWindowPixelDensity(h.window))
 		clear(&ui.shapes)
 		h.painted = false
+		a11y_update(h)
 	case .WINDOW_RESIZED, .WINDOW_EXPOSED:
 		h.painted = false
 	case .KEY_DOWN, .KEY_UP:
@@ -351,6 +354,12 @@ frame :: proc(h: ^Host) {
 		}
 	}
 	if a11y_dirty || len(h.announce) > 0 do a11y_update(h)
+	if out.menu != nil {
+		pick := menu_popup(h, out.menu)
+		doui.input_menu_result(&h.ui, pick)
+		if h.ui.pointer.down[.Right] do doui.input_pointer_button(&h.ui, .Right, false, h.ui.pointer.pos)
+		frame(h)
+	}
 }
 
 wake_frame :: proc(h: ^Host) {

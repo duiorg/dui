@@ -89,6 +89,11 @@ input_window_focus :: proc(ui: ^Context, focused: bool) {
 	}
 }
 
+input_menu_result :: proc(ui: ^Context, item: Id) {
+	if item != 0 do ui.native_pick = {ui.native_req.menu, item}
+	ui.native_req = {}
+}
+
 input_a11y :: proc(ui: ^Context, target: Id, action: A11y_Action, text: string = "", value: f64 = 0) {
 	start := len(ui.pending_text)
 	append(&ui.pending_text, text)

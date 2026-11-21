@@ -1,12 +1,18 @@
 [env]
 SDL_FLAGS = "-extra-linker-flags:-L/opt/homebrew/opt/sdl3/lib -L/opt/homebrew/opt/sdl3_ttf/lib -Wl,-rpath,/opt/homebrew/opt/sdl3/lib -Wl,-rpath,/opt/homebrew/opt/sdl3_ttf/lib -Wl,-no_warn_duplicate_libraries"
 
+[tasks.accesskit]
+description = "Download the pinned AccessKit C libraries"
+run = "hosts/sdl3/accesskit/fetch.sh"
+
 [tasks.gallery]
 description = "Run the gallery"
+depends = ["accesskit"]
 run = 'mkdir -p build && odin run examples/gallery -o:none -out:build/gallery-dev "$SDL_FLAGS"'
 
 [tasks.build]
 description = "Build the gallery into build/gallery"
+depends = ["accesskit"]
 run = 'mkdir -p build && odin build examples/gallery -vet -o:speed -out:build/gallery "$SDL_FLAGS"'
 
 [tasks.test]
@@ -15,10 +21,12 @@ run = "mkdir -p build && odin test tests -vet -out:build/tests"
 
 [tasks.e2e]
 description = "Gallery driven with real SDL events, shots in build/e2e"
+depends = ["accesskit"]
 run = "tests/e2e.sh"
 
 [tasks."e2e:a11y"]
 description = "Gallery driven through the macOS Accessibility API"
+depends = ["accesskit"]
 run = "tests/a11y_e2e.sh"
 
 [tasks."e2e:linux"]

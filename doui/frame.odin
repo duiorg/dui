@@ -34,8 +34,11 @@ begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 		if ev.kind != .A11y do continue
 		switch ev.action {
 		case .None:
-		case .Press, .Show_Menu:
+		case .Press:
 			ui.a11y_press = ev.target
+		case .Show_Menu:
+			ui.a11y_press = ev.target
+			ui.a11y_menu = ev.target
 		case .Focus:
 			set_focus(ui, ev.target, true)
 		case .Increment:
@@ -107,6 +110,7 @@ end :: proc(ui: ^Context) -> ^Output {
 	out.a11y_focus = ui.focus
 	out.announce = ui.announce[:]
 	out.clear_color = ui.theme.bg
+	out.menu = ui.native_req.menu != 0 ? &ui.native_req : nil
 
 	old_hot := ui.hot
 	compute_chain(ui)
@@ -132,6 +136,8 @@ end :: proc(ui: ^Context) -> ^Output {
 	ui.right_target = 0
 	ui.right_click = 0
 	ui.a11y_press = 0
+	ui.a11y_menu = 0
+	ui.native_pick = {}
 	ui.a11y_step = 0
 	ui.a11y_step_id = 0
 	ui.a11y_value_id = 0

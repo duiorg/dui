@@ -9,6 +9,7 @@ Host :: struct {
 	shape:         proc(user: rawptr, font: Font, size: f32, text: string, out: ^Shaped),
 	clipboard_get: proc(user: rawptr, allocator: mem.Allocator) -> string,
 	clipboard_set: proc(user: rawptr, text: string),
+	native_menus:  bool,
 }
 
 Cluster :: struct {
@@ -41,6 +42,7 @@ Output :: struct {
 	a11y_focus:   Id,
 	announce:     []string,
 	clear_color:  Color,
+	menu:         ^Native_Menu,
 }
 
 Node_Kind :: enum u8 {
@@ -300,6 +302,12 @@ Context :: struct {
 	menu_right:     bool,
 	menubar:        ^Menubar_State,
 	inert:          int,
+	a11y_menu:      Id,
+	native:         Native_Build,
+	native_items:   [dynamic]Native_Item,
+	native_arena:   virtual.Arena,
+	native_req:     Native_Menu,
+	native_pick:    [2]Id,
 }
 
 init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
@@ -308,6 +316,7 @@ init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
 	ui.theme = theme_light()
 	ui.window_focused = true
 	_ = virtual.arena_init_growing(&ui.arena)
+	_ = virtual.arena_init_growing(&ui.native_arena)
 	ui.temp = virtual.arena_allocator(&ui.arena)
 	ui.nodes = make([dynamic]Node, 0, 1024, allocator)
 	ui.stack = make([dynamic]i32, 0, 64, allocator)
@@ -372,6 +381,8 @@ destroy :: proc(ui: ^Context) {
 	delete(ui.typeahead)
 	delete(ui.clipboard_buf)
 	delete(ui.menus)
+	delete(ui.native_items)
+	virtual.arena_destroy(&ui.native_arena)
 	delete(ui.lists)
 	virtual.arena_destroy(&ui.arena)
 }

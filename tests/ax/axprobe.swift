@@ -17,11 +17,16 @@ func children(_ e: AXUIElement) -> [AXUIElement] {
     (attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? []
 }
 
+func labelOf(_ e: AXUIElement) -> String {
+    let d = str(e, kAXDescriptionAttribute)
+    return d.isEmpty ? str(e, kAXTitleAttribute) : d
+}
+
 func describe(_ e: AXUIElement) -> String {
     var s = str(e, kAXRoleAttribute)
     let sub = str(e, kAXSubroleAttribute)
     if !sub.isEmpty { s += "/" + sub }
-    let label = str(e, kAXDescriptionAttribute)
+    let label = labelOf(e)
     if !label.isEmpty { s += " \"\(label)\"" }
     let value = str(e, kAXValueAttribute)
     if !value.isEmpty { s += " value=\"\(value)\"" }
@@ -39,7 +44,7 @@ func dump(_ e: AXUIElement, _ depth: Int, _ out: inout [String]) {
 
 func find(_ e: AXUIElement, role: String, label: String) -> AXUIElement? {
     let r = str(e, kAXRoleAttribute)
-    let l = str(e, kAXDescriptionAttribute)
+    let l = labelOf(e)
     let v = str(e, kAXValueAttribute)
     if r == role && (l == label || (l.isEmpty && v == label)) { return e }
     for c in children(e) {
@@ -140,6 +145,14 @@ for step in args[2...] {
             check(AXUIElementSetAttributeValue(e, kAXValueAttribute as CFString, kv[1] as CFString) == .success, "set \(arg)")
         } else {
             check(false, "set \(arg) (not found)")
+        }
+    case "attrs":
+        if let e = target(arg) {
+            var names: CFArray?
+            AXUIElementCopyAttributeNames(e, &names)
+            for n in (names as? [String]) ?? [] { print("  \(n) = \(attr(e, n).map { "\($0)" } ?? "nil")") }
+        } else {
+            check(false, "attrs \(arg) (not found)")
         }
     case "actions":
         if let e = target(arg) {

@@ -1,6 +1,8 @@
 package doui
 
 import "base:runtime"
+import "core:mem/virtual"
+import "core:strings"
 
 Menu_State :: struct {
 	open:     bool,
@@ -22,6 +24,78 @@ Menu :: struct {
 }
 
 MENU_TAG :: 0x3e9
+
+Native_Item_Kind :: enum u8 {
+	Item,
+	Separator,
+	Label,
+	Submenu,
+	Submenu_End,
+}
+
+Native_Item :: struct {
+	kind:     Native_Item_Kind,
+	id:       Id,
+	label:    string,
+	shortcut: string,
+	disabled: bool,
+	checked:  bool,
+	danger:   bool,
+}
+
+Native_Menu :: struct {
+	menu:  Id,
+	point: Vec2,
+	items: []Native_Item,
+}
+
+@(private)
+Native_Build :: struct {
+	menu:    Id,
+	pick:    Id,
+	request: bool,
+}
+
+@(private)
+native_add :: proc(ui: ^Context, it: Native_Item) {
+	if !ui.native.request do return
+	a := virtual.arena_allocator(&ui.native_arena)
+	x := it
+	x.label = strings.clone(it.label, a)
+	x.shortcut = strings.clone(it.shortcut, a)
+	append(&ui.native_items, x)
+}
+
+@(private)
+native_menu_begin :: proc(ui: ^Context, id, target: Id, by_key: bool) -> bool {
+	if ui.native_pick[0] == id {
+		ui.native = {
+			menu = id,
+			pick = ui.native_pick[1],
+		}
+		return true
+	}
+	if target == 0 do return false
+	point: Vec2
+	if ui.right_target == target {
+		point = ui.pointer.pos
+	} else if by_key {
+		point = rect_center(rect_of(ui, target))
+	} else {
+		return false
+	}
+	virtual.arena_free_all(&ui.native_arena)
+	clear(&ui.native_items)
+	ui.native = {
+		menu    = id,
+		request = true,
+	}
+	ui.native_req = {
+		menu  = id,
+		point = point,
+	}
+	return true
+}
 
 @(private)
 menu_state :: proc(ui: ^Context, id: Id) -> ^Menu_State {
@@ -198,6 +272,12 @@ menu_item_node :: proc(ui: ^Context, id: Id, label: string, o: Menu_Item, r: Res
 }
 
 menu_item :: proc(ui: ^Context, label: string, o: Menu_Item = {}, loc := #caller_location) -> bool {
+	if ui.native.menu != 0 {
+		id := make_id(ui, loc, o.key)
+		c, has := o.checked.?
+		native_add(ui, {kind = .Item, id = id, label = label, shortcut = o.shortcut, disabled = o.disabled, checked = has && c, danger = o.danger})
+		return !o.disabled && ui.native.pick == id
+	}
 	st := top_menu(ui)
 	assert(st != nil, "doui: menu_item outside a menu")
 	id := make_id(ui, loc, o.key)
@@ -224,6 +304,10 @@ menu_check :: proc(ui: ^Context, label: string, value: ^bool, o: Menu_Item = {},
 
 menu_separator :: proc(ui: ^Context, loc := #caller_location) {
 	id := make_id(ui, loc)
+	if ui.native.menu != 0 {
+		native_add(ui, {kind = .Separator})
+		return
+	}
 	add_node(ui, id, .Box, {width = grow(), height = fixed(1), fill = ui.theme.border, role = .Separator})
 	n := &ui.nodes[len(ui.nodes) - 1]
 	n.box.padding = {}
@@ -233,6 +317,10 @@ menu_separator :: proc(ui: ^Context, loc := #caller_location) {
 
 menu_label :: proc(ui: ^Context, s: string, loc := #caller_location) {
 	id := make_id(ui, loc)
+	if ui.native.menu != 0 {
+		native_add(ui, {kind = .Label, label = s})
+		return
+	}
 	enter_node(ui, id, {padding = {8, 6, 8, 4}, text = {size = ui.theme.small_size, weight = .Medium, color = ui.theme.muted_fg}})
 	i := add_node(ui, sub_id(id, 1), .Text, {})
 	set_text(ui, i, s)
@@ -242,6 +330,10 @@ menu_label :: proc(ui: ^Context, s: string, loc := #caller_location) {
 @(private)
 submenu_end :: proc(ui: ^Context, label: string, o: Menu_Item, loc: runtime.Source_Code_Location, ok: bool) {
 	if !ok do return
+	if ui.native.menu != 0 {
+		native_add(ui, {kind = .Submenu_End})
+		return
+	}
 	st := top_menu(ui)
 	parent := ui.menus[len(ui.menus) - 2]
 	exit := menu_layer_end(ui, st)
@@ -263,6 +355,11 @@ submenu_end :: proc(ui: ^Context, label: string, o: Menu_Item, loc: runtime.Sour
 
 @(require_results, deferred_in_out = submenu_end)
 submenu :: proc(ui: ^Context, label: string, o: Menu_Item = {}, loc := #caller_location) -> bool {
+	if ui.native.menu != 0 {
+		id := make_id(ui, loc, o.key)
+		native_add(ui, {kind = .Submenu, id = id, label = label, disabled = o.disabled})
+		return true
+	}
 	parent := top_menu(ui)
 	assert(parent != nil, "doui: submenu outside a menu")
 	id := make_id(ui, loc, o.key)
@@ -366,6 +463,11 @@ menu_button :: proc(ui: ^Context, label: string, o: Button = {}, loc := #caller_
 @(private)
 context_menu_end :: proc(ui: ^Context, o: Menu, loc: runtime.Source_Code_Location, ok: bool) {
 	if !ok do return
+	if ui.native.menu != 0 {
+		if ui.native.request do ui.native_req.items = ui.native_items[:]
+		ui.native = {}
+		return
+	}
 	root_menu_end(ui, top_menu(ui))
 }
 
@@ -377,7 +479,11 @@ context_menu :: proc(ui: ^Context, o: Menu = {}, loc := #caller_location) -> boo
 	lid := sub_id(id, 0x1a)
 	if ui.last_node >= 0 && int(ui.last_node) < len(ui.nodes) && ui.nodes[ui.last_node].id == target {
 		ui.nodes[ui.last_node].flags += {.Context_Target, .Hit}
+		ui.nodes[ui.last_node].a11y.states += {.Has_Menu}
 	}
+	by_key := target != 0 && ui.focus == target && (key_pressed(ui, .F10, {.Shift}) || key_pressed(ui, .Menu))
+	by_key ||= target != 0 && ui.a11y_menu == target
+	if ui.host.native_menus do return native_menu_begin(ui, id, target, by_key)
 	if st.open && layer_dismissed(ui, lid) {
 		st.open = false
 		st.sub = 0
@@ -389,7 +495,7 @@ context_menu :: proc(ui: ^Context, o: Menu = {}, loc := #caller_location) -> boo
 		st.sub = 0
 		ui.dirty = true
 	}
-	if target != 0 && ui.focus == target && (key_pressed(ui, .F10, {.Shift}) || key_pressed(ui, .Menu)) {
+	if by_key {
 		st.open = true
 		st.by_key = true
 		st.point = rect_center(rect_of(ui, target))

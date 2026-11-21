@@ -2,3 +2,4 @@ build/
 /gallery
 *.dSYM/
 .DS_Store
+/hosts/sdl3/accesskit/lib/

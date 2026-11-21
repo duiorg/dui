@@ -23,8 +23,8 @@ sleep 1.5
 	'focus=AXButton:Outline' \
 	'focused=AXButton "Outline"' \
 	'press=AXStaticText:Forms' \
-	'expect=AXStaticText "Forms" focused selected' \
-	'expect=AXHeading "Forms"' \
+	'expect=AXStaticText value="Forms" focused selected' \
+	'expect=Heading "Forms"' \
 	'focus=AXTextField:Name' \
 	'focused=AXTextField "Name"' \
 	'set=AXTextField:Name|Grace Hopper' \
@@ -44,7 +44,7 @@ sleep 1.5
 	'expect=AXRadioButton "Team" value="1"' \
 	'press=AXStaticText:Overlays' \
 	'press=AXButton:Edit profile' \
-	'expect=AXGroup/AXApplicationDialog "Edit profile"' \
+	'expect=AXWindow/AXDialog "Edit profile"' \
 	'focused=AXTextField "Name"' \
 	'press=AXButton:Close' \
 	'focused=AXButton "Edit profile"' \
