@@ -34,7 +34,11 @@ Containers are `if` blocks that close themselves. Ids come from the call site pl
 
 Off-screen content is skipped automatically. A `box`, `row`, `column`, `grid` or non-selectable `text` that was more than a screen away from view last frame returns `false` and keeps its last size, so its body does not run. Widget state inside it is kept. Tab, `reveal` and resizes rebuild what they need. Set `ui.cull_disabled` to build everything.
 
-Set `select_text = true` on a box to make every `text` and `rich_text` inside it selectable as one document: drag across paragraphs, double-click a word, triple-click a paragraph, Cmd/Ctrl+C, Cmd/Ctrl+A and a context menu. Copy and select all include skipped content.
+Set `select_text = true` on a box to make every `text` and `rich_text` inside it selectable as one document: drag across paragraphs, double-click a word, triple-click a paragraph, Shift+click or Shift+arrow keys to extend, Cmd/Ctrl+C, Cmd/Ctrl+A and a context menu. Copy and select all include skipped content. Copy puts tabs between items on one row and a blank line where items are spaced apart. Only one selection shows at a time: clicking elsewhere or focusing a field clears it.
+
+A `scroll` takes arrow keys, Page Up/Down, Space and Home/End when the focused widget doesn't use them. Without focus, keys go to the scroll box last clicked, else the one under the pointer, else the largest one.
+
+`max_len` on a field counts characters (grapheme clusters), not bytes.
 
 **Motion.** Pass different values and the box eases to them. Boxes with `hover`, `pressed` or `focus` looks use `theme.transition`. Any other box animates once it has a `transition`:
 
@@ -75,7 +79,7 @@ SDL3 and SDL3_ttf come from Homebrew. AccessKit's prebuilt libraries are downloa
 ```sh
 mise run gallery        # run the gallery
 mise run build          # build it into build/gallery
-mise run test           # headless unit tests
+mise run test           # headless tests of the whole library (fake host and font)
 mise run spec           # render the HTML Standard (downloaded once into build/spec)
 mise run e2e            # gallery driven with real SDL events, shots in build/e2e
 mise run e2e:a11y       # through the macOS Accessibility API (needs Accessibility permission)
@@ -88,6 +92,6 @@ mise run vm:open linux  # build the gallery in a UTM VM and open it on its scree
 
 The UTM VMs are `doui-win` (Windows 11 ARM, the x64 build runs under emulation) and `doui-linux` (Ubuntu with GNOME on Wayland). Their setup files are in `~/VMs`.
 
-`DOUI_DO` scripts the SDL host, for example `DOUI_DO='click:@Save;expect:text "Saved";shot:out.png' ./build/gallery`. Steps are listed in `hosts/sdl3/script.odin`.
+`DOUI_DO` scripts the SDL host, for example `DOUI_DO='click:@Save;expect:text "Saved";shot:out.png' ./build/gallery`. Steps are listed in `hosts/sdl3/script.odin`. In `key:` steps, `mod` is Cmd on macOS and Ctrl elsewhere, `word` is Alt on macOS and Ctrl elsewhere, and `top`/`bottom` jump to the start or end of a document. `platform:mac`, `platform:notmac` or `platform:any` runs the next steps only there.
 
 `DOUI_TRACE=trace.tsv` writes per-frame timings and counters, and prints p50/p95/p99 and the slowest frames on exit. For a fast scrollbar drag in the spec demo: `DOUI_SHOW=1 DOUI_TRACE=trace.tsv DOUI_DO='wait:1500;sweep:@HTML Standard|6|1.5' ./build/spec-demo`.

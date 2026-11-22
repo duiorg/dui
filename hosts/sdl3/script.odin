@@ -27,6 +27,8 @@ Script :: struct {
 	size:         [2]i32,
 	keep:         [dynamic]cstring,
 	pos:          [2]f32,
+	skip:         bool,
+	reset_mods:   bool,
 }
 
 STEP_GAP :: 0.03
@@ -204,13 +206,31 @@ find_label :: proc(nodes: []doui.A11y_Node, spec: string) -> (doui.A11y_Node, bo
 @(private)
 target :: proc(host: ^Host, spec: string) -> ([2]f32, bool) {
 	if strings.has_prefix(spec, "@") {
-		node, ok := find_label(host.out.a11y, spec[1:])
+		label := spec[1:]
+		edge: u8
+		dx: f32
+		if edge_idx := strings.last_index_any(label, "^~"); edge_idx >= 0 {
+			edge = label[edge_idx]
+			dx, _ = strconv.parse_f32(label[edge_idx + 1:])
+			label = label[:edge_idx]
+		}
+
+		node, ok := find_label(host.out.a11y, label)
 		if !ok {
 			fmt.println("FAIL target", spec, "not found")
 			host.script.fails += 1
 			return {}, false
 		}
-		return {node.rect.x + node.rect.w / 2, node.rect.y + node.rect.h / 2}, true
+
+		rect := node.rect
+		inset := min(rect.h / 2, 9)
+		switch edge {
+		case '^':
+			return {rect.x + 3 + dx, rect.y + inset}, true
+		case '~':
+			return {rect.x + rect.w - 3 + dx, rect.y + rect.h - inset}, true
+		}
+		return {rect.x + rect.w / 2, rect.y + rect.h / 2}, true
 	}
 
 	parts := strings.split(spec, ",", context.temp_allocator)
@@ -233,6 +253,10 @@ parse_key :: proc(spec: string) -> (sdl.Keycode, sdl.Keymod) {
 		switch part {
 		case "cmd":
 			keymod += {.LGUI}
+		case "mod":
+			keymod += {.LGUI} if ODIN_OS == .Darwin else {.LCTRL}
+		case "word":
+			keymod += {.LALT} if ODIN_OS == .Darwin else {.LCTRL}
 		case "shift":
 			keymod += {.LSHIFT}
 		case "alt", "opt":
@@ -249,6 +273,15 @@ parse_key :: proc(spec: string) -> (sdl.Keycode, sdl.Keymod) {
 			keycode = sdl.K_BACKSPACE
 		case "delete":
 			keycode = sdl.K_DELETE
+		case "insert":
+			keycode = sdl.K_INSERT
+		case "top", "bottom":
+			keycode = sdl.K_HOME if part == "top" else sdl.K_END
+			keymod += {.LCTRL}
+			if ODIN_OS == .Darwin {
+				keycode = sdl.K_UP if part == "top" else sdl.K_DOWN
+				keymod = keymod - {.LCTRL} + {.LGUI}
+			}
 		case "space":
 			keycode = sdl.K_SPACE
 		case "left":
@@ -341,10 +374,14 @@ script_step :: proc(host: ^Host) {
 		return
 	}
 
+	if script.reset_mods {
+		sdl.SetModState({})
+		script.reset_mods = false
+	}
 	if current < script.wait_until {
 		return
 	}
-	if host.out.rerun {
+	if host.out.rerun || host.ui.full_next {
 		return
 	}
 
@@ -377,8 +414,22 @@ script_step :: proc(host: ^Host) {
 		arg = step[colon_idx + 1:]
 	}
 
+	if command == "platform" {
+		os_name := "linux"
+		if ODIN_OS == .Darwin {
+			os_name = "mac"
+		} else if ODIN_OS == .Windows {
+			os_name = "windows"
+		}
+		script.skip = !(arg == "any" || arg == os_name || (arg == "notmac" && os_name != "mac"))
+		return
+	}
+	if script.skip {
+		return
+	}
+
 	switch command {
-	case "click", "dbl", "rclick", "hover", "move":
+	case "click", "dbl", "tpl", "sclick", "rclick", "hover", "move":
 		pos, ok := target(host, arg)
 		if !ok {
 			return
@@ -398,10 +449,21 @@ script_step :: proc(host: ^Host) {
 		if command == "dbl" {
 			click_count = 2
 		}
+		if command == "tpl" {
+			click_count = 3
+		}
 
+		if command == "sclick" {
+			sdl.SetModState({.LSHIFT})
+			push_at(host, ev_key(host, sdl.K_LSHIFT, {.LSHIFT}, true), STEP_GAP)
+		}
 		for _ in 0 ..< click_count {
 			push_at(host, ev_button(host, pos, button, true), STEP_GAP)
 			push_at(host, ev_button(host, pos, button, false), STEP_GAP)
+		}
+		if command == "sclick" {
+			push_at(host, ev_key(host, sdl.K_LSHIFT, {}, false), STEP_GAP)
+			script.reset_mods = true
 		}
 		script.wait_until = 0
 
@@ -491,6 +553,18 @@ script_step :: proc(host: ^Host) {
 
 	case "expect-not":
 		check(host, arg, true)
+
+	case "clip":
+		clip_set(host, unescape(arg))
+
+	case "expect-clip":
+		check_clip(host, unescape(arg))
+
+	case "expect-sel":
+		check_sel(host, arg)
+
+	case "expect-visible", "expect-hidden":
+		check_visible(host, arg, command == "expect-visible")
 
 	case "focus":
 		fmt.println("focus:", host.ui.focus)
@@ -636,4 +710,122 @@ push_sweep :: proc(host: ^Host, arg: string) {
 	}
 
 	push_at(host, ev_button(host, pos, sdl.BUTTON_LEFT, false), STEP_GAP)
+}
+
+@(private)
+unescape :: proc(text: string) -> string {
+	builder := strings.builder_make(context.temp_allocator)
+	for i := 0; i < len(text); i += 1 {
+		if text[i] != '\\' || i + 1 >= len(text) {
+			strings.write_byte(&builder, text[i])
+			continue
+		}
+		i += 1
+		switch text[i] {
+		case 'n':
+			strings.write_byte(&builder, '\n')
+		case 't':
+			strings.write_byte(&builder, '\t')
+		case 'r':
+			strings.write_byte(&builder, '\r')
+		case:
+			strings.write_byte(&builder, text[i])
+		}
+	}
+	return strings.to_string(builder)
+}
+
+@(private)
+report :: proc(host: ^Host, ok: bool, step: string, got: string) {
+	if ok {
+		fmt.printfln("ok   %s", step)
+		host.script.passes += 1
+	} else {
+		fmt.printfln("FAIL %s, got %q", step, got)
+		host.script.fails += 1
+	}
+}
+
+@(private)
+check_clip :: proc(host: ^Host, want: string) {
+	got := clip_get(host, context.temp_allocator)
+
+	ok := got == want
+	switch {
+	case strings.has_prefix(want, "*"):
+		ok = strings.has_suffix(got, want[1:])
+	case strings.has_suffix(want, "*"):
+		ok = strings.has_prefix(got, want[:len(want) - 1])
+	}
+	report(host, ok, fmt.tprintf("expect-clip %q", want), got)
+}
+
+@(private)
+check_sel :: proc(host: ^Host, arg: string) {
+	parts := strings.split(arg, "|", context.temp_allocator)
+	step := fmt.tprintf("expect-sel %s", arg)
+	if len(parts) != 2 {
+		report(host, false, step, "bad step")
+		return
+	}
+
+	node, found := find_label(host.out.a11y, strings.trim_prefix(parts[0], "@"))
+	if !found {
+		report(host, false, step, "no such node")
+		return
+	}
+
+	lo, hi := int(node.sel_start), int(node.sel_end)
+	for &ui_node in host.ui.nodes {
+		if ui_node.id == node.id && ui_node.kind == .Text && !ui_node.selectable {
+			lo, hi = int(ui_node.sel_lo), int(ui_node.sel_hi)
+		}
+	}
+	got := fmt.tprintf("%d,%d", lo, hi)
+
+	ok := false
+	switch parts[1] {
+	case "none":
+		ok = lo == hi
+	case "+":
+		ok = hi > lo
+	case:
+		want := strings.split(parts[1], ",", context.temp_allocator)
+		if len(want) == 2 {
+			want_lo, _ := strconv.parse_int(want[0])
+			want_hi, _ := strconv.parse_int(want[1])
+			ok = (want[0] == "*" || want_lo == lo) && (want[1] == "*" || want[1] == "+" && hi > lo || want_hi == hi)
+		}
+	}
+	report(host, ok, step, got)
+}
+
+@(private)
+check_visible :: proc(host: ^Host, spec: string, want_visible: bool) {
+	nodes := host.out.a11y
+	label := strings.trim_prefix(spec, "@")
+	visible := false
+	if node, found := find_label(nodes, label); found {
+		visible = true
+		rect := node.rect
+		window := host.ui.size
+		if rect.y + rect.h <= 0 || rect.y >= window.y {
+			visible = false
+		}
+
+		parent := node.parent
+		for parent >= 0 {
+			ancestor := nodes[parent]
+			if ancestor.role == .Scroll_Area {
+				outer := ancestor.rect
+				if rect.y + rect.h <= outer.y || rect.y >= outer.y + outer.h {
+					visible = false
+				}
+			}
+			parent = ancestor.parent
+		}
+	}
+
+	step := fmt.tprintf("expect-%s %s", want_visible ? "visible" : "hidden", spec)
+	report(host, visible == want_visible, step, visible ? "visible" : "hidden")
 }

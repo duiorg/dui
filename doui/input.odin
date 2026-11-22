@@ -224,13 +224,14 @@ text_input_keys :: proc(ui: ^Context, event: Event) -> bool {
 	primary := primary_mod(ui)
 	is_mac := ui.host.platform == .Mac
 
+	mac_ctrl := is_mac && (event.mods == {.Ctrl} || event.mods == {.Ctrl, .Shift})
 	#partial switch event.key {
-	case .Left, .Right, .Up, .Down, .Home, .End, .Backspace, .Delete:
+	case .Left, .Right, .Up, .Down, .Home, .End, .Backspace, .Delete, .Insert:
 		return true
 	case .A, .C, .X, .V, .Z, .Y:
-		return event.mods == {primary} || event.mods == {primary, .Shift} || (is_mac && event.mods == {.Ctrl})
+		return event.mods == {primary} || event.mods == {primary, .Shift} || mac_ctrl
 	case .E, .K, .H, .D, .B, .F, .N, .P:
-		return is_mac && event.mods == {.Ctrl}
+		return mac_ctrl
 	}
 	return false
 }

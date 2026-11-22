@@ -148,6 +148,14 @@ process_pointer :: proc(ui: ^Context) {
 		ui.active = click_target
 		ui.active_button = .Left
 
+		ui.scroll_click = 0
+		for id in ui.chain {
+			if .Scroll_Y in ui.previous[id].flags {
+				ui.scroll_click = id
+				break
+			}
+		}
+
 		if focus_target != 0 {
 			set_focus(ui, focus_target, false)
 		} else if ui.focus != 0 && !is_hovered(ui, ui.focus) && !chain_has(ui, .No_Blur) {

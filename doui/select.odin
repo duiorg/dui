@@ -17,17 +17,22 @@ Sel_Pending :: enum {
 	None,
 	Copy,
 	All,
+	To_Start,
+	To_End,
 }
 
 @(private)
 Region_Sel :: struct {
-	anchor:    Sel_Pt,
-	head:      Sel_Pt,
-	mode:      int,
-	drag_a:    Sel_Pt,
-	drag_b:    Sel_Pt,
-	pending:   Sel_Pending,
-	menu_open: bool,
+	anchor:      Sel_Pt,
+	head:        Sel_Pt,
+	mode:        int,
+	drag_a:      Sel_Pt,
+	drag_b:      Sel_Pt,
+	pending:     Sel_Pending,
+	menu_open:   bool,
+	granularity: int,
+	goal_x:      f32,
+	has_goal:    bool,
 }
 
 REGION_TAG :: 0x5e1ec
@@ -222,7 +227,8 @@ sel_word :: proc(ui: ^Context, items: []i32, point: Sel_Pt, mode: int) -> (Sel_P
 
 	text := ui.nodes[items[item_idx]].text
 	if mode == SEL_MODE_LINE {
-		return {point.id, 0}, {point.id, len(text)}
+		at := min(point.off, len(text))
+		return {point.id, para_start(text, at)}, {point.id, para_end(text, at)}
 	}
 
 	word_start, word_end := word_at(text, min(point.off, len(text)))
@@ -293,16 +299,36 @@ region_end :: proc(ui: ^Context) {
 		region.head = {}
 	}
 
+	pressed_outside := (ui.pointer.pressed[.Left] || ui.pointer.pressed[.Right]) && !result.hovered
+	focus_outside := ui.focus != 0 && ui.focus != id && !is_inside(ui, ui.focus, id)
+	if region.anchor.id != 0 && !region.menu_open && (pressed_outside || focus_outside) {
+		region.anchor = {}
+		region.head = {}
+		ui.dirty = true
+	}
+
 	pointer_pos := ui.pointer.pos
 	if result.pressed && ui.pointer.pressed[.Left] {
 		if point, ok := sel_hit(ui, items, pointer_pos); ok {
+			region.has_goal = false
 			switch {
-			case ui.pointer.clicks >= 3:
-				region.anchor, region.head = sel_word(ui, items, point, SEL_MODE_LINE)
-				region.mode = SEL_MODE_LINE
-			case ui.pointer.clicks == 2:
-				region.anchor, region.head = sel_word(ui, items, point, SEL_MODE_WORD)
-				region.mode = SEL_MODE_WORD
+			case ui.pointer.clicks >= 2:
+				mode := ui.pointer.clicks >= 3 ? SEL_MODE_LINE : SEL_MODE_WORD
+				region.anchor, region.head = sel_word(ui, items, point, mode)
+				region.mode = mode
+				region.granularity = mode
+				region.drag_a = region.anchor
+				region.drag_b = region.head
+			case .Shift in ui.mods && region.anchor.id != 0 && region.granularity > SEL_MODE_CHAR:
+				unit_start, unit_end := sel_word(ui, items, point, region.granularity)
+				if sel_before(ui, items, unit_start, region.drag_a) {
+					region.anchor = region.drag_b
+					region.head = unit_start
+				} else {
+					region.anchor = region.drag_a
+					region.head = unit_end
+				}
+				region.mode = region.granularity
 			case:
 				if .Shift in ui.mods && region.anchor.id != 0 {
 					region.head = point
@@ -311,9 +337,10 @@ region_end :: proc(ui: ^Context) {
 					region.head = point
 				}
 				region.mode = SEL_MODE_CHAR
+				region.granularity = SEL_MODE_CHAR
+				region.drag_a = region.anchor
+				region.drag_b = region.head
 			}
-			region.drag_a = region.anchor
-			region.drag_b = region.head
 		}
 	} else if ui.active == id && ui.pointer.down[.Left] && region.mode != 0 {
 		scrolled := sel_autoscroll(ui)
@@ -358,6 +385,9 @@ region_end :: proc(ui: ^Context) {
 			region.pending = .All
 		}
 	}
+	if result.focused && region.anchor.id != 0 {
+		region_keys(ui, items, region)
+	}
 
 	menu_action, menu_open := text_menu(ui, false, false, has_selection, false, len(items) > 0)
 	region.menu_open = menu_open
@@ -370,10 +400,19 @@ region_end :: proc(ui: ^Context) {
 
 	if region.pending != .None {
 		if ui.no_cull || ui.cull_disabled {
-			if region.pending == .All && len(items) > 0 {
-				region.anchor = {ui.nodes[items[0]].id, 0}
+			if len(items) > 0 {
+				first := Sel_Pt{ui.nodes[items[0]].id, 0}
 				last_node := &ui.nodes[items[len(items) - 1]]
-				region.head = {last_node.id, len(last_node.text)}
+				last := Sel_Pt{last_node.id, len(last_node.text)}
+				#partial switch region.pending {
+				case .All:
+					region.anchor = first
+					region.head = last
+				case .To_Start:
+					region.head = first
+				case .To_End:
+					region.head = last
+				}
 			}
 			if region.pending == .Copy {
 				sel_copy_region(ui, items, region)
@@ -451,12 +490,215 @@ sel_copy_region :: proc(ui: ^Context, items: []i32, region: ^Region_Sel) {
 		hi = clamp(hi, lo, len(text))
 
 		if item_idx > start_idx {
-			strings.write_byte(&copied, '\n')
+			strings.write_string(&copied, sel_separator(ui, items[item_idx - 1], items[item_idx]))
 		}
 		strings.write_string(&copied, text[lo:hi])
 	}
 
 	ui.host.clipboard_set(ui.host.user, strings.to_string(copied))
+}
+
+@(private)
+sel_separator :: proc(ui: ^Context, before_idx, after_idx: i32) -> string {
+	before_node := &ui.nodes[before_idx]
+	after_node := &ui.nodes[after_idx]
+	size := before_node.style.size
+	if size <= 0 {
+		size = ui.theme.text_size
+	}
+
+	if before_node.parent >= 0 && before_node.parent == after_node.parent {
+		parent := &ui.nodes[before_node.parent]
+		if parent.box.dir == .Row {
+			return "\t"
+		}
+		if parent.box.gap >= size * 0.75 {
+			return "\n\n"
+		}
+		return "\n"
+	}
+
+	before, before_ok := ui.previous[before_node.id]
+	after, after_ok := ui.previous[after_node.id]
+	if !before_ok || !after_ok {
+		return "\n"
+	}
+
+	a := before.rect
+	b := after.rect
+	same_row := b.y < a.y + a.h && a.y < b.y + b.h && b.x >= a.x + a.w - 0.5
+	if same_row {
+		return "\t"
+	}
+	if b.y - (a.y + a.h) >= size * 0.75 {
+		return "\n\n"
+	}
+	return "\n"
+}
+
+@(private)
+sel_caret :: proc(ui: ^Context, items: []i32, point: Sel_Pt) -> (Vec2, f32, bool) {
+	item_idx := sel_index(ui, items, point.id)
+	if item_idx < 0 {
+		return {}, 0, false
+	}
+	node := &ui.nodes[items[item_idx]]
+	previous, has_previous := ui.previous[node.id]
+	if !has_previous {
+		return {}, 0, false
+	}
+	rect := previous.rect
+	text_w := sel_text_w(node, rect)
+	origin := Vec2{rect.x + node.box.padding.left, rect.y + node.box.padding.top}
+
+	if node.spans != nil {
+		wrap_w: f32 = 0
+		if node.wrap {
+			wrap_w = max(text_w, 1)
+		}
+		rich_layout := layout_rich(ui, node.spans, node.style, wrap_w, ui.temp)
+		for line in rich_layout.lines {
+			for frag in rich_layout.frags[line.first:line.first + line.count] {
+				span_base := int(rich_layout.base[frag.span])
+				if point.off < span_base + int(frag.start) || point.off > span_base + int(frag.end) {
+					continue
+				}
+				x := rich_line_x(rich_layout, line, text_w, node.text_align) + frag.x
+				x += rich_frag_x(ui, rich_layout, frag, i32(point.off - span_base))
+				return origin + {x, line.y}, line.h, true
+			}
+		}
+		if len(rich_layout.lines) > 0 {
+			line := rich_layout.lines[len(rich_layout.lines) - 1]
+			return origin + {0, line.y}, line.h, true
+		}
+		return origin, line_height_of(node.style), true
+	}
+
+	wrap_w: f32 = 0
+	if node.wrap {
+		wrap_w = text_w
+	}
+	text_layout := layout_text(ui, node.text, node.style, wrap_w, ui.temp)
+	caret := caret_pos(text_layout, point.off)
+	line := text_layout.lines[line_of(text_layout, point.off)]
+	#partial switch node.text_align {
+	case .Center:
+		caret.x += (text_w - line.width) / 2
+	case .End:
+		caret.x += text_w - line.width
+	}
+	return origin + caret, text_layout.line_h, true
+}
+
+@(private)
+sel_step :: proc(ui: ^Context, items: []i32, point: Sel_Pt, forward: bool, word: bool) -> Sel_Pt {
+	item_idx := sel_index(ui, items, point.id)
+	if item_idx < 0 {
+		return point
+	}
+	text := ui.nodes[items[item_idx]].text
+	at := min(point.off, len(text))
+
+	if forward && at >= len(text) && item_idx + 1 < len(items) {
+		next := &ui.nodes[items[item_idx + 1]]
+		if !word {
+			return {next.id, 0}
+		}
+		return {next.id, word_right(next.text, 0)}
+	}
+	if !forward && at <= 0 && item_idx > 0 {
+		previous := &ui.nodes[items[item_idx - 1]]
+		if !word {
+			return {previous.id, len(previous.text)}
+		}
+		return {previous.id, word_left(previous.text, len(previous.text))}
+	}
+
+	switch {
+	case forward && word:
+		return {point.id, word_right(text, at)}
+	case forward:
+		return {point.id, next_grapheme(text, at)}
+	case word:
+		return {point.id, word_left(text, at)}
+	}
+	return {point.id, prev_grapheme(text, at)}
+}
+
+@(private)
+sel_line_edge :: proc(ui: ^Context, items: []i32, point: Sel_Pt, to_end: bool) -> Sel_Pt {
+	item_idx := sel_index(ui, items, point.id)
+	caret, line_h, ok := sel_caret(ui, items, point)
+	if !ok {
+		return point
+	}
+	node := &ui.nodes[items[item_idx]]
+	rect := ui.previous[node.id].rect
+	x := rect.x - 1
+	if to_end {
+		x = rect.x + rect.w + 1
+	}
+	off := sel_offset(ui, node, rect, {x, caret.y + line_h / 2})
+	if to_end && !node.wrap {
+		off = para_end(node.text, point.off)
+	}
+	return {point.id, off}
+}
+
+@(private)
+region_keys :: proc(ui: ^Context, items: []i32, region: ^Region_Sel) {
+	is_mac := ui.host.platform == .Mac
+	word := word_mod(ui)
+	primary := primary_mod(ui)
+	head := region.head
+	vertical := false
+
+	switch {
+	case key_pressed(ui, .Left, {.Shift}):
+		head = sel_step(ui, items, head, false, false)
+	case key_pressed(ui, .Right, {.Shift}):
+		head = sel_step(ui, items, head, true, false)
+	case key_pressed(ui, .Left, {.Shift, word}):
+		head = sel_step(ui, items, head, false, true)
+	case key_pressed(ui, .Right, {.Shift, word}):
+		head = sel_step(ui, items, head, true, true)
+	case key_pressed(ui, .Home, {.Shift}), is_mac && key_pressed(ui, .Left, {.Shift, .Cmd}):
+		head = sel_line_edge(ui, items, head, false)
+	case key_pressed(ui, .End, {.Shift}), is_mac && key_pressed(ui, .Right, {.Shift, .Cmd}):
+		head = sel_line_edge(ui, items, head, true)
+	case is_mac && key_pressed(ui, .Up, {.Shift, .Cmd}), !is_mac && key_pressed(ui, .Home, {.Shift, primary}):
+		region.pending = .To_Start
+	case is_mac && key_pressed(ui, .Down, {.Shift, .Cmd}), !is_mac && key_pressed(ui, .End, {.Shift, primary}):
+		region.pending = .To_End
+	case key_pressed(ui, .Up, {.Shift}), key_peek(ui, .Down, {.Shift}):
+		down := key_pressed(ui, .Down, {.Shift})
+		caret, line_h, ok := sel_caret(ui, items, head)
+		if !ok {
+			return
+		}
+		if !region.has_goal {
+			region.goal_x = caret.x
+		}
+		target_y := caret.y - line_h / 2
+		if down {
+			target_y = caret.y + line_h * 1.5
+		}
+		if point, hit := sel_hit(ui, items, {region.goal_x, target_y}); hit {
+			node := &ui.nodes[items[sel_index(ui, items, point.id)]]
+			rect := ui.previous[node.id].rect
+			inside_y := clamp(target_y, rect.y + 1, rect.y + rect.h - 1)
+			head = {point.id, sel_offset(ui, node, rect, {region.goal_x, inside_y})}
+		}
+		vertical = true
+	case:
+		return
+	}
+
+	region.has_goal = vertical
+	region.granularity = SEL_MODE_CHAR
+	region.head = head
+	ui.dirty = true
 }
 
 @(private)

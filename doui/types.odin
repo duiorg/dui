@@ -80,6 +80,7 @@ Key :: enum u8 {
 	Minus,
 	Equals,
 	Menu,
+	Insert,
 }
 
 Platform :: enum u8 {

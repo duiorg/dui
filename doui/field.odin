@@ -58,6 +58,9 @@ Edit_State :: struct {
 	drag_b:      int,
 	was_focused: bool,
 	menu_open:   bool,
+	upstream:    bool,
+	granularity: int,
+	bar_grab:    f32,
 }
 
 @(private)
@@ -131,13 +134,27 @@ ec_layout :: proc(edit: ^Edit_Ctx) -> ^Text_Layout {
 
 @(private)
 ec_line_bounds :: proc(edit: ^Edit_Ctx, head: int) -> (int, int) {
-	line_start, line_end := visual_line_bounds(ec_layout(edit), ec_mask(edit, head))
+	upstream := edit.state.upstream && head == edit.state.head
+	line_start, line_end := visual_line_bounds(ec_layout(edit), ec_mask(edit, head), upstream)
 	return ec_unmask(edit, line_start), ec_unmask(edit, line_end)
 }
 
 @(private)
-ec_offset_at :: proc(edit: ^Edit_Ctx, pos: Vec2) -> int {
-	return ec_unmask(edit, offset_at(ec_layout(edit), pos))
+ec_hit :: proc(edit: ^Edit_Ctx, pos: Vec2) -> (int, bool) {
+	offset, upstream := offset_at_affine(ec_layout(edit), pos)
+	return ec_unmask(edit, offset), upstream
+}
+
+@(private)
+ec_unit :: proc(edit: ^Edit_Ctx, offset: int, granularity: int) -> (int, int) {
+	text := ec_text(edit)
+	if granularity == 3 {
+		return para_start(text, offset), para_end(text, offset)
+	}
+	if edit.password {
+		return 0, len(text)
+	}
+	return word_at(text, offset)
 }
 
 @(private)
@@ -177,31 +194,22 @@ ec_replace :: proc(edit: ^Edit_Ctx, lo, hi: int, insert: string, kind: Edit_Kind
 		return
 	}
 
-	text := insert
-	if !edit.multiline {
-		if strings.contains_rune(text, '\n') || strings.contains_rune(text, '\r') {
-			flattened := make([]u8, len(text), edit.ui.temp)
-			for i in 0 ..< len(text) {
-				flattened[i] = text[i]
-				if text[i] == '\n' || text[i] == '\r' {
-					flattened[i] = ' '
-				}
+	text := normalize_newlines(insert, edit.ui.temp)
+	if !edit.multiline && strings.contains_rune(text, '\n') {
+		flattened := make([]u8, len(text), edit.ui.temp)
+		for i in 0 ..< len(text) {
+			flattened[i] = text[i]
+			if text[i] == '\n' {
+				flattened[i] = ' '
 			}
-			text = string(flattened)
 		}
+		text = string(flattened)
 	}
 
 	if edit.max_len > 0 {
-		room := edit.max_len - (len(edit.buffer) - (hi - lo))
-		if room <= 0 {
-			text = ""
-		} else if len(text) > room {
-			cut := room
-			for cut > 0 && (text[cut] & 0xC0) == 0x80 {
-				cut -= 1
-			}
-			text = text[:cut]
-		}
+		current := ec_text(edit)
+		room := edit.max_len - grapheme_count(current[:lo]) - grapheme_count(current[hi:])
+		text = grapheme_prefix(text, max(0, room))
 	}
 
 	if lo == hi && len(text) == 0 {
@@ -215,6 +223,8 @@ ec_replace :: proc(edit: ^Edit_Ctx, lo, hi: int, insert: string, kind: Edit_Kind
 	edit.state.head = edit.state.anchor
 	edit.state.last_head = edit.state.head
 	edit.state.has_goal = false
+	edit.state.upstream = false
+	edit.state.granularity = 1
 	edit.changed = true
 }
 
@@ -224,11 +234,13 @@ sel_range :: proc(edit_state: ^Edit_State) -> (int, int) {
 }
 
 @(private)
-ec_move :: proc(edit: ^Edit_Ctx, to: int, extend: bool) {
+ec_move :: proc(edit: ^Edit_Ctx, to: int, extend: bool, upstream := false) {
 	edit.state.head = clamp(to, 0, len(edit.buffer))
 	if !extend {
 		edit.state.anchor = edit.state.head
 	}
+	edit.state.upstream = upstream
+	edit.state.granularity = 1
 }
 
 @(private)
@@ -244,7 +256,7 @@ ec_vertical :: proc(edit: ^Edit_Ctx, dir: int, extend: bool) {
 	}
 
 	text_layout := ec_layout(edit)
-	line_idx := line_of(text_layout, edit_state.head)
+	line_idx := line_of_affine(text_layout, edit_state.head, edit_state.upstream)
 	if !edit_state.has_goal {
 		edit_state.goal_x = line_x(text_layout, line_idx, edit_state.head)
 		edit_state.has_goal = true
@@ -257,7 +269,8 @@ ec_vertical :: proc(edit: ^Edit_Ctx, dir: int, extend: bool) {
 	} else if next_line >= len(text_layout.lines) {
 		ec_move(edit, len(edit.buffer), extend)
 	} else {
-		ec_move(edit, offset_in_line(text_layout, next_line, goal), extend)
+		offset, upstream := offset_in_line_affine(text_layout, next_line, goal)
+		ec_move(edit, offset, extend, upstream)
 	}
 
 	edit_state.has_goal = true
@@ -352,18 +365,25 @@ ec_key :: proc(edit: ^Edit_Ctx, event: ^Event) -> bool {
 				ec_move(edit, target, shift)
 			}
 		case base == {word}:
-			target := word_right(text, head)
-			if left {
+			target: int
+			switch {
+			case edit.password:
+				target = left ? 0 : len(text)
+			case left:
 				target = word_left(text, head)
+			case edit.ui.host.platform == .Windows:
+				target = word_next_start(text, head)
+			case:
+				target = word_right(text, head)
 			}
 			ec_move(edit, target, shift)
 		case base == {.Cmd} && is_mac:
 			line_start, line_end := ec_line_bounds(edit, head)
-			target := line_end
 			if left {
-				target = line_start
+				ec_move(edit, line_start, shift)
+			} else {
+				ec_move(edit, line_end, shift, true)
 			}
-			ec_move(edit, target, shift)
 		case:
 			return false
 		}
@@ -385,7 +405,7 @@ ec_key :: proc(edit: ^Edit_Ctx, event: ^Event) -> bool {
 		case:
 			return false
 		}
-		ec_move(edit, pos, shift)
+		ec_move(edit, pos, shift, event.key == .End && base == {})
 
 	case .Up, .Down:
 		dir := 1
@@ -444,7 +464,11 @@ ec_key :: proc(edit: ^Edit_Ctx, event: ^Event) -> bool {
 		case base == {}:
 			ec_replace(edit, prev_grapheme(text, head), head, "", .Delete)
 		case base == {word}:
-			ec_replace(edit, word_left(text, head), head, "", .Other)
+			target := word_left(text, head)
+			if edit.password {
+				target = 0
+			}
+			ec_replace(edit, target, head, "", .Other)
 		case base == {.Cmd} && is_mac:
 			line_start, _ := ec_line_bounds(edit, head)
 			if line_start == head && line_start > 0 {
@@ -456,11 +480,15 @@ ec_key :: proc(edit: ^Edit_Ctx, event: ^Event) -> bool {
 		}
 
 	case .Delete:
+		if !is_mac && mods == {.Shift} && has_selection {
+			ec_cut(edit)
+			return true
+		}
 		if edit.read_only {
 			return true
 		}
 
-		if has_selection && (base == {} || base == {word}) {
+		if has_selection && (base == {} || base == {word} || (is_mac && base == {.Cmd})) {
 			ec_replace(edit, lo, hi, "", .Other)
 			return true
 		}
@@ -469,7 +497,32 @@ ec_key :: proc(edit: ^Edit_Ctx, event: ^Event) -> bool {
 		case base == {}:
 			ec_replace(edit, head, next_grapheme(text, head), "", .Delete)
 		case base == {word}:
-			ec_replace(edit, head, word_right(text, head), "", .Other)
+			target := word_right(text, head)
+			if edit.password {
+				target = len(text)
+			} else if edit.ui.host.platform == .Windows {
+				target = word_next_start(text, head)
+			}
+			ec_replace(edit, head, target, "", .Other)
+		case base == {.Cmd} && is_mac:
+			_, line_end := ec_line_bounds(edit, head)
+			if line_end == head && line_end < len(text) {
+				line_end = next_grapheme(text, line_end)
+			}
+			ec_replace(edit, head, line_end, "", .Other)
+		case:
+			return false
+		}
+
+	case .Insert:
+		if is_mac {
+			return false
+		}
+		switch mods {
+		case {.Ctrl}:
+			ec_copy(edit)
+		case {.Shift}:
+			ec_paste(edit)
 		case:
 			return false
 		}
@@ -485,8 +538,8 @@ ec_key :: proc(edit: ^Edit_Ctx, event: ^Event) -> bool {
 		return false
 
 	case .A, .C, .X, .V, .Z, .Y:
-		if is_mac && base == {.Ctrl} && event.key == .A && !shift {
-			ec_move(edit, para_start(text, head), false)
+		if is_mac && base == {.Ctrl} && event.key == .A {
+			ec_move(edit, para_start(text, head), shift)
 			return true
 		}
 		if base != {primary} {
@@ -516,13 +569,16 @@ ec_key :: proc(edit: ^Edit_Ctx, event: ^Event) -> bool {
 		}
 
 	case .E, .K, .H, .D, .B, .F, .N, .P:
-		if !is_mac || mods != {.Ctrl} {
+		if !is_mac || base != {.Ctrl} {
+			return false
+		}
+		if shift && (event.key == .K || event.key == .H || event.key == .D) {
 			return false
 		}
 
 		#partial switch event.key {
 		case .E:
-			ec_move(edit, para_end(text, head), false)
+			ec_move(edit, para_end(text, head), shift)
 		case .K:
 			if edit.read_only {
 				return true
@@ -545,14 +601,14 @@ ec_key :: proc(edit: ^Edit_Ctx, event: ^Event) -> bool {
 				ec_replace(edit, head, next_grapheme(text, head), "", .Delete)
 			}
 		case .B:
-			ec_move(edit, prev_grapheme(text, head), false)
+			ec_move(edit, prev_grapheme(text, head), shift)
 		case .F:
-			ec_move(edit, next_grapheme(text, head), false)
+			ec_move(edit, next_grapheme(text, head), shift)
 		case .N:
-			ec_vertical(edit, 1, false)
+			ec_vertical(edit, 1, shift)
 			keep_goal = true
 		case .P:
-			ec_vertical(edit, -1, false)
+			ec_vertical(edit, -1, shift)
 			keep_goal = true
 		}
 
@@ -565,7 +621,7 @@ ec_key :: proc(edit: ^Edit_Ctx, event: ^Event) -> bool {
 @(private)
 ec_undo :: proc(edit: ^Edit_Ctx) {
 	edit_state := edit.state
-	if len(edit_state.undo) == 0 {
+	if edit.read_only || len(edit_state.undo) == 0 {
 		return
 	}
 
@@ -584,13 +640,14 @@ ec_undo :: proc(edit: ^Edit_Ctx) {
 	delete(entry.text, edit.ui.allocator)
 
 	edit_state.last_kind = .None
+	edit_state.upstream = false
 	edit.changed = true
 }
 
 @(private)
 ec_redo :: proc(edit: ^Edit_Ctx) {
 	edit_state := edit.state
-	if len(edit_state.redo) == 0 {
+	if edit.read_only || len(edit_state.redo) == 0 {
 		return
 	}
 
@@ -609,6 +666,7 @@ ec_redo :: proc(edit: ^Edit_Ctx) {
 	delete(entry.text, edit.ui.allocator)
 
 	edit_state.last_kind = .None
+	edit_state.upstream = false
 	edit.changed = true
 }
 
@@ -688,6 +746,21 @@ Field_Draw :: struct {
 	caret:       bool,
 	empty:       bool,
 	multiline:   bool,
+	upstream:    bool,
+	bar_active:  bool,
+}
+
+@(private)
+area_bar :: proc(rect: Rect, inner_h, content_h, scroll_y: f32) -> (Rect, Rect, bool) {
+	if content_h <= inner_h + 0.5 {
+		return {}, {}, false
+	}
+
+	track := Rect{rect.x + rect.w - 10, rect.y + 3, 8, rect.h - 6}
+	thumb_h := min(track.h, max(20, track.h * inner_h / content_h))
+	progress := clamp(scroll_y / (content_h - inner_h), 0, 1)
+	thumb := Rect{track.x, track.y + (track.h - thumb_h) * progress, track.w, thumb_h}
+	return track, thumb, true
 }
 
 @(private)
@@ -747,9 +820,22 @@ field_draw :: proc(ui: ^Context, node: ^Node) {
 	}
 
 	if field_draw.caret {
-		caret := caret_pos(text_layout, field_draw.head)
+		caret := caret_pos(text_layout, field_draw.head, field_draw.upstream)
 		caret_rect := Rect{origin_x + caret.x - 0.75, origin_y + caret.y + 2, 1.5, text_layout.line_h - 4}
 		draw_rect(ui, caret_rect, theme.fg)
+	}
+
+	if field_draw.multiline {
+		node_rect := Rect{node.x, node.y, node.w, node.h}
+		if _, thumb, ok := area_bar(node_rect, inner.h, text_layout.height, field_draw.scroll.y); ok {
+			bar_w: f32 = 4
+			color := theme.scrollbar
+			if field_draw.bar_active {
+				bar_w = 6
+				color = with_alpha(color, u8(min(255, int(color.a) * 2)))
+			}
+			draw_rect(ui, {thumb.x + thumb.w - bar_w - 1, thumb.y, bar_w, thumb.h}, color, bar_w / 2)
+		}
 	}
 
 	set_clip(ui, node.clip_rect, node.clip_rect != ui.full_clip)
@@ -776,12 +862,8 @@ field_impl :: proc(
 	edit_state, fresh := get_state(ui, sub_id(id, EDIT_STATE_TAG), Edit_State, edit_destroy)
 	buffer := &builder.buf
 
-	if edit_state.anchor > len(buffer) {
-		edit_state.anchor = len(buffer)
-	}
-	if edit_state.head > len(buffer) {
-		edit_state.head = len(buffer)
-	}
+	edit_state.anchor = rune_floor(string(buffer[:]), edit_state.anchor)
+	edit_state.head = rune_floor(string(buffer[:]), edit_state.head)
 	if fresh {
 		edit_state.anchor = len(buffer)
 		edit_state.head = len(buffer)
@@ -870,45 +952,81 @@ field_impl :: proc(
 	}
 
 	if focused && has_previous {
+		bar_track, bar_thumb: Rect
+		has_bar: bool
+		if multiline && (ui.pointer.pressed[.Left] || edit_state.drag_mode == 4) {
+			inner_h := previous.rect.h - padding.top - padding.bottom
+			bar_track, bar_thumb, has_bar = area_bar(
+				previous.rect,
+				inner_h,
+				ec_layout(&edit).height,
+				edit_state.scroll.y,
+			)
+		}
+		on_bar := has_bar && ui.pointer.pos.x >= bar_track.x
+
 		if result.right_clicked {
 			selection_lo, selection_hi := sel_range(edit_state)
-			offset := ec_offset_at(&edit, ui.pointer.pos - origin)
+			offset, upstream := ec_hit(&edit, ui.pointer.pos - origin)
 			if offset < selection_lo || offset > selection_hi {
 				edit_state.anchor = offset
 				edit_state.head = offset
+				edit_state.upstream = upstream
 			}
 			edit_state.has_goal = false
 			edit_state.blink = ui.time
+		} else if result.pressed && ui.pointer.pressed[.Left] && on_bar {
+			edit_state.drag_mode = 4
+			edit_state.bar_grab = bar_thumb.h / 2
+			if ui.pointer.pos.y >= bar_thumb.y && ui.pointer.pos.y <= bar_thumb.y + bar_thumb.h {
+				edit_state.bar_grab = ui.pointer.pos.y - bar_thumb.y
+			}
 		} else if result.pressed && ui.pointer.pressed[.Left] {
-			offset := ec_offset_at(&edit, ui.pointer.pos - origin)
-			text := ec_text(&edit)
+			offset, upstream := ec_hit(&edit, ui.pointer.pos - origin)
 			clicks := ui.pointer.clicks
+			shift := .Shift in current_mods(ui)
+			edit_state.upstream = false
 
-			if clicks >= 3 {
-				edit_state.anchor = para_start(text, offset)
-				edit_state.head = para_end(text, offset)
-				edit_state.drag_mode = 3
+			if clicks >= 3 || clicks == 2 {
+				granularity := clicks >= 3 ? 3 : 2
+				edit_state.anchor, edit_state.head = ec_unit(&edit, offset, granularity)
+				edit_state.drag_mode = granularity
+				edit_state.granularity = granularity
 				edit_state.drag_a = edit_state.anchor
 				edit_state.drag_b = edit_state.head
-			} else if clicks == 2 {
-				word_start, word_end := word_at(text, offset)
-				edit_state.anchor = word_start
-				edit_state.head = word_end
-				edit_state.drag_mode = 2
-				edit_state.drag_a = word_start
-				edit_state.drag_b = word_end
+			} else if shift && edit_state.granularity > 1 {
+				unit_start, unit_end := ec_unit(&edit, offset, edit_state.granularity)
+				if offset < edit_state.drag_a {
+					edit_state.anchor = edit_state.drag_b
+					edit_state.head = unit_start
+				} else {
+					edit_state.anchor = edit_state.drag_a
+					edit_state.head = unit_end
+				}
+				edit_state.drag_mode = edit_state.granularity
 			} else {
-				if .Shift in current_mods(ui) {
+				if shift {
 					edit_state.head = offset
 				} else {
 					edit_state.anchor = offset
 					edit_state.head = offset
 				}
+				edit_state.upstream = upstream
+				edit_state.granularity = 1
 				edit_state.drag_mode = 1
 			}
 
 			edit_state.has_goal = false
 			edit_state.blink = ui.time
+		} else if ui.active == id && ui.pointer.down[.Left] && edit_state.drag_mode == 4 {
+			if ui.pointer.moved && has_bar {
+				inner_h := previous.rect.h - padding.top - padding.bottom
+				max_scroll := ec_layout(&edit).height - inner_h
+				span := max(1, bar_track.h - bar_thumb.h)
+				progress := (ui.pointer.pos.y - bar_track.y - edit_state.bar_grab) / span
+				edit_state.scroll.y = clamp(progress * max_scroll, 0, max_scroll)
+				ui.dirty = true
+			}
 		} else if ui.active == id && ui.pointer.down[.Left] && edit_state.drag_mode != 0 {
 			pointer_pos := ui.pointer.pos
 			field_rect := previous.rect
@@ -948,29 +1066,33 @@ field_impl :: proc(
 			}
 
 			if ui.pointer.moved || auto_scroll != {} {
-				offset := ec_offset_at(&edit, pointer_pos - origin)
+				local := pointer_pos - origin
+				offset, upstream := ec_hit(&edit, local)
 				text := ec_text(&edit)
+				above := local.y < 0
+				below := local.y >= ec_layout(&edit).height
+				if !multiline {
+					above = pointer_pos.y < field_rect.y
+					below = pointer_pos.y > field_rect.y + field_rect.h
+				}
+				if above {
+					offset, upstream = 0, false
+				} else if below {
+					offset, upstream = len(text), false
+				}
+
 				switch edit_state.drag_mode {
 				case 1:
 					edit_state.head = offset
-				case 2:
-					word_start, word_end := word_at(text, offset)
+					edit_state.upstream = upstream
+				case 2, 3:
+					unit_start, unit_end := ec_unit(&edit, offset, edit_state.drag_mode)
 					if offset < edit_state.drag_a {
 						edit_state.anchor = edit_state.drag_b
-						edit_state.head = word_start
+						edit_state.head = unit_start
 					} else {
 						edit_state.anchor = edit_state.drag_a
-						edit_state.head = word_end
-					}
-				case 3:
-					line_start := para_start(text, offset)
-					line_end := para_end(text, offset)
-					if offset < edit_state.drag_a {
-						edit_state.anchor = edit_state.drag_b
-						edit_state.head = line_start
-					} else {
-						edit_state.anchor = edit_state.drag_a
-						edit_state.head = line_end
+						edit_state.head = unit_end
 					}
 				}
 				ui.dirty = true
@@ -1000,7 +1122,7 @@ field_impl :: proc(
 				lo, hi := sel_range(edit_state)
 
 				kind: Edit_Kind = .Insert
-				if len(event.text) > 1 {
+				if next_grapheme(event.text, 0) != len(event.text) {
 					kind = .Other
 				}
 
@@ -1052,6 +1174,7 @@ field_impl :: proc(
 		caret = compose_lo + len(ec_display(&edit, compose[:edit_state.compose_at]))
 		anchor = caret
 	}
+	upstream := edit_state.upstream && compose_hi == compose_lo
 
 	layout_w: f32 = 0
 	if multiline {
@@ -1061,7 +1184,7 @@ field_impl :: proc(
 	line_h := text_layout.line_h
 
 	if has_previous {
-		caret_point := caret_pos(text_layout, caret)
+		caret_point := caret_pos(text_layout, caret, upstream)
 		if !multiline {
 			if caret_point.x - edit_state.scroll.x > inner_w - 2 {
 				edit_state.scroll.x = caret_point.x - inner_w + 2
@@ -1075,7 +1198,9 @@ field_impl :: proc(
 			edit_state.scroll.y = 0
 		} else {
 			inner_h := previous.rect.h - padding.top - padding.bottom
-			caret_may_move := edit.changed || result.pressed || ui.pointer.down[.Left] || key_moved(ui)
+			dragging_bar := edit_state.drag_mode == 4
+			caret_may_move :=
+				edit.changed || (!dragging_bar && (result.pressed || ui.pointer.down[.Left])) || key_moved(ui)
 			if focused && caret_may_move {
 				if caret_point.y - edit_state.scroll.y + line_h > inner_h {
 					edit_state.scroll.y = caret_point.y + line_h - inner_h
@@ -1207,6 +1332,9 @@ field_impl :: proc(
 		caret       = caret_on,
 		empty       = len(display) == 0,
 		multiline   = multiline,
+		upstream    = upstream,
+		bar_active  = edit_state.drag_mode ==
+			4 || (is_hovered(ui, id) && has_previous && ui.pointer.pos.x >= previous.rect.x + previous.rect.w - 10),
 	}
 	if !focused {
 		field_draw_data.anchor = field_draw_data.head
@@ -1215,7 +1343,7 @@ field_impl :: proc(
 	node.draw_data = field_draw_data
 
 	if focused && has_previous {
-		caret_point := caret_pos(text_layout, caret)
+		caret_point := caret_pos(text_layout, caret, upstream)
 
 		origin_y := previous.rect.y + padding.top - edit_state.scroll.y
 		if !multiline {
@@ -1280,12 +1408,15 @@ concat3 :: proc(ui: ^Context, a, b, c: string) -> string {
 }
 
 Sel_State :: struct {
-	anchor:    int,
-	head:      int,
-	drag_mode: int,
-	drag_a:    int,
-	drag_b:    int,
-	menu_open: bool,
+	anchor:      int,
+	head:        int,
+	drag_mode:   int,
+	drag_a:      int,
+	drag_b:      int,
+	menu_open:   bool,
+	granularity: int,
+	goal_x:      f32,
+	has_goal:    bool,
 }
 
 @(private)
@@ -1311,6 +1442,7 @@ sel_keys :: proc(ui: ^Context, node: ^Node, selection: ^Sel_State, wrap_w: f32) 
 	text := node.text
 	primary := primary_mod(ui)
 	word := word_mod(ui)
+	is_mac := ui.host.platform == .Mac
 
 	if key_pressed(ui, .A, {primary}) {
 		selection.anchor = 0
@@ -1319,26 +1451,51 @@ sel_keys :: proc(ui: ^Context, node: ^Node, selection: ^Sel_State, wrap_w: f32) 
 	if key_pressed(ui, .C, {primary}) {
 		sel_copy(ui, text, selection)
 	}
-	if key_pressed(ui, .Left, {.Shift}) {
-		selection.head = prev_grapheme(text, selection.head)
+
+	head := selection.head
+	vertical := false
+	switch {
+	case key_pressed(ui, .Left, {.Shift}):
+		head = prev_grapheme(text, head)
+	case key_pressed(ui, .Right, {.Shift}):
+		head = next_grapheme(text, head)
+	case key_pressed(ui, .Left, {.Shift, word}):
+		head = word_left(text, head)
+	case key_pressed(ui, .Right, {.Shift, word}):
+		head = word_right(text, head)
+	case key_pressed(ui, .Home, {.Shift}), is_mac && key_pressed(ui, .Left, {.Shift, .Cmd}):
+		head, _ = visual_line_bounds(selection_layout(ui, node, wrap_w), head)
+	case key_pressed(ui, .End, {.Shift}), is_mac && key_pressed(ui, .Right, {.Shift, .Cmd}):
+		_, head = visual_line_bounds(selection_layout(ui, node, wrap_w), head)
+	case is_mac && key_pressed(ui, .Up, {.Shift, .Cmd}), !is_mac && key_pressed(ui, .Home, {.Shift, primary}):
+		head = 0
+	case is_mac && key_pressed(ui, .Down, {.Shift, .Cmd}), !is_mac && key_pressed(ui, .End, {.Shift, primary}):
+		head = len(text)
+	case key_pressed(ui, .Up, {.Shift}), key_peek(ui, .Down, {.Shift}):
+		down := key_pressed(ui, .Down, {.Shift})
+		text_layout := selection_layout(ui, node, wrap_w)
+		line_idx := line_of(text_layout, head)
+		if !selection.has_goal {
+			selection.goal_x = line_x(text_layout, line_idx, head)
+		}
+		next_line := line_idx + (down ? 1 : -1)
+		switch {
+		case next_line < 0:
+			head = 0
+		case next_line >= len(text_layout.lines):
+			head = len(text)
+		case:
+			head = offset_in_line(text_layout, next_line, selection.goal_x)
+		}
+		vertical = true
+	case:
+		return
 	}
-	if key_pressed(ui, .Right, {.Shift}) {
-		selection.head = next_grapheme(text, selection.head)
-	}
-	if key_pressed(ui, .Left, {.Shift, word}) {
-		selection.head = word_left(text, selection.head)
-	}
-	if key_pressed(ui, .Right, {.Shift, word}) {
-		selection.head = word_right(text, selection.head)
-	}
-	if key_pressed(ui, .Home, {.Shift}) {
-		line_start, _ := visual_line_bounds(selection_layout(ui, node, wrap_w), selection.head)
-		selection.head = line_start
-	}
-	if key_pressed(ui, .End, {.Shift}) {
-		_, line_end := visual_line_bounds(selection_layout(ui, node, wrap_w), selection.head)
-		selection.head = line_end
-	}
+
+	selection.head = head
+	selection.has_goal = vertical
+	selection.granularity = 1
+	ui.dirty = true
 }
 
 @(private)
@@ -1375,16 +1532,32 @@ selectable_text :: proc(ui: ^Context, node_idx: i32, result: Result, menu: bool)
 		} else if result.pressed && ui.pointer.pressed[.Left] {
 			text_layout := selection_layout(ui, node, wrap_w)
 			offset := offset_at(text_layout, ui.pointer.pos - origin)
+			selection.has_goal = false
 			switch {
 			case ui.pointer.clicks >= 3:
 				selection.anchor = para_start(text, offset)
 				selection.head = para_end(text, offset)
 				selection.drag_mode = 3
+				selection.granularity = 3
 			case ui.pointer.clicks == 2:
 				word_start, word_end := word_at(text, offset)
 				selection.anchor = word_start
 				selection.head = word_end
 				selection.drag_mode = 2
+				selection.granularity = 2
+			case .Shift in ui.mods && selection.granularity > 1:
+				unit_start, unit_end := word_at(text, offset)
+				if selection.granularity == 3 {
+					unit_start, unit_end = para_start(text, offset), para_end(text, offset)
+				}
+				if offset < selection.drag_a {
+					selection.anchor = selection.drag_b
+					selection.head = unit_start
+				} else {
+					selection.anchor = selection.drag_a
+					selection.head = unit_end
+				}
+				selection.drag_mode = selection.granularity
 			case:
 				if .Shift in ui.mods {
 					selection.head = offset
@@ -1393,9 +1566,12 @@ selectable_text :: proc(ui: ^Context, node_idx: i32, result: Result, menu: bool)
 					selection.head = offset
 				}
 				selection.drag_mode = 1
+				selection.granularity = 1
 			}
-			selection.drag_a = min(selection.anchor, selection.head)
-			selection.drag_b = max(selection.anchor, selection.head)
+			if selection.drag_mode == 1 || ui.pointer.clicks >= 2 {
+				selection.drag_a = min(selection.anchor, selection.head)
+				selection.drag_b = max(selection.anchor, selection.head)
+			}
 		} else if ui.active == node.id && ui.pointer.down[.Left] && ui.pointer.moved && selection.drag_mode != 0 {
 			text_layout := selection_layout(ui, node, wrap_w)
 			offset := offset_at(text_layout, ui.pointer.pos - origin)

@@ -103,13 +103,93 @@ is_break_space :: proc(b: u8) -> bool {
 @(private)
 is_cjk :: proc(r: rune) -> bool {
 	return(
-		(r >= 0x3040 && r <= 0x30ff) ||
+		(r >= 0x3000 && r <= 0x30ff) ||
 		(r >= 0x3400 && r <= 0x4dbf) ||
 		(r >= 0x4e00 && r <= 0x9fff) ||
 		(r >= 0xac00 && r <= 0xd7af) ||
 		(r >= 0xf900 && r <= 0xfaff) ||
 		(r >= 0xff00 && r <= 0xffef) \
 	)
+}
+
+@(private)
+no_line_start :: proc(r: rune) -> bool {
+	switch r {
+	case ')', ']', '}', ',', '.', ':', ';', '!', '?', '/':
+		return true
+	case '、',
+	     '。',
+	     '，',
+	     '．',
+	     '：',
+	     '；',
+	     '？',
+	     '！',
+	     '」',
+	     '』',
+	     '）',
+	     '〕',
+	     '］',
+	     '｝',
+	     '〉',
+	     '》',
+	     '】',
+	     '〙',
+	     '〗',
+	     '〟':
+		return true
+	case '’', '”', 'ゝ', 'ゞ', 'ヽ', 'ヾ', '々', '〻', '・', '‥', '…', '％', '\u200b':
+		return true
+	}
+	return false
+}
+
+@(private)
+no_line_end :: proc(r: rune) -> bool {
+	switch r {
+	case '(',
+	     '[',
+	     '{',
+	     '「',
+	     '『',
+	     '（',
+	     '〔',
+	     '［',
+	     '｛',
+	     '〈',
+	     '《',
+	     '【',
+	     '〘',
+	     '〖',
+	     '〝',
+	     '‘',
+	     '“':
+		return true
+	}
+	return false
+}
+
+@(private)
+can_break_between :: proc(before, after: rune) -> bool {
+	if before == 0 || after == 0 || after == ' ' || after == '\t' {
+		return false
+	}
+	if before == ' ' || before == '\t' || before == '\u200b' {
+		return true
+	}
+	if no_line_start(after) || no_line_end(before) {
+		return false
+	}
+	switch before {
+	case '-', '\u2010', '\u2013', '\u2014':
+		return true
+	case '/':
+		return after != '/' && !(after >= '0' && after <= '9')
+	}
+	if after == '\u2014' {
+		return true
+	}
+	return is_cjk(before) || is_cjk(after)
 }
 
 layout_text :: proc(
@@ -199,7 +279,20 @@ wrap_para :: proc(
 			word_width := cluster.x - clusters[word_start].x
 			text_layout.max_word = max(text_layout.max_word, word_width)
 			word_start = cluster_idx + 1
-		} else if cluster_idx == len(clusters) - 1 {
+			continue
+		}
+
+		if cluster_idx > word_start {
+			before, _ := utf8.decode_rune_in_string(para[clusters[cluster_idx - 1].offset:])
+			after, _ := utf8.decode_rune_in_string(para[cluster.offset:])
+			if can_break_between(before, after) {
+				word_width := cluster.x - clusters[word_start].x
+				text_layout.max_word = max(text_layout.max_word, word_width)
+				word_start = cluster_idx
+			}
+		}
+
+		if cluster_idx == len(clusters) - 1 {
 			word_width := cluster.x + cluster.w - clusters[word_start].x
 			text_layout.max_word = max(text_layout.max_word, word_width)
 		}
@@ -212,10 +305,12 @@ wrap_para :: proc(
 		cluster := clusters[cluster_idx]
 		cluster_byte := para[cluster.offset]
 		is_space := is_break_space(cluster_byte)
-		r, _ := utf8.decode_rune_in_string(para[cluster.offset:])
-		cjk := is_cjk(r)
-		if cjk && cluster_idx > line_start {
-			break_at = cluster_idx - 1
+		if cluster_idx > line_start {
+			before, _ := utf8.decode_rune_in_string(para[clusters[cluster_idx - 1].offset:])
+			after, _ := utf8.decode_rune_in_string(para[cluster.offset:])
+			if can_break_between(before, after) {
+				break_at = cluster_idx - 1
+			}
 		}
 
 		right := cluster.x + cluster.w - clusters[line_start].x
@@ -233,9 +328,6 @@ wrap_para :: proc(
 			continue
 		}
 
-		if is_space || cluster_byte == '-' || cjk {
-			break_at = cluster_idx
-		}
 		cluster_idx += 1
 	}
 
@@ -315,12 +407,24 @@ line_of :: proc(text_layout: ^Text_Layout, offset: int) -> int {
 	return max(0, line_count - 1)
 }
 
-caret_pos :: proc(text_layout: ^Text_Layout, offset: int) -> Vec2 {
+@(private)
+line_of_affine :: proc(text_layout: ^Text_Layout, offset: int, upstream: bool) -> int {
+	line_idx := line_of(text_layout, offset)
+	if upstream && line_idx > 0 && text_layout.lines[line_idx].start == offset {
+		previous := text_layout.lines[line_idx - 1]
+		if previous.soft && previous.end == offset {
+			return line_idx - 1
+		}
+	}
+	return line_idx
+}
+
+caret_pos :: proc(text_layout: ^Text_Layout, offset: int, upstream := false) -> Vec2 {
 	if len(text_layout.lines) == 0 {
 		return {}
 	}
 
-	line_idx := line_of(text_layout, offset)
+	line_idx := line_of_affine(text_layout, offset, upstream)
 	line := text_layout.lines[line_idx]
 	x := cluster_x(line.shape, offset - line.para_start) - line.x0
 	return {x, line.y}
@@ -332,18 +436,30 @@ line_x :: proc(text_layout: ^Text_Layout, line_idx: int, offset: int) -> f32 {
 }
 
 offset_at :: proc(text_layout: ^Text_Layout, pos: Vec2) -> int {
+	offset, _ := offset_at_affine(text_layout, pos)
+	return offset
+}
+
+@(private)
+offset_at_affine :: proc(text_layout: ^Text_Layout, pos: Vec2) -> (int, bool) {
 	if len(text_layout.lines) == 0 {
-		return 0
+		return 0, false
 	}
 
 	line_idx := clamp(int(pos.y / text_layout.line_h), 0, len(text_layout.lines) - 1)
 	if pos.y < 0 {
 		line_idx = 0
 	}
-	return offset_in_line(text_layout, line_idx, pos.x)
+	return offset_in_line_affine(text_layout, line_idx, pos.x)
 }
 
 offset_in_line :: proc(text_layout: ^Text_Layout, line_idx: int, x: f32) -> int {
+	offset, _ := offset_in_line_affine(text_layout, line_idx, x)
+	return offset
+}
+
+@(private)
+offset_in_line_affine :: proc(text_layout: ^Text_Layout, line_idx: int, x: f32) -> (int, bool) {
 	line := text_layout.lines[line_idx]
 	clusters := line.shape.clusters[:]
 	rel_start := line.start - line.para_start
@@ -357,16 +473,16 @@ offset_in_line :: proc(text_layout: ^Text_Layout, line_idx: int, x: f32) -> int 
 			continue
 		}
 		if shape_x < cluster.x + cluster.w / 2 {
-			return line.para_start + cluster_offset
+			return line.para_start + cluster_offset, false
 		}
 		last = cluster_offset
 	}
 
 	if line.soft && last >= 0 {
 		if is_break_space(text_layout.text[line.para_start + last]) {
-			return line.para_start + last
+			return line.para_start + last, false
 		}
-		return line.end
+		return line.end, true
 	}
-	return line.end
+	return line.end, false
 }

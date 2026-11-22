@@ -351,6 +351,8 @@ key_of :: proc(keycode: sdl.Keycode) -> doui.Key {
 		return .Equals
 	case sdl.K_APPLICATION, sdl.K_MENU:
 		return .Menu
+	case sdl.K_INSERT:
+		return .Insert
 	}
 	return .None
 }

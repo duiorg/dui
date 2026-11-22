@@ -35,9 +35,9 @@ run buttons "idle;shot:$out/buttons.png;
 
 run forms "idle;click:@option:Forms;idle;
 	click:@textbox:Name;type:Ada Lovelace;expect:value=\"Ada Lovelace\";
-	key:alt+left;key:shift+cmd+right;shot:$out/field-selection.png;
-	key:cmd+c;key:cmd+right;key:cmd+v;expect:value=\"Ada LovelaceLovelace\";
-	key:cmd+z;expect:value=\"Ada Lovelace\";
+	key:word+left;key:shift+end;shot:$out/field-selection.png;
+	key:mod+c;key:end;key:mod+v;expect:value=\"Ada LovelaceLovelace\";
+	key:mod+z;expect:value=\"Ada Lovelace\";
 	compose:にほ;shot:$out/ime.png;paste:日本;expect:value=\"Ada Lovelace日本\";
 	key:tab;type:ada@example.com;expect:value=\"ada@example.com\";
 	click:@textarea:Bio;type:line one;key:enter;type:line two;expect:value=\"line one;expect:line two\";
@@ -76,14 +76,16 @@ run lists "idle;click:@option:Lists;idle;
 	click:@tab:Password;key:right;expect:tab \"Team\" focused selected;expect:Invite your team;
 	click:@Advanced settings;expect:Enable experimental features;theme:dark;wait:50;shot:$out/lists-dark.png"
 
-run text "idle;click:@option:Text;idle;dbl:@text:Immediate mode;key:cmd+c;wait:50;shot:$out/text-select.png;
+run text "idle;click:@option:Text;idle;dbl:@text:Immediate mode;key:mod+c;wait:50;shot:$out/text-select.png;
 	rclick:@text:Immediate mode;wait:50;expect:menuitem \"Copy\";expect-not:menuitem \"Paste\";key:esc;
 	key:shift+right;key:menu;expect:menuitem \"Select All\";key:esc;
-	click:@option:Forms;idle;click:@textbox:Name;key:cmd+v;expect:value=\"data\""
+	click:@option:Forms;idle;click:@textbox:Name;key:mod+v;expect:value=\"data\";
+	click:@option:Text;idle;click:@textbox:Notes;type:draft;click:@checkbox:Lock notes;
+	click:@textbox:Notes;key:mod+z;expect:value=\"draft\""
 
 run password "idle;click:@option:Forms;idle;
 	click:@password:Password;type:hunter2;expect-not:value=\"hunter2\";shot:$out/password.png;
-	key:cmd+a;key:cmd+x;expect:password \"Password\" focused;
+	key:mod+a;key:mod+x;expect:password \"Password\" focused;
 	rclick:@password:Password;wait:50;expect:menuitem \"Cut\" disabled;expect:menuitem \"Copy\" disabled;expect:menuitem \"Paste\";
 	shot:$out/password-menu.png;key:esc;expect:password \"Password\" focused;
 	key:menu;expect:menuitem \"Select All\";key:esc;expect-not:menuitem \"Select All\""
@@ -96,6 +98,46 @@ run todo "idle;click:@option:Todo;idle;
 	click:@checkbox:Write the spec;expect:text \"3 of 5 left\";
 	drag:@group:Ship it>@group:Write the spec;wait:100;snapshot;shot:$out/todo.png;
 	click:@button:Remove Write docs;expect-not:Write docs;expect:text \"2 of 4 left\""
+
+run document "idle;click:@option:Document;idle;shot:$out/document.png;
+	dbl:@text:Selection starts here^+10;key:shift+word+right;key:shift+word+right;key:mod+c;
+	expect-clip:Selection starts here;expect-sel:@text:Selection starts here|0,21;
+	click:@text:Selection starts here^;key:shift+down;key:shift+end;key:shift+right;key:shift+word+right;key:mod+c;
+	expect-clip:Selection starts here. Drag across paragraphs to select more.\n\nAuthor\tAda;
+	key:shift+bottom;wait:50;key:mod+c;expect-clip:*\n\nNote 40: a line that makes the page long enough to scroll.;
+	key:home;wait:50;
+	tpl:@text:Line one of a paragraph~;key:mod+c;expect-clip:Line two of the same paragraph;
+	dbl:@text:Ada Lovelace^+5;sclick:@text:Ada Lovelace^+45;key:mod+c;expect-clip:Ada Lovelace;
+	dbl:@text:Rich text with^+100;key:mod+c;expect-clip:mixed;
+	dbl:@text:Aside text^+10;expect-sel:@text:Aside text|0,5;expect-sel:@text:Rich text with|none;
+	click:@heading:Field notes~+600;expect-sel:@text:Aside text|none;
+	dbl:@text:Aside text^+10;click:@textbox:Search notes;expect-sel:@text:Aside text|none;
+	click:@heading:Field notes~+600;key:pagedown;expect-hidden:@heading:Field notes;
+	key:home;expect-visible:@heading:Field notes;key:space;expect-hidden:@heading:Field notes;
+	key:shift+space;expect-visible:@heading:Field notes;
+	key:down;key:down;key:down;key:down;key:down;expect-hidden:@textbox:Search notes;
+	expect-visible:@heading:Field notes;key:up;key:up;key:up;key:up;key:up;expect-visible:@textbox:Search notes;
+	click:@textbox:Search notes;key:pagedown;key:down;expect-visible:@heading:Field notes;
+	click:@heading:Field notes~+600;key:end;expect-visible:@text:Note 40;expect-hidden:@heading:Field notes;shot:$out/document-end.png"
+
+run editing "idle;click:@option:Text;idle;
+	click:@textbox:Initials;type:éñü✓;expect:value=\"éñü\";key:mod+a;paste:A👍🏽BC;expect:value=\"A👍🏽B\";
+	click:@option:Forms;idle;click:@textbox:Name;type:héllo wörld;key:mod+z;expect-not:héllo;
+	clip:a\r\nb;key:mod+v;expect:value=\"a b\";
+	click:@password:Password;type:hunter two;key:word+left;expect-sel:@password:Password|0,0;
+	dbl:@password:Password;expect-sel:@password:Password|0,10;
+	click:@textbox:Name;key:mod+a;type:Ada Lovelace;dbl:@textbox:Name^+12;sclick:@textbox:Name^+55;
+	expect-sel:@textbox:Name|0,12;key:end;
+	platform:mac;key:word+left;key:cmd+delete;expect:value=\"Ada \";key:ctrl+shift+a;expect-sel:@textbox:Name|0,4;
+	platform:notmac;key:shift+word+left;key:ctrl+insert;expect-clip:Lovelace;key:shift+delete;expect:value=\"Ada \";
+	key:shift+insert;expect:value=\"Ada Lovelace\";platform:any;
+	click:@textarea:Bio;clip:one\r\ntwo;key:mod+v;expect-sel:@textarea:Bio|7,7;
+	drag:@textarea:Bio^>@textarea:Bio~;expect-sel:@textarea:Bio|0,7;
+	key:mod+a;paste:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;
+	key:top;key:end;wait:50;shot:$out/wrapped-end.png;key:shift+home;expect-sel:@textarea:Bio|0,+;
+	key:mod+a;clip:l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12;key:mod+v;expect-sel:@textarea:Bio|38,38;
+	wait:50;shot:$out/textarea-bar.png;drag:@textarea:Bio~-2>@textarea:Bio^;expect-sel:@textarea:Bio|38,38;
+	wait:50;shot:$out/textarea-bar-top.png;click:@textarea:Bio^;expect-sel:@textarea:Bio|0,0"
 
 echo
 if [ "$fails" -gt 0 ]; then

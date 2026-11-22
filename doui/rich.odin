@@ -1,6 +1,7 @@
 package doui
 
 import "core:strings"
+import "core:unicode/utf8"
 
 Span :: struct {
 	text:      string,
@@ -133,6 +134,25 @@ rich_break :: proc(builder: ^Rich_Builder, break_point: Rich_Break) {
 	builder.solid_x = max(0, builder.solid_x - break_point.x)
 }
 
+@(private)
+rich_next_rune :: proc(spans: []Span, span_idx: int, at: int, segment_end: int) -> rune {
+	text := spans[span_idx].text
+	if at < segment_end {
+		r, _ := utf8.decode_rune_in_string(text[at:])
+		return r
+	}
+	if segment_end < len(text) {
+		return 0
+	}
+	for next_span in spans[span_idx + 1:] {
+		if len(next_span.text) > 0 {
+			r, _ := utf8.decode_rune_in_string(next_span.text)
+			return r
+		}
+	}
+	return 0
+}
+
 layout_rich :: proc(
 	ui: ^Context,
 	spans: []Span,
@@ -259,7 +279,8 @@ layout_rich :: proc(
 						builder.word += cluster.w
 						rich_layout.max_word = max(rich_layout.max_word, builder.word)
 
-						if char == '-' {
+						here, _ := utf8.decode_rune_in_string(text[offset:])
+						if can_break_between(here, rich_next_rune(spans, span_idx, int(next), segment_end)) {
 							builder.break_at = {
 								frag  = len(builder.frags) - 1,
 								at    = next,

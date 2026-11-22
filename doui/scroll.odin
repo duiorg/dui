@@ -47,6 +47,11 @@ scroll_begin :: proc(ui: ^Context, id: Id, box: Box, horizontal: bool) -> i32 {
 		flags += {.Scroll_X}
 	}
 	new_node_idx := enter_node(ui, id, clipped_box, flags)
+	if previous, ok := ui.previous[id];
+	   ok && previous.rect.w * previous.rect.h > ui.main_scroll_area && !inside_layer(ui) {
+		ui.main_scroll = id
+		ui.main_scroll_area = previous.rect.w * previous.rect.h
+	}
 
 	if ui.wheel_target == id && ui.pointer.wheel != {} {
 		wheel := ui.pointer.wheel
@@ -179,31 +184,30 @@ scroll_finish :: proc(ui: ^Context) {
 	previous, ok := ui.previous[id]
 
 	if scroll_state != nil && ok {
+		reach := scroll_keys_reach(ui, id, node_idx)
 		for &event in ui.events {
-			if event.kind != .Key || event.handled || event.mods != {} {
-				continue
+			if !reach {
+				break
 			}
-			if ui.focus == 0 || !node_in_subtree_open(ui, ui.focus, node_idx) {
-				continue
-			}
-			if focused, focus_ok := ui.previous[ui.focus]; focus_ok && .Text_Input in focused.flags {
+			if event.kind != .Key || event.handled {
 				continue
 			}
 
-			page := max(40, previous.rect.h - 40)
-			#partial switch event.key {
-			case .Page_Down:
-				scroll_state.offset.y += page
-			case .Page_Up:
-				scroll_state.offset.y -= page
-			case:
+			delta, is_scroll_key := scroll_key_delta(ui, event, previous.rect, .Scroll_X in ui.nodes[node_idx].flags)
+			if !is_scroll_key {
+				continue
+			}
+
+			max_scroll := max_offset(scroll_state)
+			target := scroll_state.offset + scroll_state.pending + delta
+			target = {clamp(target.x, 0, max_scroll.x), clamp(target.y, 0, max_scroll.y)}
+			if target == scroll_state.offset + scroll_state.pending {
 				continue
 			}
 
 			event.handled = true
+			scroll_state.offset = target
 			scroll_state.pending = {}
-			max_scroll := max_offset(scroll_state)
-			scroll_state.offset.y = clamp(scroll_state.offset.y, 0, max_scroll.y)
 			scroll_state.last_active = ui.time
 			ui.dirty = true
 		}
@@ -306,6 +310,102 @@ scroll_finish :: proc(ui: ^Context) {
 		}
 	}
 	leave(ui)
+}
+
+@(private)
+SCROLL_LINE :: 40
+SCROLL_FAR :: 1e9
+
+@(private)
+inside_layer :: proc(ui: ^Context) -> bool {
+	for node_idx in ui.stack {
+		if .Layer in ui.nodes[node_idx].flags {
+			return true
+		}
+	}
+	return false
+}
+
+@(private)
+pick_key_scroll :: proc(ui: ^Context) {
+	if ui.main_scroll != 0 {
+		ui.prev_main_scroll = ui.main_scroll
+	}
+	ui.main_scroll = 0
+	ui.main_scroll_area = 0
+
+	ui.key_scroll = 0
+	if _, ok := ui.previous[ui.scroll_click]; ok && ui.scroll_click != 0 {
+		ui.key_scroll = ui.scroll_click
+		return
+	}
+	for id in ui.chain {
+		if .Scroll_Y in ui.previous[id].flags {
+			ui.key_scroll = id
+			return
+		}
+	}
+	if _, ok := ui.previous[ui.prev_main_scroll]; ok {
+		ui.key_scroll = ui.prev_main_scroll
+	}
+}
+
+@(private)
+scroll_keys_reach :: proc(ui: ^Context, id: Id, node_idx: i32) -> bool {
+	if ui.focus != 0 {
+		focused, ok := ui.previous[ui.focus]
+		if ok && .Text_Input in focused.flags {
+			return false
+		}
+		if node_in_subtree_open(ui, ui.focus, node_idx) {
+			return true
+		}
+		if !ok || .Selectable not_in focused.flags {
+			return false
+		}
+	}
+	return is_inside(ui, ui.key_scroll, id)
+}
+
+@(private)
+scroll_key_delta :: proc(ui: ^Context, event: Event, view: Rect, horizontal: bool) -> (Vec2, bool) {
+	page := max(SCROLL_LINE, view.h - SCROLL_LINE)
+	primary := primary_mod(ui)
+	mods := event.mods
+
+	#partial switch event.key {
+	case .Up, .Down:
+		sign: f32 = event.key == .Up ? -1 : 1
+		if mods == {} {
+			return {0, sign * SCROLL_LINE}, true
+		}
+		if mods == {.Cmd} && ui.host.platform == .Mac {
+			return {0, sign * SCROLL_FAR}, true
+		}
+	case .Left, .Right:
+		if horizontal && mods == {} {
+			sign: f32 = event.key == .Left ? -1 : 1
+			return {sign * SCROLL_LINE, 0}, true
+		}
+	case .Page_Up, .Page_Down:
+		if mods == {} || mods == {.Shift} {
+			sign: f32 = event.key == .Page_Up ? -1 : 1
+			return {0, sign * page}, true
+		}
+	case .Space:
+		if mods == {} {
+			return {0, page}, true
+		}
+		if mods == {.Shift} {
+			return {0, -page}, true
+		}
+	case .Home, .End:
+		if mods == {} || (mods == {primary} && ui.host.platform != .Mac) {
+			sign: f32 = event.key == .Home ? -1 : 1
+			return {0, sign * SCROLL_FAR}, true
+		}
+	}
+	return {}, false
 }
 
 @(private)

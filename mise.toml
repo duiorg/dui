@@ -20,7 +20,7 @@ depends = ["accesskit"]
 run = 'mkdir -p build && odin build examples/gallery -vet -o:speed -out:build/gallery "$SDL_FLAGS"'
 
 [tasks.test]
-description = "Headless unit tests"
+description = "Headless tests of the whole library"
 run = "mkdir -p build && odin test tests -vet -out:build/tests"
 
 [tasks.e2e]

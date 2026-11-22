@@ -357,6 +357,11 @@ Context :: struct {
 	sel_regions:        [dynamic]Sel_Frame,
 	sel_items:          [dynamic]i32,
 	sel_pins:           [dynamic]Id,
+	scroll_click:       Id,
+	key_scroll:         Id,
+	main_scroll:        Id,
+	main_scroll_area:   f32,
+	prev_main_scroll:   Id,
 }
 
 init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {

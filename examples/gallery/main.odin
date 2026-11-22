@@ -25,6 +25,9 @@ State :: struct {
 	bio:      strings.Builder,
 	note:     strings.Builder,
 	scratch:  strings.Builder,
+	initials: strings.Builder,
+	lock:     bool,
+	search:   strings.Builder,
 	agree:    bool,
 	notify:   bool,
 	plan:     int,
@@ -57,7 +60,7 @@ Motion_Demo :: struct {
 	open:  bool,
 }
 
-PAGES := [?]string{"Buttons", "Forms", "Overlays", "Menus", "Lists", "Text", "Layout", "Todo", "Motion"}
+PAGES := [?]string{"Buttons", "Forms", "Overlays", "Menus", "Lists", "Text", "Layout", "Todo", "Motion", "Document"}
 FRUITS := [?]string {
 	"Apple",
 	"Banana",
@@ -425,7 +428,18 @@ page_text :: proc(ui: ^doui.Context, state: ^State) {
 		doui.field(
 			ui,
 			&state.note,
-			{label = "Notes", placeholder = "Right-click for Cut, Copy and Paste", width = doui.grow()},
+			{
+				label = "Notes",
+				placeholder = "Right-click for Cut, Copy and Paste",
+				width = doui.grow(),
+				read_only = state.lock,
+			},
+		)
+		doui.checkbox(ui, "Lock notes", &state.lock)
+		doui.field(
+			ui,
+			&state.initials,
+			{label = "Initials", placeholder = "Initials, up to 3 characters", max_len = 3},
 		)
 		doui.field(
 			ui,
@@ -437,6 +451,69 @@ page_text :: proc(ui: ^doui.Context, state: ^State) {
 			"A long line that gets cut off with an ellipsis because it does not fit",
 			{ellipsis = true, width = doui.fixed(300)},
 		)
+	}
+}
+
+DOC_ROWS := [?][2]string{{"Author", "Ada Lovelace"}, {"Year", "1843"}, {"Topic", "Analytical Engine"}}
+
+page_document :: proc(ui: ^doui.Context, state: ^State) {
+	section(
+		ui,
+		"Document",
+		"One selection across paragraphs. Shift+arrows extend it; arrows, Space and Page keys scroll.",
+	)
+	doui.field(ui, &state.search, {label = "Search notes", placeholder = "Search notes", width = doui.fixed(300)})
+
+	if doui.column(
+		ui,
+		{
+			width = doui.fixed(560),
+			padding = doui.all(12),
+			border = ui.theme.border,
+			border_width = 1,
+			radius = 8,
+			select_text = true,
+			role = .Group,
+			label = "Aside",
+		},
+	) {
+		doui.text(ui, "Aside text in a second selectable box.")
+	}
+
+	if doui.column(ui, {width = doui.fixed(560), gap = 16, select_text = true, role = .Group, label = "Article"}) {
+		doui.heading(ui, "Field notes")
+		doui.text(ui, "Selection starts here. Drag across paragraphs to select more.")
+		if doui.column(ui, {gap = 4}) {
+			for row, row_idx in DOC_ROWS {
+				if doui.row(ui, {gap = 24, key = u64(row_idx)}) {
+					doui.text(ui, row[0], {width = doui.fixed(80), key = u64(row_idx)})
+					doui.text(ui, row[1], {key = u64(row_idx)})
+				}
+			}
+		}
+		doui.text(ui, "Line one of a paragraph\nLine two of the same paragraph")
+		if doui.box(ui, {width = doui.fixed(220)}) {
+			doui.text(
+				ui,
+				"日本語の文章は、句読点で行を始めません。長い文章でも、読点や句点が行頭に来ないように折り返します。",
+			)
+		}
+		if doui.box(ui, {width = doui.fixed(300)}) {
+			doui.text(ui, "See https://example.com/docs/guides/text-selection/keyboard-shortcuts for details.")
+		}
+		spans := []doui.Span {
+			{text = "Rich text with "},
+			{text = "mixed styles", style = {weight = .Bold}},
+			{text = " stays selectable too."},
+		}
+		doui.rich_text(ui, spans)
+		for note_idx in 0 ..< 40 {
+			doui.text(
+				ui,
+				fmt.tprintf("Note %d: a line that makes the page long enough to scroll.", note_idx + 1),
+				{key = u64(note_idx)},
+			)
+		}
 	}
 }
 
@@ -866,6 +943,8 @@ app :: proc(ui: ^doui.Context, data: rawptr) {
 				page_todo(ui, state)
 			case 8:
 				page_motion(ui, state)
+			case 9:
+				page_document(ui, state)
 			}
 		}
 	}

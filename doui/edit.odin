@@ -183,8 +183,8 @@ para_end :: proc(text: string, offset: int) -> int {
 	return cursor
 }
 
-visual_line_bounds :: proc(text_layout: ^Text_Layout, head: int) -> (int, int) {
-	line_idx := line_of(text_layout, head)
+visual_line_bounds :: proc(text_layout: ^Text_Layout, head: int, upstream := false) -> (int, int) {
+	line_idx := line_of_affine(text_layout, head, upstream)
 	line := text_layout.lines[line_idx]
 
 	end := line.end
@@ -234,4 +234,83 @@ buf_replace :: proc(buf: ^[dynamic]u8, lo, hi: int, insert: string) {
 		resize(buf, old_len + delta)
 	}
 	copy(buf[lo:], insert)
+}
+
+@(private)
+word_next_start :: proc(text: string, offset: int) -> int {
+	cursor := offset
+	if cursor < len(text) && text[cursor] == '\n' {
+		return cursor + 1
+	}
+
+	r, _ := rune_at(text, cursor)
+	class := class_of(r)
+	if class != .Space {
+		for cursor < len(text) {
+			next_rune, size := rune_at(text, cursor)
+			if class_of(next_rune) != class {
+				break
+			}
+			cursor += size
+		}
+	}
+
+	for cursor < len(text) && text[cursor] != '\n' {
+		next_rune, size := rune_at(text, cursor)
+		if class_of(next_rune) != .Space {
+			break
+		}
+		cursor += size
+	}
+	return cursor
+}
+
+@(private)
+rune_floor :: proc(text: string, offset: int) -> int {
+	at := clamp(offset, 0, len(text))
+	for at > 0 && at < len(text) && (text[at] & 0xC0) == 0x80 {
+		at -= 1
+	}
+	return at
+}
+
+@(private)
+grapheme_count :: proc(text: string) -> int {
+	count := 0
+	for offset := 0; offset < len(text); offset = next_grapheme(text, offset) {
+		count += 1
+	}
+	return count
+}
+
+@(private)
+grapheme_prefix :: proc(text: string, count: int) -> string {
+	offset := 0
+	for _ in 0 ..< count {
+		if offset >= len(text) {
+			break
+		}
+		offset = next_grapheme(text, offset)
+	}
+	return text[:offset]
+}
+
+@(private)
+normalize_newlines :: proc(text: string, allocator := context.temp_allocator) -> string {
+	if !strings.contains_rune(text, '\r') {
+		return text
+	}
+
+	builder := strings.builder_make(0, len(text), allocator)
+	for i := 0; i < len(text); i += 1 {
+		if text[i] != '\r' {
+			strings.write_byte(&builder, text[i])
+			continue
+		}
+		strings.write_byte(&builder, '\n')
+		if i + 1 < len(text) && text[i + 1] == '\n' {
+			i += 1
+		}
+	}
+	return strings.to_string(builder)
 }

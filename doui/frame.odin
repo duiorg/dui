@@ -83,6 +83,7 @@ begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 	compute_chain(ui)
 	process_pointer(ui)
 	pick_wheel_target(ui)
+	pick_key_scroll(ui)
 	drag_frame_begin(ui)
 
 	theme := ui.theme
