@@ -356,7 +356,13 @@ script_step :: proc(host: ^Host) {
 	}
 
 	if script.at >= len(script.steps) {
-		fmt.printfln("done: %d ok, %d failed, %d frames, %d paints", script.passes, script.fails, host.frames, host.paints)
+		fmt.printfln(
+			"done: %d ok, %d failed, %d frames, %d paints",
+			script.passes,
+			script.fails,
+			host.frames,
+			host.paints,
+		)
 		host.quit = true
 		return
 	}

@@ -27,7 +27,10 @@ d_app :: proc(ui: ^doui.Context, data: rawptr) {
 				row_fill = ui.theme.hover
 			}
 
-			if doui.box(ui, {key = 1, width = doui.grow(), padding = doui.all(8), fill = row_fill, role = .Group, label = item}) {
+			if doui.box(
+				ui,
+				{key = 1, width = doui.grow(), padding = doui.all(8), fill = row_fill, role = .Group, label = item},
+			) {
 				doui.text(ui, item)
 			}
 

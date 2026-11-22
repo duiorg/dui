@@ -410,7 +410,15 @@ stroke_rrect :: proc(renderer: ^Renderer, rect: doui.Rect, radius, border_width:
 		ring := first + i32(point_idx) * 4
 		next_ring := first + i32(next_idx) * 4
 		for band in i32(0) ..< 3 {
-			append(&renderer.indices, ring + band, ring + band + 1, next_ring + band + 1, ring + band, next_ring + band + 1, next_ring + band)
+			append(
+				&renderer.indices,
+				ring + band,
+				ring + band + 1,
+				next_ring + band + 1,
+				ring + band,
+				next_ring + band + 1,
+				next_ring + band,
+			)
 		}
 	}
 }
@@ -448,7 +456,15 @@ shadow_rrect :: proc(renderer: ^Renderer, rect: doui.Rect, radius, blur: f32, co
 		next_ring := first + i32(next_idx) * ring_size
 		append(&renderer.indices, center, ring, next_ring)
 		for band in i32(0) ..< ring_size - 1 {
-			append(&renderer.indices, ring + band, ring + band + 1, next_ring + band + 1, ring + band, next_ring + band + 1, next_ring + band)
+			append(
+				&renderer.indices,
+				ring + band,
+				ring + band + 1,
+				next_ring + band + 1,
+				ring + band,
+				next_ring + band + 1,
+				next_ring + band,
+			)
 		}
 	}
 }

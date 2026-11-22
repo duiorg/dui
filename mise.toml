@@ -1,3 +1,7 @@
+[tools]
+odin = "dev-2026-11a"
+shfmt = "3.14.1"
+
 [env]
 SDL_FLAGS = "-extra-linker-flags:-L/opt/homebrew/opt/sdl3/lib -L/opt/homebrew/opt/sdl3_ttf/lib -Wl,-rpath,/opt/homebrew/opt/sdl3/lib -Wl,-rpath,/opt/homebrew/opt/sdl3_ttf/lib -Wl,-no_warn_duplicate_libraries"
 
@@ -60,3 +64,10 @@ mkdir -p build/spec
 [ build/spec/spec.txt -nt examples/spec/convert.py ] || python3 -I examples/spec/convert.py build/spec/index.html build/spec/spec.txt
 odin build examples/spec -vet -o:speed -out:build/spec-demo "$SDL_FLAGS" && ./build/spec-demo
 '''
+
+[tasks.format]
+description = "Format the Odin and shell sources"
+run = [
+  "for dir in doui examples hosts tests; do odinfmt -w $dir >/dev/null; done",
+  "shfmt -w $(git ls-files '*.sh')",
+]

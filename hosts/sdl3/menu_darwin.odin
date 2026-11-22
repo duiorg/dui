@@ -3,9 +3,9 @@ package doui_sdl3
 
 import doui "../../doui"
 import "core:strings"
-import "core:unicode/utf8"
 import NS "core:sys/darwin/Foundation"
 import objc "core:sys/darwin/ObjectiveC"
+import "core:unicode/utf8"
 import AK "vendor:darwin/AppKit"
 import sdl "vendor:sdl3"
 
@@ -109,7 +109,9 @@ menu_popup :: proc(host: ^Host, menu: ^doui.Native_Menu) -> doui.Id {
 				key_text = key
 			}
 
-			ns_item := AK.MenuItem.alloc()->initWithTitle(ns_str(menu_item.label), nil, ns_str(key_text))->autorelease()
+			ns_item := AK.MenuItem.alloc()->initWithTitle(ns_str(menu_item.label), nil, ns_str(key_text))->autorelease(
+				
+			)
 			if has_key {
 				ns_item->setKeyEquivalentModifierMask(mods)
 			}

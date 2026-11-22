@@ -6,7 +6,10 @@ cd "$(dirname "$0")/.."
 case "${1:-}" in
 windows) vm=doui-win dir=~/VMs/doui-windows ;;
 linux) vm=doui-linux dir=~/VMs/doui-linux ;;
-*) echo "usage: $0 windows|linux"; exit 1 ;;
+*)
+	echo "usage: $0 windows|linux"
+	exit 1
+	;;
 esac
 
 if [ "$(osascript -e "tell application \"UTM\" to get status of virtual machine \"$vm\"")" != started ]; then

@@ -15,7 +15,11 @@ Field_App :: struct {
 field_app :: proc(ui: ^doui.Context, data: rawptr) {
 	state := (^Field_App)(data)
 	if doui.column(ui, {padding = doui.all(20), gap = 10}) {
-		name_field := doui.field(ui, &state.name, {label = "Name", placeholder = "Your name", max_len = state.max, width = doui.fixed(300)})
+		name_field := doui.field(
+			ui,
+			&state.name,
+			{label = "Name", placeholder = "Your name", max_len = state.max, width = doui.fixed(300)},
+		)
 		if name_field.submitted {
 			state.submitted += 1
 		}

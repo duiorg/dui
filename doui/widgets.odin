@@ -45,22 +45,36 @@ variant_box :: proc(ui: ^Context, variant: Variant, selected: bool) -> Box {
 		box.fill = theme.bg
 		box.border = theme.input
 		box.border_width = 1
-		box.hover = {fill = theme.hover}
-		box.pressed = {fill = theme.secondary_hover}
+		box.hover = {
+			fill = theme.hover,
+		}
+		box.pressed = {
+			fill = theme.secondary_hover,
+		}
 	case .Primary:
 		box.fill = theme.primary
 		box.text.color = theme.primary_fg
-		box.hover = {fill = theme.primary_hover}
+		box.hover = {
+			fill = theme.primary_hover,
+		}
 	case .Secondary:
 		box.fill = theme.secondary
-		box.hover = {fill = theme.secondary_hover}
+		box.hover = {
+			fill = theme.secondary_hover,
+		}
 	case .Ghost:
-		box.hover = {fill = theme.hover}
-		box.pressed = {fill = theme.secondary_hover}
+		box.hover = {
+			fill = theme.hover,
+		}
+		box.pressed = {
+			fill = theme.secondary_hover,
+		}
 	case .Danger:
 		box.fill = theme.danger
 		box.text.color = theme.danger_fg
-		box.hover = {fill = theme.danger_hover}
+		box.hover = {
+			fill = theme.danger_hover,
+		}
 	case .Link:
 		box.text.color = theme.ring
 	}
@@ -290,7 +304,13 @@ Switch_State :: struct {
 	init: bool,
 }
 
-toggle_switch :: proc(ui: ^Context, label: string, value: ^bool, options: Check = {}, loc := #caller_location) -> Result {
+toggle_switch :: proc(
+	ui: ^Context,
+	label: string,
+	value: ^bool,
+	options: Check = {},
+	loc := #caller_location,
+) -> Result {
 	theme := &ui.theme
 	id := make_id(ui, loc, options.key)
 	result := interact(ui, id)
@@ -393,7 +413,13 @@ radio_dot_draw :: proc(ui: ^Context, node: ^Node) {
 	draw_rect(ui, dot_rect, ui.theme.primary, dot / 2)
 }
 
-radio_group :: proc(ui: ^Context, value: ^int, options: []string, group: Radio_Group = {}, loc := #caller_location) -> Result {
+radio_group :: proc(
+	ui: ^Context,
+	value: ^int,
+	options: []string,
+	group: Radio_Group = {},
+	loc := #caller_location,
+) -> Result {
 	theme := &ui.theme
 	id := make_id(ui, loc, group.key)
 
@@ -516,7 +542,12 @@ slider_draw :: proc(ui: ^Context, node: ^Node) {
 	draw_rect(ui, thumb_rect, theme.bg, thumb / 2, theme.primary, 2)
 }
 
-slider :: proc(ui: ^Context, value: ^f32, options: Slider = {min = 0, max = 100, step = 1}, loc := #caller_location) -> Result {
+slider :: proc(
+	ui: ^Context,
+	value: ^f32,
+	options: Slider = {min = 0, max = 100, step = 1},
+	loc := #caller_location,
+) -> Result {
 	id := make_id(ui, loc, options.key)
 	result := interact(ui, id)
 
@@ -665,12 +696,12 @@ kbd :: proc(ui: ^Context, content: string, loc := #caller_location) {
 	id := make_id(ui, loc)
 
 	key_box := Box {
-		padding      = {6, 1, 6, 1},
-		radius       = 4,
-		fill         = theme.muted,
-		border       = theme.border,
+		padding = {6, 1, 6, 1},
+		radius = 4,
+		fill = theme.muted,
+		border = theme.border,
 		border_width = 1,
-		text         = {size = theme.small_size, mono = true, color = theme.muted_fg},
+		text = {size = theme.small_size, mono = true, color = theme.muted_fg},
 	}
 	enter_node(ui, id, key_box)
 	text_idx := add_node(ui, sub_id(id, 1), .Text, {})
@@ -739,9 +770,9 @@ link :: proc(ui: ^Context, content: string, key: u64 = 0, loc := #caller_locatio
 	link_box := Box {
 		clickable = true,
 		focusable = true,
-		role      = .Link,
-		cursor    = .Pointer,
-		text      = {color = color},
+		role = .Link,
+		cursor = .Pointer,
+		text = {color = color},
 	}
 	link_idx := add_node(ui, id, .Text, link_box)
 	set_text(ui, link_idx, content)
@@ -768,7 +799,14 @@ Disclosure :: struct {
 }
 
 @(private)
-disclosure_end :: proc(ui: ^Context, title: string, open: ^bool, options: Disclosure, loc: runtime.Source_Code_Location, ok: bool) {
+disclosure_end :: proc(
+	ui: ^Context,
+	title: string,
+	open: ^bool,
+	options: Disclosure,
+	loc: runtime.Source_Code_Location,
+	ok: bool,
+) {
 	if ok {
 		leave(ui)
 	}
@@ -776,7 +814,13 @@ disclosure_end :: proc(ui: ^Context, title: string, open: ^bool, options: Disclo
 }
 
 @(require_results, deferred_in_out = disclosure_end)
-disclosure :: proc(ui: ^Context, title: string, open: ^bool, options: Disclosure = {}, loc := #caller_location) -> bool {
+disclosure :: proc(
+	ui: ^Context,
+	title: string,
+	open: ^bool,
+	options: Disclosure = {},
+	loc := #caller_location,
+) -> bool {
 	theme := &ui.theme
 	id := make_id(ui, loc, options.key)
 	enter_node(ui, sub_id(id, 0xd15), {width = grow(), gap = 4})

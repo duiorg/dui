@@ -313,7 +313,15 @@ Menu_Item :: struct {
 }
 
 @(private)
-menu_item_node :: proc(ui: ^Context, id: Id, label: string, options: Menu_Item, result: Result, sub: bool, open: bool) -> i32 {
+menu_item_node :: proc(
+	ui: ^Context,
+	id: Id,
+	label: string,
+	options: Menu_Item,
+	result: Result,
+	sub: bool,
+	open: bool,
+) -> i32 {
 	theme := &ui.theme
 
 	highlighted := (result.focused && (ui.focus_visible || result.hovered)) || open
@@ -323,22 +331,22 @@ menu_item_node :: proc(ui: ^Context, id: Id, label: string, options: Menu_Item, 
 	}
 
 	item_box := Box {
-		dir       = .Row,
-		align     = .Center,
-		gap       = 8,
-		width     = grow(),
-		height    = fixed(30),
-		padding   = {8, 0, 8, 0},
-		radius    = theme.radius_sm,
+		dir = .Row,
+		align = .Center,
+		gap = 8,
+		width = grow(),
+		height = fixed(30),
+		padding = {8, 0, 8, 0},
+		radius = theme.radius_sm,
 		clickable = true,
 		focusable = true,
-		disabled  = options.disabled,
-		role      = .Menu_Item,
-		label     = label,
-		cursor    = .Default,
-		focus     = {border = {1, 1, 1, 0}},
-		fill      = fill,
-		key       = options.key,
+		disabled = options.disabled,
+		role = .Menu_Item,
+		label = label,
+		cursor = .Default,
+		focus = {border = {1, 1, 1, 0}},
+		fill = fill,
+		key = options.key,
 	}
 	if options.danger {
 		item_box.text.color = theme.danger
@@ -423,7 +431,13 @@ menu_item :: proc(ui: ^Context, label: string, options: Menu_Item = {}, loc := #
 	return false
 }
 
-menu_check :: proc(ui: ^Context, label: string, value: ^bool, options: Menu_Item = {}, loc := #caller_location) -> bool {
+menu_check :: proc(
+	ui: ^Context,
+	label: string,
+	value: ^bool,
+	options: Menu_Item = {},
+	loc := #caller_location,
+) -> bool {
 	check_options := options
 	check_options.checked = value^
 	if menu_item(ui, label, check_options, loc) {

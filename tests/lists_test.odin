@@ -6,7 +6,20 @@ import "core:fmt"
 import "core:strings"
 import "core:testing"
 
-FRUITS := [?]string{"Apple", "Banana", "Blueberry", "Cherry", "Grape", "Lemon", "Mango", "Orange", "Peach", "Pear", "Plum", "Strawberry"}
+FRUITS := [?]string {
+	"Apple",
+	"Banana",
+	"Blueberry",
+	"Cherry",
+	"Grape",
+	"Lemon",
+	"Mango",
+	"Orange",
+	"Peach",
+	"Pear",
+	"Plum",
+	"Strawberry",
+}
 
 L_App :: struct {
 	list:   int,
@@ -28,7 +41,17 @@ l_app :: proc(ui: ^doui.Context, data: rawptr) {
 			doui.select(ui, &state.select, FRUITS[:], {label = "Fruit select", placeholder = "Pick one"})
 			doui.combobox(ui, &state.query, &state.combo, FRUITS[:], {label = "Fruit search", placeholder = "Search"})
 		}
-		if doui.scroll(ui, {width = doui.fixed(240), height = doui.fixed(200), role = .Scroll_Area, label = "Rows", border = ui.theme.border, border_width = 1}) {
+		if doui.scroll(
+			ui,
+			{
+				width = doui.fixed(240),
+				height = doui.fixed(200),
+				role = .Scroll_Area,
+				label = "Rows",
+				border = ui.theme.border,
+				border_width = 1,
+			},
+		) {
 			for row_idx in 0 ..< state.rows {
 				doui.scope(ui, row_idx)
 				doui.button(ui, fmt.tprintf("Row %d", row_idx), {width = doui.grow()})
@@ -146,7 +169,11 @@ combobox_filter_and_commit :: proc(t: ^testing.T) {
 	testing.expect(t, !dt.has(&harness, .Listbox, "Fruit search"), "closed")
 
 	dt.key(&harness, .Down)
-	testing.expect(t, dt.has_in(&harness, .Listbox, "Fruit search", .Option, "Apple"), "all shown when query matches selection")
+	testing.expect(
+		t,
+		dt.has_in(&harness, .Listbox, "Fruit search", .Option, "Apple"),
+		"all shown when query matches selection",
+	)
 
 	dt.click_in(&harness, .Listbox, "Fruit search", .Option, "Grape")
 	testing.expect_value(t, state.combo, 4)

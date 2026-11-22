@@ -112,7 +112,13 @@ is_cjk :: proc(r: rune) -> bool {
 	)
 }
 
-layout_text :: proc(ui: ^Context, text: string, style: Text_Style, max_w: f32, allocator := context.allocator) -> ^Text_Layout {
+layout_text :: proc(
+	ui: ^Context,
+	text: string,
+	style: Text_Style,
+	max_w: f32,
+	allocator := context.allocator,
+) -> ^Text_Layout {
 	text_layout := new(Text_Layout, allocator)
 	text_layout.text = text
 	text_layout.font = resolve_font(ui, style)
@@ -166,7 +172,14 @@ layout_text :: proc(ui: ^Context, text: string, style: Text_Style, max_w: f32, a
 }
 
 @(private)
-wrap_para :: proc(text_layout: ^Text_Layout, lines: ^[dynamic]Line, para: string, para_start: int, shaped: ^Shaped, max_w: f32) {
+wrap_para :: proc(
+	text_layout: ^Text_Layout,
+	lines: ^[dynamic]Line,
+	para: string,
+	para_start: int,
+	shaped: ^Shaped,
+	max_w: f32,
+) {
 	clusters := shaped.clusters[:]
 	if len(clusters) == 0 {
 		empty_line := Line {

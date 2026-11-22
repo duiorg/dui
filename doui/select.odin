@@ -477,7 +477,14 @@ rich_offset_at :: proc(ui: ^Context, rich_layout: ^Rich_Layout, pos: Vec2, w: f3
 	return int(rich_layout.base[last_frag.span] + last_frag.end)
 }
 
-draw_rich_selection :: proc(ui: ^Context, rich_layout: ^Rich_Layout, x, y, w: f32, align: Align, lo, hi: i32, color: Color) {
+draw_rich_selection :: proc(
+	ui: ^Context,
+	rich_layout: ^Rich_Layout,
+	x, y, w: f32,
+	align: Align,
+	lo, hi: i32,
+	color: Color,
+) {
 	for line in rich_layout.lines {
 		line_x := x + rich_line_x(rich_layout, line, w, align)
 		for frag in rich_layout.frags[line.first:line.first + line.count] {

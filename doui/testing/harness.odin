@@ -61,7 +61,13 @@ fake_clip_set :: proc(user: rawptr, text: string) {
 	append(&harness.clip, text)
 }
 
-start :: proc(harness: ^Harness, app: App, data: rawptr = nil, size := doui.Vec2{800, 600}, platform := doui.Platform.Mac) {
+start :: proc(
+	harness: ^Harness,
+	app: App,
+	data: rawptr = nil,
+	size := doui.Vec2{800, 600},
+	platform := doui.Platform.Mac,
+) {
 	harness.app = app
 	harness.data = data
 	harness.size = size
@@ -282,7 +288,13 @@ under :: proc(harness: ^Harness, node_idx, root_idx: int) -> bool {
 	return false
 }
 
-find_in :: proc(harness: ^Harness, within: doui.A11y_Node, role: doui.Role, label: string, loc := #caller_location) -> doui.A11y_Node {
+find_in :: proc(
+	harness: ^Harness,
+	within: doui.A11y_Node,
+	role: doui.Role,
+	label: string,
+	loc := #caller_location,
+) -> doui.A11y_Node {
 	node, ok := lookup_in(harness, within, role, label)
 	if !ok {
 		fmt.eprintfln("%v: no %v %q under %q in tree:\n%s", loc, role, label, within.label, dump(harness))
@@ -291,7 +303,15 @@ find_in :: proc(harness: ^Harness, within: doui.A11y_Node, role: doui.Role, labe
 	return node
 }
 
-lookup_in :: proc(harness: ^Harness, within: doui.A11y_Node, role: doui.Role, label: string) -> (doui.A11y_Node, bool) {
+lookup_in :: proc(
+	harness: ^Harness,
+	within: doui.A11y_Node,
+	role: doui.Role,
+	label: string,
+) -> (
+	doui.A11y_Node,
+	bool,
+) {
 	root_idx := index_of(harness, within.id)
 	if root_idx < 0 {
 		return {}, false
@@ -306,7 +326,13 @@ lookup_in :: proc(harness: ^Harness, within: doui.A11y_Node, role: doui.Role, la
 	return {}, false
 }
 
-has_in :: proc(harness: ^Harness, within_role: doui.Role, within_label: string, role: doui.Role, label: string) -> bool {
+has_in :: proc(
+	harness: ^Harness,
+	within_role: doui.Role,
+	within_label: string,
+	role: doui.Role,
+	label: string,
+) -> bool {
 	within, within_found := doui.a11y_find(harness.out.a11y, within_role, within_label)
 	if !within_found {
 		return false
@@ -316,7 +342,14 @@ has_in :: proc(harness: ^Harness, within_role: doui.Role, within_label: string, 
 	return found
 }
 
-click_in :: proc(harness: ^Harness, within_role: doui.Role, within_label: string, role: doui.Role, label: string, loc := #caller_location) {
+click_in :: proc(
+	harness: ^Harness,
+	within_role: doui.Role,
+	within_label: string,
+	role: doui.Role,
+	label: string,
+	loc := #caller_location,
+) {
 	within := find(harness, within_role, within_label, loc)
 	node := find_in(harness, within, role, label, loc)
 	click(harness, center(node))

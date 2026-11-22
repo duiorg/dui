@@ -98,5 +98,8 @@ run todo "idle;click:@option:Todo;idle;
 	click:@button:Remove Write docs;expect-not:Write docs;expect:text \"2 of 4 left\""
 
 echo
-if [ "$fails" -gt 0 ]; then echo "$fails part(s) failed"; exit 1; fi
+if [ "$fails" -gt 0 ]; then
+	echo "$fails part(s) failed"
+	exit 1
+fi
 echo "all parts passed; shots in $out"

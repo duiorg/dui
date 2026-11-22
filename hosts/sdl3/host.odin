@@ -236,7 +236,10 @@ open :: proc(host: ^Host, config: Config) -> bool {
 	return true
 }
 
-default_fallbacks := [?]cstring{"/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc", "/System/Library/Fonts/Apple Symbols.ttf"}
+default_fallbacks := [?]cstring {
+	"/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
+	"/System/Library/Fonts/Apple Symbols.ttf",
+}
 
 close :: proc(host: ^Host) {
 	trace_close(host)

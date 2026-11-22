@@ -100,7 +100,18 @@ is_text :: proc(role: doui.Role) -> bool {
 @(private = "file")
 clickable :: proc(role: doui.Role) -> bool {
 	#partial switch role {
-	case .Button, .Link, .Checkbox, .Switch, .Radio, .Tab, .Menu_Item, .Option, .Combobox, .Text_Field, .Text_Area, .Password_Field:
+	case .Button,
+	     .Link,
+	     .Checkbox,
+	     .Switch,
+	     .Radio,
+	     .Tab,
+	     .Menu_Item,
+	     .Option,
+	     .Combobox,
+	     .Text_Field,
+	     .Text_Area,
+	     .Password_Field:
 		return true
 	}
 	return false
@@ -177,7 +188,14 @@ build_run :: proc(run: Run, bounds: doui.Rect) -> ^ak.Node {
 }
 
 @(private = "file")
-build_node :: proc(adapter: ^Adapter, update: ^ak.Tree_Update, nodes: []doui.A11y_Node, keys: []ak.Node_Id, children: [][dynamic]ak.Node_Id, node_idx: int) {
+build_node :: proc(
+	adapter: ^Adapter,
+	update: ^ak.Tree_Update,
+	nodes: []doui.A11y_Node,
+	keys: []ak.Node_Id,
+	children: [][dynamic]ak.Node_Id,
+	node_idx: int,
+) {
 	source := &nodes[node_idx]
 	key := keys[node_idx]
 	role := source.role

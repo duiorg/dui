@@ -267,7 +267,8 @@ load :: proc(doc: ^Doc, path: string) -> bool {
 				next_idx += 1
 			}
 
-			next_is_heading := next_idx < item.end && doc.items[next_idx].kind == .Text && doc.items[next_idx].heading == 2
+			next_is_heading :=
+				next_idx < item.end && doc.items[next_idx].kind == .Text && doc.items[next_idx].heading == 2
 			if item.kind == .Box && next_is_heading {
 				append(&doc.chapters, item_idx)
 
@@ -306,7 +307,16 @@ render :: proc(ui: ^doui.Context, doc: ^Doc, item_idx: int) -> int {
 		box.key = u64(item_idx)
 		if doui.box(ui, box) {
 			if item.badge != nil {
-				if doui.box(ui, {key = u64(item_idx), position = .Absolute, offset = item.badge_off, fill = item.badge_bg, padding = {4, 2, 4, 2}}) {
+				if doui.box(
+					ui,
+					{
+						key = u64(item_idx),
+						position = .Absolute,
+						offset = item.badge_off,
+						fill = item.badge_bg,
+						padding = {4, 2, 4, 2},
+					},
+				) {
 					doui.rich_text(ui, item.badge, {key = u64(item_idx), nowrap = true})
 				}
 			}
@@ -376,7 +386,10 @@ stat :: proc(ui: ^doui.Context, name, value: string) {
 toolbar :: proc(ui: ^doui.Context, state: ^State) {
 	doc := &state.doc
 	stats := host.stats(ui)
-	if doui.column(ui, {width = doui.grow(), padding = doui.pad(12, 8), gap = 8, fill = ui.theme.muted, text = {size = 13}}) {
+	if doui.column(
+		ui,
+		{width = doui.grow(), padding = doui.pad(12, 8), gap = 8, fill = ui.theme.muted, text = {size = 13}},
+	) {
 		if doui.row(ui, {gap = 16, align = .Center, width = doui.grow()}) {
 			doui.text(ui, "HTML Standard in doui", {weight = .Bold})
 
@@ -445,11 +458,22 @@ app :: proc(ui: ^doui.Context, data: rawptr) {
 		toolbar(ui, state)
 		doui.divider(ui)
 
-		if doui.scroll(ui, {width = doui.grow(), height = doui.grow(), align = .Center, role = .Scroll_Area, label = "HTML Standard"}) {
+		if doui.scroll(
+			ui,
+			{width = doui.grow(), height = doui.grow(), align = .Center, role = .Scroll_Area, label = "HTML Standard"},
+		) {
 			state.scroll_id = doui.current_id(ui)
 
 			max_width := MAX_TEXT_WIDTH + 40 + right_padding
-			if doui.column(ui, {width = doui.grow(max = max_width), padding = {40, 0, right_padding, 32}, text = {size = 16, color = {0, 0, 0, 255}}, select_text = true}) {
+			if doui.column(
+				ui,
+				{
+					width = doui.grow(max = max_width),
+					padding = {40, 0, right_padding, 32},
+					text = {size = 16, color = {0, 0, 0, 255}},
+					select_text = true,
+				},
+			) {
 				root := doc.items[0]
 				if state.chapter == 0 {
 					render_range(ui, doc, 1, root.end)

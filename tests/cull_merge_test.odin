@@ -24,7 +24,14 @@ merge_item :: proc(ui: ^doui.Context, section: string, item_idx: int, box: doui.
 	item_box.role = .Group
 	item_box.label = fmt.tprintf("%s %d", section, item_idx)
 	if doui.column(ui, item_box) {
-		doui.leaf(ui, {key = u64(item_idx), width = doui.fixed(merge_width(item_idx)), height = doui.fixed(merge_height(item_idx))})
+		doui.leaf(
+			ui,
+			{
+				key = u64(item_idx),
+				width = doui.fixed(merge_width(item_idx)),
+				height = doui.fixed(merge_height(item_idx)),
+			},
+		)
 	}
 }
 
@@ -89,8 +96,21 @@ cull_merge_matches_full_layout :: proc(t: ^testing.T) {
 
 		culled_scroll := doui.scroll_state(&culled_harness.ui, culled_state.scroll_id)
 		full_scroll := doui.scroll_state(&full_harness.ui, full_state.scroll_id)
-		testing.expectf(t, abs(culled_scroll.content.y - full_scroll.content.y) < 1, "offset %v: content %v vs %v", offset, culled_scroll.content.y, full_scroll.content.y)
-		testing.expectf(t, len(culled_harness.ui.nodes) < 400, "offset %v: %d nodes", offset, len(culled_harness.ui.nodes))
+		testing.expectf(
+			t,
+			abs(culled_scroll.content.y - full_scroll.content.y) < 1,
+			"offset %v: content %v vs %v",
+			offset,
+			culled_scroll.content.y,
+			full_scroll.content.y,
+		)
+		testing.expectf(
+			t,
+			len(culled_harness.ui.nodes) < 400,
+			"offset %v: %d nodes",
+			offset,
+			len(culled_harness.ui.nodes),
+		)
 
 		for node in full_harness.out.a11y {
 			if node.role != .Group {
@@ -101,7 +121,15 @@ cull_merge_matches_full_layout :: proc(t: ^testing.T) {
 			if !both_visible {
 				continue
 			}
-			testing.expectf(t, culled_node.rect == node.rect, "offset %v: %q at %v vs %v", offset, node.label, culled_node.rect, node.rect)
+			testing.expectf(
+				t,
+				culled_node.rect == node.rect,
+				"offset %v: %q at %v vs %v",
+				offset,
+				node.label,
+				culled_node.rect,
+				node.rect,
+			)
 		}
 	}
 }

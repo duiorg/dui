@@ -185,7 +185,8 @@ build_a11y :: proc(ui: ^Context) -> bool {
 
 	hash: u64 = 7
 	for a11y_node in ui.a11y {
-		parent_role_states := u64(a11y_node.parent) | u64(a11y_node.role) << 32 | u64(transmute(u16)a11y_node.states) << 40
+		parent_role_states :=
+			u64(a11y_node.parent) | u64(a11y_node.role) << 32 | u64(transmute(u16)a11y_node.states) << 40
 		hash = mix(hash, u64(a11y_node.id))
 		hash = mix(hash, parent_role_states)
 		hash = mix(hash, hash_string(a11y_node.label))

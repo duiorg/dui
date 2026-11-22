@@ -114,7 +114,8 @@ scroll_step :: proc(ui: ^Context, scroll_state: ^Scroll_State) {
 	rest := (change + temp) * decay
 
 	rest_is_small := abs(rest.x) < SMOOTH_SCROLL_REST_DISTANCE && abs(rest.y) < SMOOTH_SCROLL_REST_DISTANCE
-	speed_is_small := abs(scroll_state.vel.x) < SMOOTH_SCROLL_REST_SPEED && abs(scroll_state.vel.y) < SMOOTH_SCROLL_REST_SPEED
+	speed_is_small :=
+		abs(scroll_state.vel.x) < SMOOTH_SCROLL_REST_SPEED && abs(scroll_state.vel.y) < SMOOTH_SCROLL_REST_SPEED
 	if rest_is_small && speed_is_small {
 		rest = {}
 	}

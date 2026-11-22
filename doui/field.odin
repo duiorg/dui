@@ -860,7 +860,10 @@ field_impl :: proc(
 	origin := Vec2{}
 	if has_previous {
 		line_h := line_height_of(style)
-		origin = {previous.rect.x + padding.left - edit_state.scroll.x, previous.rect.y + padding.top - edit_state.scroll.y}
+		origin = {
+			previous.rect.x + padding.left - edit_state.scroll.x,
+			previous.rect.y + padding.top - edit_state.scroll.y,
+		}
 		if !multiline {
 			origin.y = previous.rect.y + (previous.rect.h - line_h) / 2
 		}
@@ -935,7 +938,10 @@ field_impl :: proc(
 				edit_state.scroll.y = max(0, edit_state.scroll.y)
 				wake(ui, ui.time + 1.0 / 60)
 
-				origin = {previous.rect.x + padding.left - edit_state.scroll.x, previous.rect.y + padding.top - edit_state.scroll.y}
+				origin = {
+					previous.rect.x + padding.left - edit_state.scroll.x,
+					previous.rect.y + padding.top - edit_state.scroll.y,
+				}
 				if !multiline {
 					origin.y = previous.rect.y + (previous.rect.h - line_height_of(style)) / 2
 				}
@@ -1134,19 +1140,19 @@ field_impl :: proc(
 	}
 
 	field_box := Box {
-		width        = width,
-		height       = fixed(height),
-		fill         = fill,
-		border       = border,
+		width = width,
+		height = fixed(height),
+		fill = fill,
+		border = border,
 		border_width = border_width,
-		radius       = theme.radius,
-		clickable    = true,
-		focusable    = !options.disabled,
-		disabled     = options.disabled,
-		cursor       = .Text,
-		role         = role,
-		label        = options.label,
-		text         = {mono = options.mono},
+		radius = theme.radius,
+		clickable = true,
+		focusable = !options.disabled,
+		disabled = options.disabled,
+		cursor = .Text,
+		role = role,
+		label = options.label,
+		text = {mono = options.mono},
 	}
 	new_node_idx := add_node(ui, id, .Box, field_box, {.Text_Input})
 	node := &ui.nodes[new_node_idx]

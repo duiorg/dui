@@ -40,28 +40,118 @@ draw_icon :: proc(ui: ^Context, icon: Icon, rect: Rect, color: Color) {
 	switch icon {
 	case .None:
 	case .Check:
-		draw_line(ui, P(origin_x, origin_y, size, 0.22, 0.52), P(origin_x, origin_y, size, 0.42, 0.72), line_width, color)
-		draw_line(ui, P(origin_x, origin_y, size, 0.42, 0.72), P(origin_x, origin_y, size, 0.8, 0.3), line_width, color)
+		draw_line(
+			ui,
+			P(origin_x, origin_y, size, 0.22, 0.52),
+			P(origin_x, origin_y, size, 0.42, 0.72),
+			line_width,
+			color,
+		)
+		draw_line(
+			ui,
+			P(origin_x, origin_y, size, 0.42, 0.72),
+			P(origin_x, origin_y, size, 0.8, 0.3),
+			line_width,
+			color,
+		)
 	case .Chevron_Down:
-		draw_line(ui, P(origin_x, origin_y, size, 0.28, 0.4), P(origin_x, origin_y, size, 0.5, 0.62), line_width, color)
-		draw_line(ui, P(origin_x, origin_y, size, 0.5, 0.62), P(origin_x, origin_y, size, 0.72, 0.4), line_width, color)
+		draw_line(
+			ui,
+			P(origin_x, origin_y, size, 0.28, 0.4),
+			P(origin_x, origin_y, size, 0.5, 0.62),
+			line_width,
+			color,
+		)
+		draw_line(
+			ui,
+			P(origin_x, origin_y, size, 0.5, 0.62),
+			P(origin_x, origin_y, size, 0.72, 0.4),
+			line_width,
+			color,
+		)
 	case .Chevron_Up:
-		draw_line(ui, P(origin_x, origin_y, size, 0.28, 0.6), P(origin_x, origin_y, size, 0.5, 0.38), line_width, color)
-		draw_line(ui, P(origin_x, origin_y, size, 0.5, 0.38), P(origin_x, origin_y, size, 0.72, 0.6), line_width, color)
+		draw_line(
+			ui,
+			P(origin_x, origin_y, size, 0.28, 0.6),
+			P(origin_x, origin_y, size, 0.5, 0.38),
+			line_width,
+			color,
+		)
+		draw_line(
+			ui,
+			P(origin_x, origin_y, size, 0.5, 0.38),
+			P(origin_x, origin_y, size, 0.72, 0.6),
+			line_width,
+			color,
+		)
 	case .Chevron_Right:
-		draw_line(ui, P(origin_x, origin_y, size, 0.4, 0.28), P(origin_x, origin_y, size, 0.62, 0.5), line_width, color)
-		draw_line(ui, P(origin_x, origin_y, size, 0.62, 0.5), P(origin_x, origin_y, size, 0.4, 0.72), line_width, color)
+		draw_line(
+			ui,
+			P(origin_x, origin_y, size, 0.4, 0.28),
+			P(origin_x, origin_y, size, 0.62, 0.5),
+			line_width,
+			color,
+		)
+		draw_line(
+			ui,
+			P(origin_x, origin_y, size, 0.62, 0.5),
+			P(origin_x, origin_y, size, 0.4, 0.72),
+			line_width,
+			color,
+		)
 	case .Chevron_Left:
-		draw_line(ui, P(origin_x, origin_y, size, 0.6, 0.28), P(origin_x, origin_y, size, 0.38, 0.5), line_width, color)
-		draw_line(ui, P(origin_x, origin_y, size, 0.38, 0.5), P(origin_x, origin_y, size, 0.6, 0.72), line_width, color)
+		draw_line(
+			ui,
+			P(origin_x, origin_y, size, 0.6, 0.28),
+			P(origin_x, origin_y, size, 0.38, 0.5),
+			line_width,
+			color,
+		)
+		draw_line(
+			ui,
+			P(origin_x, origin_y, size, 0.38, 0.5),
+			P(origin_x, origin_y, size, 0.6, 0.72),
+			line_width,
+			color,
+		)
 	case .Close:
-		draw_line(ui, P(origin_x, origin_y, size, 0.28, 0.28), P(origin_x, origin_y, size, 0.72, 0.72), line_width, color)
-		draw_line(ui, P(origin_x, origin_y, size, 0.72, 0.28), P(origin_x, origin_y, size, 0.28, 0.72), line_width, color)
+		draw_line(
+			ui,
+			P(origin_x, origin_y, size, 0.28, 0.28),
+			P(origin_x, origin_y, size, 0.72, 0.72),
+			line_width,
+			color,
+		)
+		draw_line(
+			ui,
+			P(origin_x, origin_y, size, 0.72, 0.28),
+			P(origin_x, origin_y, size, 0.28, 0.72),
+			line_width,
+			color,
+		)
 	case .Plus:
-		draw_line(ui, P(origin_x, origin_y, size, 0.5, 0.22), P(origin_x, origin_y, size, 0.5, 0.78), line_width, color)
-		draw_line(ui, P(origin_x, origin_y, size, 0.22, 0.5), P(origin_x, origin_y, size, 0.78, 0.5), line_width, color)
+		draw_line(
+			ui,
+			P(origin_x, origin_y, size, 0.5, 0.22),
+			P(origin_x, origin_y, size, 0.5, 0.78),
+			line_width,
+			color,
+		)
+		draw_line(
+			ui,
+			P(origin_x, origin_y, size, 0.22, 0.5),
+			P(origin_x, origin_y, size, 0.78, 0.5),
+			line_width,
+			color,
+		)
 	case .Minus:
-		draw_line(ui, P(origin_x, origin_y, size, 0.24, 0.5), P(origin_x, origin_y, size, 0.76, 0.5), line_width, color)
+		draw_line(
+			ui,
+			P(origin_x, origin_y, size, 0.24, 0.5),
+			P(origin_x, origin_y, size, 0.76, 0.5),
+			line_width,
+			color,
+		)
 	case .More:
 		dot := size * 0.14
 		for k in 0 ..< 3 {
@@ -74,7 +164,13 @@ draw_icon :: proc(ui: ^Context, icon: Icon, rect: Rect, color: Color) {
 	case .Search:
 		lens := size * 0.5
 		draw_rect(ui, {origin_x + size * 0.16, origin_y + size * 0.16, lens, lens}, {}, lens / 2, color, line_width)
-		draw_line(ui, P(origin_x, origin_y, size, 0.6, 0.6), P(origin_x, origin_y, size, 0.82, 0.82), line_width, color)
+		draw_line(
+			ui,
+			P(origin_x, origin_y, size, 0.6, 0.6),
+			P(origin_x, origin_y, size, 0.82, 0.82),
+			line_width,
+			color,
+		)
 	case .Grip:
 		dot := size * 0.12
 		for row in 0 ..< 3 {
@@ -85,7 +181,14 @@ draw_icon :: proc(ui: ^Context, icon: Icon, rect: Rect, color: Color) {
 		}
 	case .Sun:
 		disc := size * 0.36
-		draw_rect(ui, {origin_x + (size - disc) / 2, origin_y + (size - disc) / 2, disc, disc}, {}, disc / 2, color, line_width)
+		draw_rect(
+			ui,
+			{origin_x + (size - disc) / 2, origin_y + (size - disc) / 2, disc, disc},
+			{},
+			disc / 2,
+			color,
+			line_width,
+		)
 		for k in 0 ..< 8 {
 			angle := f32(k) * math.PI / 4
 			center := Vec2{origin_x + size / 2, origin_y + size / 2}

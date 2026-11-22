@@ -60,7 +60,16 @@ m_app :: proc(ui: ^doui.Context, data: rawptr) {
 				state.last = "paste"
 			}
 		}
-		if doui.box(ui, {width = doui.fixed(300), height = doui.fixed(300), fill = ui.theme.muted, role = .Group, label = "Canvas"}) {
+		if doui.box(
+			ui,
+			{
+				width = doui.fixed(300),
+				height = doui.fixed(300),
+				fill = ui.theme.muted,
+				role = .Group,
+				label = "Canvas",
+			},
+		) {
 		}
 		if doui.context_menu(ui) {
 			if doui.menu_item(ui, "Inspect") {

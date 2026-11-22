@@ -12,7 +12,11 @@ Pw_App :: struct {
 pw_app :: proc(ui: ^doui.Context, data: rawptr) {
 	state := (^Pw_App)(data)
 	if doui.column(ui, {padding = doui.all(20), gap = 10}) {
-		doui.field(ui, &state.pass, {label = "Password", placeholder = "Secret", password = true, width = doui.fixed(300)})
+		doui.field(
+			ui,
+			&state.pass,
+			{label = "Password", placeholder = "Secret", password = true, width = doui.fixed(300)},
+		)
 	}
 }
 

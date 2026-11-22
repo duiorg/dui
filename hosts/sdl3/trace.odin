@@ -92,7 +92,17 @@ trace_work_end :: proc(host: ^Host) {
 	trace.paints = host.paints
 	append(&trace.records, record)
 
-	fmt.fprintf(trace.file, "%.2f\t%.3f\t%.3f\t%.3f\t%d\t%d\t%d", record.time_ms, record.work_ms, record.cpu_ms, record.wait_ms, int(record.painted), record.nodes, record.commands)
+	fmt.fprintf(
+		trace.file,
+		"%.2f\t%.3f\t%.3f\t%.3f\t%d\t%d\t%d",
+		record.time_ms,
+		record.work_ms,
+		record.cpu_ms,
+		record.wait_ms,
+		int(record.painted),
+		record.nodes,
+		record.commands,
+	)
 	for zone in doui.Zone {
 		fmt.fprintf(trace.file, "\t%.3f", record.zone_ms[zone])
 	}
@@ -167,7 +177,14 @@ trace_close :: proc(host: ^Host) {
 	shown := min(SLOWEST_FRAMES_SHOWN, len(painted))
 	fmt.printfln("slowest %d frames:", shown)
 	for record in painted[:shown] {
-		fmt.printf("  t=%.0f cpu %.2f wall %.2f ms, nodes %d, commands %d |", record.time_ms, record.cpu_ms, record.work_ms, record.nodes, record.commands)
+		fmt.printf(
+			"  t=%.0f cpu %.2f wall %.2f ms, nodes %d, commands %d |",
+			record.time_ms,
+			record.cpu_ms,
+			record.work_ms,
+			record.nodes,
+			record.commands,
+		)
 		for zone in doui.Zone {
 			if zone == .Present {
 				continue

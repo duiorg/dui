@@ -26,7 +26,11 @@ cull_app :: proc(ui: ^doui.Context, data: rawptr) {
 				if state.buttons {
 					doui.button(ui, fmt.tprintf("Btn %d", row_idx), {key = u64(row_idx)})
 				} else {
-					doui.text(ui, fmt.tprintf("Item %d says something long enough to wrap when the window gets narrow", row_idx), {key = u64(row_idx), width = doui.grow()})
+					doui.text(
+						ui,
+						fmt.tprintf("Item %d says something long enough to wrap when the window gets narrow", row_idx),
+						{key = u64(row_idx), width = doui.grow()},
+					)
 				}
 
 				if row_idx == 3 {

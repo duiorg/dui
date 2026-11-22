@@ -272,7 +272,13 @@ dialog :: proc(ui: ^Context, open: ^bool, options: Dialog = {}, loc := #caller_l
 		anchor = {mode = .Fill},
 		modal = true,
 		autofocus = true,
-		box = {fill = theme.overlay, align = .Center, justify = .Center, padding = padding, opacity = max(shown, 0.01)},
+		box = {
+			fill = theme.overlay,
+			align = .Center,
+			justify = .Center,
+			padding = padding,
+			opacity = max(shown, 0.01),
+		},
 		closing = !open^,
 	}
 	layer_begin(ui, id, layer_options)
@@ -310,7 +316,12 @@ dialog :: proc(ui: ^Context, open: ^bool, options: Dialog = {}, loc := #caller_l
 		if has_title || has_description {
 			enter_node(ui, sub_id(id, 0x7172), {width = grow(), gap = 6})
 			if has_title {
-				title_idx := add_node(ui, sub_id(id, 0x7173), .Text, {text = {size = 18, weight = .Bold}, role = .Heading})
+				title_idx := add_node(
+					ui,
+					sub_id(id, 0x7173),
+					.Text,
+					{text = {size = 18, weight = .Bold}, role = .Heading},
+				)
 				set_text(ui, title_idx, options.title)
 			}
 			if has_description {

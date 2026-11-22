@@ -259,14 +259,32 @@ paint_node :: proc(ui: ^Context, node_idx: i32, clip: Rect, parent: Id) {
 				paint_text_selection(ui, node, content_x, content_y)
 			}
 			if node.sel_hi > node.sel_lo {
-				draw_selection(ui, node.layout, content_x, content_y, int(node.sel_lo), int(node.sel_hi), ui.theme.selection)
+				draw_selection(
+					ui,
+					node.layout,
+					content_x,
+					content_y,
+					int(node.sel_lo),
+					int(node.sel_hi),
+					ui.theme.selection,
+				)
 			}
 			draw_layout(ui, node.layout, content_x, content_y, content_w, node.text_align, node.style.color)
 		}
 
 		if node.kind == .Text && node.rich != nil {
 			if node.sel_hi > node.sel_lo {
-				draw_rich_selection(ui, node.rich, content_x, content_y, content_w, node.text_align, node.sel_lo, node.sel_hi, ui.theme.selection)
+				draw_rich_selection(
+					ui,
+					node.rich,
+					content_x,
+					content_y,
+					content_w,
+					node.text_align,
+					node.sel_lo,
+					node.sel_hi,
+					ui.theme.selection,
+				)
 			}
 			draw_rich(ui, node.rich, content_x, content_y, content_w, node.text_align, clip)
 		}

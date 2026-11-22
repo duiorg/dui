@@ -133,7 +133,13 @@ rich_break :: proc(builder: ^Rich_Builder, break_point: Rich_Break) {
 	builder.solid_x = max(0, builder.solid_x - break_point.x)
 }
 
-layout_rich :: proc(ui: ^Context, spans: []Span, base: Text_Style, max_w: f32, allocator := context.allocator) -> ^Rich_Layout {
+layout_rich :: proc(
+	ui: ^Context,
+	spans: []Span,
+	base: Text_Style,
+	max_w: f32,
+	allocator := context.allocator,
+) -> ^Rich_Layout {
 	rich_layout := new(Rich_Layout, allocator)
 	rich_layout.spans = spans
 	rich_layout.runs = make([]Rich_Run, len(spans), allocator)
@@ -240,7 +246,12 @@ layout_rich :: proc(ui: ^Context, spans: []Span, base: Text_Style, max_w: f32, a
 					builder.x += cluster.w
 
 					if is_space {
-						builder.break_at = {frag = len(builder.frags) - 1, at = next, x = builder.x, width = builder.solid_x}
+						builder.break_at = {
+							frag  = len(builder.frags) - 1,
+							at    = next,
+							x     = builder.x,
+							width = builder.solid_x,
+						}
 						builder.has_break = true
 						builder.word = 0
 					} else {
@@ -249,7 +260,12 @@ layout_rich :: proc(ui: ^Context, spans: []Span, base: Text_Style, max_w: f32, a
 						rich_layout.max_word = max(rich_layout.max_word, builder.word)
 
 						if char == '-' {
-							builder.break_at = {frag = len(builder.frags) - 1, at = next, x = builder.x, width = builder.x}
+							builder.break_at = {
+								frag  = len(builder.frags) - 1,
+								at    = next,
+								x     = builder.x,
+								width = builder.x,
+							}
 							builder.has_break = true
 							builder.word = 0
 						}

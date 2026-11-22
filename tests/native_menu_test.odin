@@ -153,7 +153,11 @@ native_menu_structure :: proc(t: ^testing.T) {
 
 	harness.ui.host.native_menus = true
 	dt.click(&harness, dt.center(dt.find(&harness, .Button, "Target")), .Right)
-	testing.expect(t, nm_same(nm_labels(&harness), {"View", "Wrap", "Share", "Email", "Off", "<", "Reload"}), "nested items in order")
+	testing.expect(
+		t,
+		nm_same(nm_labels(&harness), {"View", "Wrap", "Share", "Email", "Off", "<", "Reload"}),
+		"nested items in order",
+	)
 
 	nm_pick(&harness, "Email")
 	testing.expect_value(t, state.last, "email")

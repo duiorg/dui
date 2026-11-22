@@ -16,39 +16,65 @@ Todo_Drag :: struct {
 }
 
 State :: struct {
-	page:      int,
-	dark:      bool,
-	clicks:    int,
-	name:      strings.Builder,
-	email:     strings.Builder,
-	password:  strings.Builder,
-	bio:       strings.Builder,
-	note:      strings.Builder,
-	scratch:   strings.Builder,
-	agree:     bool,
-	notify:    bool,
-	plan:      int,
-	volume:    f32,
-	fruit:     int,
-	city:      int,
-	city_q:    strings.Builder,
-	pop_open:  bool,
-	dlg_open:  bool,
-	confirm:   bool,
-	last:      string,
-	grid:      bool,
-	tab:       int,
-	list:      int,
-	adv:       bool,
-	todos:     [dynamic]Todo,
-	new_todo:  strings.Builder,
-	filter:    int,
-	status:    string,
+	page:     int,
+	dark:     bool,
+	clicks:   int,
+	name:     strings.Builder,
+	email:    strings.Builder,
+	password: strings.Builder,
+	bio:      strings.Builder,
+	note:     strings.Builder,
+	scratch:  strings.Builder,
+	agree:    bool,
+	notify:   bool,
+	plan:     int,
+	volume:   f32,
+	fruit:    int,
+	city:     int,
+	city_q:   strings.Builder,
+	pop_open: bool,
+	dlg_open: bool,
+	confirm:  bool,
+	last:     string,
+	grid:     bool,
+	tab:      int,
+	list:     int,
+	adv:      bool,
+	todos:    [dynamic]Todo,
+	new_todo: strings.Builder,
+	filter:   int,
+	status:   string,
 }
 
 PAGES := [?]string{"Buttons", "Forms", "Overlays", "Menus", "Lists", "Text", "Layout", "Todo"}
-FRUITS := [?]string{"Apple", "Banana", "Blueberry", "Cherry", "Grape", "Lemon", "Mango", "Orange", "Peach", "Pear", "Plum", "Strawberry"}
-CITIES := [?]string{"Amsterdam", "Barcelona", "Berlin", "Lisbon", "London", "Madrid", "Paris", "Prague", "Rome", "Tokyo", "Toronto", "Vienna"}
+FRUITS := [?]string {
+	"Apple",
+	"Banana",
+	"Blueberry",
+	"Cherry",
+	"Grape",
+	"Lemon",
+	"Mango",
+	"Orange",
+	"Peach",
+	"Pear",
+	"Plum",
+	"Strawberry",
+}
+CITIES := [?]string {
+	"Amsterdam",
+	"Barcelona",
+	"Berlin",
+	"Lisbon",
+	"London",
+	"Madrid",
+	"Paris",
+	"Prague",
+	"Rome",
+	"Tokyo",
+	"Toronto",
+	"Vienna",
+}
 
 section :: proc(ui: ^doui.Context, title, subtitle: string) {
 	doui.heading(ui, title, 22)
@@ -114,7 +140,11 @@ page_forms :: proc(ui: ^doui.Context, state: ^State) {
 		doui.label(ui, "Email")
 		doui.field(ui, &state.email, {label = "Email", placeholder = "ada@example.com", width = doui.grow()})
 		doui.label(ui, "Password")
-		doui.field(ui, &state.password, {label = "Password", placeholder = "At least 8 characters", password = true, width = doui.grow()})
+		doui.field(
+			ui,
+			&state.password,
+			{label = "Password", placeholder = "At least 8 characters", password = true, width = doui.grow()},
+		)
 		doui.label(ui, "Bio")
 		doui.text_area(ui, &state.bio, {label = "Bio", placeholder = "Tell us about yourself", rows = 4})
 		doui.checkbox(ui, "I agree to the terms", &state.agree)
@@ -130,7 +160,13 @@ page_forms :: proc(ui: ^doui.Context, state: ^State) {
 
 		if doui.row(ui, {gap = 12, align = .Center}) {
 			doui.select(ui, &state.fruit, FRUITS[:], {label = "Fruit", placeholder = "Pick a fruit"})
-			doui.combobox(ui, &state.city_q, &state.city, CITIES[:], {label = "City", placeholder = "Search cities", width = doui.fixed(220)})
+			doui.combobox(
+				ui,
+				&state.city_q,
+				&state.city,
+				CITIES[:],
+				{label = "City", placeholder = "Search cities", width = doui.fixed(220)},
+			)
 		}
 
 		if doui.row(ui, {gap = 8}) {
@@ -189,7 +225,17 @@ page_overlays :: proc(ui: ^doui.Context, state: ^State) {
 		}
 	}
 
-	if doui.dialog(ui, &state.confirm, {title = "Are you absolutely sure?", description = "This action cannot be undone.", alert = true, no_close = true, width = 400}) {
+	if doui.dialog(
+		ui,
+		&state.confirm,
+		{
+			title = "Are you absolutely sure?",
+			description = "This action cannot be undone.",
+			alert = true,
+			no_close = true,
+			width = 400,
+		},
+	) {
 		if doui.row(ui, {gap = 8, width = doui.grow(), justify = .End}) {
 			if doui.button(ui, "Cancel").clicked {
 				state.confirm = false
@@ -285,7 +331,21 @@ page_menus :: proc(ui: ^doui.Context, state: ^State) {
 		doui.text(ui, last_action, {color = ui.theme.muted_fg})
 	}
 
-	if doui.box(ui, {width = doui.fixed(420), height = doui.fixed(160), border = ui.theme.input, border_width = 1, radius = 8, align = .Center, justify = .Center, role = .Group, label = "Right click area", text = {color = ui.theme.muted_fg}}) {
+	if doui.box(
+		ui,
+		{
+			width = doui.fixed(420),
+			height = doui.fixed(160),
+			border = ui.theme.input,
+			border_width = 1,
+			radius = 8,
+			align = .Center,
+			justify = .Center,
+			role = .Group,
+			label = "Right click area",
+			text = {color = ui.theme.muted_fg},
+		},
+	) {
 		doui.text(ui, "Right click here")
 	}
 
@@ -345,11 +405,27 @@ page_text :: proc(ui: ^doui.Context, state: ^State) {
 	if doui.card(ui, {width = doui.fixed(560)}) {
 		doui.text(ui, LOREM, {selectable = true})
 		doui.divider(ui)
-		doui.text(ui, "Unicode: café, naïve, 日本語のテキスト, Ελληνικά, symbols ✓ → ★.", {selectable = true})
+		doui.text(
+			ui,
+			"Unicode: café, naïve, 日本語のテキスト, Ελληνικά, symbols ✓ → ★.",
+			{selectable = true},
+		)
 		doui.text(ui, "Monospace: let x = compute(42) // fixed width", {mono = true, selectable = true})
-		doui.field(ui, &state.note, {label = "Notes", placeholder = "Right-click for Cut, Copy and Paste", width = doui.grow()})
-		doui.field(ui, &state.scratch, {label = "Scratch", placeholder = "No context menu", no_context_menu = true, width = doui.grow()})
-		doui.text(ui, "A long line that gets cut off with an ellipsis because it does not fit", {ellipsis = true, width = doui.fixed(300)})
+		doui.field(
+			ui,
+			&state.note,
+			{label = "Notes", placeholder = "Right-click for Cut, Copy and Paste", width = doui.grow()},
+		)
+		doui.field(
+			ui,
+			&state.scratch,
+			{label = "Scratch", placeholder = "No context menu", no_context_menu = true, width = doui.grow()},
+		)
+		doui.text(
+			ui,
+			"A long line that gets cut off with an ellipsis because it does not fit",
+			{ellipsis = true, width = doui.fixed(300)},
+		)
 	}
 }
 
@@ -373,7 +449,20 @@ page_layout :: proc(ui: ^doui.Context, state: ^State) {
 		}
 	}
 
-	if doui.scroll(ui, {width = doui.fixed(360), height = doui.fixed(200), border = ui.theme.border, border_width = 1, radius = 8, padding = doui.all(8), gap = 4, role = .Scroll_Area, label = "Log"}) {
+	if doui.scroll(
+		ui,
+		{
+			width = doui.fixed(360),
+			height = doui.fixed(200),
+			border = ui.theme.border,
+			border_width = 1,
+			radius = 8,
+			padding = doui.all(8),
+			gap = 4,
+			role = .Scroll_Area,
+			label = "Log",
+		},
+	) {
 		for line_idx in 0 ..< 40 {
 			doui.scope(ui, line_idx)
 			doui.text(ui, fmt.tprintf("Log line %d: something happened", line_idx + 1), {mono = true, size = 12})
@@ -385,7 +474,11 @@ page_todo :: proc(ui: ^doui.Context, state: ^State) {
 	section(ui, "Todo", "Add, check, filter, drag to reorder.")
 	if doui.card(ui, {width = doui.fixed(480)}) {
 		if doui.row(ui, {gap = 8, width = doui.grow()}) {
-			new_todo_field := doui.field(ui, &state.new_todo, {label = "New todo", placeholder = "What needs doing?", width = doui.grow()})
+			new_todo_field := doui.field(
+				ui,
+				&state.new_todo,
+				{label = "New todo", placeholder = "What needs doing?", width = doui.grow()},
+			)
 			add_clicked := doui.button(ui, "Add", {variant = .Primary}).clicked
 
 			wants_add := new_todo_field.submitted || add_clicked
@@ -419,7 +512,22 @@ page_todo :: proc(ui: ^doui.Context, state: ^State) {
 					row_border_width = 1
 				}
 
-				if doui.row(ui, {key = 1, gap = 8, align = .Center, width = doui.grow(), padding = {6, 4, 6, 4}, radius = 6, fill = row_fill, border = row_border, border_width = row_border_width, role = .Group, label = todo.text}) {
+				if doui.row(
+					ui,
+					{
+						key = 1,
+						gap = 8,
+						align = .Center,
+						width = doui.grow(),
+						padding = {6, 4, 6, 4},
+						radius = 6,
+						fill = row_fill,
+						border = row_border,
+						border_width = row_border_width,
+						role = .Group,
+						label = todo.text,
+					},
+				) {
 					doui.icon(ui, .Grip, 14, ui.theme.muted_fg)
 					doui.checkbox(ui, todo.text, &todo.done)
 					doui.spacer(ui)
@@ -459,7 +567,10 @@ app :: proc(ui: ^doui.Context, data: rawptr) {
 	}
 
 	if doui.row(ui, {width = doui.grow(), height = doui.grow()}) {
-		if doui.column(ui, {width = doui.fixed(220), height = doui.grow(), padding = doui.all(12), gap = 12, fill = ui.theme.muted}) {
+		if doui.column(
+			ui,
+			{width = doui.fixed(220), height = doui.grow(), padding = doui.all(12), gap = 12, fill = ui.theme.muted},
+		) {
 			if doui.row(ui, {gap = 8, align = .Center, width = doui.grow(), padding = {4, 4, 0, 4}}) {
 				doui.text(ui, "doui", {size = 18, weight = .Bold})
 				doui.spacer(ui)
@@ -492,7 +603,17 @@ app :: proc(ui: ^doui.Context, data: rawptr) {
 			doui.muted(ui, page_hint)
 		}
 
-		if doui.scroll(ui, {width = doui.grow(), height = doui.grow(), padding = doui.all(28), gap = 16, role = .Scroll_Area, label = "Content"}) {
+		if doui.scroll(
+			ui,
+			{
+				width = doui.grow(),
+				height = doui.grow(),
+				padding = doui.all(28),
+				gap = 16,
+				role = .Scroll_Area,
+				label = "Content",
+			},
+		) {
 			switch state.page {
 			case 0:
 				page_buttons(ui, state)

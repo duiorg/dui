@@ -136,7 +136,7 @@ Action_Data_Tag :: enum c.int {
 }
 
 Action_Data :: struct {
-	tag:  Action_Data_Tag,
+	tag:     Action_Data_Tag,
 	using _: struct #raw_union {
 		custom_action:      i32,
 		value:              cstring,

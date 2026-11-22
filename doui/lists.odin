@@ -186,7 +186,13 @@ Select_State :: struct {
 	open: bool,
 }
 
-select :: proc(ui: ^Context, value: ^int, options: []string, select_options: Select = {}, loc := #caller_location) -> Result {
+select :: proc(
+	ui: ^Context,
+	value: ^int,
+	options: []string,
+	select_options: Select = {},
+	loc := #caller_location,
+) -> Result {
 	theme := &ui.theme
 	id := make_id(ui, loc, select_options.key)
 	select_state, _ := get_state(ui, sub_id(id, 0x5e1ec7), Select_State)
@@ -633,14 +639,14 @@ tabs :: proc(ui: ^Context, selected: ^int, labels: []string, options: Tabs = {},
 		}
 
 		tab_box := Box {
-			padding   = {12, 5, 12, 5},
-			radius    = theme.radius_sm,
+			padding = {12, 5, 12, 5},
+			radius = theme.radius_sm,
 			clickable = true,
 			focusable = true,
-			role      = .Tab,
-			cursor    = .Pointer,
-			text      = {weight = .Medium, color = text_color},
-			hover     = hover,
+			role = .Tab,
+			cursor = .Pointer,
+			text = {weight = .Medium, color = text_color},
+			hover = hover,
 		}
 		if is_selected {
 			tab_box.fill = theme.bg

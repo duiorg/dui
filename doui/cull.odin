@@ -97,7 +97,15 @@ try_cull :: proc(ui: ^Context, id: Id, box: Box) -> bool {
 		return true
 	}
 
-	grid_spacer_idx, merged_into_grid := merge_grid_cell(ui, parent_idx, id, box.span, width, rect, remembered.parent_width)
+	grid_spacer_idx, merged_into_grid := merge_grid_cell(
+		ui,
+		parent_idx,
+		id,
+		box.span,
+		width,
+		rect,
+		remembered.parent_width,
+	)
 	if merged_into_grid {
 		ui.last_node = grid_spacer_idx
 		return true
@@ -141,7 +149,18 @@ grid_run_height :: proc(run: ^Grid_Run, row_gap: f32) -> f32 {
 }
 
 @(private)
-merge_grid_cell :: proc(ui: ^Context, parent_idx: i32, id: Id, span: int, width: Size, rect: Rect, parent_width: f32) -> (i32, bool) {
+merge_grid_cell :: proc(
+	ui: ^Context,
+	parent_idx: i32,
+	id: Id,
+	span: int,
+	width: Size,
+	rect: Rect,
+	parent_width: f32,
+) -> (
+	i32,
+	bool,
+) {
 	column_count := grid_column_count(&ui.nodes[parent_idx])
 	if column_count == 0 || clamp(i32(span), 1, column_count) != 1 {
 		return -1, false
@@ -373,7 +392,14 @@ check_culled :: proc(ui: ^Context) {
 }
 
 @(private)
-run_item_rect :: proc(spacer: ^Node, spacer_rect: Rect, first: Cull_Item, item: Cull_Item, item_y: ^f32, gap: f32) -> Rect {
+run_item_rect :: proc(
+	spacer: ^Node,
+	spacer_rect: Rect,
+	first: Cull_Item,
+	item: Cull_Item,
+	item_y: ^f32,
+	gap: f32,
+) -> Rect {
 	if spacer.grid_run > 0 {
 		item_rect := item.rect
 		item_rect.y += spacer_rect.y - first.rect.y
