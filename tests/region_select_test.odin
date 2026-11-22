@@ -135,3 +135,24 @@ select_all_copies_everything :: proc(t: ^testing.T) {
 	testing.expect(t, strings.has_suffix(copied, sel_line(399)), "ends at last row")
 	testing.expect_value(t, strings.count(copied, "\n"), 399)
 }
+
+@(test)
+select_cursor_only_over_text :: proc(t: ^testing.T) {
+	state := Sel_App {
+		count = 5,
+	}
+	harness: dt.Harness
+	dt.start(&harness, sel_app, &state)
+	defer dt.stop(&harness)
+
+	para := sel_rect(&harness, 1)
+	dt.move(&harness, {para.x + FAKE_CHAR_WIDTH * 2, para.y + para.h / 2})
+	testing.expect_value(t, harness.out.cursor, doui.Cursor.Text)
+
+	dt.move(&harness, {para.x + para.w - 2, para.y + para.h / 2})
+	testing.expect_value(t, harness.out.cursor, doui.Cursor.Default)
+
+	dt.press(&harness, {para.x + FAKE_CHAR_WIDTH * 2, para.y + para.h / 2})
+	dt.move(&harness, {para.x + para.w - 2, para.y + para.h / 2})
+	testing.expect_value(t, harness.out.cursor, doui.Cursor.Text)
+}

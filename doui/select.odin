@@ -50,9 +50,6 @@ region_begin :: proc(ui: ^Context, id: Id, box: Box) {
 	region_box := box
 	region_box.clickable = true
 	region_box.focusable = true
-	if region_box.cursor == .Default {
-		region_box.cursor = .Text
-	}
 	new_node_idx := enter_node(ui, id, region_box, {.Selectable, .No_Tab})
 
 	region := region_state(ui, id)
@@ -162,6 +159,58 @@ sel_hit :: proc(ui: ^Context, items: []i32, pos: Vec2) -> (Sel_Pt, bool) {
 		return {node.id, len(node.text)}, true
 	}
 	return {node.id, sel_offset(ui, node, best_rect, pos)}, true
+}
+
+@(private)
+sel_over_text :: proc(ui: ^Context, items: []i32, pos: Vec2) -> bool {
+	for node_idx in items {
+		node := &ui.nodes[node_idx]
+		previous := ui.previous[node.id] or_continue
+		if !rect_contains(previous.rect, pos) {
+			continue
+		}
+
+		text_w := sel_text_w(node, previous.rect)
+		local := pos - Vec2{previous.rect.x + node.box.padding.left, previous.rect.y + node.box.padding.top}
+
+		if node.spans != nil {
+			wrap_w: f32 = 0
+			if node.wrap {
+				wrap_w = max(text_w, 1)
+			}
+			rich_layout := layout_rich(ui, node.spans, node.style, wrap_w, ui.temp)
+			for line in rich_layout.lines {
+				line_x := rich_line_x(rich_layout, line, text_w, node.text_align)
+				inside_y := local.y >= line.y && local.y < line.y + line.h
+				inside_x := local.x >= line_x && local.x < line_x + line.width
+				if inside_y && inside_x {
+					return true
+				}
+			}
+			continue
+		}
+
+		wrap_w: f32 = 0
+		if node.wrap {
+			wrap_w = text_w
+		}
+		text_layout := layout_text(ui, node.text, node.style, wrap_w, ui.temp)
+		for line in text_layout.lines {
+			line_x: f32 = 0
+			#partial switch node.text_align {
+			case .Center:
+				line_x = (text_w - line.width) / 2
+			case .End:
+				line_x = text_w - line.width
+			}
+			inside_y := local.y >= line.y && local.y < line.y + text_layout.line_h
+			inside_x := local.x >= line_x && local.x < line_x + line.width
+			if inside_y && inside_x {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 @(private)
@@ -289,6 +338,14 @@ region_end :: proc(ui: ^Context) {
 
 	if !ui.pointer.down[.Left] {
 		region.mode = 0
+	}
+
+	region_node_ptr := &ui.nodes[region_node]
+	if region_node_ptr.box.cursor == .Default {
+		selecting := ui.active == id && region.mode != 0
+		if selecting || (result.hovered && sel_over_text(ui, items, pointer_pos)) {
+			region_node_ptr.box.cursor = .Text
+		}
 	}
 
 	has_selection := region.anchor.id != 0 && region.anchor != region.head
