@@ -9,6 +9,7 @@ MAX_UNCULL_RERUNS :: 16
 begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 	assert(!ui.in_frame, "doui: begin called twice")
 	ui.frame += 1
+	ui.previous_time = ui.time
 	ui.time = time
 	ui.size = size
 	ui.in_frame = true

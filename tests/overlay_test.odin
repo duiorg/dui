@@ -169,7 +169,7 @@ overlays_fade_out_without_taking_input :: proc(t: ^testing.T) {
 	dt.start(&harness, o_app, &state)
 	defer dt.stop(&harness)
 
-	harness.ui.theme.motion = 0.15
+	harness.ui.theme.motion = 1
 	dt.click_on(&harness, .Button, "Options")
 	dt.advance(&harness, 0.3)
 	inner := dt.center(dt.find(&harness, .Button, "Inner"))

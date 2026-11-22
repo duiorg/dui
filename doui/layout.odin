@@ -204,6 +204,16 @@ measure_w :: proc(ui: ^Context, node_idx: i32) {
 	}
 
 	node.pref_w, node.min_w = apply_size(node.box.width, pref, min_size)
+	if .Size in transition_properties(node.box.transition) {
+		values := [1]f32{node.pref_w}
+		shown := layout_tween(ui, node, SIZE_W_TAG, values[:], .Size)
+		node.natural_w = node.pref_w
+		node.pref_w = shown[0]
+		node.min_w = min(node.min_w, shown[0])
+		if node.box.width.kind == .Fixed {
+			node.box.width.value = shown[0]
+		}
+	}
 }
 
 @(private)
@@ -432,7 +442,7 @@ distribute_w :: proc(ui: ^Context, node_idx: i32) {
 	}
 
 	padding := node.box.padding.left + node.box.padding.right
-	inner := max(0, node.w - padding)
+	inner := max(0, max(node.w, node.natural_w) - padding)
 
 	count := 0
 	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
@@ -681,6 +691,16 @@ measure_h :: proc(ui: ^Context, node_idx: i32) {
 	pref += padding
 	min_size += padding
 	node.pref_h, node.min_h = apply_size(node.box.height, pref, min_size)
+	if .Size in transition_properties(node.box.transition) {
+		values := [1]f32{node.pref_h}
+		shown := layout_tween(ui, node, SIZE_H_TAG, values[:], .Size)
+		node.natural_h = max(node.pref_h, pref)
+		node.pref_h = shown[0]
+		node.min_h = min(node.min_h, shown[0])
+		if node.box.height.kind == .Fixed {
+			node.box.height.value = shown[0]
+		}
+	}
 }
 
 @(private)
@@ -831,7 +851,7 @@ distribute_h :: proc(ui: ^Context, node_idx: i32) {
 	}
 
 	padding := node.box.padding.top + node.box.padding.bottom
-	inner := max(0, node.h - padding)
+	inner := max(0, max(node.h, node.natural_h) - padding)
 
 	count := 0
 	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
@@ -1094,11 +1114,25 @@ place :: proc(ui: ^Context, node_idx: i32) {
 		if child.box.position == .Absolute {
 			child.x = node.x + child.box.offset.x
 			child.y = node.y + child.box.offset.y
-		} else if node.scroll != {} {
+		}
+		move_child(ui, node, child)
+		if child.box.position != .Absolute && node.scroll != {} {
 			shift_tree(ui, child_idx, -node.scroll)
 		}
 		place(ui, child_idx)
 	}
+}
+
+@(private)
+move_child :: proc(ui: ^Context, node, child: ^Node) {
+	if .Position in transition_properties(child.box.transition) {
+		values := [2]f32{child.x - node.x, child.y - node.y}
+		shown := layout_tween(ui, child, POSITION_TAG, values[:], .Position)
+		child.x = node.x + shown[0]
+		child.y = node.y + shown[1]
+	}
+	child.x += child.box.translate.x
+	child.y += child.box.translate.y
 }
 
 @(private)
@@ -1268,7 +1302,7 @@ layout_layer :: proc(ui: ^Context, layer: Layer) {
 
 	distribute_h(ui, node_idx)
 	node = &ui.nodes[node_idx]
-	node.x = x
-	node.y = y
+	node.x = x + node.box.translate.x
+	node.y = y + node.box.translate.y
 	place(ui, node_idx)
 }

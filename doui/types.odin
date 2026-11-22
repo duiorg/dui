@@ -187,10 +187,15 @@ Shadow :: struct {
 }
 
 Look :: struct {
-	fill:   Color,
-	border: Color,
-	text:   Color,
-	tint:   Color,
+	fill:         Color,
+	border:       Color,
+	text:         Color,
+	tint:         Color,
+	opacity:      f32,
+	shadow:       Shadow,
+	radius:       f32,
+	border_width: f32,
+	translate:    Vec2,
 }
 
 Weight :: enum u8 {
@@ -233,6 +238,8 @@ Box :: struct {
 	hover:        Look,
 	pressed:      Look,
 	focus:        Look,
+	translate:    Vec2,
+	transition:   Transition,
 	text:         Text_Style,
 	clip:         bool,
 	opacity:      f32,

@@ -91,7 +91,7 @@ scroll_step :: proc(ui: ^Context, scroll_state: ^Scroll_State) {
 		return
 	}
 
-	smooth_time := f32(ui.theme.motion) * SMOOTH_SCROLL_FACTOR
+	smooth_time := motion_speed(ui) * ui.theme.transition.duration * SMOOTH_SCROLL_FACTOR
 	if smooth_time <= 0 {
 		scroll_state.offset += scroll_state.pending
 		scroll_state.pending = {}

@@ -36,6 +36,30 @@ Off-screen content is skipped automatically. A `box`, `row`, `column`, `grid` or
 
 Set `select_text = true` on a box to make every `text` and `rich_text` inside it selectable as one document: drag across paragraphs, double-click a word, triple-click a paragraph, Cmd/Ctrl+C, Cmd/Ctrl+A and a context menu. Copy and select all include skipped content.
 
+**Motion.** Pass different values and the box eases to them. Boxes with `hover`, `pressed` or `focus` looks use `theme.transition`. Any other box animates once it has a `transition`:
+
+```odin
+if doui.box(ui, {
+	fill = fill,
+	hover = {translate = {0, -2}, shadow = lifted},
+	transition = {
+		duration = 0.2,
+		properties = {.Colors, .Shadow, .Translate},
+		translate = {ease = doui.Spring{stiffness = 300, damping = 20}},
+	},
+}) {
+	doui.text(ui, "Card")
+}
+```
+
+- `properties` picks what animates. Default: `.Colors`, `.Opacity`, `.Shadow`, `.Shape`. Opt in: `.Translate`, `.Size`, `.Position`.
+- Each property group can have its own `Timing`. Empty fields fall back to the transition, then the theme.
+- `ease` is a `Cubic_Bezier` (`EASE`, `EASE_IN`, `EASE_OUT`, `EASE_IN_OUT`, `LINEAR`, or your own), a `Spring`, or any `proc(progress: f32) -> f32`.
+- `.Size` and `.Position` animate the rect that layout picks, so a box can glide to a new size or a new place in a list.
+- `presence(ui, open, {from = {translate = {0, 8}}})` is a box that fades in, and keeps drawing (inert) while it fades out.
+- `tween(ui, target, timing)` returns the in-between `f32`, `Vec2` or `Color` for custom drawing.
+- `theme.motion` scales every duration: 0 turns animation off. The SDL host turns it off when the OS asks for reduced motion (macOS, Windows).
+
 **Widgets:**
 - Basics: `button`, `icon_button`, `link`, `text`, `rich_text` (styled spans that wrap together), `heading`, `label`, `muted`, `badge`, `kbd`, `card`, `divider`.
 - Inputs: `field`, `text_area`, `selectable_text`, `checkbox`, `toggle_switch`, `radio_group`, `slider`, `progress`.

@@ -29,6 +29,7 @@ Theme :: struct {
 	radius_lg:        f32,
 	control_h:        f32,
 	motion:           f32,
+	transition:       Transition,
 	text_size:        f32,
 	small_size:       f32,
 	font:             Font,
@@ -68,7 +69,8 @@ theme_light :: proc() -> Theme {
 		radius_sm = 4,
 		radius_lg = 10,
 		control_h = 32,
-		motion = 0.15,
+		motion = 1,
+		transition = {duration = 0.15, ease = EASE_OUT},
 		text_size = 14,
 		small_size = 12,
 	}

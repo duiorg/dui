@@ -44,9 +44,20 @@ State :: struct {
 	new_todo: strings.Builder,
 	filter:   int,
 	status:   string,
+	motion:   Motion_Demo,
 }
 
-PAGES := [?]string{"Buttons", "Forms", "Overlays", "Menus", "Lists", "Text", "Layout", "Todo"}
+Motion_Demo :: struct {
+	plan:  int,
+	saved: bool,
+	wide:  bool,
+	order: [5]int,
+	moved: bool,
+	slow:  bool,
+	open:  bool,
+}
+
+PAGES := [?]string{"Buttons", "Forms", "Overlays", "Menus", "Lists", "Text", "Layout", "Todo", "Motion"}
 FRUITS := [?]string {
 	"Apple",
 	"Banana",
@@ -560,6 +571,228 @@ page_todo :: proc(ui: ^doui.Context, state: ^State) {
 	}
 }
 
+PLANS := [?][2]string{{"Hobby", "$0 / month"}, {"Pro", "$12 / month"}, {"Team", "$40 / month"}}
+CURVES := [?]string{"EASE_OUT", "EASE_IN_OUT", "Overshoot Bézier", "Spring", "Custom proc"}
+CHIP_COLORS := [?]u32{0xef4444, 0xf59e0b, 0x10b981, 0x3b82f6, 0x8b5cf6}
+
+bounce_out :: proc(progress: f32) -> f32 {
+	strength: f32 = 7.5625
+	width: f32 = 2.75
+	t := progress
+	if t < 1 / width {
+		return strength * t * t
+	}
+	if t < 2 / width {
+		t -= 1.5 / width
+		return strength * t * t + 0.75
+	}
+	if t < 2.5 / width {
+		t -= 2.25 / width
+		return strength * t * t + 0.9375
+	}
+	t -= 2.625 / width
+	return strength * t * t + 0.984375
+}
+
+curve_ease :: proc(curve_idx: int) -> doui.Ease {
+	switch curve_idx {
+	case 0:
+		return doui.EASE_OUT
+	case 1:
+		return doui.EASE_IN_OUT
+	case 2:
+		return doui.Cubic_Bezier{0.34, 1.56, 0.64, 1}
+	case 3:
+		return doui.Spring{stiffness = 120, damping = 12}
+	}
+	return bounce_out
+}
+
+page_motion :: proc(ui: ^doui.Context, state: ^State) {
+	theme := &ui.theme
+	demo := &state.motion
+	section(ui, "Motion", "Transitions, enter and exit, layout animation and easing curves.")
+
+	if doui.toggle_switch(ui, "Slow motion (5×)", &demo.slow).changed {
+		theme.motion = 1
+		if demo.slow {
+			theme.motion = 5
+		}
+	}
+
+	doui.heading(ui, "Transitions", 16)
+	doui.muted(ui, "Pass different values and the box eases to them. Hover, press and select a plan.")
+	if doui.row(ui, {gap = 12, wrap = true, width = doui.grow()}) {
+		for plan, plan_idx in PLANS {
+			selected := demo.plan == plan_idx
+
+			fill := theme.bg
+			border := theme.border
+			border_width: f32 = 1
+			if selected {
+				fill = theme.muted
+				border = theme.primary
+				border_width = 2
+			}
+
+			if doui.box(
+				ui,
+				{
+					key = u64(plan_idx),
+					width = doui.fixed(180),
+					padding = doui.all(16),
+					gap = 4,
+					radius = theme.radius_lg,
+					fill = fill,
+					border = border,
+					border_width = border_width,
+					clickable = true,
+					cursor = .Pointer,
+					role = .Radio,
+					label = plan[0],
+					hover = {translate = {0, -3}, shadow = {color = theme.shadow, offset = {0, 8}, blur = 18}},
+					pressed = {translate = {0, -1}, shadow = {color = theme.shadow, offset = {0, 2}, blur = 4}},
+					transition = {
+						duration = 0.18,
+						properties = {.Colors, .Shadow, .Shape, .Translate},
+						translate = {ease = doui.Spring{stiffness = 400, damping = 22}},
+						shadow = {duration = 0.25},
+					},
+				},
+			) {
+				doui.text(ui, plan[0], {weight = .Bold})
+				doui.muted(ui, plan[1])
+			}
+			if doui.interact(ui, ui.last_id).clicked {
+				demo.plan = plan_idx
+			}
+		}
+	}
+
+	doui.heading(ui, "Enter and exit", 16)
+	doui.muted(ui, "presence keeps the content drawn while it fades out.")
+	if doui.row(ui, {gap = 12, align = .Center, height = doui.fixed(40)}) {
+		label := "Save"
+		if demo.saved {
+			label = "Undo"
+		}
+		if doui.button(ui, label, {variant = .Primary}).clicked {
+			demo.saved = !demo.saved
+		}
+		if doui.presence(
+			ui,
+			demo.saved,
+			{
+				from = {translate = {-12, 0}},
+				timing = {duration = 0.25},
+				dir = .Row,
+				gap = 6,
+				align = .Center,
+				padding = {10, 6, 10, 6},
+				radius = theme.radius,
+				fill = theme.muted,
+			},
+		) {
+			doui.icon(ui, .Check, 14)
+			doui.text(ui, "Saved")
+		}
+	}
+
+	doui.heading(ui, "Layout", 16)
+	doui.muted(ui, "Size and position glide to where layout puts them.")
+	if doui.row(ui, {gap = 8}) {
+		if doui.button(ui, "Resize").clicked {
+			demo.wide = !demo.wide
+		}
+		if doui.button(ui, "Shuffle").clicked {
+			first := demo.order[0]
+			for slot in 0 ..< len(demo.order) - 1 {
+				demo.order[slot] = demo.order[slot + 1]
+			}
+			demo.order[len(demo.order) - 1] = first
+		}
+	}
+
+	panel_width: f32 = 160
+	if demo.wide {
+		panel_width = 420
+	}
+	if doui.box(
+		ui,
+		{
+			width = doui.fixed(panel_width),
+			padding = doui.all(12),
+			radius = theme.radius,
+			fill = theme.muted,
+			clip = true,
+			transition = {properties = {.Size}, size = {duration = 0.35, ease = doui.EASE_IN_OUT}},
+		},
+	) {
+		doui.text(ui, "This panel animates its width.", {nowrap = true})
+	}
+
+	if doui.row(ui, {gap = 8}) {
+		for chip_idx in demo.order {
+			if doui.box(
+				ui,
+				{
+					key = u64(chip_idx),
+					width = doui.fixed(48),
+					height = doui.fixed(48),
+					radius = theme.radius,
+					fill = doui.rgb(CHIP_COLORS[chip_idx]),
+					align = .Center,
+					justify = .Center,
+					text = {color = {255, 255, 255, 255}, weight = .Bold},
+					transition = {
+						properties = {.Position},
+						position = {ease = doui.Spring{stiffness = 260, damping = 24}},
+					},
+				},
+			) {
+				doui.text(ui, fmt.tprintf("%d", chip_idx + 1))
+			}
+		}
+	}
+
+	if doui.disclosure(ui, "Disclosure", &demo.open) {
+		doui.text(ui, "The body grows, fades in, and shrinks again when closed.")
+		doui.muted(ui, "Its content keeps being drawn until it has fully closed.")
+	}
+
+	doui.heading(ui, "Easing curves", 16)
+	doui.muted(ui, "The same move with each kind of Ease: Bézier constants, a custom Bézier, a spring and a proc.")
+	if doui.button(ui, "Play").clicked {
+		demo.moved = !demo.moved
+	}
+	for curve, curve_idx in CURVES {
+		doui.scope(ui, curve_idx)
+		if doui.row(ui, {gap = 12, align = .Center}) {
+			doui.text(ui, curve, {width = doui.fixed(140), size = theme.small_size})
+			if doui.box(ui, {width = doui.fixed(320), height = doui.fixed(24), radius = 12, fill = theme.muted}) {
+				distance: f32 = 0
+				if demo.moved {
+					distance = 296
+				}
+				_ = doui.leaf(
+					ui,
+					{
+						width = doui.fixed(24),
+						height = doui.fixed(24),
+						radius = 12,
+						fill = theme.primary,
+						translate = {distance, 0},
+						transition = {
+							properties = {.Translate},
+							translate = {duration = 0.8, ease = curve_ease(curve_idx)},
+						},
+					},
+				)
+			}
+		}
+	}
+}
+
 app :: proc(ui: ^doui.Context, data: rawptr) {
 	state := (^State)(data)
 	if doui.shortcut(ui, {doui.primary_mod(ui)}, .K) {
@@ -631,6 +864,8 @@ app :: proc(ui: ^doui.Context, data: rawptr) {
 				page_layout(ui, state)
 			case 7:
 				page_todo(ui, state)
+			case 8:
+				page_motion(ui, state)
 			}
 		}
 	}
@@ -646,6 +881,7 @@ main :: proc() {
 		append(&state.todos, Todo{text = strings.clone(text)})
 	}
 	state.todos[1].done = true
+	state.motion.order = {0, 1, 2, 3, 4}
 
 	config := host.Config {
 		title       = "doui gallery",

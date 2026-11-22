@@ -134,35 +134,8 @@ add_node :: proc(ui: ^Context, id: Id, kind: Node_Kind, box: Box, extra: Node_Fl
 		node.a11y.states += {.Disabled}
 	}
 
-	look := Look {
-		fill   = box.fill,
-		border = box.border,
-	}
-	if .Disabled not_in node.flags {
-		hovered := is_hovered(ui, id) && ui.inert == 0
-		pressed := hovered && ui.active == id && ui.pointer.down[.Left]
-
-		if box.hover != {} {
-			hover_amount := presence(ui, sub_id(id, 0x40e5), hovered)
-			look = mix_look(look, box.hover, node.style.color, hover_amount)
-		}
-		if box.pressed != {} {
-			press_amount := presence(ui, sub_id(id, 0x9e55), pressed)
-			look = mix_look(look, box.pressed, node.style.color, press_amount)
-		}
-
-		is_focused := ui.focus == id
-		if is_focused && box.focus.fill.a > 0 {
-			look.fill = box.focus.fill
-		}
-		if is_focused && box.focus.border.a > 0 {
-			look.border = box.focus.border
-		}
-		if is_focused && box.focus.text.a > 0 {
-			look.text = box.focus.text
-		}
-	}
-	node.look = look
+	resolve_look(ui, &node, id, box)
+	look := node.look
 
 	if ui.inert > 0 {
 		node.flags -= {.Hit, .Clickable, .Focusable}

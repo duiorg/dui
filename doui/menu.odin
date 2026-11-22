@@ -148,6 +148,7 @@ menu_layer_begin :: proc(ui: ^Context, menu_state: ^Menu_State, layer_id: Id, an
 		autofocus   = true,
 		box         = menu_box,
 		extra       = extra,
+		enter       = true,
 	}
 	menu_state.node = layer_begin(ui, layer_id, layer_options)
 	menu_state.layer = layer_id

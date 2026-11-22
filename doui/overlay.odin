@@ -12,6 +12,7 @@ Layer_Options :: struct {
 	box:         Box,
 	extra:       Node_Flags,
 	closing:     bool,
+	enter:       bool,
 }
 
 Layer_State :: struct {
@@ -23,6 +24,7 @@ POPOVER_PADDING :: 16
 DIALOG_WIDTH :: 440
 TOOLTIP_DELAY :: 0.5
 TOOLTIP_GRACE :: 0.4
+LAYER_ENTER_SLIDE :: 4
 
 @(private)
 layer_state_destroy :: proc(ui: ^Context, data: rawptr) {
@@ -62,6 +64,17 @@ layer_begin :: proc(ui: ^Context, id: Id, options: Layer_Options) -> i32 {
 		layer_state, fresh = get_state(ui, sub_id(id, LAYER_TAG), Layer_State, layer_state_destroy)
 		if fresh {
 			layer_state.restore = ui.focus
+		}
+
+		if options.enter {
+			amount := presence_value(ui, sub_id(id, 0xe7e2), true)
+			kept := transition_properties(options.box.transition) - {.Opacity}
+			options.box.transition.properties = kept
+			options.box.transition.off = kept == {}
+			if amount < 1 {
+				options.box.opacity = max(amount, MIN_OPACITY)
+				options.anchor.offset -= LAYER_ENTER_SLIDE * (1 - amount)
+			}
 		}
 	}
 
@@ -198,7 +211,7 @@ popover :: proc(ui: ^Context, open: ^bool, options: Popover = {}, loc := #caller
 		ui.dirty = true
 	}
 
-	shown := presence(ui, id, open^)
+	shown := presence_value(ui, id, open^)
 	if !open^ && shown <= 0 {
 		return false
 	}
@@ -260,7 +273,7 @@ dialog :: proc(ui: ^Context, open: ^bool, options: Dialog = {}, loc := #caller_l
 		ui.dirty = true
 	}
 
-	shown := presence(ui, id, open^)
+	shown := presence_value(ui, id, open^)
 	if !open^ && shown <= 0 {
 		return false
 	}
@@ -455,6 +468,7 @@ tooltip :: proc(ui: ^Context, content: string, options: Tooltip = {}, loc := #ca
 	layer_options := Layer_Options {
 		anchor = {to = target, side = side, align = .Center, offset = 6},
 		passthrough = true,
+		enter = true,
 		box = {
 			padding = {8, 5, 8, 5},
 			fill = theme.primary,

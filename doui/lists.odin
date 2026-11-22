@@ -294,6 +294,7 @@ select :: proc(
 			dismissable = true,
 			autofocus = true,
 			box = popover,
+			enter = true,
 		}
 		layer_begin(ui, layer_id, layer_options)
 
@@ -480,6 +481,7 @@ combobox :: proc(
 			dismissable = true,
 			box = popover,
 			extra = {.No_Blur},
+			enter = true,
 		}
 		layer_begin(ui, layer_id, layer_options)
 		scroll_begin(ui, sub_id(layer_id, LIST_SCROLL_TAG), {width = grow(), height = {kind = .Fit, max = 260}}, false)

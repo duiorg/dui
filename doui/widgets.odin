@@ -297,13 +297,6 @@ switch_draw :: proc(ui: ^Context, node: ^Node) {
 	draw_rect(ui, knob_rect, ui.theme.bg, knob / 2)
 }
 
-Switch_State :: struct {
-	t:    f32,
-	from: f32,
-	at:   f64,
-	init: bool,
-}
-
 toggle_switch :: proc(
 	ui: ^Context,
 	label: string,
@@ -320,35 +313,12 @@ toggle_switch :: proc(
 		ui.dirty = true
 	}
 
-	switch_state, _ := get_state(ui, sub_id(id, 0x5717), Switch_State)
-
 	target: f32 = 0
 	if value^ {
 		target = 1
 	}
-
-	if !switch_state.init {
-		switch_state.t = target
-		switch_state.init = true
-	}
-
-	if switch_state.t != target {
-		if switch_state.at == 0 {
-			switch_state.from = switch_state.t
-			switch_state.at = ui.time
-		}
-
-		progress := f32(clamp((ui.time - switch_state.at) / SWITCH_DURATION, 0, 1))
-		switch_state.t = switch_state.from + (target - switch_state.from) * progress
-		if progress >= 1 {
-			switch_state.t = target
-			switch_state.at = 0
-		} else {
-			wake(ui, ui.time + 1.0 / 120)
-		}
-	} else {
-		switch_state.at = 0
-	}
+	values := [1]f32{target}
+	thumb := tween_slice(ui, sub_id(id, 0x5717), values[:], {duration = SWITCH_DURATION, ease = EASE_IN_OUT})[0]
 
 	row_idx := enter_node(
 		ui,
@@ -369,11 +339,11 @@ toggle_switch :: proc(
 		ui.nodes[row_idx].a11y.states += {.Checked}
 	}
 
-	track := blend(theme.input, theme.primary, switch_state.t)
+	track := blend(theme.input, theme.primary, thumb)
 	track_idx := add_node(ui, sub_id(id, 1), .Box, {width = fixed(36), height = fixed(20), radius = 10, fill = track})
 
 	switch_data := new(Switch_Draw, ui.temp)
-	switch_data.t = switch_state.t
+	switch_data.t = thumb
 	ui.nodes[track_idx].draw = switch_draw
 	ui.nodes[track_idx].draw_data = switch_data
 
@@ -808,6 +778,9 @@ disclosure_end :: proc(
 	ok: bool,
 ) {
 	if ok {
+		if !open^ {
+			ui.inert -= 1
+		}
 		leave(ui)
 	}
 	leave(ui)
@@ -823,7 +796,7 @@ disclosure :: proc(
 ) -> bool {
 	theme := &ui.theme
 	id := make_id(ui, loc, options.key)
-	enter_node(ui, sub_id(id, 0xd15), {width = grow(), gap = 4})
+	enter_node(ui, sub_id(id, 0xd15), {width = grow()})
 
 	header_id := sub_id(id, 1)
 	result := interact(ui, header_id)
@@ -863,10 +836,27 @@ disclosure :: proc(
 	set_text(ui, title_idx, title)
 	leave(ui)
 
-	if !open^ {
+	amount := presence_value(ui, sub_id(id, 0xd16), open^)
+	if !open^ && amount <= 0 {
 		return false
 	}
 
-	enter_node(ui, sub_id(id, 2), {width = grow(), padding = {24, 0, 0, 4}, gap = 8})
+	body := Box {
+		width = grow(),
+		padding = {24, 4, 0, 4},
+		gap = 8,
+		clip = true,
+		transition = {properties = {.Size}},
+	}
+	if amount < 1 {
+		body.opacity = max(amount, MIN_OPACITY)
+	}
+	if !open^ || amount <= 0 {
+		body.height = fixed(0)
+	}
+	if !open^ {
+		ui.inert += 1
+	}
+	enter_node(ui, sub_id(id, 2), body)
 	return true
 }

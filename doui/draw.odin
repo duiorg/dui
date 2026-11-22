@@ -7,6 +7,8 @@ Command_Kind :: enum u8 {
 	Clip,
 	Shadow,
 	Host,
+	Group_Begin,
+	Group_End,
 }
 
 Command :: struct {
@@ -21,6 +23,7 @@ Command :: struct {
 	text:         string,
 	font:         Font,
 	size:         f32,
+	opacity:      f32,
 	user:         rawptr,
 }
 
@@ -200,8 +203,9 @@ paint_node :: proc(ui: ^Context, node_idx: i32, clip: Rect, parent: Id) {
 	if .Disabled in node.flags {
 		ui.paint_alpha = ui_alpha(ui) * 0.5
 	}
-	if node.box.opacity > 0 && node.box.opacity < 1 {
-		ui.paint_alpha = ui_alpha(ui) * node.box.opacity
+	grouped := node.box.opacity > 0 && node.box.opacity < 1
+	if grouped {
+		append(&ui.commands, Command{kind = .Group_Begin, opacity = node.box.opacity})
 	}
 
 	if .Hit in node.flags {
@@ -332,6 +336,9 @@ paint_node :: proc(ui: ^Context, node_idx: i32, clip: Rect, parent: Id) {
 	if node.id == ui.drag.source && ui.drag.active {
 		ui.drag_command_end = len(ui.commands)
 	}
+	if grouped {
+		append(&ui.commands, Command{kind = .Group_End})
+	}
 	ui.paint_alpha = saved_alpha
 }
 
@@ -436,6 +443,7 @@ hash_commands :: proc(ui: ^Context) -> u64 {
 		hash = mix(hash, u64(transmute(u32)command.a.x) | u64(transmute(u32)command.b.y) << 32)
 		hash = mix(hash, u64(transmute(u32)command.a.y) | u64(transmute(u32)command.b.x) << 32)
 		hash = mix(hash, u64(command.font) | u64(transmute(u32)command.size) << 32)
+		hash = mix(hash, u64(transmute(u32)command.opacity))
 		hash = mix(hash, hash_string(command.text))
 		hash = mix(hash, u64(uintptr(command.user)))
 	}

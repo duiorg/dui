@@ -106,6 +106,7 @@ checkbox_switch_radio :: proc(t: ^testing.T) {
 	dt.key(&harness, .Space)
 	testing.expect(t, !state.check, "space toggles")
 
+	harness.ui.theme.motion = 1
 	dt.click_on(&harness, .Switch, "Wifi")
 	testing.expect(t, state.wifi, "switch on")
 	testing.expect(t, harness.out.wake_at > 0, "switch animates")

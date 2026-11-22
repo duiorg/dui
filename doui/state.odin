@@ -63,6 +63,14 @@ get_state :: proc(
 	return new_state, true
 }
 
+@(private)
+keep_state :: proc(ui: ^Context, id: Id) {
+	if entry, ok := &ui.states[id]; ok {
+		entry.frame = ui.frame
+		state_path(ui, entry)
+	}
+}
+
 peek_state :: proc(ui: ^Context, id: Id, $T: typeid) -> ^T {
 	if entry, ok := ui.states[id]; ok && entry.type == T {
 		return (^T)(entry.data)

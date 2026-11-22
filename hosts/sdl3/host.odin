@@ -231,6 +231,7 @@ open :: proc(host: ^Host, config: Config) -> bool {
 	_ = sdl.StartTextInput(host.window)
 	host.ime_on = true
 
+	host.ui.reduce_motion = system_reduce_motion()
 	a11y_attach(host)
 	trace_open(host)
 	return true
@@ -417,6 +418,7 @@ handle :: proc(host: ^Host, event: ^sdl.Event) {
 		doui.input_pointer_leave(ui)
 
 	case .WINDOW_FOCUS_GAINED:
+		ui.reduce_motion = system_reduce_motion()
 		doui.input_window_focus(ui, true)
 		a11y_window_focus(host, true)
 

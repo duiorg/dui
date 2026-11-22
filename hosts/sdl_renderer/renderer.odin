@@ -35,6 +35,16 @@ Renderer :: struct {
 	normals:       [dynamic][2]f32,
 	inner_points:  [dynamic][2]f32,
 	inner_normals: [dynamic][2]f32,
+	group_targets: [dynamic]^sdl.Texture,
+	groups:        [dynamic]Group,
+	clip:          sdl.Rect,
+	clipped:       bool,
+}
+
+@(private)
+Group :: struct {
+	texture: ^sdl.Texture,
+	opacity: f32,
 }
 
 FONT_SIZE_KEY_SCALE :: 4
@@ -80,6 +90,13 @@ destroy :: proc(renderer: ^Renderer) {
 	delete(renderer.normals)
 	delete(renderer.inner_points)
 	delete(renderer.inner_normals)
+	for texture in renderer.group_targets {
+		if texture != nil {
+			sdl.DestroyTexture(texture)
+		}
+	}
+	delete(renderer.group_targets)
+	delete(renderer.groups)
 
 	if renderer.engine != nil {
 		ttf.DestroyRendererTextEngine(renderer.engine)
@@ -538,6 +555,7 @@ render :: proc(renderer: ^Renderer, commands: []doui.Command, clear_color: doui.
 	_ = sdl.SetRenderDrawColorFloat(renderer.sdl_renderer, background.r, background.g, background.b, 1)
 	_ = sdl.SetRenderClipRect(renderer.sdl_renderer, nil)
 	_ = sdl.RenderClear(renderer.sdl_renderer)
+	renderer.clipped = false
 
 	for command in commands {
 		switch command.kind {
@@ -565,6 +583,7 @@ render :: proc(renderer: ^Renderer, commands: []doui.Command, clear_color: doui.
 		case .Clip:
 			flush(renderer)
 			if command.rect.w < 0 {
+				renderer.clipped = false
 				_ = sdl.SetRenderClipRect(renderer.sdl_renderer, nil)
 			} else {
 				x0 := i32(math.floor(command.rect.x * density))
@@ -575,16 +594,102 @@ render :: proc(renderer: ^Renderer, commands: []doui.Command, clear_color: doui.
 				if clip_rect.w == 0 || clip_rect.h == 0 {
 					clip_rect = {-10, -10, 1, 1}
 				}
+				renderer.clip = clip_rect
+				renderer.clipped = true
 				_ = sdl.SetRenderClipRect(renderer.sdl_renderer, &clip_rect)
 			}
+
+		case .Group_Begin:
+			begin_group(renderer, command.opacity)
+
+		case .Group_End:
+			end_group(renderer)
 
 		case .Host:
 		}
 	}
 
+	for len(renderer.groups) > 0 {
+		end_group(renderer)
+	}
 	flush(renderer)
 	_ = sdl.SetRenderClipRect(renderer.sdl_renderer, nil)
 	evict(renderer)
+}
+
+@(private)
+apply_clip :: proc(renderer: ^Renderer) {
+	if renderer.clipped {
+		_ = sdl.SetRenderClipRect(renderer.sdl_renderer, &renderer.clip)
+	} else {
+		_ = sdl.SetRenderClipRect(renderer.sdl_renderer, nil)
+	}
+}
+
+@(private)
+group_target :: proc(renderer: ^Renderer, depth: int) -> ^sdl.Texture {
+	width, height: i32
+	if !sdl.GetRenderOutputSize(renderer.sdl_renderer, &width, &height) || width <= 0 || height <= 0 {
+		return nil
+	}
+
+	for len(renderer.group_targets) <= depth {
+		append(&renderer.group_targets, nil)
+	}
+
+	texture := renderer.group_targets[depth]
+	if texture != nil && (texture.w != width || texture.h != height) {
+		sdl.DestroyTexture(texture)
+		texture = nil
+	}
+	if texture == nil {
+		texture = sdl.CreateTexture(renderer.sdl_renderer, .ARGB8888, .TARGET, width, height)
+		if texture != nil {
+			_ = sdl.SetTextureBlendMode(texture, sdl.BLENDMODE_BLEND_PREMULTIPLIED)
+			_ = sdl.SetTextureScaleMode(texture, .NEAREST)
+		}
+		renderer.group_targets[depth] = texture
+	}
+	return texture
+}
+
+@(private)
+begin_group :: proc(renderer: ^Renderer, opacity: f32) {
+	flush(renderer)
+	texture := group_target(renderer, len(renderer.groups))
+	append(&renderer.groups, Group{texture = texture, opacity = opacity})
+	if texture == nil {
+		return
+	}
+
+	_ = sdl.SetRenderTarget(renderer.sdl_renderer, texture)
+	_ = sdl.SetRenderDrawColorFloat(renderer.sdl_renderer, 0, 0, 0, 0)
+	_ = sdl.RenderClear(renderer.sdl_renderer)
+	apply_clip(renderer)
+}
+
+@(private)
+end_group :: proc(renderer: ^Renderer) {
+	flush(renderer)
+	group := pop(&renderer.groups)
+	if group.texture == nil {
+		return
+	}
+
+	parent: ^sdl.Texture = nil
+	for group_idx := len(renderer.groups) - 1; group_idx >= 0; group_idx -= 1 {
+		if renderer.groups[group_idx].texture != nil {
+			parent = renderer.groups[group_idx].texture
+			break
+		}
+	}
+
+	_ = sdl.SetRenderTarget(renderer.sdl_renderer, parent)
+	_ = sdl.SetRenderClipRect(renderer.sdl_renderer, nil)
+	_ = sdl.SetTextureColorModFloat(group.texture, group.opacity, group.opacity, group.opacity)
+	_ = sdl.SetTextureAlphaModFloat(group.texture, group.opacity)
+	_ = sdl.RenderTexture(renderer.sdl_renderer, group.texture, nil, nil)
+	apply_clip(renderer)
 }
 
 screenshot :: proc(renderer: ^Renderer, path: string) -> bool {
