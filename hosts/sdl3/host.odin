@@ -62,8 +62,6 @@ Host :: struct {
 }
 
 DEFAULT_WINDOW_SIZE :: [2]i32{1100, 760}
-DEFAULT_FONT :: "/System/Library/Fonts/SFNS.ttf"
-DEFAULT_MONO_FONT :: "/System/Library/Fonts/SFNSMono.ttf"
 WHEEL_STEP :: 24
 MAX_RERUNS :: 5
 NS_PER_SECOND :: 1e9
@@ -155,7 +153,7 @@ open :: proc(host: ^Host, config: Config) -> bool {
 		return false
 	}
 
-	regular: cstring = DEFAULT_FONT
+	regular := first_font(default_fonts[:])
 	if config.font != nil {
 		regular = config.font
 	}
@@ -165,7 +163,7 @@ open :: proc(host: ^Host, config: Config) -> bool {
 		bold = config.font_bold
 	}
 
-	mono: cstring = DEFAULT_MONO_FONT
+	mono := first_font(default_mono_fonts[:])
 	if config.font_mono != nil {
 		mono = config.font_mono
 	}
@@ -237,9 +235,47 @@ open :: proc(host: ^Host, config: Config) -> bool {
 	return true
 }
 
-default_fallbacks := [?]cstring {
-	"/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
-	"/System/Library/Fonts/Apple Symbols.ttf",
+when ODIN_OS == .Darwin {
+	default_fonts := [?]cstring{"/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/Helvetica.ttc"}
+	default_mono_fonts := [?]cstring{"/System/Library/Fonts/SFNSMono.ttf", "/System/Library/Fonts/Menlo.ttc"}
+	default_fallbacks := [?]cstring {
+		"/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
+		"/System/Library/Fonts/Apple Symbols.ttf",
+	}
+} else when ODIN_OS == .Windows {
+	default_fonts := [?]cstring{"C:\\Windows\\Fonts\\segoeui.ttf", "C:\\Windows\\Fonts\\arial.ttf"}
+	default_mono_fonts := [?]cstring{"C:\\Windows\\Fonts\\consola.ttf", "C:\\Windows\\Fonts\\cour.ttf"}
+	default_fallbacks := [?]cstring{"C:\\Windows\\Fonts\\YuGothM.ttc", "C:\\Windows\\Fonts\\seguisym.ttf"}
+} else {
+	default_fonts := [?]cstring {
+		"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+		"/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+		"/usr/share/fonts/TTF/DejaVuSans.ttf",
+		"/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+		"/usr/share/fonts/noto/NotoSans-Regular.ttf",
+	}
+	default_mono_fonts := [?]cstring {
+		"/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+		"/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono.ttf",
+		"/usr/share/fonts/TTF/DejaVuSansMono.ttf",
+		"/usr/share/fonts/truetype/noto/NotoSansMono-Regular.ttf",
+		"/usr/share/fonts/noto/NotoSansMono-Regular.ttf",
+	}
+	default_fallbacks := [?]cstring {
+		"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+		"/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+		"/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
+	}
+}
+
+@(private)
+first_font :: proc(paths: []cstring) -> cstring {
+	for path in paths {
+		if os.exists(string(path)) {
+			return path
+		}
+	}
+	return paths[0]
 }
 
 close :: proc(host: ^Host) {

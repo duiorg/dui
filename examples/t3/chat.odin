@@ -1,0 +1,436 @@
+package t3
+
+import doui "../../doui"
+import "core:fmt"
+import "core:strings"
+
+BODY :: 14
+BODY_LH :: 22
+
+WORK_LABELS := [Work_Kind]string {
+	.Command = "Ran command",
+	.Edit    = "Edited file",
+	.Read    = "Read file",
+}
+
+fmt_dur :: proc(d: f64) -> string {
+	secs := int(max(d, 0))
+	if secs < 60 {
+		return fmt.tprintf("%ds", secs)
+	}
+	return fmt.tprintf("%dm %ds", secs / 60, secs % 60)
+}
+
+work_summary :: proc(m: ^Message) -> string {
+	counts: [Work_Kind]int
+	for e in m.work {
+		counts[e.kind] += 1
+	}
+	parts := make([dynamic]string, 0, 3, context.temp_allocator)
+	if counts[.Command] > 0 {
+		append(&parts, plural(counts[.Command], "command"))
+	}
+	if counts[.Edit] > 0 {
+		append(&parts, plural(counts[.Edit], "edit"))
+	}
+	if counts[.Read] > 0 {
+		append(&parts, plural(counts[.Read], "read"))
+	}
+	return strings.join(parts[:], ", ", context.temp_allocator)
+}
+
+inline_spans :: proc(text: string, size: f32, bold_all := false) -> []doui.Span {
+	spans := make([dynamic]doui.Span, 0, 8, context.temp_allocator)
+	bold := false
+	start := 0
+	flush :: proc(spans: ^[dynamic]doui.Span, text: string, size: f32, bold: bool) {
+		if len(text) == 0 {
+			return
+		}
+		style := doui.Text_Style {
+			size  = size,
+			color = C_TEXT,
+		}
+		if bold {
+			style.weight = .Bold
+		}
+		append(spans, doui.Span{text = text, style = style})
+	}
+	i := 0
+	for i < len(text) {
+		if strings.has_prefix(text[i:], "**") && (bold || strings.contains(text[i + 2:], "**")) {
+			flush(&spans, text[start:i], size, bold || bold_all)
+			bold = !bold
+			i += 2
+			start = i
+			continue
+		}
+		if text[i] == '`' {
+			if j := strings.index_byte(text[i + 1:], '`'); j > 0 {
+				flush(&spans, text[start:i], size, bold || bold_all)
+				code := text[i + 1:i + 1 + j]
+				append(
+					&spans,
+					doui.Span {
+						text = code,
+						style = {size = size * 0.88, mono = true, color = C_CODE_TEXT},
+						fill = C_INLINE_CODE,
+					},
+				)
+				i += j + 2
+				start = i
+				continue
+			}
+		}
+		i += 1
+	}
+	flush(&spans, text[start:], size, bold || bold_all)
+	return spans[:]
+}
+
+heading_level :: proc(t: string) -> int {
+	n := 0
+	for n < len(t) && n < 4 && t[n] == '#' {
+		n += 1
+	}
+	if n > 0 && n < 4 && n < len(t) && t[n] == ' ' {
+		return n
+	}
+	return 0
+}
+
+number_prefix :: proc(t: string) -> int {
+	k := 0
+	for k < len(t) && t[k] >= '0' && t[k] <= '9' {
+		k += 1
+	}
+	if k > 0 && k + 1 < len(t) && t[k] == '.' && t[k + 1] == ' ' {
+		return k
+	}
+	return 0
+}
+
+markdown :: proc(ui: ^doui.Context, text: string) {
+	i := 0
+	n := len(text)
+	for i < n {
+		j := strings.index_byte(text[i:], '\n')
+		end := j < 0 ? n : i + j
+		ln := text[i:end]
+		t := strings.trim_left(ln, " \t")
+		indent := f32((len(ln) - len(t)) / 2) * 18
+		key := u64(i) + 1
+
+		if strings.has_prefix(t, "```") {
+			body_start := min(end + 1, n)
+			close := strings.index(text[body_start:], "\n```")
+			body_end := n
+			next := n
+			if close >= 0 {
+				body_end = body_start + close
+				after := strings.index_byte(text[body_end + 1:], '\n')
+				next = after < 0 ? n : body_end + 1 + after + 1
+			} else if strings.has_suffix(text[body_start:], "```") {
+				body_end = n - 3
+			}
+			if doui.box(
+				ui,
+				{
+					key = key,
+					width = doui.grow(),
+					padding = {14, 10, 14, 10},
+					radius = 8,
+					fill = C_CODE_BG,
+					border = C_BORDER,
+					border_width = 1,
+				},
+			) {
+				code := strings.trim_right(text[body_start:max(body_start, body_end)], "\n")
+				doui.text(ui, code, {key = key, mono = true, size = 12.5, line_height = 19, color = C_CODE_TEXT})
+			}
+			i = next
+			continue
+		}
+
+		if len(strings.trim_space(t)) == 0 {
+		} else if lvl := heading_level(t); lvl > 0 {
+			size: f32 = lvl == 1 ? 20 : lvl == 2 ? 16.5 : 15
+			doui.rich_text(
+				ui,
+				inline_spans(t[lvl + 1:], size, true),
+				{key = key, line_height = size * 1.5, role = .Heading, width = doui.grow()},
+			)
+		} else if strings.has_prefix(t, "- ") || strings.has_prefix(t, "* ") || strings.has_prefix(t, "• ") {
+			skip := strings.has_prefix(t, "• ") ? len("• ") : 2
+			if doui.row(ui, {key = key, width = doui.grow(), gap = 6, padding = {indent, 0, 0, 0}}) {
+				if doui.box(ui, {height = doui.fixed(BODY_LH), dir = .Row, align = .Center}) {
+					glyph(ui, .Dot, 14, C_MUTED)
+				}
+				doui.rich_text(ui, inline_spans(t[skip:], BODY), {line_height = BODY_LH, width = doui.grow()})
+			}
+		} else if k := number_prefix(t); k > 0 {
+			if doui.row(ui, {key = key, width = doui.grow(), gap = 6, padding = {indent + 2, 0, 0, 0}}) {
+				doui.text(ui, t[:k + 1], {size = BODY, line_height = BODY_LH, color = C_MUTED})
+				doui.rich_text(ui, inline_spans(t[k + 2:], BODY), {line_height = BODY_LH, width = doui.grow()})
+			}
+		} else {
+			doui.rich_text(ui, inline_spans(t, BODY), {key = key, line_height = BODY_LH, width = doui.grow()})
+		}
+		i = end + 1
+	}
+}
+
+draw_work :: proc(ui: ^doui.Context, m: ^Message) {
+	has_work := len(m.work) > 0
+	if doui.row(
+		ui,
+		{
+			width = doui.grow(),
+			height = doui.fixed(28),
+			align = .Center,
+			gap = 8,
+			padding = {4, 0, 8, 0},
+			radius = 6,
+			clickable = has_work,
+			focusable = has_work,
+			cursor = has_work ? .Pointer : .Default,
+			role = .Button,
+			label = "Work log",
+			hover = {fill = has_work ? C_HOVER : {}},
+		},
+	) {
+		hovered := doui.here(ui).hovered && has_work
+		if m.live {
+			glyph(ui, .Spinner, 12, C_ACCENT)
+		} else {
+			doui.icon(ui, m.expanded ? .Chevron_Down : .Chevron_Right, 12, hovered ? C_TEXT_DIM : C_MUTED)
+		}
+		label :=
+			m.live ? fmt.tprintf("Working for %s", fmt_dur(ui.time - m.started)) : fmt.tprintf("Worked for %s", fmt_dur(m.duration))
+		if m.live {
+			doui.wake(ui, ui.time + 1)
+		}
+		doui.text(ui, label, {size = 13, color = hovered ? C_TEXT : C_TEXT_DIM, nowrap = true})
+		if has_work {
+			doui.text(ui, "·", {size = 13, color = C_FAINT})
+			doui.text(
+				ui,
+				work_summary(m),
+				{size = 13, color = C_MUTED, nowrap = true, ellipsis = true, width = doui.grow()},
+			)
+		}
+	}
+	if doui.interact(ui, ui.last_id).clicked {
+		m.expanded = !m.expanded
+	}
+	if !m.expanded || !has_work {
+		return
+	}
+	if doui.column(
+		ui,
+		{
+			width = doui.grow(),
+			padding = {14, 5, 14, 5},
+			radius = 10,
+			fill = C_SIDEBAR,
+			border = C_BORDER,
+			border_width = 1,
+		},
+	) {
+		for e, idx in m.work {
+			if doui.row(
+				ui,
+				{key = u64(idx) + 1, width = doui.grow(), height = doui.fixed(28), align = .Center, gap = 10},
+			) {
+				g: Glyph
+				switch e.kind {
+				case .Command:
+					g = .Terminal
+				case .Edit:
+					g = .Pencil
+				case .Read:
+					g = .File
+				}
+				glyph(ui, g, 12, C_MUTED)
+				doui.text(ui, WORK_LABELS[e.kind], {size = 13, color = C_TEXT_DIM, nowrap = true})
+				doui.text(
+					ui,
+					e.detail,
+					{size = 12, mono = true, color = C_MUTED, nowrap = true, ellipsis = true, width = doui.grow()},
+				)
+			}
+		}
+	}
+}
+
+draw_message :: proc(ui: ^doui.Context, m: ^Message, col_w: f32) {
+	text := string(m.text[:])
+	switch m.kind {
+	case .User:
+		if doui.row(ui, {width = doui.grow(), justify = .End}) {
+			if doui.box(
+				ui,
+				{
+					width = doui.fit(max = col_w * 0.78),
+					padding = {16, 10, 16, 10},
+					radius = 16,
+					fill = C_HOVER,
+					border = C_BORDER,
+					border_width = 1,
+				},
+			) {
+				doui.text(ui, text, {size = BODY, line_height = BODY_LH})
+			}
+		}
+	case .Assistant:
+		if doui.column(ui, {width = doui.grow(), gap = 10}) {
+			markdown(ui, text)
+		}
+	case .Work:
+		if doui.column(ui, {width = doui.grow(), gap = 4}) {
+			draw_work(ui, m)
+		}
+	}
+}
+
+draw_empty :: proc(ui: ^doui.Context, t: ^Thread) {
+	if doui.column(ui, {width = doui.grow(), height = doui.grow(), align = .Center, justify = .Center, gap = 12}) {
+		doui.text(ui, fmt.tprintf("What should we build in %s?", t.project.name), {size = 22})
+		hint := "Describe a task below. ⌘N starts another thread, ⌘B toggles the sidebar."
+		if ui.host.platform != .Mac {
+			hint = "Describe a task below. Ctrl+N starts another thread, Ctrl+B toggles the sidebar."
+		}
+		doui.text(ui, hint, {size = 13, color = C_MUTED})
+	}
+}
+
+draw_timeline :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
+	if len(t.messages) == 0 {
+		draw_empty(ui, t)
+		return
+	}
+
+	if doui.scroll(
+		ui,
+		{
+			key = u64(uintptr(t)),
+			width = doui.grow(),
+			height = doui.grow(),
+			align = .Center,
+			padding = {24, 28, 24, 16},
+			role = .Scroll_Area,
+			label = "Conversation",
+		},
+	) {
+		scroll_id := doui.current_id(ui)
+		if doui.column(ui, {width = doui.grow(max = COL_MAX), gap = 20, select_text = true}) {
+			col_w := doui.width(ui)
+			for m in t.messages {
+				doui.scope(ui, doui.Id(uintptr(m)))
+				draw_message(ui, m, col_w)
+			}
+			if t.status == .Running && (t.sim.work == nil || !t.sim.work.live) {
+				if doui.row(ui, {height = doui.fixed(28), align = .Center, gap = 8, padding = {4, 0, 0, 0}}) {
+					glyph(ui, .Spinner, 12, C_ACCENT)
+					dots := int(ui.time * 3) % 4
+					doui.text(
+						ui,
+						fmt.tprintf(
+							"Working%s %s",
+							strings.repeat(".", dots, context.temp_allocator),
+							fmt_dur(ui.time - t.sim.started),
+						),
+						{size = 13, color = C_MUTED, nowrap = true},
+					)
+				}
+			}
+		}
+		end := doui.leaf(ui, {width = doui.fixed(1), height = doui.fixed(1)})
+
+		if st := doui.scroll_state(ui, scroll_id); st != nil {
+			max_y := st.content.y - st.view.y
+			if st.pending.y < 0 || st.drag {
+				t.stick = false
+			}
+			if st.offset.y >= max_y - 2 && st.pending.y >= 0 {
+				t.stick = true
+			}
+		}
+		if t.stick {
+			doui.reveal(ui, end.id)
+		}
+	}
+}
+
+draw_header :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
+	if doui.row(
+		ui,
+		{width = doui.grow(), height = doui.fixed(HEADER_H), align = .Center, gap = 10, padding = {18, 0, 14, 0}},
+	) {
+		if !s.sidebar_open {
+			if icon_button(ui, .Sidebar, "Show sidebar") {
+				s.sidebar_open = true
+			}
+		}
+		doui.text(ui, t.title, {size = 14, weight = .Bold, nowrap = true, ellipsis = true, role = .Heading})
+		if doui.row(
+			ui,
+			{
+				align = .Center,
+				gap = 6,
+				height = doui.fixed(22),
+				padding = {8, 0, 9, 0},
+				radius = 6,
+				border = C_BORDER,
+				border_width = 1,
+			},
+		) {
+			glyph(ui, .Folder, 11, C_MUTED)
+			doui.text(ui, t.project.name, {size = 12, color = C_MUTED, nowrap = true})
+		}
+		doui.spacer(ui)
+
+		if t.status == .Running {
+			if doui.row(
+				ui,
+				{
+					align = .Center,
+					gap = 6,
+					height = doui.fixed(22),
+					padding = {8, 0, 10, 0},
+					radius = 11,
+					fill = doui.with_alpha(C_ACCENT, 30),
+				},
+			) {
+				glyph(ui, .Pulse, 10, C_ACCENT)
+				doui.text(ui, "Working", {size = 12, color = C_ACCENT, nowrap = true})
+			}
+		}
+
+		adds, dels := diff_totals(t)
+		if doui.box(ui, button_box("Diff", s.diff_open)) {
+			doui.text(ui, "Diff", {size = 13, color = s.diff_open ? C_TEXT : C_TEXT_DIM, nowrap = true})
+			if len(t.diffs) > 0 {
+				doui.text(ui, fmt.tprintf("+%d", adds), {size = 12, mono = true, color = C_GREEN, nowrap = true})
+				doui.text(ui, fmt.tprintf("−%d", dels), {size = 12, mono = true, color = C_RED, nowrap = true})
+			}
+		}
+		if doui.interact(ui, ui.last_id).clicked {
+			s.diff_open = !s.diff_open
+		}
+
+		if doui.box(ui, button_box("Commit & push")) {
+			glyph(ui, .Branch, 13, C_TEXT_DIM)
+			doui.text(ui, "Commit & push", {size = 13, nowrap = true})
+		}
+		if doui.interact(ui, ui.last_id).clicked {
+			if len(t.diffs) == 0 {
+				toast(ui, s, "Nothing to commit")
+			} else {
+				toast(ui, s, fmt.tprintf("Committed %s and pushed to main", plural(len(t.diffs), "file")))
+				clear(&t.diffs)
+			}
+		}
+	}
+	doui.divider(ui)
+}

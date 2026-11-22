@@ -153,6 +153,13 @@ select_cursor_only_over_text :: proc(t: ^testing.T) {
 	testing.expect_value(t, harness.out.cursor, doui.Cursor.Default)
 
 	dt.press(&harness, {para.x + FAKE_CHAR_WIDTH * 2, para.y + para.h / 2})
-	dt.move(&harness, {para.x + para.w - 2, para.y + para.h / 2})
 	testing.expect_value(t, harness.out.cursor, doui.Cursor.Text)
+	dt.move(&harness, {para.x + para.w - 2, para.y + para.h / 2})
+	testing.expect_value(t, harness.out.cursor, doui.Cursor.Default)
+	dt.release(&harness, {para.x + para.w - 2, para.y + para.h / 2})
+
+	dt.press(&harness, {para.x + para.w - 2, para.y + para.h / 2})
+	testing.expect_value(t, harness.out.cursor, doui.Cursor.Default)
+	dt.release(&harness, {para.x + para.w - 2, para.y + para.h / 2})
+	testing.expect_value(t, harness.out.cursor, doui.Cursor.Default)
 }

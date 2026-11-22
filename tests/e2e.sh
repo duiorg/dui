@@ -139,6 +139,19 @@ run editing "idle;click:@option:Text;idle;
 	wait:50;shot:$out/textarea-bar.png;drag:@textarea:Bio~-2>@textarea:Bio^;expect-sel:@textarea:Bio|38,38;
 	wait:50;shot:$out/textarea-bar-top.png;click:@textarea:Bio^;expect-sel:@textarea:Bio|0,0"
 
+if [ -z "${DOUI_GALLERY:-}" ]; then
+	odin build examples/t3 -out:build/t3 -o:speed "$flags"
+	gallery=./build/t3 run t3 "wait:300;expect:textarea \"Message\" focused;
+		click:@Investigate websocket;expect:textarea \"Message\" focused;
+		type:hi;compose:にほ;key:enter;expect-not:button \"Stop\";paste:日本;expect:value=\"hi日本\";key:mod+a;key:backspace;
+		type:line one;key:shift+enter;type:line two;expect:value=\"line one;expect:line two\";
+		key:enter;expect:button \"Stop\";expect-not:value=\"line one;shot:$out/t3-sent.png;
+		key:mod+d;wait:300;expect:heading \"Changes\";key:mod+d;wait:300;expect-not:heading \"Changes\";
+		click:@Claude Opus 5.5;wait:100;key:down;key:down;key:enter;expect:button \"Claude Sonnet 5.5\";
+		key:mod+k;type:port;expect:button \"Port sidebar to raylib\";expect-not:button \"Glyph atlas;
+		key:esc;expect:button \"Glyph atlas for HiDPI text\";shot:$out/t3.png"
+fi
+
 echo
 if [ "$fails" -gt 0 ]; then
 	echo "$fails part(s) failed"

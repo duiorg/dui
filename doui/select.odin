@@ -370,7 +370,7 @@ region_end :: proc(ui: ^Context) {
 	region_node_ptr := &ui.nodes[region_node]
 	if region_node_ptr.box.cursor == .Default {
 		selecting := ui.active == id && region.mode != 0
-		if selecting || (result.hovered && sel_over_text(ui, items, pointer_pos)) {
+		if (selecting || result.hovered) && sel_over_text(ui, items, pointer_pos) {
 			region_node_ptr.box.cursor = .Text
 		}
 	}

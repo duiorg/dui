@@ -9,6 +9,7 @@ Immediate-mode UI library for Odin. It works like the web: focus, Tab order, tex
 - `hosts/sdl3/` is the SDL3 host: window, input, clipboard, IME, screen readers through [AccessKit](https://accesskit.dev) (macOS for now) and `DOUI_DO` scripting.
 - `hosts/sdl_renderer/` draws commands with SDL_Renderer and SDL3_ttf.
 - `examples/gallery/` shows every widget.
+- `examples/t3/` is a T3 Code style chat app: sidebar, streaming replies, markdown, a diff panel and a composer.
 - `examples/spec/` renders the whole WHATWG HTML Standard with its styles, with frame timings. `convert.py` turns the page into blocks and styled spans.
 
 ## Use
@@ -38,7 +39,12 @@ Set `select_text = true` on a box to make every `text` and `rich_text` inside it
 
 A `scroll` takes arrow keys, Page Up/Down, Space and Home/End when the focused widget doesn't use them. Without focus, keys go to the scroll box last clicked, else the one under the pointer, else the largest one.
 
-`max_len` on a field counts characters (grapheme clusters), not bytes.
+`max_len` on a field counts characters (grapheme clusters), not bytes. A `text_area` with `max_rows` grows from `rows` up to `max_rows` lines, then scrolls. Enter and Shift+Enter add a new line. To send on Enter like a chat box, check the key before the field, as on the web with `isComposing`:
+
+```odin
+if focused && !doui.composing(ui) && doui.key_pressed(ui, .Enter) do send()
+doui.text_area(ui, &draft, {rows = 2, max_rows = 10})
+```
 
 **Motion.** Pass different values and the box eases to them. Boxes with `hover`, `pressed` or `focus` looks use `theme.transition`. Any other box animates once it has a `transition`:
 
@@ -79,9 +85,10 @@ SDL3 and SDL3_ttf come from Homebrew. AccessKit's prebuilt libraries are downloa
 ```sh
 mise run gallery        # run the gallery
 mise run build          # build it into build/gallery
+mise run t3             # run the T3 Code example
 mise run test           # headless tests of the whole library (fake host and font)
 mise run spec           # render the HTML Standard (downloaded once into build/spec)
-mise run e2e            # gallery driven with real SDL events, shots in build/e2e
+mise run e2e            # gallery and T3 example driven with real SDL events, shots in build/e2e
 mise run e2e:a11y       # through the macOS Accessibility API (needs Accessibility permission)
 mise run e2e:linux      # tests + e2e in the OrbStack VM vm-1, on X11 and Wayland
 mise run e2e:windows    # tests + e2e in the UTM VM doui-win

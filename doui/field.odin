@@ -19,6 +19,7 @@ Field :: struct {
 	max_len:         int,
 	autofocus:       bool,
 	rows:            int,
+	max_rows:        int,
 	mono:            bool,
 	key:             u64,
 	borderless:      bool,
@@ -1183,6 +1184,16 @@ field_impl :: proc(
 	text_layout := layout_text(ui, display, style, layout_w, ui.temp)
 	line_h := text_layout.line_h
 
+	rows := 4
+	if options.rows > 0 {
+		rows = options.rows
+	}
+	visible_rows := f32(rows)
+	if options.max_rows > rows {
+		visible_rows = clamp(f32(len(text_layout.lines)), f32(rows), f32(options.max_rows))
+	}
+	inner_h := visible_rows * line_h
+
 	if has_previous {
 		caret_point := caret_pos(text_layout, caret, upstream)
 		if !multiline {
@@ -1197,7 +1208,6 @@ field_impl :: proc(
 			edit_state.scroll.x = clamp(edit_state.scroll.x, 0, max_scroll_x)
 			edit_state.scroll.y = 0
 		} else {
-			inner_h := previous.rect.h - padding.top - padding.bottom
 			dragging_bar := edit_state.drag_mode == 4
 			caret_may_move :=
 				edit.changed || (!dragging_bar && (result.pressed || ui.pointer.down[.Left])) || key_moved(ui)
@@ -1216,7 +1226,6 @@ field_impl :: proc(
 
 	wheel_here := ui.wheel_target == 0 && multiline && is_hovered(ui, id) && ui.pointer.wheel.y != 0
 	if wheel_here && has_previous {
-		inner_h := previous.rect.h - padding.top - padding.bottom
 		new_scroll := clamp(edit_state.scroll.y - ui.pointer.wheel.y, 0, max(0, text_layout.height - inner_h))
 		if new_scroll != edit_state.scroll.y {
 			edit_state.scroll.y = new_scroll
@@ -1233,14 +1242,9 @@ field_impl :: proc(
 		}
 	}
 
-	rows := 4
-	if options.rows > 0 {
-		rows = options.rows
-	}
-
 	height := theme.control_h
 	if multiline {
-		height = f32(rows) * line_h + padding.top + padding.bottom
+		height = inner_h + padding.top + padding.bottom
 	}
 
 	border := theme.input
@@ -1655,6 +1659,16 @@ field_selection :: proc(ui: ^Context, id: Id) -> (int, int) {
 		return 0, 0
 	}
 	return min(edit_state.anchor, edit_state.head), max(edit_state.anchor, edit_state.head)
+}
+
+composing :: proc(ui: ^Context) -> bool {
+	for event in ui.events {
+		if event.kind == .Compose && !event.handled && len(event.text) > 0 {
+			return true
+		}
+	}
+	edit_state := peek_state(ui, sub_id(ui.focus, EDIT_STATE_TAG), Edit_State)
+	return edit_state != nil && len(edit_state.compose) > 0
 }
 
 set_field_selection :: proc(ui: ^Context, id: Id, anchor, head: int) {
