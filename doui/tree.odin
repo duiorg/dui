@@ -45,6 +45,19 @@ current_id :: proc(ui: ^Context) -> Id {
 
 @(private)
 link_node :: proc(ui: ^Context, node: Node, parent: i32) -> i32 {
+	if parent >= 0 {
+		split_grid_run(ui, parent)
+	}
+
+	new_node_idx := append_child(ui, node, parent)
+	if parent >= 0 {
+		advance_grid_column(ui, parent, new_node_idx)
+	}
+	return new_node_idx
+}
+
+@(private)
+append_child :: proc(ui: ^Context, node: Node, parent: i32) -> i32 {
 	new_node_idx := i32(len(ui.nodes))
 	append(&ui.nodes, node)
 

@@ -129,6 +129,7 @@ measure_w :: proc(ui: ^Context, node_idx: i32) {
 				if column + span > column_count {
 					column = 0
 				}
+				add_culled_columns(ui, child, column_prefs, column_mins)
 				if span == 1 {
 					column_prefs[column] = max(column_prefs[column], child.pref_w)
 					column_mins[column] = max(column_mins[column], child.min_w)
@@ -283,6 +284,19 @@ flex_distribute :: proc(ui: ^Context, sizes: []f32, kinds: []Size, prefs, mins: 
 }
 
 @(private)
+add_culled_columns :: proc(ui: ^Context, child: ^Node, column_prefs: []f32, column_mins: []f32) {
+	if child.grid_run == 0 {
+		return
+	}
+
+	run_columns := ui.grid_runs[child.grid_run - 1].columns
+	for run_width, run_column in run_columns {
+		column_prefs[run_column] = max(column_prefs[run_column], run_width)
+		column_mins[run_column] = max(column_mins[run_column], run_width)
+	}
+}
+
+@(private)
 grid_tracks :: proc(ui: ^Context, node: ^Node, inner: f32) -> []f32 {
 	column_count := grid_count(node, inner)
 	tracks := make([]f32, column_count, ui.temp)
@@ -310,6 +324,7 @@ grid_tracks :: proc(ui: ^Context, node: ^Node, inner: f32) -> []f32 {
 		if column + span > column_count {
 			column = 0
 		}
+		add_culled_columns(ui, child, column_prefs, column_mins)
 		if span == 1 {
 			column_prefs[column] = max(column_prefs[column], child.pref_w)
 			column_mins[column] = max(column_mins[column], child.min_w)

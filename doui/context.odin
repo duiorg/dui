@@ -95,6 +95,10 @@ Node :: struct {
 	spans:       []Span,
 	rich:        ^Rich_Layout,
 	cull_width:  f32,
+	cull_first:  i32,
+	cull_count:  i32,
+	grid_run:    i32,
+	grid_column: i32,
 	sel_lo:      i32,
 	sel_hi:      i32,
 	draw:        proc(ui: ^Context, node: ^Node),
@@ -133,6 +137,20 @@ Remembered :: struct {
 	scroll_offset: Vec2,
 	scroller:      Id,
 	parent_width:  f32,
+}
+
+Cull_Item :: struct {
+	id:    Id,
+	rect:  Rect,
+	width: Size,
+}
+
+Grid_Run :: struct {
+	columns:        []f32,
+	rows_height:    f32,
+	pending_height: f32,
+	pending:        i32,
+	rows:           i32,
 }
 
 Hit :: struct {
@@ -324,6 +342,8 @@ Context :: struct {
 	native_pick:        [2]Id,
 	culled:             map[Id]bool,
 	uncull:             map[Id]bool,
+	cull_items:         [dynamic]Cull_Item,
+	grid_runs:          [dynamic]Grid_Run,
 	remembered:         map[Id]Remembered,
 	paint_scroller:     Id,
 	paint_scroll:       Vec2,
@@ -372,6 +392,8 @@ init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
 	ui.lists = make([dynamic]List_Ctx, 0, 8, allocator)
 	ui.culled = make(map[Id]bool, 64, allocator)
 	ui.uncull = make(map[Id]bool, 64, allocator)
+	ui.cull_items = make([dynamic]Cull_Item, 0, 1024, allocator)
+	ui.grid_runs = make([dynamic]Grid_Run, 0, 16, allocator)
 	ui.remembered = make(map[Id]Remembered, 1024, allocator)
 	ui.sel_regions = make([dynamic]Sel_Frame, 0, 4, allocator)
 	ui.sel_items = make([dynamic]i32, 0, 256, allocator)
@@ -416,6 +438,8 @@ destroy :: proc(ui: ^Context) {
 	delete(ui.menus)
 	delete(ui.culled)
 	delete(ui.uncull)
+	delete(ui.cull_items)
+	delete(ui.grid_runs)
 	delete(ui.remembered)
 	delete(ui.sel_regions)
 	delete(ui.sel_items)

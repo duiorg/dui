@@ -221,12 +221,16 @@ paint_node :: proc(ui: ^Context, node_idx: i32, clip: Rect, parent: Id) {
 	if node.parent >= 0 {
 		parent_width = ui.nodes[node.parent].w
 	}
-	ui.remembered[node.id] = Remembered {
-		rect          = rect,
-		clip          = clip,
-		scroll_offset = ui.paint_scroll,
-		scroller      = ui.paint_scroller,
-		parent_width  = parent_width,
+	if .Culled in node.flags {
+		remember_culled_run(ui, node, rect, clip, parent_width)
+	} else {
+		ui.remembered[node.id] = Remembered {
+			rect          = rect,
+			clip          = clip,
+			scroll_offset = ui.paint_scroll,
+			scroller      = ui.paint_scroller,
+			parent_width  = parent_width,
+		}
 	}
 
 	is_drag_source := node.id == ui.drag.source && ui.drag.active
@@ -320,6 +324,42 @@ layer_parent :: proc(ui: ^Context, node_idx: i32) -> Id {
 		return 0
 	}
 	return ui.nodes[parent_idx].id
+}
+
+@(private)
+remember_culled_run :: proc(ui: ^Context, node: ^Node, rect: Rect, clip: Rect, parent_width: f32) {
+	run := ui.cull_items[node.cull_first:][:node.cull_count]
+	predicted_top := run[0].rect.y
+	parent_resized := abs(parent_width - node.cull_width) > 0.5
+	if parent_resized {
+		for item in run {
+			delete_key(&ui.remembered, item.id)
+		}
+		return
+	}
+
+	run_moved := abs(rect.y - predicted_top) > 0.5
+	if !run_moved {
+		return
+	}
+
+	gap: f32 = 0
+	if node.parent >= 0 {
+		gap = ui.nodes[node.parent].box.gap
+	}
+
+	item_y := rect.y
+	for item in run {
+		item_rect := run_item_rect(node, rect, run[0], item, &item_y, gap)
+
+		ui.remembered[item.id] = Remembered {
+			rect          = item_rect,
+			clip          = clip,
+			scroll_offset = ui.paint_scroll,
+			scroller      = ui.paint_scroller,
+			parent_width  = parent_width,
+		}
+	}
 }
 
 REMEMBERED_LIMIT :: 1 << 21

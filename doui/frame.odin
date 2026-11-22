@@ -26,6 +26,8 @@ begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 	ui.dirty = false
 	ui.wake_at = 0
 	clear(&ui.culled)
+	clear(&ui.cull_items)
+	clear(&ui.grid_runs)
 	clear(&ui.sel_regions)
 	clear(&ui.sel_items)
 	clear(&ui.sel_pins)
