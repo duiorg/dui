@@ -251,6 +251,7 @@ Box :: struct {
 	fill:         Color,
 	image:        string,
 	fit:          Fit,
+	svg:          string,
 	border:       Color,
 	border_width: f32,
 	radius:       f32,

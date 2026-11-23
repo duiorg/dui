@@ -717,7 +717,11 @@ fn fs(v: Varyings) -> @location(0) vec4f {
 		if (sharpen > 1.0) {
 			a = clamp((a - 0.5) * sharpen + 0.5, 0.0, 1.0);
 		}
-		color = text_ink(a, v.color0);
+		if (v.params.y > 0.5) {
+			color = premul(v.color0) * a;
+		} else {
+			color = text_ink(a, v.color0);
+		}
 	} else if (kind == 3u) {
 		// uv is the glyph's em box (x0, y1, x1, y0), so uv here is the pixel's em position.
 		let em_size = vec2f(v.uv.z - v.uv.x, v.uv.y - v.uv.w);

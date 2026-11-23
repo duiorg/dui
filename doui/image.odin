@@ -94,6 +94,13 @@ intrinsic_size :: proc(ui: ^Context, node: ^Node) -> (Vec2, bool) {
 	if .Intrinsic not_in node.flags {
 		return {}, false
 	}
+	if node.box.svg != "" {
+		size, ok := svg_size(node.box.svg)
+		if !ok {
+			return {}, true
+		}
+		return size, true
+	}
 	info := image_info(ui, node.box.image)
 	if info.state != .Ready || info.size.x <= 0 || info.size.y <= 0 {
 		return {}, true

@@ -10,6 +10,7 @@ Command_Kind :: enum u8 {
 	Group_Begin,
 	Group_End,
 	Image,
+	Svg,
 }
 
 Command :: struct {
@@ -258,6 +259,16 @@ paint_node :: proc(ui: ^Context, node_idx: i32, clip: Rect, parent: Id) {
 			draw_rect(ui, rect, {}, node.box.radius, node.look.border, node.box.border_width)
 		} else {
 			draw_rect(ui, rect, node.look.fill, node.box.radius, node.look.border, node.box.border_width)
+		}
+		if node.box.svg != "" {
+			padding := node.box.padding
+			content := Rect {
+				rect.x + padding.left,
+				rect.y + padding.top,
+				rect.w - padding.left - padding.right,
+				rect.h - padding.top - padding.bottom,
+			}
+			draw_svg(ui, content, node.box.svg, node.style.color)
 		}
 		if node.look.tint.a > 0 {
 			draw_rect(ui, rect, node.look.tint, node.box.radius)

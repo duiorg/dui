@@ -66,6 +66,8 @@
 		const metrics = new Map();
 		const colors = new Map();
 		const images = new Map();
+		const svgs = new Map();
+		const svgLatest = new Map();
 
 		let exports = null;
 		let dpr = window.devicePixelRatio || 1;
@@ -147,6 +149,27 @@
 				img.src = src;
 			}
 			return entry;
+		}
+
+		function svgOf(markup, c) {
+			const key = c + "|" + markup;
+			let entry = svgs.get(key);
+			if (entry === undefined) {
+				const img = new Image();
+				entry = { img, ready: false };
+				svgs.set(key, entry);
+				if (svgs.size > 1024) svgs.delete(svgs.keys().next().value);
+				img.onload = () => {
+					entry.ready = true;
+					svgLatest.set(markup, entry);
+					exports.doui_invalidate();
+					schedule();
+				};
+				let text = markup.replace(/currentColor/gi, color(c));
+				if (!/xmlns\s*=/.test(text)) text = text.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+				img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(text);
+			}
+			return entry.ready ? entry : svgLatest.get(markup);
 		}
 
 		function roundRect(c, x, y, w, h, r) {
@@ -383,6 +406,15 @@
 				}
 				ctx.globalAlpha = opacity;
 				ctx.drawImage(entry.img, u * entry.w, v * entry.h, sw, sh, x, y, w, h);
+				ctx.restore();
+			},
+			web_svg(ptr, len, x, y, w, h, c, opacity) {
+				if (w <= 0 || h <= 0 || opacity <= 0) return;
+				const entry = svgOf(str(ptr, len), c);
+				if (!entry) return;
+				ctx.save();
+				ctx.globalAlpha = opacity;
+				ctx.drawImage(entry.img, x, y, w, h);
 				ctx.restore();
 			},
 			web_wake() {

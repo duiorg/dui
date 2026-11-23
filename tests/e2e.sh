@@ -95,6 +95,8 @@ run todo "idle;click:@option:Todo;idle;
 
 run images "idle;click:@option:Images;idle;wait:500;expect:heading \"Images\";shot:$out/images.png"
 
+run icons "idle;click:@option:Icons;idle;wait:300;expect:image \"Sunset\";hover:@button:Like;wait:600;shot:$out/icons.png"
+
 run document "idle;click:@option:Document;idle;shot:$out/document.png;
 	dbl:@text:Selection starts here^+10;key:shift+word+right;key:shift+word+right;key:mod+c;
 	expect-clip:Selection starts here;expect-sel:@text:Selection starts here|0,21;

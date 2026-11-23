@@ -16,7 +16,8 @@ Designobo builds against `../doui` while this runs.
 - [ ] **4. Renderer in doui (`hosts/gpu`).** The only native renderer, on Metal. Gallery, t3, spec and 7GUIs run on it.
   - [x] Every command, text (HarfBuzz, FreeType, fallbacks, vector glyphs, COLRv1), async images (ImageIO, 256 MB budget), scheduler.
   - [x] Colour emoji: sbix and CBDT PNGs through HarfBuzz into an RGBA atlas, COLRv0. OS emoji font as a fallback. Weights: `wght` axis, per-weight files, else synthetic bold.
-  - [ ] SVG, right-to-left text.
+  - [x] SVG: resvg rasters in the glyph and colour atlases, single-color ones as tinted masks. Web: `<img>` data URLs.
+  - [ ] Right-to-left text.
 - [ ] **5. Designobo on doui's renderer.** Its canvas draws through `hosts/gpu`; its renderer core is deleted file by file.
 - [ ] **6. Designobo's UI on doui.** Both UIs draw in one frame during the move: dialogs, toasts, palette, then license and onboarding, dashboard, editor chrome, panels and inspector. Then `src/ui` is deleted.
 - [ ] **7. Tooling and packaging.** Profiling, trace, recorder and scripted runs in doui's devtools. A `bundle` command for `.app`.

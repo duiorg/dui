@@ -129,7 +129,17 @@ archive harfbuzz "$obj"/hb_*.o
 archive freetype "$obj"/ft_*.o
 archive sheenbidi "$obj"/sb_*.o
 archive unibreak "$obj"/ub_*.o
-cp "$svgr_target/release/libsvgr.a" "$out/libsvgr.a"
+if [ "$(uname)" = Darwin ]; then
+	svgr_objs="$svgr_target/objs"
+	rm -rf "$svgr_objs"
+	mkdir -p "$svgr_objs"
+	(cd "$svgr_objs" && ar x "$svgr_target/release/libsvgr.a")
+	ld -r -platform_version macos 13.0 13.0 -o "$svgr_target/svgr.o" -exported_symbol _svgr_parse \
+		-exported_symbol _svgr_render -exported_symbol _svgr_free "$svgr_objs"/*.o
+	archive svgr "$svgr_target/svgr.o"
+else
+	cp "$svgr_target/release/libsvgr.a" "$out/libsvgr.a"
+fi
 
 echo "$stamp" >"$out/stamp"
 publish

@@ -72,6 +72,7 @@ PAGES := [?]string {
 	"Motion",
 	"Document",
 	"Images",
+	"Icons",
 }
 LANDSCAPE :: "examples/gallery/assets/landscape.png"
 PORTRAIT :: "examples/gallery/assets/portrait.png"
@@ -599,6 +600,70 @@ page_images :: proc(ui: ^doui.Context, state: ^State) {
 	doui.image(ui, PORTRAIT, {alt = "Portrait at its intrinsic size"})
 }
 
+LUCIDE_SEARCH :: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>`
+LUCIDE_STAR :: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg>`
+LUCIDE_FOLDER :: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>`
+LUCIDE_TRASH :: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`
+LUCIDE_COPY :: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>`
+LUCIDE_IMAGE :: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>`
+SUNSET_SVG :: `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="64" viewBox="0 0 96 64"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2a8f"/><stop offset="0.6" stop-color="#e2557a"/><stop offset="1" stop-color="#f7b267"/></linearGradient><radialGradient id="sun" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fff6c2"/><stop offset="1" stop-color="#ffb627"/></radialGradient><clipPath id="card"><rect width="96" height="64" rx="10"/></clipPath></defs><g clip-path="url(#card)"><rect width="96" height="64" fill="url(#sky)"/><circle cx="48" cy="44" r="16" fill="url(#sun)"/><path d="M0 46 Q24 36 48 48 T96 44 V64 H0 Z" fill="#1d3557" opacity="0.9"/><path d="M0 54 Q30 46 60 56 T96 52 V64 H0 Z" fill="#0b1d33"/></g></svg>`
+LUCIDE_ICONS := [?]string{LUCIDE_SEARCH, LUCIDE_STAR, LUCIDE_FOLDER, LUCIDE_TRASH, LUCIDE_COPY, LUCIDE_IMAGE}
+
+page_icons :: proc(ui: ^doui.Context, state: ^State) {
+	section(ui, "Icons", "SVG icons from Lucide take the text color. A multi-color SVG keeps its own.")
+
+	for size, size_idx in ([?]f32{16, 24, 48}) {
+		doui.scope(ui, size_idx)
+		if doui.row(ui, {gap = 16, align = .Center}) {
+			for icon, icon_idx in LUCIDE_ICONS {
+				doui.scope(ui, icon_idx)
+				doui.svg(ui, icon, {width = doui.fixed(size), height = doui.fixed(size)})
+			}
+			doui.muted(ui, fmt.tprintf("%vpx", size))
+		}
+	}
+
+	if doui.row(ui, {gap = 16, align = .Center}) {
+		doui.svg(ui, LUCIDE_STAR, {width = doui.fixed(24), color = {234, 179, 8, 255}, alt = "Star"})
+		doui.svg(ui, LUCIDE_TRASH, {width = doui.fixed(24), color = ui.theme.danger, alt = "Trash"})
+		doui.svg(ui, LUCIDE_FOLDER, {width = doui.fixed(24), color = ui.theme.primary, alt = "Folder"})
+		doui.muted(ui, "Own colors")
+	}
+
+	if doui.row(ui, {gap = 16, align = .Center}) {
+		if doui.box(
+			ui,
+			{
+				dir = .Row,
+				gap = 8,
+				align = .Center,
+				padding = {14, 8, 14, 8},
+				radius = ui.theme.radius,
+				border = ui.theme.border,
+				border_width = 1,
+				text = {color = ui.theme.muted_fg},
+				hover = {text = {225, 29, 72, 255}, fill = {225, 29, 72, 24}},
+				transition = {duration = 0.4},
+				clickable = true,
+				focusable = true,
+				role = .Button,
+				label = "Like",
+				cursor = .Pointer,
+			},
+		) {
+			doui.svg(ui, LUCIDE_STAR, {width = doui.fixed(18)})
+			doui.text(ui, "Like")
+		}
+		doui.muted(ui, "Hover: the icon fades with the text color.")
+	}
+
+	if doui.row(ui, {gap = 16, align = .End}) {
+		doui.svg(ui, SUNSET_SVG, {alt = "Sunset"})
+		doui.svg(ui, SUNSET_SVG, {width = doui.fixed(240), alt = "Sunset, large"})
+		doui.muted(ui, "Gradients at 96px and 240px")
+	}
+}
+
 page_layout :: proc(ui: ^doui.Context, state: ^State) {
 	section(ui, "Layout", "Flex rows and columns, grid with auto-fill columns, scrolling.")
 	if doui.grid(ui, {width = doui.grow(), gap = 12, row_gap = 12, fill_min = 180}) {
@@ -1029,6 +1094,8 @@ app :: proc(ui: ^doui.Context, data: rawptr) {
 				page_document(ui, state)
 			case 10:
 				page_images(ui, state)
+			case 11:
+				page_icons(ui, state)
 			}
 		}
 	}

@@ -81,6 +81,7 @@ foreign web {
 	web_ime :: proc(active: bool, x, y, w, h: f32) ---
 	web_image_info :: proc(src: rawptr, src_len: int, out: rawptr) ---
 	web_image :: proc(src: rawptr, src_len: int, x, y, w, h, u, v, uw, vh, radius, opacity: f32) ---
+	web_svg :: proc(markup: rawptr, markup_len: int, x, y, w, h: f32, color: u32, opacity: f32) ---
 	web_wake :: proc() ---
 }
 
@@ -260,6 +261,18 @@ render :: proc(out: ^doui.Output) {
 				command.radius,
 				command.opacity,
 			)
+		case .Svg:
+			r := command.rect
+			web_svg(
+				raw_data(command.text),
+				len(command.text),
+				r.x,
+				r.y,
+				r.w,
+				r.h,
+				rgba(command.color),
+				command.opacity,
+			)
 		case .Host:
 		}
 	}
@@ -273,6 +286,11 @@ doui_resize :: proc "c" (w, h: f32, density_changed: bool) {
 	if density_changed {
 		clear(&host.ui.shapes)
 	}
+	host.painted = false
+}
+
+@(export, link_name = "doui_invalidate")
+doui_invalidate :: proc "c" () {
 	host.painted = false
 }
 

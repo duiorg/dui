@@ -57,6 +57,7 @@ Renderer :: struct {
 	storage:        [2]^sdl.GPUBuffer,
 	storage_cap:    [2]int,
 	images:         Images,
+	svgs:           Svgs,
 	image_source:   Image_Source,
 	draw_host:      Draw_Host,
 	sched:          Scheduler,
@@ -113,6 +114,7 @@ frame_end :: proc(renderer: ^Renderer) -> (more: bool) {
 
 destroy :: proc(renderer: ^Renderer) {
 	images_destroy(renderer)
+	svgs_destroy(renderer)
 	gpu_device_destroy(renderer)
 	text_destroy(renderer)
 	batch_destroy(&renderer.batch)
@@ -356,6 +358,9 @@ render :: proc(renderer: ^Renderer, commands: []doui.Command, clear_color: doui.
 		case .Image:
 			draw_image(renderer, command)
 
+		case .Svg:
+			draw_svg(renderer, command)
+
 		case .Group_Begin:
 			begin_group(renderer, command.opacity)
 
@@ -375,6 +380,7 @@ render :: proc(renderer: ^Renderer, commands: []doui.Command, clear_color: doui.
 	flush(renderer)
 	text_end_frame(renderer)
 	images_end_frame(renderer)
+	svgs_end_frame(renderer)
 
 	if !renderer.partial {
 		renderer.held = false
