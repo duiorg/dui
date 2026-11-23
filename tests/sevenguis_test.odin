@@ -102,3 +102,30 @@ reveal_scrolls_horizontally :: proc(t: ^testing.T) {
 	inside := item.rect.x >= strip.rect.x && item.rect.x + item.rect.w <= strip.rect.x + strip.rect.w
 	testing.expect(t, inside, "revealed item is inside the strip")
 }
+
+@(private)
+borderless_app :: proc(ui: ^doui.Context, data: rawptr) {
+	if doui.row(ui, {padding = doui.all(20)}) {
+		doui.field(ui, (^strings.Builder)(data), {label = "Cell", borderless = true})
+	}
+}
+
+@(test)
+borderless_empty_caret_visible :: proc(t: ^testing.T) {
+	text: strings.Builder
+	defer strings.builder_destroy(&text)
+	harness: dt.Harness
+	dt.start(&harness, borderless_app, &text)
+	defer dt.stop(&harness)
+
+	dt.click_on(&harness, .Text_Field, "Cell")
+	clip: doui.Rect
+	visible := false
+	for command in harness.out.commands {
+		if command.kind == .Clip do clip = command.rect
+		if command.kind == .Rect && command.rect.w == 1.5 {
+			visible = command.rect.x >= clip.x && command.rect.x + command.rect.w <= clip.x + clip.w
+		}
+	}
+	testing.expect(t, visible, "caret is inside the clip")
+}

@@ -823,7 +823,8 @@ field_draw :: proc(ui: ^Context, node: ^Node) {
 
 	if field_draw.caret {
 		caret := caret_pos(text_layout, field_draw.head, field_draw.upstream)
-		caret_rect := Rect{origin_x + caret.x - 0.75, origin_y + caret.y + 2, 1.5, text_layout.line_h - 4}
+		caret_x := max(origin_x + caret.x - 0.75, clip.x)
+		caret_rect := Rect{caret_x, origin_y + caret.y + 2, 1.5, text_layout.line_h - 4}
 		draw_rect(ui, caret_rect, theme.fg)
 	}
 

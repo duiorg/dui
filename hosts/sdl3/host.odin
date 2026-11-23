@@ -442,7 +442,7 @@ handle :: proc(host: ^Host, event: ^sdl.Event) {
 		doui.input_pointer_button(ui, button, is_down, {event.button.x, event.button.y})
 
 	case .MOUSE_WHEEL:
-		delta_x := event.wheel.x
+		delta_x := -event.wheel.x
 		delta_y := event.wheel.y
 		if event.wheel.direction == .FLIPPED {
 			delta_x = -delta_x
