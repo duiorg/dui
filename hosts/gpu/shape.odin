@@ -162,8 +162,54 @@ face_covers :: proc(face: ^Face, grapheme: string) -> bool {
 }
 
 @(private)
+wants_emoji :: proc(grapheme: string) -> bool {
+	for codepoint in grapheme {
+		switch codepoint {
+		case 0xFE0E:
+			return false
+		case 0xFE0F, 0x200D, 0x20E3, 0x1F1E6 ..= 0x1F1FF, 0x1F3FB ..= 0x1F3FF, 0x1F300 ..= 0x1FAFF:
+			return true
+		}
+	}
+	return false
+}
+
+@(private)
+fallback_face :: proc(fonts: ^Fonts, file: int, primary: Face) -> int {
+	plain := face_intern(fonts, file, REGULAR_WEIGHT, false)
+	if plain == NO_FACE || fonts.faces[plain].png || fonts.faces[plain].colr {
+		return plain
+	}
+	return face_intern(fonts, file, primary.weight, primary.italic)
+}
+
+@(private)
+pick_emoji_face :: proc(renderer: ^Renderer, grapheme: string, primary: int) -> int {
+	fonts := &renderer.fonts
+	primary_font := fonts.faces[primary]
+	for file in fonts.fallbacks {
+		face_idx := fallback_face(fonts, file, primary_font)
+		if face_idx == NO_FACE {
+			continue
+		}
+
+		face := &fonts.faces[face_idx]
+		if (face.png || face.colr) && face_covers(face, grapheme) {
+			return face_idx
+		}
+	}
+	return NO_FACE
+}
+
+@(private)
 pick_face :: proc(renderer: ^Renderer, grapheme: string, primary: int) -> int {
 	fonts := &renderer.fonts
+	primary_colored := fonts.faces[primary].png || fonts.faces[primary].colr
+	if !primary_colored && wants_emoji(grapheme) {
+		if emoji_face := pick_emoji_face(renderer, grapheme, primary); emoji_face != NO_FACE {
+			return emoji_face
+		}
+	}
 	if face_covers(&fonts.faces[primary], grapheme) {
 		return primary
 	}
@@ -182,7 +228,7 @@ pick_face :: proc(renderer: ^Renderer, grapheme: string, primary: int) -> int {
 	base := NO_FACE
 	primary_font := fonts.faces[primary]
 	for file in fonts.fallbacks {
-		face_idx := face_intern(fonts, file, primary_font.bold, primary_font.italic)
+		face_idx := fallback_face(fonts, file, primary_font)
 		if face_idx == NO_FACE {
 			continue
 		}

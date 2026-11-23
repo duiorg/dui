@@ -65,7 +65,7 @@ depends = ["accesskit", "libs"]
 run = "tests/a11y_e2e.sh"
 
 [tasks."e2e:linux"]
-description = "Tests and e2e in OrbStack vm-1 on X11 and Wayland"
+description = "Tests and e2e in OrbStack vm-1 on X11 (SDL and GPU) and Wayland"
 run = "tests/linux/e2e.sh"
 
 [tasks."e2e:windows"]

@@ -98,7 +98,7 @@ mise run test          # headless tests of the whole library (fake host and font
 mise run demo:spec     # render the HTML Standard (downloaded once into build/spec)
 mise run e2e           # gallery and T3 example driven with real SDL events, shots in build/e2e
 mise run e2e:a11y      # through the macOS Accessibility API (needs Accessibility permission)
-mise run e2e:linux     # tests + e2e in the OrbStack VM vm-1, on X11 and Wayland
+mise run e2e:linux     # tests + e2e in the OrbStack VM vm-1, on X11 (SDL and GPU) and Wayland
 mise run e2e:windows   # tests + e2e in the UTM VM doui-win
 mise run vm:start      # start the UTM VMs (or: vm:start windows)
 mise run vm:stop       # shut them down cleanly

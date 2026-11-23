@@ -4,7 +4,7 @@ import doui "../../doui"
 import "core:fmt"
 import "core:os"
 import "core:slice"
-import "core:sys/posix"
+@(require) import "core:sys/posix"
 import sdl "vendor:sdl3"
 
 FRAME_BUDGET_MS :: 8.33

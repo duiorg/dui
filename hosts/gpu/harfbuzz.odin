@@ -3,6 +3,7 @@ package doui_gpu
 import "core:c"
 
 when ODIN_OS == .Linux {
+	@(extra_linker_flags = "-Wl,--exclude-libs,ALL")
 	foreign import harfbuzz {"../../build/lib/libharfbuzz.a", "system:stdc++", "system:m"}
 } else {
 	foreign import harfbuzz "../../build/lib/libharfbuzz.a"
@@ -36,6 +37,11 @@ Hb_Variation :: struct {
 	value: f32,
 }
 
+Hb_Glyph_Extents :: struct {
+	x_bearing, y_bearing: i32,
+	width, height:        i32,
+}
+
 HB_MEMORY_MODE_READONLY :: 1
 HB_DIRECTION_LTR :: 4
 HB_DIRECTION_RTL :: 5
@@ -50,10 +56,16 @@ hb_tag :: #force_inline proc "contextless" (tag: string) -> u32 {
 foreign harfbuzz {
 	hb_blob_create :: proc(data: [^]byte, length: c.uint, mode: c.int, user_data: rawptr, destroy: rawptr) -> Hb_Blob ---
 	hb_blob_destroy :: proc(blob: Hb_Blob) ---
+	hb_blob_get_data :: proc(blob: Hb_Blob, length: ^c.uint) -> [^]u8 ---
 	hb_face_create :: proc(blob: Hb_Blob, index: c.uint) -> Hb_Face ---
 	hb_face_destroy :: proc(face: Hb_Face) ---
 	hb_font_create :: proc(face: Hb_Face) -> Hb_Font ---
 	hb_font_destroy :: proc(font: Hb_Font) ---
+	hb_font_get_face :: proc(font: Hb_Font) -> Hb_Face ---
+	hb_font_set_ppem :: proc(font: Hb_Font, x_ppem, y_ppem: c.uint) ---
+	hb_font_get_glyph_extents :: proc(font: Hb_Font, glyph: u32, extents: ^Hb_Glyph_Extents) -> b32 ---
+	hb_ot_color_has_png :: proc(face: Hb_Face) -> b32 ---
+	hb_ot_color_glyph_reference_png :: proc(font: Hb_Font, glyph: u32) -> Hb_Blob ---
 	hb_font_set_variations :: proc(font: Hb_Font, variations: ^Hb_Variation, count: c.uint) ---
 	hb_font_get_nominal_glyph :: proc(font: Hb_Font, unicode: rune, glyph: ^u32) -> b32 ---
 	hb_font_get_glyph_h_advance :: proc(font: Hb_Font, glyph: u32) -> i32 ---

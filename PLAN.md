@@ -14,10 +14,12 @@ Designobo builds against `../doui` while this runs.
 - [x] **2. Clean Designobo's seams in place.** Font table, ramps, scheduler kinds (see `RENDERER.md`). Same frame times over three runs.
 - [ ] **3. Libraries and build.** Prebuilt static libs per OS from CI (HarfBuzz, FreeType, SheenBidi, libunibreak, resvg, SDL3) and a `fetch` step. On Linux the system FreeType, HarfBuzz and image libs, stb_image as fallback. WGSL to Metal and SPIR-V.
   - [x] `mise run libs` builds them from pinned sources (`libs/build.sh`). `mise run shader` regenerates Metal and SPIR-V.
-  - [ ] CI prebuilt libs and `fetch`. Linux system libs. A libs step in the Linux and Windows VM e2e scripts.
+  - [x] The Linux and Windows VM e2e scripts build them (`tests/windows/libs.ps1` with MSVC).
+  - [ ] CI prebuilt libs and `fetch`. Linux system libs.
 - [ ] **4. Renderer in doui (`hosts/gpu`).** GPU plumbing, shader and batch, shaping, fonts, glyph atlas, emoji, big text, images, SVG, scheduler. Every doui command, including opacity groups, images and host regions. OS default font. Gallery, t3, spec and 7GUIs run on it.
   - [x] Every command, text (HarfBuzz, FreeType, fallbacks, vector glyphs, COLRv1), async images (ImageIO, 256 MB budget), scheduler. `DOUI_RENDERER=gpu`.
-  - [ ] Apple Color Emoji (sbix), right-to-left text, weights other than regular and bold, SVG, GPU as the default.
+  - [x] Colour emoji: sbix and CBDT PNGs through HarfBuzz into an RGBA atlas, COLRv0. OS emoji font as a fallback. Weights: `wght` axis, per-weight files, else synthetic bold.
+  - [ ] Right-to-left text, SVG, GPU as the default.
 - [ ] **5. Designobo on doui's renderer.** Its canvas draws through `doui/gpu`; its renderer core is deleted file by file.
 - [ ] **6. Designobo's UI on doui.** Both UIs draw in one frame during the move: dialogs, toasts, palette, then license and onboarding, dashboard, editor chrome, panels and inspector. Then `src/ui` is deleted.
 - [ ] **7. Tooling and packaging.** Profiling, trace, recorder and scripted runs in doui's devtools. A `bundle` command for `.app`, AppImage and a Windows folder.

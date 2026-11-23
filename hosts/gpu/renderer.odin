@@ -50,6 +50,7 @@ Renderer :: struct {
 	fonts:          Fonts,
 	shaper:         Shaper,
 	atlas:          Atlas,
+	emoji:          Atlas,
 	store:          Glyph_Store,
 	raster_scratch: Raster_Scratch,
 	frame:          u64,

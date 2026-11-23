@@ -38,8 +38,10 @@ Glyph_Entry :: struct {
 }
 
 Atlas :: struct {
-	pages:   [dynamic]Shelf_Page,
-	entries: map[u64]Glyph_Entry,
+	pages:     [dynamic]Shelf_Page,
+	entries:   map[u64]Glyph_Entry,
+	format:    i32,
+	max_pages: int,
 }
 
 Outline :: struct {
@@ -50,9 +52,15 @@ Cell_Box :: struct {
 	x0, y0, x1, y1: i32,
 }
 
-atlas_init :: proc(atlas: ^Atlas) {
-	atlas.pages = make([dynamic]Shelf_Page, 0, MAX_PAGES)
+atlas_init :: proc(atlas: ^Atlas, format: i32 = TEX_R8, max_pages := MAX_PAGES) {
+	atlas.format = format
+	atlas.max_pages = max_pages
+	atlas.pages = make([dynamic]Shelf_Page, 0, max_pages)
 	atlas.entries = make(map[u64]Glyph_Entry, 4096)
+}
+
+atlas_pixel_bytes :: #force_inline proc(atlas: ^Atlas) -> i32 {
+	return 4 if atlas.format == TEX_RGBA8 else 1
 }
 
 atlas_destroy :: proc(atlas: ^Atlas) {
@@ -115,8 +123,8 @@ shelf_alloc :: proc(renderer: ^Renderer, atlas: ^Atlas, w, h: i32) -> (page: int
 		}
 	}
 
-	if len(atlas.pages) < MAX_PAGES {
-		texture := gpu_create_texture(renderer, ATLAS_SIZE, ATLAS_SIZE, TEX_R8)
+	if len(atlas.pages) < atlas.max_pages {
+		texture := gpu_create_texture(renderer, ATLAS_SIZE, ATLAS_SIZE, atlas.format)
 		if texture == 0 {
 			return 0, 0, 0, false
 		}
@@ -125,7 +133,7 @@ shelf_alloc :: proc(renderer: ^Renderer, atlas: ^Atlas, w, h: i32) -> (page: int
 			texture  = texture,
 			size     = ATLAS_SIZE,
 			shelves  = make([dynamic]Shelf, 0, 64),
-			data     = make([]u8, ATLAS_SIZE * ATLAS_SIZE),
+			data     = make([]u8, ATLAS_SIZE * ATLAS_SIZE * int(atlas_pixel_bytes(atlas))),
 			dirty_y0 = max(i32),
 		}
 		append(&atlas.pages, new_page)
@@ -255,8 +263,8 @@ atlas_upload :: proc(renderer: ^Renderer, atlas: ^Atlas) {
 		}
 
 		rows := page.dirty_y1 - page.dirty_y0
-		first_dirty_pixel := &page.data[int(page.dirty_y0 * page.size)]
-		gpu_texture_upload(renderer, page.texture, 0, page.dirty_y0, page.size, rows, TEX_R8, first_dirty_pixel)
+		first_dirty_pixel := &page.data[int(page.dirty_y0 * page.size * atlas_pixel_bytes(atlas))]
+		gpu_texture_upload(renderer, page.texture, 0, page.dirty_y0, page.size, rows, atlas.format, first_dirty_pixel)
 		page.dirty_y0 = max(i32)
 		page.dirty_y1 = 0
 	}

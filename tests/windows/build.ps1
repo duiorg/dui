@@ -2,6 +2,8 @@ param([switch]$SkipTests)
 Set-Location C:\doui
 $env:Path += ';C:\tools\odin'
 New-Item -ItemType Directory -Force build | Out-Null
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\doui\tests\windows\libs.ps1
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
 if (-not $SkipTests) {
 	odin test tests -vet -out:build/tests.exe
 	if ($LASTEXITCODE) { exit $LASTEXITCODE }

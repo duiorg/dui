@@ -233,6 +233,11 @@ open :: proc(host: ^Host, config: Config) -> bool {
 	medium := regular
 	if config.font_medium != nil {
 		medium = config.font_medium
+	} else if host.backend == .GPU {
+		medium = weight_file(regular, MEDIUM_WEIGHT)
+	}
+	if config.font_bold == nil && host.backend == .GPU {
+		bold = weight_file(regular, BOLD_WEIGHT)
 	}
 
 	italic := regular
@@ -241,17 +246,19 @@ open :: proc(host: ^Host, config: Config) -> bool {
 	}
 
 	synthetic_bold := config.font_bold == nil
-	regular_font := add_font(host, regular)
-	medium_font := add_font(host, medium)
-	bold_font := add_font(host, bold, synthetic_bold)
-	mono_font := add_font(host, mono)
-	italic_font := add_font(host, italic, false, config.font_italic == nil)
+	medium_weight: u16 = gr.AS_DESIGNED if config.font_medium != nil else MEDIUM_WEIGHT
+	bold_weight: u16 = gr.AS_DESIGNED if config.font_bold != nil else BOLD_WEIGHT
+	regular_font := add_font(host, regular, REGULAR_WEIGHT)
+	medium_font := add_font(host, medium, medium_weight)
+	bold_font := add_font(host, bold, bold_weight, synthetic_bold)
+	mono_font := add_font(host, mono, REGULAR_WEIGHT)
+	italic_font := add_font(host, italic, REGULAR_WEIGHT, false, config.font_italic == nil)
 
 	bold_italic_font: doui.Font
 	if config.font_bold_italic != nil {
-		bold_italic_font = add_font(host, config.font_bold_italic)
+		bold_italic_font = add_font(host, config.font_bold_italic, gr.AS_DESIGNED)
 	} else {
-		bold_italic_font = add_font(host, bold, synthetic_bold, true)
+		bold_italic_font = add_font(host, bold, bold_weight, synthetic_bold, true)
 	}
 
 	fallbacks := config.fallbacks
@@ -263,6 +270,14 @@ open :: proc(host: ^Host, config: Config) -> bool {
 			gr.add_fallback(&host.gpu, fallback)
 		} else {
 			dr.add_fallback(&host.renderer, fallback)
+		}
+	}
+	if host.backend == .GPU && config.fallbacks == nil {
+		for emoji in default_emoji_fonts {
+			if os.exists(string(emoji)) {
+				gr.add_fallback(&host.gpu, emoji)
+				break
+			}
 		}
 	}
 
@@ -303,6 +318,17 @@ open :: proc(host: ^Host, config: Config) -> bool {
 	return true
 }
 
+REGULAR_WEIGHT :: gr.REGULAR_WEIGHT
+MEDIUM_WEIGHT :: 500
+BOLD_WEIGHT :: gr.BOLD_WEIGHT
+
+@(private)
+Weight_File :: struct {
+	regular: cstring,
+	weight:  u16,
+	path:    cstring,
+}
+
 when ODIN_OS == .Darwin {
 	default_fonts := [?]cstring{"/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/Helvetica.ttc"}
 	default_mono_fonts := [?]cstring{"/System/Library/Fonts/SFNSMono.ttf", "/System/Library/Fonts/Menlo.ttc"}
@@ -310,10 +336,18 @@ when ODIN_OS == .Darwin {
 		"/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
 		"/System/Library/Fonts/Apple Symbols.ttf",
 	}
+	default_emoji_fonts := [?]cstring{"/System/Library/Fonts/Apple Color Emoji.ttc"}
+	weight_files: []Weight_File
 } else when ODIN_OS == .Windows {
 	default_fonts := [?]cstring{"C:\\Windows\\Fonts\\segoeui.ttf", "C:\\Windows\\Fonts\\arial.ttf"}
 	default_mono_fonts := [?]cstring{"C:\\Windows\\Fonts\\consola.ttf", "C:\\Windows\\Fonts\\cour.ttf"}
 	default_fallbacks := [?]cstring{"C:\\Windows\\Fonts\\YuGothM.ttc", "C:\\Windows\\Fonts\\seguisym.ttf"}
+	default_emoji_fonts := [?]cstring{"C:\\Windows\\Fonts\\seguiemj.ttf"}
+	weight_files := []Weight_File {
+		{"C:\\Windows\\Fonts\\segoeui.ttf", 600, "C:\\Windows\\Fonts\\seguisb.ttf"},
+		{"C:\\Windows\\Fonts\\segoeui.ttf", 700, "C:\\Windows\\Fonts\\segoeuib.ttf"},
+		{"C:\\Windows\\Fonts\\arial.ttf", 700, "C:\\Windows\\Fonts\\arialbd.ttf"},
+	}
 } else {
 	default_fonts := [?]cstring {
 		"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
@@ -334,6 +368,58 @@ when ODIN_OS == .Darwin {
 		"/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
 		"/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
 	}
+	default_emoji_fonts := [?]cstring {
+		"/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
+		"/usr/share/fonts/noto/NotoColorEmoji.ttf",
+		"/usr/share/fonts/google-noto-emoji/NotoColorEmoji.ttf",
+		"/usr/share/fonts/google-noto-color-emoji-fonts/NotoColorEmoji.ttf",
+		"/usr/share/fonts/noto-emoji/NotoColorEmoji.ttf",
+	}
+	weight_files := []Weight_File {
+		{
+			"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+			700,
+			"/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+		},
+		{
+			"/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
+			700,
+			"/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
+		},
+		{"/usr/share/fonts/TTF/DejaVuSans.ttf", 700, "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"},
+		{
+			"/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+			500,
+			"/usr/share/fonts/truetype/noto/NotoSans-Medium.ttf",
+		},
+		{
+			"/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+			600,
+			"/usr/share/fonts/truetype/noto/NotoSans-SemiBold.ttf",
+		},
+		{
+			"/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+			700,
+			"/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
+		},
+		{"/usr/share/fonts/noto/NotoSans-Regular.ttf", 500, "/usr/share/fonts/noto/NotoSans-Medium.ttf"},
+		{"/usr/share/fonts/noto/NotoSans-Regular.ttf", 600, "/usr/share/fonts/noto/NotoSans-SemiBold.ttf"},
+		{"/usr/share/fonts/noto/NotoSans-Regular.ttf", 700, "/usr/share/fonts/noto/NotoSans-Bold.ttf"},
+	}
+}
+
+@(private)
+weight_file :: proc(regular: cstring, weight: u16) -> cstring {
+	best := regular
+	best_weight: u16 = REGULAR_WEIGHT
+	for candidate in weight_files {
+		heavier := candidate.weight > best_weight && candidate.weight <= weight
+		if heavier && candidate.regular == regular && os.exists(string(candidate.path)) {
+			best = candidate.path
+			best_weight = candidate.weight
+		}
+	}
+	return best
 }
 
 @(private)
@@ -354,9 +440,9 @@ open_gpu :: proc(host: ^Host, density: f32) -> bool {
 }
 
 @(private)
-add_font :: proc(host: ^Host, path: cstring, bold := false, italic := false) -> doui.Font {
+add_font :: proc(host: ^Host, path: cstring, weight: u16, bold := false, italic := false) -> doui.Font {
 	if host.backend == .GPU {
-		return gr.add_font(&host.gpu, path, bold, italic)
+		return gr.add_font(&host.gpu, path, weight, italic)
 	}
 	return dr.add_font(&host.renderer, path, bold, italic)
 }

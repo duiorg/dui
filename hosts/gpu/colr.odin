@@ -115,8 +115,7 @@ face_has_colr :: proc(font: ^Face) -> bool {
 	head: [4]byte
 	head_size := c.ulong(4)
 
-	load_err := FT_Load_Sfnt_Table(font.face, tag, 0, raw_data(head[:]), &head_size)
-	if load_err != 0 || head[1] < 1 {
+	if FT_Load_Sfnt_Table(font.face, tag, 0, raw_data(head[:]), &head_size) != 0 {
 		return false
 	}
 
@@ -155,8 +154,14 @@ colr_scratch_destroy :: proc() {
 @(private = "file")
 build_color :: proc(store: ^Glyph_Store, font_index: int, font: ^Face, glyph: u32) -> Vector_Glyph {
 	root: FT_Opaque_Paint
+	layered := false
 	if !FT_Get_Color_Glyph_Paint(font.face, c.uint(glyph), FT_COLOR_NO_ROOT_TRANSFORM, &root) {
-		return {base = NO_VECTOR}
+		first_layer: FT_Layer_Iterator
+		layer_glyph, layer_color: c.uint
+		if !FT_Get_Color_Glyph_Layer(font.face, c.uint(glyph), &layer_glyph, &layer_color, &first_layer) {
+			return {base = NO_VECTOR}
+		}
+		layered = true
 	}
 
 	palette_data: FT_Palette_Data
@@ -199,7 +204,12 @@ build_color :: proc(store: ^Glyph_Store, font_index: int, font: ^Face, glyph: u3
 		scale   = font.em_per_unit,
 		scale_y = font.em_per_unit,
 	}
-	box := emit(&builder, root, root_to_em)
+	box: [4]f32
+	if layered {
+		box = emit_layers_v0(&builder, glyph, root_to_em)
+	} else {
+		box = emit(&builder, root, root_to_em)
+	}
 	if !box_empty(builder.clip) {
 		box = box_intersect(box, builder.clip)
 	}
@@ -450,6 +460,29 @@ emit :: proc(builder: ^Builder, op: FT_Opaque_Paint, to_em: Xform) -> [4]f32 {
 	}
 
 	return EMPTY_BOX
+}
+
+@(private = "file")
+emit_layers_v0 :: proc(builder: ^Builder, glyph: u32, to_em: Xform) -> [4]f32 {
+	box := EMPTY_BOX
+	iterator: FT_Layer_Iterator
+	layer_glyph, layer_color: c.uint
+	for FT_Get_Color_Glyph_Layer(builder.font.face, c.uint(glyph), &layer_glyph, &layer_color, &iterator) {
+		outline := vector_glyph_build(builder.store, builder.font_index, builder.font, u32(layer_glyph))
+		if outline.base == NO_VECTOR {
+			continue
+		}
+
+		fill := FT_COLR_Paint {
+			format = FT_COLR_PAINTFORMAT_SOLID,
+		}
+		fill.solid = {
+			palette_index = u16(layer_color),
+			alpha         = 1 << 14,
+		}
+		box = box_union(box, emit_layer(builder, outline, to_em, &fill, to_em))
+	}
+	return box
 }
 
 @(private = "file")

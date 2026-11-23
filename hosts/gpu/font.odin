@@ -2,24 +2,27 @@ package doui_gpu
 
 import doui "../../doui"
 import "core:c"
-import "core:os"
 import "core:strings"
 
 SYNTHETIC_SKEW :: 0.25
 SYNTHETIC_BOLD :: 1.0 / 24
+AS_DESIGNED :: 0
+REGULAR_WEIGHT :: 400
 BOLD_WEIGHT :: 700
+SYNTHETIC_MIN_STEP :: 50
 
 DEFAULT_ASCENT :: 0.9
 DEFAULT_DESCENT :: 0.25
 
 Font_File :: struct {
-	path: string,
-	data: []u8,
+	path:   string,
+	data:   []u8,
+	mapped: bool,
 }
 
 Face :: struct {
 	file:          int,
-	bold:          bool,
+	weight:        u16,
 	italic:        bool,
 	face:          FT_Face,
 	harfbuzz_font: Hb_Font,
@@ -29,6 +32,7 @@ Face :: struct {
 	space_advance: f32,
 	embolden:      f32,
 	colr:          bool,
+	png:           bool,
 }
 
 Fonts :: struct {
@@ -60,7 +64,7 @@ fonts_destroy :: proc(fonts: ^Fonts) {
 	}
 	for file in fonts.files {
 		delete(file.path)
-		delete(file.data)
+		font_file_free(file.data, file.mapped)
 	}
 
 	delete(fonts.files)
@@ -78,29 +82,25 @@ file_intern :: proc(fonts: ^Fonts, path: cstring) -> int {
 		}
 	}
 
-	data, err := os.read_entire_file(string(path), context.allocator)
-	if err != nil {
-		data = nil
-	}
-
-	append(&fonts.files, Font_File{path = strings.clone(string(path)), data = data})
+	data, mapped := font_file_read(path)
+	append(&fonts.files, Font_File{path = strings.clone(string(path)), data = data, mapped = mapped})
 	return len(fonts.files) - 1
 }
 
 @(private)
-face_intern :: proc(fonts: ^Fonts, file: int, bold, italic: bool) -> int {
-	key := u64(file) << 2 | u64(bold) << 1 | u64(italic)
+face_intern :: proc(fonts: ^Fonts, file: int, weight: u16, italic: bool) -> int {
+	key := u64(file) << 17 | u64(weight) << 1 | u64(italic)
 	if face_idx, ok := fonts.variants[key]; ok {
 		return face_idx
 	}
 
-	face_idx := face_open(fonts, file, bold, italic)
+	face_idx := face_open(fonts, file, weight, italic)
 	fonts.variants[key] = face_idx
 	return face_idx
 }
 
 @(private)
-face_open :: proc(fonts: ^Fonts, file: int, bold, italic: bool) -> int {
+face_open :: proc(fonts: ^Fonts, file: int, weight: u16, italic: bool) -> int {
 	data := fonts.files[file].data
 	if len(data) == 0 {
 		return NO_FACE
@@ -124,14 +124,23 @@ face_open :: proc(fonts: ^Fonts, file: int, bold, italic: bool) -> int {
 
 	face := Face {
 		file          = file,
-		bold          = bold,
+		weight        = weight,
 		italic        = italic,
 		face          = ft_face,
 		harfbuzz_font = harfbuzz_font,
 		em_per_unit   = 1 / f32(ft_face.units_per_em),
 	}
-	if bold && !face_set_weight(fonts, ft_face, harfbuzz_font, BOLD_WEIGHT) {
-		face.embolden = SYNTHETIC_BOLD * f32(ft_face.units_per_em)
+	face.colr = face_has_colr(&face)
+	face.png = bool(hb_ot_color_has_png(hb_font_get_face(harfbuzz_font)))
+
+	colored := face.colr || face.png
+	if weight == AS_DESIGNED {
+		face.weight = face_file_weight(ft_face)
+	} else if !colored && !face_set_weight(fonts, ft_face, harfbuzz_font, f32(weight)) {
+		step := i32(weight) - i32(face_file_weight(ft_face))
+		if step >= SYNTHETIC_MIN_STEP {
+			face.embolden = SYNTHETIC_BOLD * f32(step) / (BOLD_WEIGHT - REGULAR_WEIGHT) * f32(ft_face.units_per_em)
+		}
 	}
 
 	face.ascent = f32(ft_face.ascender) * face.em_per_unit
@@ -145,7 +154,6 @@ face_open :: proc(fonts: ^Fonts, file: int, bold, italic: bool) -> int {
 	_ = hb_font_get_nominal_glyph(harfbuzz_font, ' ', &space_glyph)
 	space_units := f32(hb_font_get_glyph_h_advance(harfbuzz_font, space_glyph)) + face.embolden
 	face.space_advance = space_units * face.em_per_unit
-	face.colr = face_has_colr(&face)
 
 	append(&fonts.faces, face)
 	return len(fonts.faces) - 1
@@ -166,16 +174,21 @@ face_set_weight :: proc(fonts: ^Fonts, face: FT_Face, harfbuzz_font: Hb_Font, wg
 	coords: [16]c.long
 	axis_count := min(int(mm_var.num_axis), len(coords))
 	found := false
+	moved := false
 	for axis_idx in 0 ..< axis_count {
 		axis := &mm_var.axis[axis_idx]
 		coords[axis_idx] = axis.def
 		if axis.tag == c.ulong(hb_tag("wght")) {
 			coords[axis_idx] = clamp(c.long(wght * 65536), axis.minimum, axis.maximum)
 			found = true
+			moved = coords[axis_idx] != axis.def
 		}
 	}
 	if !found {
 		return false
+	}
+	if !moved {
+		return true
 	}
 
 	_ = FT_Set_Var_Design_Coordinates(face, c.uint(axis_count), raw_data(coords[:]))
@@ -184,15 +197,30 @@ face_set_weight :: proc(fonts: ^Fonts, face: FT_Face, harfbuzz_font: Hb_Font, wg
 	return true
 }
 
+@(private)
+face_file_weight :: proc(face: FT_Face) -> u16 {
+	head: [6]byte
+	head_size := c.ulong(len(head))
+	if FT_Load_Sfnt_Table(face, c.ulong(hb_tag("OS/2")), 0, raw_data(head[:]), &head_size) != 0 {
+		return REGULAR_WEIGHT
+	}
+
+	weight := u16(head[4]) << 8 | u16(head[5])
+	if weight == 0 {
+		return REGULAR_WEIGHT
+	}
+	return weight
+}
+
 face_has :: proc(face: ^Face, codepoint: rune) -> bool {
 	glyph: u32
 	return bool(hb_font_get_nominal_glyph(face.harfbuzz_font, codepoint, &glyph))
 }
 
-add_font :: proc(renderer: ^Renderer, path: cstring, bold := false, italic := false) -> doui.Font {
+add_font :: proc(renderer: ^Renderer, path: cstring, weight: u16 = REGULAR_WEIGHT, italic := false) -> doui.Font {
 	fonts := &renderer.fonts
 	file := file_intern(fonts, path)
-	append(&fonts.fonts, face_intern(fonts, file, bold, italic))
+	append(&fonts.fonts, face_intern(fonts, file, weight, italic))
 	return doui.Font(len(fonts.fonts) - 1)
 }
 

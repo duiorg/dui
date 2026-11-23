@@ -129,6 +129,7 @@ foreign freetype {
 	FT_Palette_Select :: proc(face: FT_Face, palette_index: u16, palette: ^[^]FT_Color) -> FT_Error ---
 	FT_Get_Color_Glyph_Paint :: proc(face: FT_Face, base_glyph: c.uint, root_transform: c.int, paint: ^FT_Opaque_Paint) -> b8 ---
 	FT_Get_Color_Glyph_ClipBox :: proc(face: FT_Face, base_glyph: c.uint, clip_box: ^[4]FT_Vector) -> b8 ---
+	FT_Get_Color_Glyph_Layer :: proc(face: FT_Face, base_glyph: c.uint, glyph_index: ^c.uint, color_index: ^c.uint, iterator: ^FT_Layer_Iterator) -> b8 ---
 	FT_Get_Paint_Layers :: proc(face: FT_Face, iterator: ^FT_Layer_Iterator, paint: ^FT_Opaque_Paint) -> b8 ---
 	FT_Get_Colorline_Stops :: proc(face: FT_Face, stop: ^FT_Color_Stop, iterator: ^FT_Color_Stop_Iterator) -> b8 ---
 	FT_Get_Paint :: proc(face: FT_Face, opaque: FT_Opaque_Paint, paint: ^FT_COLR_Paint) -> b8 ---
@@ -251,19 +252,21 @@ FT_COLR_Paint :: struct {
 	},
 }
 
-#assert(
-	offset_of(FT_Face_Rec, glyph) == 152 &&
-	offset_of(FT_Glyph_Slot, format) == 144 &&
-	offset_of(FT_Glyph_Slot, outline) == 200,
-)
-#assert(
-	size_of(FT_Palette_Data) == 40 &&
-	size_of(FT_Outline) == 40 &&
-	size_of(FT_Bitmap) == 40 &&
-	size_of(FT_Raster_Params) == 96 &&
-	size_of(FT_Outline_Funcs) == 48 &&
-	size_of(FT_COLR_Paint) == 88 &&
-	size_of(FT_Color_Line) == 32 &&
-	size_of(FT_Color_Stop) == 16 &&
-	size_of(FT_Opaque_Paint) == 16,
-)
+when ODIN_OS != .Windows {
+	#assert(
+		offset_of(FT_Face_Rec, glyph) == 152 &&
+		offset_of(FT_Glyph_Slot, format) == 144 &&
+		offset_of(FT_Glyph_Slot, outline) == 200,
+	)
+	#assert(
+		size_of(FT_Palette_Data) == 40 &&
+		size_of(FT_Outline) == 40 &&
+		size_of(FT_Bitmap) == 40 &&
+		size_of(FT_Raster_Params) == 96 &&
+		size_of(FT_Outline_Funcs) == 48 &&
+		size_of(FT_COLR_Paint) == 88 &&
+		size_of(FT_Color_Line) == 32 &&
+		size_of(FT_Color_Stop) == 16 &&
+		size_of(FT_Opaque_Paint) == 16,
+	)
+}

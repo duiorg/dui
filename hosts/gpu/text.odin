@@ -10,6 +10,7 @@ text_init :: proc(renderer: ^Renderer) -> bool {
 	}
 	shaper_init(&renderer.shaper)
 	atlas_init(&renderer.atlas)
+	atlas_init(&renderer.emoji, TEX_RGBA8, EMOJI_PAGES)
 	glyph_store_init(&renderer.store)
 	return true
 }
@@ -17,6 +18,7 @@ text_init :: proc(renderer: ^Renderer) -> bool {
 text_destroy :: proc(renderer: ^Renderer) {
 	shaper_destroy(&renderer.shaper)
 	atlas_destroy(&renderer.atlas)
+	atlas_destroy(&renderer.emoji)
 	glyph_store_destroy(&renderer.store)
 	raster_scratch_destroy(&renderer.raster_scratch)
 	fonts_destroy(&renderer.fonts)
@@ -25,6 +27,7 @@ text_destroy :: proc(renderer: ^Renderer) {
 text_begin_frame :: proc(renderer: ^Renderer) {
 	renderer.frame += 1
 	atlas_begin_frame(&renderer.atlas)
+	atlas_begin_frame(&renderer.emoji)
 	glyph_store_begin_frame(&renderer.store)
 }
 
@@ -34,6 +37,7 @@ text_end_frame :: proc(renderer: ^Renderer) {
 
 text_upload :: proc(renderer: ^Renderer) {
 	atlas_upload(renderer, &renderer.atlas)
+	atlas_upload(renderer, &renderer.emoji)
 	glyph_store_upload(renderer, &renderer.store)
 }
 
@@ -44,6 +48,7 @@ set_density :: proc(renderer: ^Renderer, density: f32) {
 
 	renderer.density = density
 	atlas_reset(&renderer.atlas)
+	atlas_reset(&renderer.emoji)
 }
 
 gpu_storage_upload :: proc(renderer: ^Renderer, which: i32, offset: int, data: rawptr, size: int, capacity: int) {
@@ -114,6 +119,17 @@ draw_text :: proc(renderer: ^Renderer, command: doui.Command) {
 
 @(private)
 push_glyph :: proc(renderer: ^Renderer, face_idx: int, glyph: u32, em, pen_x, baseline: f32, color: Color) {
+	if renderer.fonts.faces[face_idx].png {
+		entry, ok, pending := emoji_glyph(renderer, face_idx, glyph, em)
+		if pending {
+			return
+		}
+		if ok {
+			push_emoji(renderer, entry, em, pen_x, baseline, color)
+			return
+		}
+	}
+
 	if renderer.fonts.faces[face_idx].colr {
 		program, ok, pending := color_glyph(renderer, face_idx, glyph)
 		if pending {
