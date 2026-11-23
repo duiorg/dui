@@ -11,6 +11,7 @@ Immediate-mode UI library for Odin. It works like the web: focus, Tab order, tex
 - `hosts/web/` runs an app in the browser: Odin compiled to wasm, drawn on a Canvas 2D, text measured by the browser. `mise run web:t3` builds and serves the T3 example on port 8080; `mise run web:deploy` puts it on Cloudflare.
 - `examples/gallery/` shows every widget.
 - `examples/t3/` is a T3 Code style chat app: sidebar, streaming replies, markdown, a diff panel and a composer.
+- `examples/7guis/` implements the [7GUIs](https://7guis.github.io/7guis/) tasks, with line counts next to other toolkits.
 - `examples/spec/` renders the whole WHATWG HTML Standard with its styles, with frame timings. `convert.py` turns the page into blocks and styled spans.
 
 ## Use
@@ -32,7 +33,7 @@ main :: proc() {
 }
 ```
 
-Containers are `if` blocks that close themselves. Ids come from the call site plus the scope; inside loops, pass `key`.
+Containers are `if` blocks that close themselves at the end of the `if`, so `if !doui.row(...) do return` closes the row straight away. Ids come from the call site plus the scope; inside loops, pass `key`.
 
 Off-screen content is skipped automatically. A `box`, `row`, `column`, `grid` or non-selectable `text` that was more than a screen away from view last frame returns `false` and keeps its last size, so its body does not run. Widget state inside it is kept. Tab, `reveal` and resizes rebuild what they need. Set `ui.cull_disabled` to build everything.
 
@@ -87,6 +88,7 @@ SDL3 and SDL3_ttf come from Homebrew. AccessKit's prebuilt libraries are downloa
 mise run gallery        # run the gallery
 mise run build          # build it into build/gallery
 mise run t3             # run the T3 Code example
+mise run 7guis          # run the 7GUIs tasks
 mise run test           # headless tests of the whole library (fake host and font)
 mise run spec           # render the HTML Standard (downloaded once into build/spec)
 mise run e2e            # gallery and T3 example driven with real SDL events, shots in build/e2e

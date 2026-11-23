@@ -25,6 +25,7 @@ Field :: struct {
 	borderless:      bool,
 	password:        bool,
 	no_context_menu: bool,
+	invalid:         bool,
 }
 
 Edit_Kind :: enum u8 {
@@ -1248,8 +1249,13 @@ field_impl :: proc(
 	}
 
 	border := theme.input
+	ring := theme.ring
+	if options.invalid {
+		border = theme.danger
+		ring = theme.danger
+	}
 	if focused {
-		border = theme.ring
+		border = ring
 	}
 
 	fill := theme.bg
@@ -1288,11 +1294,14 @@ field_impl :: proc(
 
 	if focused && !options.borderless {
 		node.box.shadow = {
-			color  = with_alpha(theme.ring, 60),
+			color  = with_alpha(ring, 60),
 			spread = 3,
 		}
 	}
 
+	if options.invalid {
+		node.a11y.states += {.Invalid}
+	}
 	if !password {
 		node.a11y.value = tclone(ui, text)
 	}

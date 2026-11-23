@@ -16,10 +16,11 @@ Menu_State :: struct {
 }
 
 Menu :: struct {
-	side:  Side,
-	align: Align,
-	width: f32,
-	key:   u64,
+	side:     Side,
+	align:    Align,
+	width:    f32,
+	key:      u64,
+	disabled: bool,
 }
 
 MENU_TAG :: 0x3e9
@@ -694,7 +695,14 @@ context_menu :: proc(ui: ^Context, options: Menu = {}, loc := #caller_location) 
 	last_node_valid := ui.last_node >= 0 && int(ui.last_node) < len(ui.nodes)
 	if last_node_valid && ui.nodes[ui.last_node].id == target {
 		ui.nodes[ui.last_node].flags += {.Context_Target, .Hit}
-		ui.nodes[ui.last_node].a11y.states += {.Has_Menu}
+		if !options.disabled {
+			ui.nodes[ui.last_node].a11y.states += {.Has_Menu}
+		}
+	}
+
+	if options.disabled {
+		menu_state.open = false
+		return false
 	}
 
 	by_key := target != 0 && ui.focus == target && (key_pressed(ui, .F10, {.Shift}) || key_pressed(ui, .Menu))

@@ -49,6 +49,7 @@ A11y_State :: enum u8 {
 	Focusable,
 	Collapsed,
 	Has_Menu,
+	Invalid,
 }
 
 A11y_States :: bit_set[A11y_State;u16]
@@ -358,6 +359,8 @@ state_name :: proc(state: A11y_State) -> string {
 		return "collapsed"
 	case .Has_Menu:
 		return "hasmenu"
+	case .Invalid:
+		return "invalid"
 	}
 	return "?"
 }

@@ -224,6 +224,9 @@ build_node :: proc(
 	if .Modal in states {
 		ak.node_set_modal(node)
 	}
+	if .Invalid in states {
+		ak.node_set_invalid(node, .True)
+	}
 	if .Focusable in states {
 		ak.node_add_action(node, .Focus)
 	}

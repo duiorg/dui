@@ -84,6 +84,12 @@ Toggled :: enum u8 {
 	Mixed,
 }
 
+Invalid :: enum u8 {
+	True,
+	Grammar,
+	Spelling,
+}
+
 Live :: enum u8 {
 	Off,
 	Polite,
@@ -173,6 +179,7 @@ foreign lib {
 	node_set_hidden :: proc(node: ^Node) ---
 	node_set_modal :: proc(node: ^Node) ---
 	node_set_read_only :: proc(node: ^Node) ---
+	node_set_invalid :: proc(node: ^Node, value: Invalid) ---
 	node_set_disabled :: proc(node: ^Node) ---
 	node_set_children :: proc(node: ^Node, length: c.size_t, values: [^]Node_Id) ---
 	node_push_child :: proc(node: ^Node, child: Node_Id) ---

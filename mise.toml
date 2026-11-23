@@ -19,6 +19,11 @@ description = "Run the T3 Code example"
 depends = ["accesskit"]
 run = 'mkdir -p build && odin run examples/t3 -o:none -out:build/t3-dev "$SDL_FLAGS"'
 
+[tasks."7guis"]
+description = "Run the 7GUIs tasks"
+depends = ["accesskit"]
+run = 'mkdir -p build && odin run examples/7guis -o:none -out:build/7guis-dev "$SDL_FLAGS"'
+
 [tasks.build]
 description = "Build the gallery into build/gallery"
 depends = ["accesskit"]
@@ -73,6 +78,10 @@ odin build examples/spec -vet -o:speed -out:build/spec-demo "$SDL_FLAGS" && ./bu
 [tasks."web:t3"]
 description = "Build the T3 Code example for the web into build/web/t3 and serve it"
 run = 'hosts/web/build.sh t3 && python3 -m http.server -d build/web/t3 8080'
+
+[tasks."web:7guis"]
+description = "Build the 7GUIs tasks for the web into build/web/7guis and serve them"
+run = 'hosts/web/build.sh 7guis && python3 -m http.server -d build/web/7guis 8080'
 
 [tasks."web:deploy"]
 description = "Build the T3 Code example for the web and deploy it to Cloudflare"
