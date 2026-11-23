@@ -25,6 +25,7 @@ State :: struct {
 	bio:      strings.Builder,
 	note:     strings.Builder,
 	scratch:  strings.Builder,
+	rtl:      strings.Builder,
 	initials: strings.Builder,
 	lock:     bool,
 	search:   strings.Builder,
@@ -441,6 +442,16 @@ page_text :: proc(ui: ^doui.Context, state: ^State) {
 			{selectable = true},
 		)
 		doui.text(ui, "Monospace: let x = compute(42) // fixed width", {mono = true, selectable = true})
+		doui.text(
+			ui,
+			"Right to left: Arabic مرحبا بالعالم 2024 and Hebrew שלום עולם 42 sit in English text.",
+			{selectable = true},
+		)
+		doui.text(
+			ui,
+			"العربية تُكتب من اليمين إلى اليسار، والأرقام مثل 123 تُقرأ من اليسار إلى اليمين.",
+			{selectable = true},
+		)
 		doui.field(
 			ui,
 			&state.note,
@@ -452,6 +463,11 @@ page_text :: proc(ui: ^doui.Context, state: ^State) {
 			},
 		)
 		doui.checkbox(ui, "Lock notes", &state.lock)
+		doui.field(
+			ui,
+			&state.rtl,
+			{label = "Right to left", placeholder = "اكتب هنا", dir = .RTL, width = doui.grow()},
+		)
 		doui.field(
 			ui,
 			&state.initials,

@@ -11,9 +11,12 @@ Shape_Entry :: struct {
 	frame:  u64,
 }
 
-shape :: proc(ui: ^Context, font: Font, size: f32, text: string) -> ^Shaped {
+shape :: proc(ui: ^Context, font: Font, size: f32, text: string, rtl := false) -> ^Shaped {
 	font_size_hash := mix(u64(font) + 7, u64(transmute(u32)size))
 	key := mix(font_size_hash, hash_string(text)) ~ u64(len(text))
+	if rtl {
+		key = mix(key, 0x7a1)
+	}
 
 	if cached, ok := ui.shapes[key]; ok {
 		cached.frame = ui.frame
@@ -27,22 +30,29 @@ shape :: proc(ui: ^Context, font: Font, size: f32, text: string) -> ^Shaped {
 	entry := new(Shape_Entry, ui.allocator)
 	entry.shaped.clusters = make([dynamic]Cluster, 0, len(text), ui.allocator)
 	if ui.host.shape != nil {
-		ui.host.shape(ui.host.user, font, size, text, &entry.shaped)
+		ui.host.shape(ui.host.user, font, size, text, rtl, &entry.shaped)
 	} else {
-		fallback_shape(size, text, &entry.shaped)
+		fallback_shape(size, text, &entry.shaped, rtl)
 	}
+	entry.shaped.rtl = rtl
+	entry.shaped.bidi = has_rtl(text)
 
 	entry.frame = ui.frame
 	ui.shapes[key] = entry
 	return &entry.shaped
 }
 
-fallback_shape :: proc(size: f32, text: string, out: ^Shaped) {
+fallback_shape :: proc(size: f32, text: string, out: ^Shaped, rtl := false) {
 	advance := size * 0.55
 	x: f32
 	for _, offset in text {
 		append(&out.clusters, Cluster{offset = i32(offset), x = x, w = advance})
 		x += advance
+	}
+	if rtl {
+		for &cluster in out.clusters {
+			cluster.x = x - cluster.x - cluster.w
+		}
 	}
 
 	out.width = x
@@ -66,6 +76,7 @@ evict_shapes :: proc(ui: ^Context) {
 	for key in dead_keys {
 		entry := ui.shapes[key]
 		delete(entry.shaped.clusters)
+		delete(entry.shaped.levels)
 		free(entry, ui.allocator)
 		delete_key(&ui.shapes, key)
 	}
@@ -79,7 +90,10 @@ Line :: struct {
 	x0:         f32,
 	width:      f32,
 	y:          f32,
+	x:          f32,
 	soft:       bool,
+	rtl:        bool,
+	runs:       []Bidi_Run,
 }
 
 Text_Layout :: struct {
@@ -207,6 +221,7 @@ layout_text :: proc(
 
 	lines := make([dynamic]Line, 0, 4, allocator)
 	para_start := 0
+	any_bidi := false
 	for {
 		newline := -1
 		for offset in para_start ..< len(text) {
@@ -228,7 +243,17 @@ layout_text :: proc(
 			text_layout.descent = shaped.descent
 		}
 
-		wrap_para(text_layout, &lines, para, para_start, shaped, max_w)
+		if style.dir == .RTL || shaped.bidi {
+			bidi := shape_bidi(ui, text_layout.font, text_layout.size, para, style.dir)
+			any_bidi = true
+			first := len(lines)
+			wrap_para(text_layout, &lines, para, para_start, bidi, max_w)
+			for &line in lines[first:] {
+				bidi_line(ui, text_layout, &line, para, bidi, allocator)
+			}
+		} else {
+			wrap_para(text_layout, &lines, para, para_start, shaped, max_w)
+		}
 		if newline < 0 {
 			break
 		}
@@ -248,7 +273,28 @@ layout_text :: proc(
 
 	text_layout.lines = lines[:]
 	text_layout.height = f32(len(lines)) * text_layout.line_h
+	if any_bidi {
+		align_text(text_layout, text_layout.width, .Start)
+	}
 	return text_layout
+}
+
+align_text :: proc(text_layout: ^Text_Layout, w: f32, align: Align) {
+	for &line in text_layout.lines {
+		switch align {
+		case .Start, .Stretch:
+			line.x = line.rtl ? max(0, w - line.width) : 0
+		case .Center:
+			line.x = (w - line.width) / 2
+		case .End:
+			line.x = line.rtl ? 0 : w - line.width
+		}
+	}
+}
+
+@(private)
+is_bidi :: #force_inline proc(line: Line) -> bool {
+	return line.rtl || len(line.runs) > 0
 }
 
 @(private)
@@ -368,6 +414,10 @@ emit_line :: proc(lines: ^[dynamic]Line, para: string, para_start: int, shaped: 
 
 cluster_x :: proc(shaped: ^Shaped, rel: int) -> f32 {
 	clusters := shaped.clusters[:]
+	if shaped.rtl {
+		return rtl_cluster_x(clusters, rel)
+	}
+
 	for cluster, cluster_idx in clusters {
 		if int(cluster.offset) == rel {
 			return cluster.x
@@ -395,6 +445,111 @@ cluster_x :: proc(shaped: ^Shaped, rel: int) -> f32 {
 	return last.x + last.w
 }
 
+@(private)
+rtl_cluster_x :: proc(clusters: []Cluster, rel: int) -> f32 {
+	for cluster, cluster_idx in clusters {
+		if int(cluster.offset) == rel {
+			return cluster.x + cluster.w
+		}
+
+		if int(cluster.offset) > rel {
+			if cluster_idx == 0 {
+				return cluster.x + cluster.w
+			}
+
+			previous := clusters[cluster_idx - 1]
+			span := int(cluster.offset - previous.offset)
+			if span <= 0 {
+				return previous.x + previous.w
+			}
+			return previous.x + previous.w - previous.w * f32(rel - int(previous.offset)) / f32(span)
+		}
+	}
+
+	if len(clusters) == 0 {
+		return 0
+	}
+	return clusters[len(clusters) - 1].x
+}
+
+@(private)
+run_x :: proc(run: Bidi_Run, offset: int) -> f32 {
+	return run.x + cluster_x(run.shape, offset - run.start)
+}
+
+@(private)
+run_offset_at :: proc(run: Bidi_Run, x: f32) -> int {
+	local := x - run.x
+	rtl := run.shape.rtl
+	for cluster in run.shape.clusters {
+		middle := cluster.x + cluster.w / 2
+		if (!rtl && local < middle) || (rtl && local > middle) {
+			return run.start + int(cluster.offset)
+		}
+	}
+	return run.end
+}
+
+@(private)
+offset_x :: proc(line: Line, offset: int, after := false) -> f32 {
+	if !is_bidi(line) {
+		return line.x + cluster_x(line.shape, offset - line.para_start) - line.x0
+	}
+
+	target := offset
+	if offset > line.start && !(after && offset < line.end) {
+		target = offset - 1
+	}
+	for run in line.runs {
+		if target >= run.start && target < run.end {
+			return line.x + run_x(run, offset)
+		}
+	}
+	if offset <= line.start {
+		return line.x + (line.rtl ? line.width : 0)
+	}
+	return line.x + (line.rtl ? 0 : line.width)
+}
+
+range_spans :: proc(
+	text_layout: ^Text_Layout,
+	line_idx: int,
+	lo, hi: int,
+	allocator := context.temp_allocator,
+) -> [][2]f32 {
+	line := text_layout.lines[line_idx]
+	start := max(lo, line.start)
+	end := min(hi, line.end)
+	if start >= end {
+		return nil
+	}
+
+	if !is_bidi(line) {
+		spans := make([][2]f32, 1, allocator)
+		spans[0] = {offset_x(line, start), offset_x(line, end)}
+		return spans
+	}
+
+	spans := make([dynamic][2]f32, 0, len(line.runs), allocator)
+	for run in line.runs {
+		run_start := max(start, run.start)
+		run_end := min(end, run.end)
+		if run_start >= run_end {
+			continue
+		}
+		a := line.x + run_x(run, run_start)
+		b := line.x + run_x(run, run_end)
+		span := [2]f32{min(a, b), max(a, b)}
+		count := len(spans)
+		if count > 0 && abs(spans[count - 1][1] - span[0]) < 0.01 {
+			spans[count - 1][1] = span[1]
+		} else {
+			append(&spans, span)
+		}
+	}
+	return spans[:]
+}
+
 line_of :: proc(text_layout: ^Text_Layout, offset: int) -> int {
 	line_count := len(text_layout.lines)
 	for line_idx in 0 ..< line_count {
@@ -419,20 +574,18 @@ line_of_affine :: proc(text_layout: ^Text_Layout, offset: int, upstream: bool) -
 	return line_idx
 }
 
-caret_pos :: proc(text_layout: ^Text_Layout, offset: int, upstream := false) -> Vec2 {
+caret_pos :: proc(text_layout: ^Text_Layout, offset: int, upstream := false, after := false) -> Vec2 {
 	if len(text_layout.lines) == 0 {
 		return {}
 	}
 
 	line_idx := line_of_affine(text_layout, offset, upstream)
 	line := text_layout.lines[line_idx]
-	x := cluster_x(line.shape, offset - line.para_start) - line.x0
-	return {x, line.y}
+	return {offset_x(line, offset, after), line.y}
 }
 
 line_x :: proc(text_layout: ^Text_Layout, line_idx: int, offset: int) -> f32 {
-	line := text_layout.lines[line_idx]
-	return cluster_x(line.shape, offset - line.para_start) - line.x0
+	return offset_x(text_layout.lines[line_idx], offset)
 }
 
 offset_at :: proc(text_layout: ^Text_Layout, pos: Vec2) -> int {
@@ -461,10 +614,14 @@ offset_in_line :: proc(text_layout: ^Text_Layout, line_idx: int, x: f32) -> int 
 @(private)
 offset_in_line_affine :: proc(text_layout: ^Text_Layout, line_idx: int, x: f32) -> (int, bool) {
 	line := text_layout.lines[line_idx]
+	if is_bidi(line) {
+		return bidi_offset_in_line(text_layout, line, x)
+	}
+
 	clusters := line.shape.clusters[:]
 	rel_start := line.start - line.para_start
 	rel_end := line.end - line.para_start
-	shape_x := x + line.x0
+	shape_x := x - line.x + line.x0
 
 	last := -1
 	for cluster in clusters {
@@ -485,4 +642,130 @@ offset_in_line_affine :: proc(text_layout: ^Text_Layout, line_idx: int, x: f32) 
 		return line.end, true
 	}
 	return line.end, false
+}
+
+@(private)
+bidi_offset_in_line :: proc(text_layout: ^Text_Layout, line: Line, x: f32) -> (int, bool) {
+	if len(line.runs) == 0 {
+		return line.start, false
+	}
+
+	local := x - line.x
+	offset := line.end
+	for run, run_idx in line.runs {
+		if local < run.x + run.w || run_idx == len(line.runs) - 1 {
+			offset = run_offset_at(run, local)
+			offset = edge_offset(line, run_idx, offset)
+			break
+		}
+	}
+
+	if offset == line.end && line.soft && line.end > line.start {
+		if is_break_space(text_layout.text[line.end - 1]) {
+			return line.end - 1, false
+		}
+		return line.end, true
+	}
+	return offset, false
+}
+
+visual_step :: proc(
+	text_layout: ^Text_Layout,
+	offset: int,
+	upstream: bool,
+	right: bool,
+	after := false,
+) -> (
+	int,
+	bool,
+	bool,
+) {
+	if len(text_layout.lines) == 0 {
+		return offset, false, false
+	}
+
+	line_idx := line_of_affine(text_layout, offset, upstream)
+	line := text_layout.lines[line_idx]
+	if !is_bidi(line) {
+		return offset, false, false
+	}
+
+	text := text_layout.text
+	here := offset_x(line, offset, after)
+	best := -1
+	best_after := false
+	best_x: f32
+	for at := line.start; at <= line.end; at = next_grapheme(text, at) {
+		if at == line.end && line.soft {
+			break
+		}
+		before_x := offset_x(line, at)
+		after_x := offset_x(line, at, true)
+		for side in 0 ..< 2 {
+			x := side == 0 ? before_x : after_x
+			if side == 1 && abs(after_x - before_x) < 0.01 {
+				continue
+			}
+			ahead := right ? x > here + 0.01 : x < here - 0.01
+			if !ahead {
+				continue
+			}
+			closer := best < 0 || (right ? x < best_x - 0.01 : x > best_x + 0.01)
+			tie := best >= 0 && abs(x - best_x) <= 0.01 && abs(at - offset) < abs(best - offset)
+			if closer || tie {
+				best = at
+				best_after = side == 1
+				best_x = x
+			}
+		}
+		if at >= line.end {
+			break
+		}
+	}
+	if best >= 0 {
+		return best, best_after, true
+	}
+
+	target := right != line.rtl ? next_grapheme(text, offset) : prev_grapheme(text, offset)
+	if target != offset && line_of(text_layout, target) != line_idx {
+		return target, false, true
+	}
+	return offset, after, true
+}
+
+line_is_rtl :: proc(text_layout: ^Text_Layout, offset: int, upstream := false) -> bool {
+	if len(text_layout.lines) == 0 {
+		return false
+	}
+	return text_layout.lines[line_of_affine(text_layout, offset, upstream)].rtl
+}
+
+@(private)
+edge_offset :: proc(line: Line, run_idx: int, offset: int) -> int {
+	run := line.runs[run_idx]
+	at := run_x(run, offset)
+	if abs(offset_x(line, offset) - line.x - at) < 0.01 {
+		return offset
+	}
+
+	neighbor := -1
+	if abs(at - run.x) < 0.01 && run_idx > 0 {
+		neighbor = run_idx - 1
+	} else if abs(at - run.x - run.w) < 0.01 && run_idx + 1 < len(line.runs) {
+		neighbor = run_idx + 1
+	}
+	if neighbor < 0 {
+		return offset
+	}
+
+	other := line.runs[neighbor]
+	left_edge := neighbor > run_idx
+	candidate := other.start
+	if left_edge == (other.level & 1 == 1) {
+		candidate = other.end
+	}
+	if abs(offset_x(line, candidate) - line.x - at) < 0.01 {
+		return candidate
+	}
+	return offset
 }

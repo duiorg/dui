@@ -118,6 +118,7 @@ sel_offset :: proc(ui: ^Context, node: ^Node, rect: Rect, pos: Vec2) -> int {
 		wrap_w = text_w
 	}
 	text_layout := layout_text(ui, node.text, node.style, wrap_w, ui.temp)
+	align_text(text_layout, text_w, node.text_align)
 	return offset_at(text_layout, local)
 }
 
@@ -200,14 +201,9 @@ sel_over_text :: proc(ui: ^Context, items: []i32, pos: Vec2) -> bool {
 			wrap_w = text_w
 		}
 		text_layout := layout_text(ui, node.text, node.style, wrap_w, ui.temp)
+		align_text(text_layout, text_w, node.text_align)
 		for line in text_layout.lines {
-			line_x: f32 = 0
-			#partial switch node.text_align {
-			case .Center:
-				line_x = (text_w - line.width) / 2
-			case .End:
-				line_x = text_w - line.width
-			}
+			line_x := line.x
 			inside_y := local.y >= line.y && local.y < line.y + text_layout.line_h
 			inside_x := local.x >= line_x && local.x < line_x + line.width
 			if inside_y && inside_x {
@@ -557,15 +553,23 @@ sel_caret :: proc(ui: ^Context, items: []i32, point: Sel_Pt) -> (Vec2, f32, bool
 			wrap_w = max(text_w, 1)
 		}
 		rich_layout := layout_rich(ui, node.spans, node.style, wrap_w, ui.temp)
-		for line in rich_layout.lines {
-			for frag in rich_layout.frags[line.first:line.first + line.count] {
-				span_base := int(rich_layout.base[frag.span])
-				if point.off < span_base + int(frag.start) || point.off > span_base + int(frag.end) {
-					continue
+		for pass in 0 ..< 2 {
+			for line in rich_layout.lines {
+				for frag in rich_layout.frags[line.first:line.first + line.count] {
+					span_base := int(rich_layout.base[frag.span])
+					start := span_base + int(frag.start)
+					end := span_base + int(frag.end)
+					inside := point.off > start && point.off <= end
+					if pass == 1 {
+						inside = point.off >= start && point.off <= end
+					}
+					if !inside {
+						continue
+					}
+					x := rich_line_x(rich_layout, line, text_w, node.text_align) + frag.x
+					x += rich_frag_x(ui, rich_layout, frag, i32(point.off - span_base))
+					return origin + {x, line.y}, line.h, true
 				}
-				x := rich_line_x(rich_layout, line, text_w, node.text_align) + frag.x
-				x += rich_frag_x(ui, rich_layout, frag, i32(point.off - span_base))
-				return origin + {x, line.y}, line.h, true
 			}
 		}
 		if len(rich_layout.lines) > 0 {
@@ -580,14 +584,8 @@ sel_caret :: proc(ui: ^Context, items: []i32, point: Sel_Pt) -> (Vec2, f32, bool
 		wrap_w = text_w
 	}
 	text_layout := layout_text(ui, node.text, node.style, wrap_w, ui.temp)
+	align_text(text_layout, text_w, node.text_align)
 	caret := caret_pos(text_layout, point.off)
-	line := text_layout.lines[line_of(text_layout, point.off)]
-	#partial switch node.text_align {
-	case .Center:
-		caret.x += (text_w - line.width) / 2
-	case .End:
-		caret.x += text_w - line.width
-	}
 	return origin + caret, text_layout.line_h, true
 }
 
@@ -635,11 +633,10 @@ sel_line_edge :: proc(ui: ^Context, items: []i32, point: Sel_Pt, to_end: bool) -
 	}
 	node := &ui.nodes[items[item_idx]]
 	rect := ui.previous[node.id].rect
-	x := rect.x - 1
-	if to_end {
-		x = rect.x + rect.w + 1
-	}
-	off := sel_offset(ui, node, rect, {x, caret.y + line_h / 2})
+	y := caret.y + line_h / 2
+	left := sel_offset(ui, node, rect, {rect.x - 1, y})
+	right := sel_offset(ui, node, rect, {rect.x + rect.w + 1, y})
+	off := to_end ? max(left, right) : min(left, right)
 	if to_end && !node.wrap {
 		off = para_end(node.text, point.off)
 	}
@@ -703,25 +700,32 @@ region_keys :: proc(ui: ^Context, items: []i32, region: ^Region_Sel) {
 
 @(private)
 rich_line_x :: proc(rich_layout: ^Rich_Layout, line: Rich_Line, w: f32, align: Align) -> f32 {
-	#partial switch align {
+	switch align {
+	case .Start, .Stretch:
+		return line.rtl ? max(0, w - line.width) : 0
 	case .Center:
 		return (w - line.width) / 2
 	case .End:
-		return w - line.width
+		return line.rtl ? 0 : w - line.width
 	}
 	return 0
 }
 
 @(private)
 rich_frag_x :: proc(ui: ^Context, rich_layout: ^Rich_Layout, frag: Rich_Frag, at: i32) -> f32 {
+	rtl := frag.level & 1 == 1
 	if at <= frag.start {
-		return 0
+		return rtl ? frag.w : 0
 	}
 	if at >= frag.end {
-		return frag.w
+		return rtl ? 0 : frag.w
 	}
 
 	run := rich_layout.runs[frag.span]
+	if frag.level & 1 == 1 {
+		frag_text := rich_layout.spans[frag.span].text[frag.start:frag.end]
+		return cluster_x(shape(ui, run.font, run.size, frag_text, true), int(at - frag.start))
+	}
 	prefix := rich_layout.spans[frag.span].text[frag.start:at]
 	return shape(ui, run.font, run.size, prefix).width
 }
@@ -752,7 +756,8 @@ rich_offset_at :: proc(ui: ^Context, rich_layout: ^Rich_Layout, pos: Vec2, w: f3
 	frags := rich_layout.frags[line.first:line.first + line.count]
 	first_frag := frags[0]
 	if x <= first_frag.x {
-		return int(rich_layout.base[first_frag.span] + first_frag.start)
+		edge := first_frag.level & 1 == 1 ? first_frag.end : first_frag.start
+		return int(rich_layout.base[first_frag.span] + edge)
 	}
 
 	for frag in frags {
@@ -760,12 +765,14 @@ rich_offset_at :: proc(ui: ^Context, rich_layout: ^Rich_Layout, pos: Vec2, w: f3
 			continue
 		}
 
+		rtl := frag.level & 1 == 1
 		run := rich_layout.runs[frag.span]
 		frag_text := rich_layout.spans[frag.span].text[frag.start:frag.end]
-		shaped := shape(ui, run.font, run.size, frag_text)
+		shaped := shape(ui, run.font, run.size, frag_text, rtl)
 		span_base := rich_layout.base[frag.span]
 		for cluster in shaped.clusters {
-			if x - frag.x < cluster.x + cluster.w / 2 {
+			middle := cluster.x + cluster.w / 2
+			if (!rtl && x - frag.x < middle) || (rtl && x - frag.x > middle) {
 				return int(span_base + frag.start + cluster.offset)
 			}
 		}
@@ -773,7 +780,8 @@ rich_offset_at :: proc(ui: ^Context, rich_layout: ^Rich_Layout, pos: Vec2, w: f3
 	}
 
 	last_frag := frags[len(frags) - 1]
-	return int(rich_layout.base[last_frag.span] + last_frag.end)
+	edge := last_frag.level & 1 == 1 ? last_frag.start : last_frag.end
+	return int(rich_layout.base[last_frag.span] + edge)
 }
 
 draw_rich_selection :: proc(
@@ -796,7 +804,8 @@ draw_rich_selection :: proc(
 
 			start_x := rich_frag_x(ui, rich_layout, frag, sel_start - span_base)
 			end_x := rich_frag_x(ui, rich_layout, frag, sel_end - span_base)
-			draw_rect(ui, {line_x + frag.x + start_x, y + line.y, end_x - start_x, line.h}, color)
+			left := min(start_x, end_x)
+			draw_rect(ui, {line_x + frag.x + left, y + line.y, abs(end_x - start_x), line.h}, color)
 		}
 	}
 }

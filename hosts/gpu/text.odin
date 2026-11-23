@@ -79,7 +79,7 @@ draw_text :: proc(renderer: ^Renderer, command: doui.Command) {
 		return
 	}
 
-	shaped := shape_text(renderer, command.font, command.text)
+	shaped := shape_text(renderer, command.font, command.text, command.rtl)
 	if shaped == nil {
 		return
 	}

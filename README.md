@@ -41,6 +41,8 @@ Set `select_text = true` on a box to make every `text` and `rich_text` inside it
 
 A `scroll` takes arrow keys, Page Up/Down, Space and Home/End when the focused widget doesn't use them. Without focus, keys go to the scroll box last clicked, else the one under the pointer, else the largest one.
 
+**Right-to-left text.** Arabic, Hebrew and mixed text follow the Unicode bidi algorithm in the core (`doui/bidi.odin`), so every host behaves the same. Each paragraph takes its direction from its first strong letter; `dir = .LTR` or `.RTL` on `text`, `rich_text`, `field` or a box's `text` style overrides it. RTL paragraphs align right under `.Start`. Carets, selection and clicks use logical offsets; Left/Right move visually, as in macOS text fields. Pure left-to-right text skips all of this.
+
 `max_len` on a field counts characters (grapheme clusters), not bytes. A `text_area` with `max_rows` grows from `rows` up to `max_rows` lines, then scrolls. Enter and Shift+Enter add a new line. To send on Enter like a chat box, check the key before the field, as on the web with `isComposing`:
 
 ```odin

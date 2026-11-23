@@ -541,7 +541,14 @@ distribute_w :: proc(ui: ^Context, node_idx: i32) {
 			if !in_flow(child) {
 				continue
 			}
-			child.w = cross_size(child, child.box.width, child.pref_w, child.min_w, inner, stretch)
+			child.w = cross_size(
+				child,
+				child.box.width,
+				child.pref_w,
+				child.min_w,
+				inner,
+				stretch || starts_rtl(child),
+			)
 		}
 	}
 
@@ -846,6 +853,20 @@ wrap_height :: proc(ui: ^Context, node: ^Node, inner: f32, place_children: bool)
 		line_total += 1
 	}
 	return total
+}
+
+@(private)
+starts_rtl :: proc(node: ^Node) -> bool {
+	if node.kind != .Text {
+		return false
+	}
+	if node.layout != nil && len(node.layout.lines) > 0 {
+		return node.layout.lines[0].rtl
+	}
+	if node.rich != nil && len(node.rich.lines) > 0 {
+		return node.rich.lines[0].rtl
+	}
+	return false
 }
 
 @(private)

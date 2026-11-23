@@ -231,6 +231,7 @@ Text_Style :: struct {
 	line_height: f32,
 	mono:        bool,
 	italic:      bool,
+	dir:         Text_Dir,
 }
 
 Box :: struct {

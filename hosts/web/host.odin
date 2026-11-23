@@ -65,14 +65,14 @@ foreign web {
 	web_set_title :: proc(title: rawptr, title_len: int) ---
 	web_platform :: proc() -> i32 ---
 	web_now :: proc() -> f64 ---
-	web_shape :: proc(font: i32, size: f32, text: rawptr, text_len: int, clusters: rawptr, metrics: rawptr) -> i32 ---
+	web_shape :: proc(font: i32, size: f32, text: rawptr, text_len: int, rtl: bool, clusters: rawptr, metrics: rawptr) -> i32 ---
 	web_clipboard_set :: proc(text: rawptr, text_len: int) ---
 	web_clipboard_get :: proc(buffer: rawptr, cap: int) -> int ---
 	web_begin :: proc(r, g, b: u8) ---
 	web_rect :: proc(x, y, w, h, radius: f32, fill, border: u32, border_width: f32) ---
 	web_shadow :: proc(x, y, w, h, radius, blur: f32, color: u32) ---
 	web_line :: proc(ax, ay, bx, by, width: f32, color: u32) ---
-	web_text :: proc(font: i32, size, x, y: f32, color: u32, text: rawptr, text_len: int) ---
+	web_text :: proc(font: i32, size, x, y: f32, color: u32, text: rawptr, text_len: int, rtl: bool) ---
 	web_clip :: proc(x, y, w, h: f32) ---
 	web_group_begin :: proc(opacity: f32) ---
 	web_group_end :: proc() ---
@@ -91,11 +91,16 @@ rgba :: proc(color: doui.Color) -> u32 {
 }
 
 @(private)
-shape :: proc(user: rawptr, font: doui.Font, size: f32, text: string, out: ^doui.Shaped) {
+shape :: proc(user: rawptr, font: doui.Font, size: f32, text: string, rtl: bool, out: ^doui.Shaped) {
 	h := (^Host)(user)
 	resize(&out.clusters, len(text) + 1)
-	count := web_shape(i32(font), size, raw_data(text), len(text), raw_data(out.clusters), &h.metrics)
+	count := web_shape(i32(font), size, raw_data(text), len(text), rtl, raw_data(out.clusters), &h.metrics)
 	resize(&out.clusters, int(count))
+	if rtl {
+		for &cluster in out.clusters {
+			cluster.x = h.metrics[0] - cluster.x - cluster.w
+		}
+	}
 	out.width = h.metrics[0]
 	out.ascent = h.metrics[1]
 	out.descent = h.metrics[2]
@@ -236,6 +241,7 @@ render :: proc(out: ^doui.Output) {
 				rgba(command.color),
 				raw_data(command.text),
 				len(command.text),
+				command.rtl,
 			)
 		case .Clip:
 			r := command.rect

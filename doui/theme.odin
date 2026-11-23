@@ -192,5 +192,8 @@ merge_style :: proc(parent, child: Text_Style) -> Text_Style {
 	if child.italic {
 		merged.italic = true
 	}
+	if child.dir != .Auto {
+		merged.dir = child.dir
+	}
 	return merged
 }

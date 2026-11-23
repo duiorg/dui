@@ -26,6 +26,7 @@ Field :: struct {
 	password:        bool,
 	no_context_menu: bool,
 	invalid:         bool,
+	dir:             Text_Dir,
 }
 
 Edit_Kind :: enum u8 {
@@ -61,6 +62,7 @@ Edit_State :: struct {
 	was_focused: bool,
 	menu_open:   bool,
 	upstream:    bool,
+	after:       bool,
 	granularity: int,
 	bar_grab:    f32,
 }
@@ -131,7 +133,9 @@ ec_layout :: proc(edit: ^Edit_Ctx) -> ^Text_Layout {
 	}
 
 	display := ec_display(edit, ec_text(edit))
-	return layout_text(edit.ui, display, edit.style, max_w, edit.ui.temp)
+	text_layout := layout_text(edit.ui, display, edit.style, max_w, edit.ui.temp)
+	align_text(text_layout, edit.wrap_w, .Start)
+	return text_layout
 }
 
 @(private)
@@ -139,6 +143,29 @@ ec_line_bounds :: proc(edit: ^Edit_Ctx, head: int) -> (int, int) {
 	upstream := edit.state.upstream && head == edit.state.head
 	line_start, line_end := visual_line_bounds(ec_layout(edit), ec_mask(edit, head), upstream)
 	return ec_unmask(edit, line_start), ec_unmask(edit, line_end)
+}
+
+@(private)
+ec_bidi :: proc(edit: ^Edit_Ctx) -> bool {
+	return !edit.password && (edit.style.dir == .RTL || has_rtl(ec_text(edit)))
+}
+
+@(private)
+ec_visual :: proc(edit: ^Edit_Ctx, head: int, right: bool) -> (int, bool, bool) {
+	if !ec_bidi(edit) {
+		return head, false, false
+	}
+	upstream := edit.state.upstream && head == edit.state.head
+	return visual_step(ec_layout(edit), head, upstream, right, edit.state.after)
+}
+
+@(private)
+ec_rtl :: proc(edit: ^Edit_Ctx, head: int) -> bool {
+	if !ec_bidi(edit) {
+		return false
+	}
+	upstream := edit.state.upstream && head == edit.state.head
+	return line_is_rtl(ec_layout(edit), head, upstream)
 }
 
 @(private)
@@ -226,6 +253,7 @@ ec_replace :: proc(edit: ^Edit_Ctx, lo, hi: int, insert: string, kind: Edit_Kind
 	edit.state.last_head = edit.state.head
 	edit.state.has_goal = false
 	edit.state.upstream = false
+	edit.state.after = false
 	edit.state.granularity = 1
 	edit.changed = true
 }
@@ -242,6 +270,7 @@ ec_move :: proc(edit: ^Edit_Ctx, to: int, extend: bool, upstream := false) {
 		edit.state.anchor = edit.state.head
 	}
 	edit.state.upstream = upstream
+	edit.state.after = false
 	edit.state.granularity = 1
 }
 
@@ -364,9 +393,17 @@ ec_key :: proc(edit: ^Edit_Ctx, event: ^Event) -> bool {
 				if left {
 					target = prev_grapheme(text, head)
 				}
+				moved, after, ok := ec_visual(edit, head, !left)
+				if ok {
+					target = moved
+				}
 				ec_move(edit, target, shift)
+				edit_state.after = after
 			}
 		case base == {word}:
+			if ec_rtl(edit, head) {
+				left = !left
+			}
 			target: int
 			switch {
 			case edit.password:
@@ -381,6 +418,9 @@ ec_key :: proc(edit: ^Edit_Ctx, event: ^Event) -> bool {
 			ec_move(edit, target, shift)
 		case base == {.Cmd} && is_mac:
 			line_start, line_end := ec_line_bounds(edit, head)
+			if ec_rtl(edit, head) {
+				left = !left
+			}
 			if left {
 				ec_move(edit, line_start, shift)
 			} else {
@@ -643,6 +683,7 @@ ec_undo :: proc(edit: ^Edit_Ctx) {
 
 	edit_state.last_kind = .None
 	edit_state.upstream = false
+	edit_state.after = false
 	edit.changed = true
 }
 
@@ -669,6 +710,7 @@ ec_redo :: proc(edit: ^Edit_Ctx) {
 
 	edit_state.last_kind = .None
 	edit_state.upstream = false
+	edit_state.after = false
 	edit.changed = true
 }
 
@@ -749,6 +791,7 @@ Field_Draw :: struct {
 	empty:       bool,
 	multiline:   bool,
 	upstream:    bool,
+	after:       bool,
 	bar_active:  bool,
 }
 
@@ -783,6 +826,7 @@ field_draw :: proc(ui: ^Context, node: ^Node) {
 
 	origin_x := inner.x - field_draw.scroll.x
 	origin_y := inner.y - field_draw.scroll.y
+	align_text(text_layout, max(1, inner.w), .Start)
 	if !field_draw.multiline {
 		origin_y = inner.y + (inner.h - text_layout.line_h) / 2
 	}
@@ -808,21 +852,15 @@ field_draw :: proc(ui: ^Context, node: ^Node) {
 
 	if field_draw.compose_hi > field_draw.compose_lo {
 		for line, line_idx in text_layout.lines {
-			start := max(field_draw.compose_lo, line.start)
-			end := min(field_draw.compose_hi, line.end)
-			if start >= end {
-				continue
-			}
-
-			x0 := line_x(text_layout, line_idx, start)
-			x1 := line_x(text_layout, line_idx, end)
 			underline_y := origin_y + line.y + text_layout.line_h - 3
-			draw_rect(ui, {origin_x + x0, underline_y, x1 - x0, 1.5}, node.style.color)
+			for span in range_spans(text_layout, line_idx, field_draw.compose_lo, field_draw.compose_hi, ui.temp) {
+				draw_rect(ui, {origin_x + span[0], underline_y, span[1] - span[0], 1.5}, node.style.color)
+			}
 		}
 	}
 
 	if field_draw.caret {
-		caret := caret_pos(text_layout, field_draw.head, field_draw.upstream)
+		caret := caret_pos(text_layout, field_draw.head, field_draw.upstream, field_draw.after)
 		caret_x := max(origin_x + caret.x - 0.75, clip.x)
 		caret_rect := Rect{caret_x, origin_y + caret.y + 2, 1.5, text_layout.line_h - 4}
 		draw_rect(ui, caret_rect, theme.fg)
@@ -885,6 +923,9 @@ field_impl :: proc(
 	}
 	if options.mono {
 		style.mono = true
+	}
+	if options.dir != .Auto {
+		style.dir = options.dir
 	}
 	if style.size == 0 {
 		style.size = theme.text_size
@@ -975,6 +1016,7 @@ field_impl :: proc(
 				edit_state.anchor = offset
 				edit_state.head = offset
 				edit_state.upstream = upstream
+				edit_state.after = false
 			}
 			edit_state.has_goal = false
 			edit_state.blink = ui.time
@@ -989,6 +1031,7 @@ field_impl :: proc(
 			clicks := ui.pointer.clicks
 			shift := .Shift in current_mods(ui)
 			edit_state.upstream = false
+			edit_state.after = false
 
 			if clicks >= 3 || clicks == 2 {
 				granularity := clicks >= 3 ? 3 : 2
@@ -1015,6 +1058,7 @@ field_impl :: proc(
 					edit_state.head = offset
 				}
 				edit_state.upstream = upstream
+				edit_state.after = false
 				edit_state.granularity = 1
 				edit_state.drag_mode = 1
 			}
@@ -1088,6 +1132,7 @@ field_impl :: proc(
 				case 1:
 					edit_state.head = offset
 					edit_state.upstream = upstream
+					edit_state.after = false
 				case 2, 3:
 					unit_start, unit_end := ec_unit(&edit, offset, edit_state.drag_mode)
 					if offset < edit_state.drag_a {
@@ -1178,12 +1223,14 @@ field_impl :: proc(
 		anchor = caret
 	}
 	upstream := edit_state.upstream && compose_hi == compose_lo
+	after := edit_state.after && compose_hi == compose_lo && !password
 
 	layout_w: f32 = 0
 	if multiline {
 		layout_w = max(1, inner_w)
 	}
 	text_layout := layout_text(ui, display, style, layout_w, ui.temp)
+	align_text(text_layout, max(1, inner_w), .Start)
 	line_h := text_layout.line_h
 
 	rows := 4
@@ -1197,7 +1244,7 @@ field_impl :: proc(
 	inner_h := visible_rows * line_h
 
 	if has_previous {
-		caret_point := caret_pos(text_layout, caret, upstream)
+		caret_point := caret_pos(text_layout, caret, upstream, after)
 		if !multiline {
 			if caret_point.x - edit_state.scroll.x > inner_w - 2 {
 				edit_state.scroll.x = caret_point.x - inner_w + 2
@@ -1347,6 +1394,7 @@ field_impl :: proc(
 		empty       = len(display) == 0,
 		multiline   = multiline,
 		upstream    = upstream,
+		after       = after,
 		bar_active  = edit_state.drag_mode ==
 			4 || (is_hovered(ui, id) && has_previous && ui.pointer.pos.x >= previous.rect.x + previous.rect.w - 10),
 	}
@@ -1357,7 +1405,7 @@ field_impl :: proc(
 	node.draw_data = field_draw_data
 
 	if focused && has_previous {
-		caret_point := caret_pos(text_layout, caret, upstream)
+		caret_point := caret_pos(text_layout, caret, upstream, after)
 
 		origin_y := previous.rect.y + padding.top - edit_state.scroll.y
 		if !multiline {
@@ -1448,7 +1496,9 @@ selection_layout :: proc(ui: ^Context, node: ^Node, wrap_w: f32) -> ^Text_Layout
 	if node.wrap {
 		max_w = wrap_w
 	}
-	return layout_text(ui, node.text, node.style, max_w, ui.temp)
+	text_layout := layout_text(ui, node.text, node.style, max_w, ui.temp)
+	align_text(text_layout, wrap_w, node.text_align)
+	return text_layout
 }
 
 @(private)

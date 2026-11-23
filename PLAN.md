@@ -13,11 +13,11 @@ Designobo builds against `../doui` while this runs.
   - For phase 6: cursor shapes (`box.cursor` covers the rest), key-up events (space-to-pan while held).
 - [x] **2. Clean Designobo's seams in place.** Font table, ramps, scheduler kinds (see `RENDERER.md`). Same frame times over three runs.
 - [x] **3. Libraries and build (macOS).** `mise run libs` builds HarfBuzz, FreeType, SheenBidi, libunibreak and resvg from pinned sources (`libs/build.sh`). `mise run shader` regenerates the Metal shader.
-- [ ] **4. Renderer in doui (`hosts/gpu`).** The only native renderer, on Metal. Gallery, t3, spec and 7GUIs run on it.
+- [x] **4. Renderer in doui (`hosts/gpu`).** The only native renderer, on Metal. Gallery, t3, spec and 7GUIs run on it.
   - [x] Every command, text (HarfBuzz, FreeType, fallbacks, vector glyphs, COLRv1), async images (ImageIO, 256 MB budget), scheduler.
   - [x] Colour emoji: sbix and CBDT PNGs through HarfBuzz into an RGBA atlas, COLRv0. OS emoji font as a fallback. Weights: `wght` axis, per-weight files, else synthetic bold.
   - [x] SVG: resvg rasters in the glyph and colour atlases, single-color ones as tinted masks. Web: `<img>` data URLs.
-  - [ ] Right-to-left text.
+  - [x] Right-to-left text: UAX #9 bidi in the core, RTL shaping on the GPU and web hosts, visual carets and arrows.
 - [ ] **5. Designobo on doui's renderer.** Its canvas draws through `hosts/gpu`; its renderer core is deleted file by file.
 - [ ] **6. Designobo's UI on doui.** Both UIs draw in one frame during the move: dialogs, toasts, palette, then license and onboarding, dashboard, editor chrome, panels and inspector. Then `src/ui` is deleted.
 - [ ] **7. Tooling and packaging.** Profiling, trace, recorder and scripted runs in doui's devtools. A `bundle` command for `.app`.

@@ -5,7 +5,7 @@ import "core:mem"
 Host :: struct {
 	user:          rawptr,
 	platform:      Platform,
-	shape:         proc(user: rawptr, font: Font, size: f32, text: string, out: ^Shaped),
+	shape:         proc(user: rawptr, font: Font, size: f32, text: string, rtl: bool, out: ^Shaped),
 	clipboard_get: proc(user: rawptr, allocator: mem.Allocator) -> string,
 	clipboard_set: proc(user: rawptr, text: string),
 	image:         proc(user: rawptr, src: string) -> Image_Info,
@@ -24,6 +24,10 @@ Shaped :: struct {
 	ascent:   f32,
 	descent:  f32,
 	clusters: [dynamic]Cluster,
+	levels:   [dynamic]u8,
+	level:    u8,
+	rtl:      bool,
+	bidi:     bool,
 }
 
 Ime :: struct {
@@ -421,6 +425,7 @@ destroy :: proc(ui: ^Context) {
 
 	for _, shape_entry in ui.shapes {
 		delete(shape_entry.shaped.clusters)
+		delete(shape_entry.shaped.levels)
 		free(shape_entry, ui.allocator)
 	}
 

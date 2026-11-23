@@ -2,6 +2,7 @@ package doui_gpu
 
 import doui "../../doui"
 import "core:c"
+import "core:slice"
 import "core:unicode/utf8"
 
 Text_Glyph :: struct {
@@ -33,6 +34,7 @@ Shaper :: struct {
 	run:        [dynamic]Text_Glyph,
 	glyphs:     [dynamic]Text_Glyph,
 	candidates: [dynamic]int,
+	segments:   [dynamic][2]int,
 }
 
 SHAPE_EVICT_EVERY :: 120
@@ -57,6 +59,7 @@ shaper_destroy :: proc(shaper: ^Shaper) {
 	delete(shaper.run)
 	delete(shaper.glyphs)
 	delete(shaper.candidates)
+	delete(shaper.segments)
 	if shaper.buffer != nil {
 		hb_buffer_destroy(shaper.buffer)
 	}
@@ -90,9 +93,12 @@ shaper_clear :: proc(shaper: ^Shaper) {
 	clear(&shaper.cache)
 }
 
-shape_text :: proc(renderer: ^Renderer, font: doui.Font, text: string) -> ^Shaped_Text {
+shape_text :: proc(renderer: ^Renderer, font: doui.Font, text: string, rtl := false) -> ^Shaped_Text {
 	shaper := &renderer.shaper
 	key := doui.mix(doui.hash_string(text), u64(font) + 1) ~ u64(len(text))
+	if rtl {
+		key = doui.mix(key, 0x7a1)
+	}
 	if cached, ok := &shaper.cache[key]; ok {
 		cached.frame = renderer.frame
 		return cached
@@ -107,7 +113,7 @@ shape_text :: proc(renderer: ^Renderer, font: doui.Font, text: string) -> ^Shape
 	doui.count(.Text_Misses)
 	clear(&shaper.glyphs)
 	if len(text) > 0 {
-		shape_runs(renderer, text, primary)
+		shape_runs(renderer, text, primary, rtl)
 	}
 
 	primary_font := &fonts.faces[primary]
@@ -249,7 +255,7 @@ pick_face :: proc(renderer: ^Renderer, grapheme: string, primary: int) -> int {
 }
 
 @(private)
-shape_runs :: proc(renderer: ^Renderer, text: string, primary: int) {
+shape_runs :: proc(renderer: ^Renderer, text: string, primary: int, rtl: bool) {
 	shaper := &renderer.shaper
 	text_len := len(text)
 	bytes := raw_data(text)
@@ -296,6 +302,7 @@ shape_runs :: proc(renderer: ^Renderer, text: string, primary: int) {
 		grapheme_start = grapheme_end
 	}
 
+	clear(&shaper.segments)
 	from := 0
 	for from < text_len {
 		to := from + 1
@@ -307,13 +314,21 @@ shape_runs :: proc(renderer: ^Renderer, text: string, primary: int) {
 			to += 1
 		}
 
-		shape_run(renderer, text, from, to)
+		append(&shaper.segments, [2]int{from, to})
 		from = to
+	}
+
+	for segment_idx in 0 ..< len(shaper.segments) {
+		segment := shaper.segments[segment_idx]
+		if rtl {
+			segment = shaper.segments[len(shaper.segments) - 1 - segment_idx]
+		}
+		shape_run(renderer, text, segment[0], segment[1], rtl)
 	}
 }
 
 @(private)
-shape_run :: proc(renderer: ^Renderer, text: string, from, to: int) {
+shape_run :: proc(renderer: ^Renderer, text: string, from, to: int, rtl: bool) {
 	shaper := &renderer.shaper
 	face_idx := int(shaper.face[from])
 	face := &renderer.fonts.faces[face_idx]
@@ -321,7 +336,7 @@ shape_run :: proc(renderer: ^Renderer, text: string, from, to: int) {
 	buffer := shaper.buffer
 	hb_buffer_clear_contents(buffer)
 	hb_buffer_add_utf8(buffer, raw_data(text), c.int(len(text)), c.uint(from), c.int(to - from))
-	hb_buffer_set_direction(buffer, HB_DIRECTION_LTR)
+	hb_buffer_set_direction(buffer, rtl ? HB_DIRECTION_RTL : HB_DIRECTION_LTR)
 	if shaper.script[from] != 0 {
 		hb_buffer_set_script(buffer, shaper.script[from])
 	}
@@ -372,11 +387,11 @@ shape_run :: proc(renderer: ^Renderer, text: string, from, to: int) {
 	}
 }
 
-shape :: proc(user: rawptr, font: doui.Font, size: f32, text: string, out: ^doui.Shaped) {
+shape :: proc(user: rawptr, font: doui.Font, size: f32, text: string, rtl: bool, out: ^doui.Shaped) {
 	renderer := (^Renderer)(user)
-	shaped := shape_text(renderer, font, text)
+	shaped := shape_text(renderer, font, text, rtl)
 	if shaped == nil {
-		doui.fallback_shape(size, text, out)
+		doui.fallback_shape(size, text, out, rtl)
 		return
 	}
 
@@ -387,7 +402,11 @@ shape :: proc(user: rawptr, font: doui.Font, size: f32, text: string, out: ^doui
 	pen: f32 = 0
 	current: i32 = -1
 	for glyph in shaped.glyphs {
-		if i32(glyph.cluster) > current {
+		starts := i32(glyph.cluster) > current
+		if rtl {
+			starts = current < 0 || i32(glyph.cluster) < current
+		}
+		if starts {
 			current = i32(glyph.cluster)
 			append(&out.clusters, doui.Cluster{offset = current, x = pen * size})
 		}
@@ -401,5 +420,8 @@ shape :: proc(user: rawptr, font: doui.Font, size: f32, text: string, out: ^doui
 		}
 		cluster := &out.clusters[cluster_idx]
 		cluster.w = max(cluster_end - cluster.x, 0)
+	}
+	if rtl {
+		slice.reverse(out.clusters[:])
 	}
 }

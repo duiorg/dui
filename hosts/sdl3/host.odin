@@ -108,9 +108,9 @@ clip_set :: proc(user: rawptr, text: string) {
 }
 
 @(private)
-shape_tramp :: proc(user: rawptr, font: doui.Font, size: f32, text: string, out: ^doui.Shaped) {
+shape_tramp :: proc(user: rawptr, font: doui.Font, size: f32, text: string, rtl: bool, out: ^doui.Shaped) {
 	host := (^Host)(user)
-	gr.shape(&host.gpu, font, size, text, out)
+	gr.shape(&host.gpu, font, size, text, rtl, out)
 }
 
 @(private)
@@ -262,6 +262,8 @@ default_fonts := [?]cstring{"/System/Library/Fonts/SFNS.ttf", "/System/Library/F
 default_mono_fonts := [?]cstring{"/System/Library/Fonts/SFNSMono.ttf", "/System/Library/Fonts/Menlo.ttc"}
 default_fallbacks := [?]cstring {
 	"/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
+	"/System/Library/Fonts/GeezaPro.ttc",
+	"/System/Library/Fonts/SFHebrew.ttf",
 	"/System/Library/Fonts/Apple Symbols.ttf",
 }
 DEFAULT_EMOJI_FONT :: cstring("/System/Library/Fonts/Apple Color Emoji.ttc")

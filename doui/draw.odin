@@ -29,6 +29,7 @@ Command :: struct {
 	size:         f32,
 	opacity:      f32,
 	user:         rawptr,
+	rtl:          bool,
 }
 
 @(private)
@@ -82,7 +83,7 @@ draw_line :: proc(ui: ^Context, a, b: Vec2, width: f32, color: Color) {
 	append(&ui.commands, command)
 }
 
-draw_text :: proc(ui: ^Context, pos: Vec2, text: string, font: Font, size: f32, color: Color) {
+draw_text :: proc(ui: ^Context, pos: Vec2, text: string, font: Font, size: f32, color: Color, rtl := false) {
 	if len(text) == 0 {
 		return
 	}
@@ -94,6 +95,7 @@ draw_text :: proc(ui: ^Context, pos: Vec2, text: string, font: Font, size: f32, 
 		font  = font,
 		size  = size,
 		color = fade(ui, color),
+		rtl   = rtl,
 	}
 	append(&ui.commands, command)
 }
@@ -147,24 +149,30 @@ text_origin :: proc(text_layout: ^Text_Layout, line: Line, x, y: f32) -> Vec2 {
 }
 
 draw_layout :: proc(ui: ^Context, text_layout: ^Text_Layout, x, y, w: f32, align: Align, color: Color) {
+	align_text(text_layout, w, align)
 	for line in text_layout.lines {
 		if line.end <= line.start {
 			continue
 		}
 
-		line_text := text_layout.text[line.start:line.end]
-
-		line_x := x
-		switch align {
-		case .Start, .Stretch:
-		case .Center:
-			line_x += (w - line.width) / 2
-		case .End:
-			line_x += w - line.width
+		origin := text_origin(text_layout, line, x + line.x, y)
+		if !is_bidi(line) {
+			draw_text(ui, origin, text_layout.text[line.start:line.end], text_layout.font, text_layout.size, color)
+			continue
 		}
 
-		origin := text_origin(text_layout, line, line_x, y)
-		draw_text(ui, origin, line_text, text_layout.font, text_layout.size, color)
+		for run in line.runs {
+			run_text := text_layout.text[run.start:run.end]
+			draw_text(
+				ui,
+				{origin.x + run.x, origin.y},
+				run_text,
+				text_layout.font,
+				text_layout.size,
+				color,
+				run.level & 1 == 1,
+			)
+		}
 	}
 }
 
@@ -181,6 +189,18 @@ draw_selection :: proc(ui: ^Context, text_layout: ^Text_Layout, x, y: f32, a, b:
 
 		continues_below := high > line.end && line_idx + 1 < len(text_layout.lines)
 		if start > end || (start == end && !continues_below) {
+			continue
+		}
+
+		if is_bidi(line) {
+			for span in range_spans(text_layout, line_idx, start, end, ui.temp) {
+				draw_rect(ui, {x + span[0], y + line.y, span[1] - span[0], text_layout.line_h}, color)
+			}
+			if continues_below && !line.soft {
+				mark := text_layout.size * 0.35
+				mark_x := line.rtl ? line.x - mark : line.x + line.width
+				draw_rect(ui, {x + mark_x, y + line.y, mark, text_layout.line_h}, color)
+			}
 			continue
 		}
 
@@ -279,6 +299,7 @@ paint_node :: proc(ui: ^Context, node_idx: i32, clip: Rect, parent: Id) {
 		content_w := node.w - node.box.padding.left - node.box.padding.right
 
 		if node.kind == .Text && node.layout != nil {
+			align_text(node.layout, content_w, node.text_align)
 			if node.selectable {
 				paint_text_selection(ui, node, content_x, content_y)
 			}

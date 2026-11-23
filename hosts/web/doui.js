@@ -205,11 +205,12 @@
 			web_now() {
 				return performance.now();
 			},
-			web_shape(fontIndex, size, ptr, len, clustersPtr, metricsPtr) {
+			web_shape(fontIndex, size, ptr, len, rtl, clustersPtr, metricsPtr) {
 				const css = cssOf(fontIndex, size);
 				const [ascent, descent] = metricsOf(css);
 				const text = str(ptr, len);
 				measure.font = css;
+				measure.direction = rtl ? "rtl" : "ltr";
 				const xs = [];
 				const offsets = [];
 				let byte = 0, runStart = 0, runX = 0, runCount = 0;
@@ -310,14 +311,22 @@
 				ctx.lineTo(bx + dx * ext, by + dy * ext);
 				ctx.stroke();
 			},
-			web_text(fontIndex, size, x, y, c, ptr, len) {
+			web_text(fontIndex, size, x, y, c, ptr, len, rtl) {
 				const css = cssOf(fontIndex, size);
 				if (css !== font) {
 					ctx.font = css;
 					font = css;
 				}
 				ctx.fillStyle = color(c);
+				if (!rtl) {
+					ctx.fillText(str(ptr, len), x, y + metricsOf(css)[0]);
+					return;
+				}
+				ctx.direction = "rtl";
+				ctx.textAlign = "left";
 				ctx.fillText(str(ptr, len), x, y + metricsOf(css)[0]);
+				ctx.direction = "ltr";
+				ctx.textAlign = "start";
 			},
 			web_clip(x, y, w, h) {
 				if (w < 0) {

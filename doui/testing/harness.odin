@@ -30,7 +30,7 @@ FAKE_DESCENT :: 0.2
 PRESS_DRAG_STEPS :: 8
 
 @(private)
-fake_shape :: proc(user: rawptr, font: doui.Font, size: f32, text: string, out: ^doui.Shaped) {
+fake_shape :: proc(user: rawptr, font: doui.Font, size: f32, text: string, rtl: bool, out: ^doui.Shaped) {
 	glyph_width := size * FAKE_GLYPH_WIDTH
 
 	pen_x: f32
@@ -42,6 +42,11 @@ fake_shape :: proc(user: rawptr, font: doui.Font, size: f32, text: string, out: 
 		}
 		append(&out.clusters, cluster)
 		pen_x += glyph_width
+	}
+	if rtl {
+		for &cluster in out.clusters {
+			cluster.x = pen_x - cluster.x - glyph_width
+		}
 	}
 
 	out.width = pen_x

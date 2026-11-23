@@ -27,6 +27,7 @@ Rich_Frag :: struct {
 	end:   i32,
 	x:     f32,
 	w:     f32,
+	level: u8,
 }
 
 Rich_Line :: struct {
@@ -37,6 +38,7 @@ Rich_Line :: struct {
 	ascent:  f32,
 	descent: f32,
 	width:   f32,
+	rtl:     bool,
 }
 
 Rich_Layout :: struct {
@@ -194,6 +196,7 @@ layout_rich :: proc(
 		tail   = make([dynamic]Rich_Frag, 0, 8, allocator),
 	}
 
+	needs_bidi := base.dir == .RTL
 	for span, span_idx in spans {
 		run := rich_layout.runs[span_idx]
 		text := span.text
@@ -209,6 +212,7 @@ layout_rich :: proc(
 
 			if segment_end > segment_start {
 				shaped := shape(ui, run.font, run.size, text[segment_start:segment_end])
+				needs_bidi ||= shaped.bidi
 				clusters := shaped.clusters[:]
 
 				cluster_idx := 0
@@ -315,6 +319,10 @@ layout_rich :: proc(
 		rich_emit(&builder, builder.solid_x, last_span)
 	}
 
+	if needs_bidi {
+		rich_bidi(ui, rich_layout, &builder, base.dir, allocator)
+	}
+
 	y: f32
 	for &line in builder.lines {
 		if line.h == 0 {
@@ -342,13 +350,7 @@ draw_rich :: proc(ui: ^Context, rich_layout: ^Rich_Layout, x, y, w: f32, align: 
 			continue
 		}
 
-		line_x := x
-		#partial switch align {
-		case .Center:
-			line_x += (w - line.width) / 2
-		case .End:
-			line_x += w - line.width
-		}
+		line_x := x + rich_line_x(rich_layout, line, w, align)
 
 		baseline := top + (line.h - (line.ascent + line.descent)) / 2 + line.ascent
 
@@ -366,7 +368,7 @@ draw_rich :: proc(ui: ^Context, rich_layout: ^Rich_Layout, x, y, w: f32, align: 
 			}
 
 			frag_text := rich_layout.spans[frag.span].text[frag.start:frag.end]
-			draw_text(ui, {frag_x, text_y}, frag_text, run.font, run.size, run.color)
+			draw_text(ui, {frag_x, text_y}, frag_text, run.font, run.size, run.color, frag.level & 1 == 1)
 
 			if run.underline.a > 0 {
 				underline_y := baseline + max(1, run.size * 0.08)
@@ -391,6 +393,7 @@ rich_text :: proc(ui: ^Context, spans: []Span, options: Text_Options = {}, loc :
 			weight = options.weight,
 			line_height = options.line_height,
 			mono = options.mono,
+			dir = options.dir,
 		},
 		role = options.role,
 	}
@@ -422,4 +425,126 @@ rich_text :: proc(ui: ^Context, spans: []Span, options: Text_Options = {}, loc :
 	ui.last_node = new_node_idx
 	sel_register(ui, new_node_idx)
 	return interact(ui, id)
+}
+
+@(private)
+rich_bidi :: proc(
+	ui: ^Context,
+	rich_layout: ^Rich_Layout,
+	builder: ^Rich_Builder,
+	dir: Text_Dir,
+	allocator := context.allocator,
+) {
+	spans := rich_layout.spans
+	total := 0
+	for span in spans {
+		total += len(span.text)
+	}
+
+	buffer := make([]u8, total, ui.temp)
+	for span, span_idx in spans {
+		copy(buffer[rich_layout.base[span_idx]:], span.text)
+	}
+	text := string(buffer)
+
+	levels := make([]u8, total, ui.temp)
+	paras := make([dynamic][2]int, 0, 4, ui.temp)
+	para_start := 0
+	for {
+		newline := strings.index_byte(text[para_start:], '\n')
+		para_end := total
+		if newline >= 0 {
+			para_end = para_start + newline
+		}
+		para_level := bidi_levels(text[para_start:para_end], dir, levels[para_start:para_end], ui.temp)
+		append(&paras, [2]int{para_start, int(para_level)})
+		if newline < 0 {
+			break
+		}
+		levels[para_end] = para_level
+		para_start = para_end + 1
+	}
+
+	frags := make([dynamic]Rich_Frag, 0, len(builder.frags) + 8, allocator)
+	for &line in builder.lines {
+		first := len(frags)
+		line_frags := builder.frags[line.first:line.first + line.count]
+		line.first = i32(first)
+		if len(line_frags) == 0 {
+			continue
+		}
+
+		head := line_frags[0]
+		tail := line_frags[len(line_frags) - 1]
+		line_start := int(rich_layout.base[head.span] + head.start)
+		line_end := int(rich_layout.base[tail.span] + tail.end)
+
+		para_level: u8 = 0
+		for para in paras {
+			if para[0] <= line_start {
+				para_level = u8(para[1])
+			}
+		}
+		line.rtl = para_level & 1 == 1
+
+		trail := line_end
+		for trail > line_start && is_break_space(text[trail - 1]) {
+			trail -= 1
+		}
+
+		plain := !line.rtl
+		for level in levels[line_start:trail] {
+			if level != 0 {
+				plain = false
+				break
+			}
+		}
+		if plain {
+			append(&frags, ..line_frags)
+			continue
+		}
+
+		for frag in line_frags {
+			span_base := int(rich_layout.base[frag.span])
+			at := int(frag.start)
+			for at < int(frag.end) {
+				level := span_base + at >= trail ? para_level : levels[span_base + at]
+				next := at + 1
+				for next < int(frag.end) && span_base + next != trail {
+					next_level := span_base + next >= trail ? para_level : levels[span_base + next]
+					if next_level != level {
+						break
+					}
+					next += 1
+				}
+				append(&frags, Rich_Frag{span = frag.span, start = i32(at), end = i32(next), level = level})
+				at = next
+			}
+		}
+
+		pieces := frags[first:]
+		bidi_reorder(pieces)
+
+		pen: f32
+		trail_w: f32
+		for &piece in pieces {
+			run := rich_layout.runs[piece.span]
+			piece_text := spans[piece.span].text[piece.start:piece.end]
+			piece.w = shape(ui, run.font, run.size, piece_text, piece.level & 1 == 1).width
+			piece.x = pen
+			pen += piece.w
+			if int(rich_layout.base[piece.span] + piece.start) >= trail {
+				trail_w += piece.w
+			}
+		}
+		if line.rtl {
+			for &piece in pieces {
+				piece.x -= trail_w
+			}
+		}
+		line.width = pen - trail_w
+		line.count = i32(len(frags) - first)
+	}
+	delete(builder.frags)
+	builder.frags = frags
 }

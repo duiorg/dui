@@ -12,6 +12,7 @@ Text_Options :: struct {
 	nowrap:          bool,
 	ellipsis:        bool,
 	align:           Align,
+	dir:             Text_Dir,
 	selectable:      bool,
 	no_context_menu: bool,
 	width:           Size,
@@ -239,6 +240,7 @@ text :: proc(ui: ^Context, content: string, options: Text_Options = {}, loc := #
 			weight = options.weight,
 			line_height = options.line_height,
 			mono = options.mono,
+			dir = options.dir,
 		},
 		role = options.role,
 	}
