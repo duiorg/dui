@@ -40,7 +40,7 @@ thread_matches :: proc(t: ^Thread, query: string) -> bool {
 }
 
 draw_search :: proc(ui: ^doui.Context, s: ^State) {
-	focused := s.search_id != 0 && doui.focused(ui) == s.search_id
+	focused := s.search_id != 0 && ui.focus == s.search_id
 	if doui.row(
 		ui,
 		{
@@ -343,7 +343,7 @@ draw_sidebar :: proc(ui: ^doui.Context, s: ^State) {
 			edge := doui.here(ui)
 			if edge.pressed {
 				edge_color = C_ACCENT
-				x := doui.pointer_pos(ui).x
+				x := ui.pointer.pos.x
 				if !s.resizing {
 					s.resizing = true
 					s.resize_grab = x - s.sidebar_w

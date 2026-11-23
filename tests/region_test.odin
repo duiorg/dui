@@ -67,7 +67,7 @@ rg_app :: proc(ui: ^doui.Context, data: rawptr) {
 				rg_record(state, doui.region(ui, region_box, rg_draw, &state.data))
 				_ = doui.leaf(ui, {width = doui.fixed(200), height = doui.fixed(1000)})
 			}
-			state.scroll_id = doui.last_id(ui)
+			state.scroll_id = ui.last_id
 		} else {
 			rg_record(state, doui.region(ui, region_box, rg_draw, &state.data))
 		}

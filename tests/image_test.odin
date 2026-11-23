@@ -37,7 +37,7 @@ img_setup :: proc(harness: ^dt.Harness, state: ^Img_App) {
 	if state.src == "" {
 		state.src = "cat.png"
 	}
-	dt.set_image(harness, "cat.png", {200, 100})
+	harness.images["cat.png"] = {200, 100}
 	dt.start(harness, img_app, state)
 }
 
@@ -156,7 +156,7 @@ image_loading_draws_nothing :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, len(img_commands(&harness)), 0)
 
-	dt.set_image(&harness, "dog.png", {40, 30})
+	harness.images["dog.png"] = {40, 30}
 	dt.frame(&harness)
 	testing.expect(t, harness.out.changed, "a loaded image repaints")
 	command := img_one(t, &harness)
@@ -230,7 +230,7 @@ img_narrow_app :: proc(ui: ^doui.Context, data: rawptr) {
 @(test)
 image_shrinks_to_narrow_parent :: proc(t: ^testing.T) {
 	harness: dt.Harness
-	dt.set_image(&harness, "wide.png", {400, 200})
+	harness.images["wide.png"] = {400, 200}
 	dt.start(&harness, img_narrow_app)
 	defer dt.stop(&harness)
 

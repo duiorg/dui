@@ -103,11 +103,11 @@ lay_app :: proc(ui: ^doui.Context, data: rawptr) {
 	if doui.column(ui, {width = doui.grow(), height = doui.grow(), padding = doui.all(10), gap = 10}) {
 		if doui.row(ui, {width = doui.grow(), gap = 10, height = doui.fixed(40)}) {
 			_ = doui.leaf(ui, {width = doui.fixed(100), height = doui.grow()})
-			state.ids[0] = doui.last_id(ui)
+			state.ids[0] = ui.last_id
 			_ = doui.leaf(ui, {width = doui.grow(1)})
-			state.ids[1] = doui.last_id(ui)
+			state.ids[1] = ui.last_id
 			_ = doui.leaf(ui, {width = doui.grow(3)})
-			state.ids[2] = doui.last_id(ui)
+			state.ids[2] = ui.last_id
 		}
 
 		if doui.grid(ui, {width = doui.fixed(640), gap = 10, row_gap = 10, fill_min = 150}) {
@@ -121,7 +121,7 @@ lay_app :: proc(ui: ^doui.Context, data: rawptr) {
 				_ = doui.leaf(ui, {height = doui.fixed(30), span = span})
 
 				if cell_idx < 2 {
-					state.ids[3 + cell_idx] = doui.last_id(ui)
+					state.ids[3 + cell_idx] = ui.last_id
 				}
 			}
 		}
@@ -129,11 +129,11 @@ lay_app :: proc(ui: ^doui.Context, data: rawptr) {
 		if doui.row(ui, {width = doui.fixed(200), justify = .Between, align = .Center, height = doui.fixed(50)}) {
 			_ = doui.leaf(ui, {width = doui.fixed(20), height = doui.fixed(20)})
 			_ = doui.leaf(ui, {width = doui.fixed(20), height = doui.fixed(10)})
-			state.ids[5] = doui.last_id(ui)
+			state.ids[5] = ui.last_id
 		}
 
 		doui.text(ui, "the quick brown fox jumps over the lazy dog", {width = doui.fixed(120)})
-		state.ids[6] = doui.last_id(ui)
+		state.ids[6] = ui.last_id
 	}
 }
 
@@ -226,12 +226,12 @@ ids_are_stable_and_unique :: proc(t: ^testing.T) {
 			clear(ids)
 			for _ in 0 ..< 3 {
 				doui.button(ui, "Same")
-				append(ids, doui.last_id(ui))
+				append(ids, ui.last_id)
 			}
 			for key in 0 ..< 3 {
 				doui.scope(ui, key)
 				doui.button(ui, "Keyed")
-				append(ids, doui.last_id(ui))
+				append(ids, ui.last_id)
 			}
 		}, nil)
 	defer dt.stop(&harness)

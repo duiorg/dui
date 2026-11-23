@@ -479,14 +479,6 @@ tclone :: proc(ui: ^Context, text: string) -> string {
 	return string(cloned)
 }
 
-request_frame :: proc(ui: ^Context) {
-	ui.dirty = true
-}
-
-repaint :: proc(ui: ^Context) {
-	ui.repaint = true
-}
-
 wake :: proc(ui: ^Context, at: f64) {
 	if at <= ui.time {
 		return

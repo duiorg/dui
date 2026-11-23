@@ -77,10 +77,6 @@ fake_image :: proc(user: rawptr, src: string) -> doui.Image_Info {
 	return {state = .Ready, size = size}
 }
 
-set_image :: proc(harness: ^Harness, src: string, size: doui.Vec2) {
-	harness.images[src] = size
-}
-
 start :: proc(
 	harness: ^Harness,
 	app: App,

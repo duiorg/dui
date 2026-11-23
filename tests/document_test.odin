@@ -137,9 +137,9 @@ document_triple_click_and_shift_click :: proc(t: ^testing.T) {
 	beta := doc_node(&h, "Beta second paragraph")
 	dt.double_click(&h, {beta.x + 2, beta.y + 6})
 	h.time += 1
-	doui.input_mods(&h.ui, {.Shift})
+	h.ui.mods = {.Shift}
 	dt.click(&h, {beta.x + FAKE_CHAR_WIDTH * 13.5, beta.y + 6})
-	doui.input_mods(&h.ui, {})
+	h.ui.mods = {}
 	dt.key(&h, .C, {.Cmd})
 	testing.expect_value(t, dt.clipboard(&h), "Beta second paragraph")
 }

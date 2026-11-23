@@ -63,11 +63,6 @@ images_destroy :: proc(renderer: ^Renderer) {
 	delete(images.ids)
 }
 
-set_wake :: proc(renderer: ^Renderer, wake: proc(user: rawptr), user: rawptr) {
-	renderer.images.decoder.wake = wake
-	renderer.images.decoder.wake_user = user
-}
-
 image_info :: proc(renderer: ^Renderer, src: string) -> doui.Image_Info {
 	id := image_intern(renderer, src)
 	image := &renderer.images.list[id]

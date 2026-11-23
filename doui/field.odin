@@ -975,7 +975,7 @@ field_impl :: proc(
 
 	edit_state.was_focused = focused || edit_state.menu_open
 	if options.autofocus && fresh {
-		focus_later(ui, id)
+		ui.pending_focus = id
 	}
 
 	if ui.a11y_value_id == id && !edit.read_only {
@@ -1029,7 +1029,7 @@ field_impl :: proc(
 		} else if result.pressed && ui.pointer.pressed[.Left] {
 			offset, upstream := ec_hit(&edit, ui.pointer.pos - origin)
 			clicks := ui.pointer.clicks
-			shift := .Shift in current_mods(ui)
+			shift := .Shift in ui.mods
 			edit_state.upstream = false
 			edit_state.after = false
 
@@ -1455,10 +1455,6 @@ key_moved :: proc(ui: ^Context) -> bool {
 		}
 	}
 	return false
-}
-
-current_mods :: proc(ui: ^Context) -> Mods {
-	return ui.mods
 }
 
 concat3 :: proc(ui: ^Context, a, b, c: string) -> string {

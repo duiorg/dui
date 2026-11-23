@@ -15,7 +15,7 @@ Composer_App :: struct {
 composer_app :: proc(ui: ^doui.Context, data: rawptr) {
 	s := (^Composer_App)(data)
 	if doui.column(ui, {padding = doui.all(20)}) {
-		focused := s.id != 0 && doui.focused(ui) == s.id
+		focused := s.id != 0 && ui.focus == s.id
 		if focused && !doui.composing(ui) && doui.key_pressed(ui, .Enter) {
 			s.sent += 1
 			delete(s.value)

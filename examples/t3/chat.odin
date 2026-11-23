@@ -357,7 +357,7 @@ draw_timeline :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 			}
 		}
 		if t.stick {
-			doui.reveal(ui, end.id)
+			ui.reveal = end.id
 		}
 	}
 }

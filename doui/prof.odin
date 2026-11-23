@@ -52,7 +52,4 @@ count :: proc(which: Counter, amount := 1) {
 	profile.counters[which] += amount
 }
 
-profile_reset :: proc() {
-	profile.zone_ns = {}
-	profile.counters = {}
-}
+

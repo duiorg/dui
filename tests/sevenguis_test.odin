@@ -46,7 +46,7 @@ guis_app :: proc(ui: ^doui.Context, data: rawptr) {
 					},
 				)
 				if state.revealed && i == state.reveal {
-					doui.reveal(ui, ui.last_id)
+					ui.reveal = ui.last_id
 					state.revealed = false
 				}
 			}

@@ -127,10 +127,6 @@ push_instance :: proc(renderer: ^Renderer, instance: Instance) {
 	batch_push(&renderer.batch, instance)
 }
 
-current_clip :: proc(renderer: ^Renderer) -> [4]f32 {
-	return renderer.clip
-}
-
 push_rect :: proc(
 	renderer: ^Renderer,
 	rect: doui.Rect,

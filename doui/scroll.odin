@@ -455,10 +455,6 @@ scroll :: proc(ui: ^Context, box: Box, horizontal := false, loc := #caller_locat
 	return true
 }
 
-reveal :: proc(ui: ^Context, id: Id) {
-	ui.reveal = id
-}
-
 @(private)
 pick_wheel_target :: proc(ui: ^Context) {
 	ui.wheel_target = 0

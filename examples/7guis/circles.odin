@@ -38,7 +38,7 @@ circles :: proc(ui: ^doui.Context, s: ^Circles) {
 			label        = "Canvas",
 		}
 		canvas := doui.custom(ui, canvas_box, draw_circles, s)
-		mouse := doui.pointer_pos(ui) - {canvas.rect.x, canvas.rect.y}
+		mouse := ui.pointer.pos - {canvas.rect.x, canvas.rect.y}
 		if !s.menu_open && !s.adjusting do s.hover = canvas.hovered ? nearest(s, mouse) : -1
 		if canvas.clicked && s.hover < 0 {
 			save_history(s)

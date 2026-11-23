@@ -142,10 +142,6 @@ drop_target :: proc(ui: ^Context, $T: typeid) -> (T, bool) {
 	return {}, false
 }
 
-drag_cancel :: proc(ui: ^Context) {
-	ui.drag = {}
-}
-
 vlen :: proc(v: Vec2) -> f32 {
 	return math.sqrt(v.x * v.x + v.y * v.y)
 }

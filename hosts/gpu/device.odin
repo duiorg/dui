@@ -142,7 +142,7 @@ ensure_cmd :: proc(renderer: ^Renderer) -> ^sdl.GPUCommandBuffer {
 	if renderer.fence != nil {
 		wait_start := real_ms()
 		_ = sdl.WaitForGPUFences(renderer.device, true, &renderer.fence, 1)
-		sched_waited(&renderer.sched, real_ms() - wait_start)
+		renderer.sched.waited += real_ms() - wait_start
 		sdl.ReleaseGPUFence(renderer.device, renderer.fence)
 		renderer.fence = nil
 	}
@@ -675,7 +675,7 @@ gpu_end_frame :: proc(renderer: ^Renderer, show := true) {
 			&swapchain_w,
 			&swapchain_h,
 		)
-		sched_waited(&renderer.sched, real_ms() - wait_start)
+		renderer.sched.waited += real_ms() - wait_start
 
 		if acquired && swapchain != nil {
 			blit_w := min(swapchain_w, target.w)

@@ -15,10 +15,6 @@ A11y_Action :: enum u8 {
 	Show_Menu,
 }
 
-input_mods :: proc(ui: ^Context, mods: Mods) {
-	ui.mods = mods
-}
-
 input_key :: proc(ui: ^Context, key: Key, mods: Mods, down := true, repeat := false) {
 	ui.mods = mods
 	if !down {
@@ -71,11 +67,6 @@ input_pointer_move :: proc(ui: ^Context, pos: Vec2) {
 
 	ui.pointer.pos = pos
 	ui.pointer.inside = true
-}
-
-input_pointer_leave :: proc(ui: ^Context) {
-	ui.pointer.inside = false
-	ui.pointer.moved = true
 }
 
 input_pointer_button :: proc(ui: ^Context, button: Mouse_Button, down: bool, pos: Vec2) {
@@ -269,6 +260,3 @@ shortcut :: proc(ui: ^Context, mods: Mods, key: Key) -> bool {
 	return false
 }
 
-pointer_pos :: proc(ui: ^Context) -> Vec2 {
-	return ui.pointer.pos
-}

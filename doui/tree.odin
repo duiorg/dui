@@ -368,6 +368,3 @@ width :: proc(ui: ^Context) -> f32 {
 	return ui.size.x
 }
 
-last_id :: proc(ui: ^Context) -> Id {
-	return ui.last_id
-}

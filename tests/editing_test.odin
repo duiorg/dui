@@ -268,9 +268,9 @@ shift_click_after_double_click_extends_by_word :: proc(t: ^testing.T) {
 	h.time += 1
 	dt.double_click(&h, {line.rect.x + 10 + FAKE_CHAR_WIDTH * 7.5, y})
 	h.time += 1
-	doui.input_mods(&h.ui, {.Shift})
+	h.ui.mods = {.Shift}
 	dt.click(&h, {line.rect.x + 10 + FAKE_CHAR_WIDTH * 12.5, y})
-	doui.input_mods(&h.ui, {})
+	h.ui.mods = {}
 	lo, hi := ed_sel(&h, .Text_Field, "Line")
 	testing.expectf(t, lo == 6 && hi == 16, "got %v..%v", lo, hi)
 }

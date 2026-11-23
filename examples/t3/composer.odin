@@ -25,7 +25,7 @@ composer_send :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 draw_composer :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 	if doui.column(ui, {width = doui.grow(), align = .Center, padding = {side_pad(s), 4, side_pad(s), 12}}) {
 		if doui.column(ui, {width = doui.grow(max = COL_MAX), gap = 6}) {
-			focused := s.composer_id != 0 && doui.focused(ui) == s.composer_id
+			focused := s.composer_id != 0 && ui.focus == s.composer_id
 			if doui.column(
 				ui,
 				{

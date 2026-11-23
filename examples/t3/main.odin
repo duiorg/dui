@@ -167,7 +167,7 @@ handle_shortcuts :: proc(ui: ^doui.Context, s: ^State) {
 		doui.focus(ui, s.composer_id)
 		s.focus_composer = false
 	}
-	if doui.focused(ui) == 0 && s.composer_id != 0 {
+	if ui.focus == 0 && s.composer_id != 0 {
 		for event in ui.events {
 			if event.kind == .Text && !event.handled {
 				doui.focus(ui, s.composer_id)
@@ -182,7 +182,7 @@ update_sims :: proc(ui: ^doui.Context, s: ^State) {
 		for t in p.threads {
 			at := update_sim(s, t, ui.time)
 			if at > 0 && at <= ui.time {
-				doui.request_frame(ui)
+				ui.dirty = true
 			} else if at > 0 {
 				doui.wake(ui, at)
 			}

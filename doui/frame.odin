@@ -311,6 +311,3 @@ pick_cursor :: proc(ui: ^Context) -> Cursor {
 	return ui.cursor
 }
 
-focus_later :: proc(ui: ^Context, id: Id) {
-	ui.pending_focus = id
-}

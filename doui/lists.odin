@@ -168,7 +168,7 @@ option :: proc(ui: ^Context, label: string, options: Option = {}, loc := #caller
 	leave(ui)
 
 	if result.focused && ui.focus_by_key {
-		reveal(ui, id)
+		ui.reveal = id
 	}
 	result.selected = selected
 	return result
@@ -537,7 +537,7 @@ combobox :: proc(
 				ui.nodes[option_idx].a11y.states += {.Selected}
 				ui.nodes[field_idx].a11y.active = option_id
 				if focused && ui.keyboard_mode {
-					reveal(ui, option_id)
+					ui.reveal = option_id
 				}
 			}
 

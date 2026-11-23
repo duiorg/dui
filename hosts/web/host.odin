@@ -374,14 +374,15 @@ doui_pointer_move :: proc "c" (x, y: f32) {
 @(export, link_name = "doui_pointer_button")
 doui_pointer_button :: proc "c" (button: u8, down: bool, x, y: f32, mods: u8) {
 	context = host.ctx
-	doui.input_mods(&host.ui, mods_of(mods))
+	host.ui.mods = mods_of(mods)
 	doui.input_pointer_button(&host.ui, doui.Mouse_Button(button), down, {x, y})
 }
 
 @(export, link_name = "doui_pointer_leave")
 doui_pointer_leave :: proc "c" () {
 	context = host.ctx
-	doui.input_pointer_leave(&host.ui)
+	host.ui.pointer.inside = false
+	host.ui.pointer.moved = true
 }
 
 @(export, link_name = "doui_wheel")
@@ -399,7 +400,7 @@ doui_zoom :: proc "c" (scale, x, y: f32) {
 @(export, link_name = "doui_key")
 doui_key :: proc "c" (key: u8, mods: u8, down, repeat: bool) {
 	context = host.ctx
-	doui.input_mods(&host.ui, mods_of(mods))
+	host.ui.mods = mods_of(mods)
 	if key != 0 {
 		doui.input_key(&host.ui, doui.Key(key), mods_of(mods), down, repeat)
 	}

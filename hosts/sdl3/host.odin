@@ -164,7 +164,8 @@ open :: proc(host: ^Host, config: Config) -> bool {
 	}
 	host.gpu.image_source = config.image_source
 	host.gpu.draw_host = config.draw_host
-	gr.set_wake(&host.gpu, wake_tramp, host)
+	host.gpu.images.decoder.wake = wake_tramp
+	host.gpu.images.decoder.wake_user = host
 
 	regular := first_font(default_fonts[:])
 	if config.font != nil {
@@ -447,7 +448,7 @@ handle :: proc(host: ^Host, event: ^sdl.Event) {
 			return
 		}
 
-		doui.input_mods(ui, mods_of(sdl.GetModState()))
+		ui.mods = mods_of(sdl.GetModState())
 		is_down := event.type == .MOUSE_BUTTON_DOWN
 		doui.input_pointer_button(ui, button, is_down, {event.button.x, event.button.y})
 
@@ -463,11 +464,12 @@ handle :: proc(host: ^Host, event: ^sdl.Event) {
 		doui.input_wheel(ui, delta, {event.wheel.mouse_x, event.wheel.mouse_y})
 
 	case .PINCH_UPDATE:
-		doui.input_mods(ui, mods_of(sdl.GetModState()))
+		ui.mods = mods_of(sdl.GetModState())
 		doui.input_zoom(ui, event.pinch.scale, ui.pointer.pos)
 
 	case .WINDOW_MOUSE_LEAVE:
-		doui.input_pointer_leave(ui)
+		ui.pointer.inside = false
+		ui.pointer.moved = true
 
 	case .WINDOW_FOCUS_GAINED:
 		ui.reduce_motion = system_reduce_motion()
@@ -493,7 +495,7 @@ handle :: proc(host: ^Host, event: ^sdl.Event) {
 	case .KEY_DOWN, .KEY_UP:
 		key := key_of(event.key.key)
 		mods := mods_of(event.key.mod)
-		doui.input_mods(ui, mods)
+		ui.mods = mods
 		if key == .None {
 			return
 		}

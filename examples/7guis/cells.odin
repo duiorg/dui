@@ -1,6 +1,6 @@
 package sevenguis
 
-import doui "../../doui"
+import "../../doui"
 import "core:fmt"
 import "core:strconv"
 import "core:strings"
@@ -94,7 +94,7 @@ cell :: proc(ui: ^doui.Context, s: ^Cells, sheet: doui.Id, r, c: int) {
 		if result.pressed && !s.editing do doui.focus(ui, sheet)
 		if result.double_clicked do start_edit(s)
 		if selected && s.reveal {
-			doui.reveal(ui, result.id)
+			ui.reveal = result.id
 			s.reveal = false
 		}
 

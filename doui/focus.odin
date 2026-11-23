@@ -38,10 +38,6 @@ blur :: proc(ui: ^Context) {
 	set_focus(ui, 0, false)
 }
 
-focused :: proc(ui: ^Context) -> Id {
-	return ui.focus
-}
-
 mark_stop :: proc(ui: ^Context, id: Id) {
 	for entry_idx := len(ui.focus_order) - 1; entry_idx >= 0; entry_idx -= 1 {
 		if ui.focus_order[entry_idx].id == id {

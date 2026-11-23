@@ -231,6 +231,6 @@ app :: proc(ui: ^doui.Context, data: rawptr) {
 		toolbar(ui, s)
 	}
 	if s.camera != camera {
-		doui.repaint(ui)
+		ui.repaint = true
 	}
 }

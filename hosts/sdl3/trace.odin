@@ -64,7 +64,8 @@ trace_work_start :: proc(host: ^Host) {
 	}
 	host.trace.work_start = sdl.GetTicksNS()
 	host.trace.cpu_start = thread_cpu_ns()
-	doui.profile_reset()
+	doui.profile.zone_ns = {}
+	doui.profile.counters = {}
 }
 
 trace_work_end :: proc(host: ^Host) {

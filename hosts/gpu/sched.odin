@@ -159,10 +159,6 @@ sched_end :: proc(sched: ^Scheduler) -> (refused: bool) {
 	return sched.refused
 }
 
-sched_waited :: proc(sched: ^Scheduler, ms: f64) {
-	sched.waited += ms
-}
-
 sched_budget :: proc(sched: ^Scheduler) -> f64 {
 	return sched.period - sched.margin - sched.fixed
 }

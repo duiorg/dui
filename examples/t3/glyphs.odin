@@ -32,7 +32,7 @@ glyph :: proc(ui: ^doui.Context, kind: Glyph, size: f32, color: doui.Color, key:
 	data := new(Glyph_Draw, ui.temp)
 	data^ = {kind, color}
 	if kind == .Spinner || kind == .Pulse {
-		doui.request_frame(ui)
+		ui.dirty = true
 	}
 	doui.custom(ui, {width = doui.fixed(size), height = doui.fixed(size), key = key}, draw_glyph, data, loc)
 }
