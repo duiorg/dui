@@ -64,11 +64,12 @@ draw_diff_panel :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 		return
 	}
 
-	if doui.row(ui, {width = doui.fixed(f32(int(DIFF_W * open + 0.5))), height = doui.grow(), clip = true}) {
+	diff_w: f32 = s.narrow ? ui.size.x : DIFF_W
+	if doui.row(ui, {width = doui.fixed(f32(int(diff_w * open + 0.5))), height = doui.grow(), clip = true}) {
 		doui.leaf(ui, {width = doui.fixed(1), height = doui.grow(), fill = C_BORDER})
 		if doui.column(
 			ui,
-			{width = doui.fixed(DIFF_W - 1), height = doui.grow(), fill = C_SIDEBAR, role = .Group, label = "Changes"},
+			{width = doui.fixed(diff_w - 1), height = doui.grow(), fill = C_SIDEBAR, role = .Group, label = "Changes"},
 		) {
 			adds, dels := diff_totals(t)
 			if doui.row(

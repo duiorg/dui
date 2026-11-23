@@ -70,6 +70,14 @@ mkdir -p build/spec
 odin build examples/spec -vet -o:speed -out:build/spec-demo "$SDL_FLAGS" && ./build/spec-demo
 '''
 
+[tasks."web:t3"]
+description = "Build the T3 Code example for the web into build/web/t3 and serve it"
+run = 'hosts/web/build.sh t3 && python3 -m http.server -d build/web/t3 8080'
+
+[tasks."web:deploy"]
+description = "Build the T3 Code example for the web and deploy it to Cloudflare"
+run = 'hosts/web/build.sh t3 && npx -y wrangler@latest deploy -c hosts/web/wrangler.jsonc'
+
 [tasks.format]
 description = "Format the Odin and shell sources"
 run = [

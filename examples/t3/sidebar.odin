@@ -145,6 +145,9 @@ draw_thread_row :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 		s.selected = t
 		t.stick = true
 		s.focus_composer = true
+		if s.narrow {
+			s.sidebar_open = false
+		}
 	}
 }
 
@@ -201,18 +204,51 @@ draw_project :: proc(ui: ^doui.Context, s: ^State, p: ^Project, query: string) {
 	}
 }
 
+sidebar_width :: proc(ui: ^doui.Context, s: ^State) -> f32 {
+	if s.narrow {
+		return min(300, ui.size.x - 48)
+	}
+	return s.sidebar_w
+}
+
+draw_sidebar_overlay :: proc(ui: ^doui.Context, s: ^State) {
+	open := doui.tween(ui, s.sidebar_open ? f32(1) : 0, {duration = 0.22, ease = doui.EASE_OUT})
+	if open < 0.005 {
+		return
+	}
+	if doui.box(
+		ui,
+		{
+			position = .Absolute,
+			width = doui.grow(),
+			height = doui.grow(),
+			fill = {0, 0, 0, u8(140 * open)},
+			clickable = true,
+			label = "Close sidebar",
+		},
+	) {
+	}
+	if doui.interact(ui, ui.last_id).clicked {
+		s.sidebar_open = false
+	}
+	if doui.box(ui, {position = .Absolute, height = doui.grow()}) {
+		draw_sidebar(ui, s)
+	}
+}
+
 draw_sidebar :: proc(ui: ^doui.Context, s: ^State) {
 	open := doui.tween(ui, s.sidebar_open ? f32(1) : 0, {duration = 0.22, ease = doui.EASE_OUT})
 	if open < 0.005 {
 		return
 	}
-	shown_w := f32(int(s.sidebar_w * open + 0.5))
+	sidebar_w := sidebar_width(ui, s)
+	shown_w := f32(int(sidebar_w * open + 0.5))
 
 	if doui.box(ui, {width = doui.fixed(shown_w), height = doui.grow(), clip = true}) {
 		if doui.column(
 			ui,
 			{
-				width = doui.fixed(s.sidebar_w),
+				width = doui.fixed(sidebar_w),
 				height = doui.grow(),
 				padding = {10, 0, 10, 0},
 				fill = C_SIDEBAR,
@@ -287,6 +323,9 @@ draw_sidebar :: proc(ui: ^doui.Context, s: ^State) {
 			doui.gap(ui, 9)
 		}
 
+		if s.narrow {
+			return
+		}
 		edge_color: doui.Color = C_BORDER
 		if doui.box(
 			ui,

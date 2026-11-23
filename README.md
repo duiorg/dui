@@ -8,6 +8,7 @@ Immediate-mode UI library for Odin. It works like the web: focus, Tab order, tex
 - `doui/testing/` is a headless harness for tests.
 - `hosts/sdl3/` is the SDL3 host: window, input, clipboard, IME, screen readers through [AccessKit](https://accesskit.dev) (macOS for now) and `DOUI_DO` scripting.
 - `hosts/sdl_renderer/` draws commands with SDL_Renderer and SDL3_ttf.
+- `hosts/web/` runs an app in the browser: Odin compiled to wasm, drawn on a Canvas 2D, text measured by the browser. `mise run web:t3` builds and serves the T3 example on port 8080; `mise run web:deploy` puts it on Cloudflare.
 - `examples/gallery/` shows every widget.
 - `examples/t3/` is a T3 Code style chat app: sidebar, streaming replies, markdown, a diff panel and a composer.
 - `examples/spec/` renders the whole WHATWG HTML Standard with its styles, with frame timings. `convert.py` turns the page into blocks and styled spans.

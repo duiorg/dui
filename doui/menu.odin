@@ -1,7 +1,6 @@
 package doui
 
 import "base:runtime"
-import "core:mem/virtual"
 import "core:strings"
 
 Menu_State :: struct {
@@ -65,7 +64,7 @@ native_add :: proc(ui: ^Context, item: Native_Item) {
 		return
 	}
 
-	allocator := virtual.arena_allocator(&ui.native_arena)
+	allocator := arena_allocator(&ui.native_arena)
 	stored := item
 	stored.label = strings.clone(item.label, allocator)
 	stored.shortcut = strings.clone(item.shortcut, allocator)
@@ -95,7 +94,7 @@ native_menu_begin :: proc(ui: ^Context, id, target: Id, by_key: bool) -> bool {
 		return false
 	}
 
-	virtual.arena_free_all(&ui.native_arena)
+	arena_free_all(&ui.native_arena)
 	clear(&ui.native_items)
 	ui.native = {
 		menu    = id,

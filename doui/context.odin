@@ -1,7 +1,6 @@
 package doui
 
 import "core:mem"
-import "core:mem/virtual"
 
 Host :: struct {
 	user:          rawptr,
@@ -256,7 +255,7 @@ Context :: struct {
 	host:               Host,
 	theme:              Theme,
 	allocator:          mem.Allocator,
-	arena:              virtual.Arena,
+	arena:              Arena,
 	temp:               mem.Allocator,
 	frame:              u64,
 	time:               f64,
@@ -341,7 +340,7 @@ Context :: struct {
 	a11y_menu:          Id,
 	native:             Native_Build,
 	native_items:       [dynamic]Native_Item,
-	native_arena:       virtual.Arena,
+	native_arena:       Arena,
 	native_request:     Native_Menu,
 	native_pick:        [2]Id,
 	culled:             map[Id]bool,
@@ -369,9 +368,9 @@ init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
 	ui.allocator = allocator
 	ui.theme = theme_light()
 	ui.window_focused = true
-	_ = virtual.arena_init_growing(&ui.arena)
-	_ = virtual.arena_init_growing(&ui.native_arena)
-	ui.temp = virtual.arena_allocator(&ui.arena)
+	arena_init(&ui.arena)
+	arena_init(&ui.native_arena)
+	ui.temp = arena_allocator(&ui.arena)
 	ui.nodes = make([dynamic]Node, 0, 1024, allocator)
 	ui.stack = make([dynamic]i32, 0, 64, allocator)
 	ui.scopes = make([dynamic]Id, 0, 64, allocator)
@@ -454,9 +453,9 @@ destroy :: proc(ui: ^Context) {
 	delete(ui.sel_items)
 	delete(ui.sel_pins)
 	delete(ui.native_items)
-	virtual.arena_destroy(&ui.native_arena)
+	arena_destroy(&ui.native_arena)
 	delete(ui.lists)
-	virtual.arena_destroy(&ui.arena)
+	arena_destroy(&ui.arena)
 }
 
 tclone :: proc(ui: ^Context, text: string) -> string {

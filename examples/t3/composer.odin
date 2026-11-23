@@ -23,7 +23,7 @@ composer_send :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 }
 
 draw_composer :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
-	if doui.column(ui, {width = doui.grow(), align = .Center, padding = {24, 4, 24, 12}}) {
+	if doui.column(ui, {width = doui.grow(), align = .Center, padding = {side_pad(s), 4, side_pad(s), 12}}) {
 		if doui.column(ui, {width = doui.grow(max = COL_MAX), gap = 6}) {
 			focused := s.composer_id != 0 && doui.focused(ui) == s.composer_id
 			if doui.column(
@@ -80,10 +80,14 @@ draw_toolbar :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 			hovered := doui.here(ui).hovered
 			if s.plan {
 				glyph(ui, .List, 11, C_ACCENT)
-				doui.text(ui, "Plan", {size = 13, color = C_ACCENT, nowrap = true})
+				if !s.narrow {
+					doui.text(ui, "Plan", {size = 13, color = C_ACCENT, nowrap = true})
+				}
 			} else {
 				glyph(ui, .Pencil, 11, hovered ? C_TEXT : C_MUTED)
-				doui.text(ui, "Build", {size = 13, color = hovered ? C_TEXT : C_TEXT_DIM, nowrap = true})
+				if !s.narrow {
+					doui.text(ui, "Build", {size = 13, color = hovered ? C_TEXT : C_TEXT_DIM, nowrap = true})
+				}
 			}
 		}
 		if doui.interact(ui, ui.last_id).clicked {
@@ -97,7 +101,9 @@ draw_toolbar :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 			lock_color := s.full_access ? C_AMBER : hovered ? C_TEXT : C_MUTED
 			glyph(ui, s.full_access ? .Lock_Open : .Lock, 11, lock_color)
 			text_color := s.full_access ? C_TEXT_DIM : C_MUTED
-			doui.text(ui, access, {size = 13, color = hovered ? C_TEXT : text_color, nowrap = true})
+			if !s.narrow {
+				doui.text(ui, access, {size = 13, color = hovered ? C_TEXT : text_color, nowrap = true})
+			}
 		}
 		if doui.interact(ui, ui.last_id).clicked {
 			s.full_access = !s.full_access

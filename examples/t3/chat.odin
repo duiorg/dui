@@ -317,7 +317,7 @@ draw_timeline :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 			width = doui.grow(),
 			height = doui.grow(),
 			align = .Center,
-			padding = {24, 28, 24, 16},
+			padding = {side_pad(s), 28, side_pad(s), 16},
 			role = .Scroll_Area,
 			label = "Conversation",
 		},
@@ -365,7 +365,13 @@ draw_timeline :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 draw_header :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 	if doui.row(
 		ui,
-		{width = doui.grow(), height = doui.fixed(HEADER_H), align = .Center, gap = 10, padding = {18, 0, 14, 0}},
+		{
+			width = doui.grow(),
+			height = doui.fixed(HEADER_H),
+			align = .Center,
+			gap = 10,
+			padding = {s.narrow ? 10 : 18, 0, s.narrow ? 10 : 14, 0},
+		},
 	) {
 		if !s.sidebar_open {
 			if icon_button(ui, .Sidebar, "Show sidebar") {
@@ -373,24 +379,26 @@ draw_header :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 			}
 		}
 		doui.text(ui, t.title, {size = 14, weight = .Bold, nowrap = true, ellipsis = true, role = .Heading})
-		if doui.row(
-			ui,
-			{
-				align = .Center,
-				gap = 6,
-				height = doui.fixed(22),
-				padding = {8, 0, 9, 0},
-				radius = 6,
-				border = C_BORDER,
-				border_width = 1,
-			},
-		) {
-			glyph(ui, .Folder, 11, C_MUTED)
-			doui.text(ui, t.project.name, {size = 12, color = C_MUTED, nowrap = true})
+		if !s.narrow {
+			if doui.row(
+				ui,
+				{
+					align = .Center,
+					gap = 6,
+					height = doui.fixed(22),
+					padding = {8, 0, 9, 0},
+					radius = 6,
+					border = C_BORDER,
+					border_width = 1,
+				},
+			) {
+				glyph(ui, .Folder, 11, C_MUTED)
+				doui.text(ui, t.project.name, {size = 12, color = C_MUTED, nowrap = true})
+			}
 		}
 		doui.spacer(ui)
 
-		if t.status == .Running {
+		if t.status == .Running && !s.narrow {
 			if doui.row(
 				ui,
 				{
@@ -421,7 +429,9 @@ draw_header :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 
 		if doui.box(ui, button_box("Commit & push")) {
 			glyph(ui, .Branch, 13, C_TEXT_DIM)
-			doui.text(ui, "Commit & push", {size = 13, nowrap = true})
+			if !s.narrow {
+				doui.text(ui, "Commit & push", {size = 13, nowrap = true})
+			}
 		}
 		if doui.interact(ui, ui.last_id).clicked {
 			if len(t.diffs) == 0 {

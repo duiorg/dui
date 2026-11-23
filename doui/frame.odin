@@ -1,7 +1,6 @@
 package doui
 
 import "core:fmt"
-import "core:mem/virtual"
 
 MAX_RERUNS :: 4
 MAX_UNCULL_RERUNS :: 16
@@ -13,7 +12,7 @@ begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 	ui.time = time
 	ui.size = size
 	ui.in_frame = true
-	virtual.arena_free_all(&ui.arena)
+	arena_free_all(&ui.arena)
 	clear(&ui.nodes)
 	clear(&ui.stack)
 	clear(&ui.scopes)

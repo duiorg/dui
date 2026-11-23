@@ -1,9 +1,7 @@
 package t3
 
 import doui "../../doui"
-import host "../../hosts/sdl3"
 import "core:fmt"
-import "core:os"
 import "core:strings"
 
 C_BG :: doui.Color{0x0B, 0x0B, 0x0C, 255}
@@ -33,6 +31,7 @@ COL_MAX :: 768
 DIFF_W :: 460
 SIDEBAR_MIN :: 200
 SIDEBAR_MAX :: 420
+NARROW_W :: 720
 
 MODELS := [?]string{"Claude Opus 5.5", "Claude Sonnet 5.5", "Claude Haiku 5.5", "GPT-5.5 Codex"}
 
@@ -43,6 +42,7 @@ State :: struct {
 	script_next:    int,
 	sidebar_w:      f32,
 	sidebar_open:   bool,
+	narrow:         bool,
 	resizing:       bool,
 	resize_grab:    f32,
 	diff_open:      bool,
@@ -138,6 +138,10 @@ icon_button :: proc(
 	return doui.interact(ui, ui.last_id).clicked
 }
 
+side_pad :: proc(s: ^State) -> f32 {
+	return s.narrow ? 12 : 24
+}
+
 plural :: proc(n: int, word: string) -> string {
 	return fmt.tprintf("%d %s%s", n, word, n == 1 ? "" : "s")
 }
@@ -227,40 +231,38 @@ app :: proc(ui: ^doui.Context, data: rawptr) {
 		apply_theme(ui)
 		s.themed = true
 	}
+	narrow := ui.size.x < NARROW_W
+	if narrow != s.narrow {
+		s.narrow = narrow
+		s.sidebar_open = !narrow
+		s.diff_open = false
+	}
 	update_sims(ui, s)
 	handle_shortcuts(ui, s)
 
 	if doui.row(ui, {width = doui.grow(), height = doui.grow(), fill = C_BG}) {
-		draw_sidebar(ui, s)
-		if doui.column(ui, {width = doui.grow(), height = doui.grow(), clip = true}) {
-			draw_header(ui, s, s.selected)
-			draw_timeline(ui, s, s.selected)
-			draw_composer(ui, s, s.selected)
-			draw_toast(ui, s)
+		if !narrow {
+			draw_sidebar(ui, s)
+		}
+		if !narrow || !s.diff_open {
+			if doui.column(ui, {width = doui.grow(), height = doui.grow(), clip = true}) {
+				draw_header(ui, s, s.selected)
+				draw_timeline(ui, s, s.selected)
+				draw_composer(ui, s, s.selected)
+				draw_toast(ui, s)
+			}
 		}
 		draw_diff_panel(ui, s, s.selected)
+		if narrow {
+			draw_sidebar_overlay(ui, s)
+		}
 	}
 }
 
-main :: proc() {
-	state: State
+state_init :: proc(state: ^State) {
 	state.sidebar_w = 268
 	state.sidebar_open = true
 	state.full_access = true
-	data_init(&state)
+	data_init(state)
 	state.focus_composer = true
-
-	config := host.Config {
-		title       = "T3 Code",
-		size        = {1400, 900},
-		dark        = true,
-		font        = "examples/gallery/assets/Inter-Regular.ttf",
-		font_medium = "examples/gallery/assets/Inter-Medium.ttf",
-		font_bold   = "examples/gallery/assets/Inter-SemiBold.ttf",
-	}
-
-	exit_code := host.run(config, app, &state)
-	if exit_code != 0 {
-		os.exit(exit_code)
-	}
 }
