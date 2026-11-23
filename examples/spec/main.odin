@@ -574,7 +574,7 @@ main :: proc() {
 	}
 
 	if !load(&state.doc, path) {
-		fmt.eprintln("could not load", path, "- run: mise run spec")
+		fmt.eprintln("could not load", path, "- run: mise run demo:spec")
 		os.exit(1)
 	}
 	fmt.printfln("loaded %d items, %d spans in %.0f ms", len(state.doc.items), len(state.doc.spans), state.doc.load_ms)

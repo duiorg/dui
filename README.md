@@ -85,18 +85,18 @@ if doui.box(ui, {
 SDL3 and SDL3_ttf come from Homebrew. AccessKit's prebuilt libraries are downloaded into `hosts/sdl3/accesskit/lib` by `mise run accesskit`, which the build tasks run first. Tasks run with [mise](https://mise.jdx.dev); `mise tasks` lists them.
 
 ```sh
-mise run gallery        # run the gallery
-mise run build          # build it into build/gallery
-mise run t3             # run the T3 Code example
-mise run 7guis          # run the 7GUIs tasks
-mise run test           # headless tests of the whole library (fake host and font)
-mise run spec           # render the HTML Standard (downloaded once into build/spec)
-mise run e2e            # gallery and T3 example driven with real SDL events, shots in build/e2e
-mise run e2e:a11y       # through the macOS Accessibility API (needs Accessibility permission)
-mise run e2e:linux      # tests + e2e in the OrbStack VM vm-1, on X11 and Wayland
-mise run e2e:windows    # tests + e2e in the UTM VM doui-win
-mise run vm:start       # start the UTM VMs (or: vm:start windows)
-mise run vm:stop        # shut them down cleanly
+mise run demo:gallery  # run the gallery
+mise run build         # build it into build/gallery
+mise run demo:t3       # run the T3 Code example
+mise run demo:7guis    # run the 7GUIs tasks
+mise run test          # headless tests of the whole library (fake host and font)
+mise run demo:spec     # render the HTML Standard (downloaded once into build/spec)
+mise run e2e           # gallery and T3 example driven with real SDL events, shots in build/e2e
+mise run e2e:a11y      # through the macOS Accessibility API (needs Accessibility permission)
+mise run e2e:linux     # tests + e2e in the OrbStack VM vm-1, on X11 and Wayland
+mise run e2e:windows   # tests + e2e in the UTM VM doui-win
+mise run vm:start      # start the UTM VMs (or: vm:start windows)
+mise run vm:stop       # shut them down cleanly
 mise run vm:open linux  # build the gallery in a UTM VM and open it on its screen
 ```
 

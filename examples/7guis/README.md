@@ -3,8 +3,8 @@
 The seven [7GUIs](https://7guis.github.io/7guis/tasks/) tasks in doui, one file each. `main.odin` puts them behind a sidebar.
 
 ```sh
-mise run 7guis        # native
-mise run web:7guis    # browser, on port 8080
+mise run demo:7guis  # native
+mise run web:7guis   # browser, on port 8080
 ```
 
 ## Lines of code
