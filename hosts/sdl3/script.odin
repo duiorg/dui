@@ -467,7 +467,7 @@ script_step :: proc(host: ^Host) {
 		}
 		script.wait_until = 0
 
-	case "drag":
+	case "drag", "mdrag":
 		ends := strings.split(arg, ">", context.temp_allocator)
 		if len(ends) != 2 {
 			return
@@ -479,13 +479,18 @@ script_step :: proc(host: ^Host) {
 			return
 		}
 
+		button: u8 = sdl.BUTTON_LEFT
+		if command == "mdrag" {
+			button = sdl.BUTTON_MIDDLE
+		}
+
 		push_at(host, ev_move(host, from), 0)
-		push_at(host, ev_button(host, from, sdl.BUTTON_LEFT, true), STEP_GAP)
+		push_at(host, ev_button(host, from, button, true), STEP_GAP)
 		for step_idx in 1 ..= DRAG_STEPS {
 			progress := f32(step_idx) / DRAG_STEPS
 			push_at(host, ev_move(host, from + (to - from) * progress), DRAG_STEP_GAP)
 		}
-		push_at(host, ev_button(host, to, sdl.BUTTON_LEFT, false), STEP_GAP)
+		push_at(host, ev_button(host, to, button, false), STEP_GAP)
 
 	case "sweep":
 		push_sweep(host, arg)
@@ -510,6 +515,26 @@ script_step :: proc(host: ^Host) {
 		event.wheel.y = delta_y / WHEEL_STEP
 		event.wheel.mouse_x = pos.x
 		event.wheel.mouse_y = pos.y
+		push_at(host, event, STEP_GAP)
+
+	case "zoom":
+		parts := strings.split(arg, "|", context.temp_allocator)
+		if len(parts) != 2 {
+			return
+		}
+
+		pos, ok := target(host, parts[0])
+		if !ok {
+			return
+		}
+
+		scale, _ := strconv.parse_f32(parts[1])
+		push_at(host, ev_move(host, pos), 0)
+
+		event: sdl.Event
+		event.type = .PINCH_UPDATE
+		event.pinch.windowID = sdl.GetWindowID(host.window)
+		event.pinch.scale = scale
 		push_at(host, event, STEP_GAP)
 
 	case "type":

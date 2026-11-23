@@ -470,6 +470,10 @@ pick_wheel_target :: proc(ui: ^Context) {
 	first: Id
 	for id in ui.chain {
 		previous := ui.previous[id]
+		if .Region in previous.flags {
+			ui.wheel_target = id
+			return
+		}
 		if .Scroll_Y not_in previous.flags {
 			continue
 		}

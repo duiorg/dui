@@ -65,6 +65,7 @@
 		const fontCss = new Map();
 		const metrics = new Map();
 		const colors = new Map();
+		const images = new Map();
 
 		let exports = null;
 		let dpr = window.devicePixelRatio || 1;
@@ -125,6 +126,27 @@
 				c.rect(clip[0], clip[1], clip[2], clip[3]);
 				c.clip();
 			}
+		}
+
+		function imageOf(src) {
+			let entry = images.get(src);
+			if (entry === undefined) {
+				const img = new Image();
+				entry = { img, state: 0, w: 0, h: 0 };
+				images.set(src, entry);
+				img.onload = () => {
+					entry.state = 1;
+					entry.w = img.naturalWidth;
+					entry.h = img.naturalHeight;
+					schedule();
+				};
+				img.onerror = () => {
+					entry.state = 2;
+					schedule();
+				};
+				img.src = src;
+			}
+			return entry;
 		}
 
 		function roundRect(c, x, y, w, h, r) {
@@ -341,6 +363,31 @@
 				input.style.top = `${y + top}px`;
 				input.style.height = `${Math.max(h, 1)}px`;
 			},
+			web_image_info(ptr, len, outPtr) {
+				const entry = imageOf(str(ptr, len));
+				const dv = new DataView(wmi.memory.buffer);
+				dv.setFloat32(outPtr, entry.state, true);
+				dv.setFloat32(outPtr + 4, entry.w, true);
+				dv.setFloat32(outPtr + 8, entry.h, true);
+			},
+			web_image(ptr, len, x, y, w, h, u, v, uw, vh, r, opacity) {
+				if (w <= 0 || h <= 0 || opacity <= 0) return;
+				const entry = imageOf(str(ptr, len));
+				if (entry.state !== 1 || !entry.w || !entry.h) return;
+				const sw = uw * entry.w, sh = vh * entry.h;
+				if (sw <= 0 || sh <= 0) return;
+				ctx.save();
+				if (r > 0) {
+					roundRect(ctx, x, y, w, h, Math.min(r, Math.min(w, h) / 2));
+					ctx.clip();
+				}
+				ctx.globalAlpha = opacity;
+				ctx.drawImage(entry.img, u * entry.w, v * entry.h, sw, sh, x, y, w, h);
+				ctx.restore();
+			},
+			web_wake() {
+				schedule();
+			},
 		};
 
 		const imports = odin.setupDefaultImports(wmi, null, null);
@@ -422,6 +469,7 @@
 
 		const BUTTONS = [0, 2, 1];
 		let touch = null;
+		let pinch = null;
 		let momentum = 0;
 
 		function stopMomentum() {
@@ -466,6 +514,15 @@
 			stopMomentum();
 			if (!keyboard && document.activeElement === input) input.blur();
 			const [x, y] = pos(e);
+			if (touch && touch.id !== e.pointerId) {
+				if (pinch) return;
+				clearTimeout(touch.timer);
+				touch.pinch = true;
+				pinch = { a: touch.id, b: e.pointerId, pts: { [touch.id]: [touch.x, touch.y], [e.pointerId]: [x, y] } };
+				pinch.d = pinchDistance();
+				pinch.mid = pinchMid();
+				return;
+			}
 			touch = { id: e.pointerId, x0: x, y0: y, x, y, t: performance.now(), vx: 0, vy: 0, pan: false, long: false };
 			const current = touch;
 			touch.timer = setTimeout(() => {
@@ -475,8 +532,30 @@
 			}, LONG_PRESS_MS);
 		}
 
+		function pinchDistance() {
+			const [a, b] = [pinch.pts[pinch.a], pinch.pts[pinch.b]];
+			return Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]), 1);
+		}
+
+		function pinchMid() {
+			const [a, b] = [pinch.pts[pinch.a], pinch.pts[pinch.b]];
+			return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+		}
+
+		function pinchMove(e) {
+			pinch.pts[e.pointerId] = pos(e);
+			const d = pinchDistance();
+			const mid = pinchMid();
+			exports.doui_wheel(mid[0] - pinch.mid[0], mid[1] - pinch.mid[1], mid[0], mid[1]);
+			exports.doui_zoom(d / pinch.d, mid[0], mid[1]);
+			pinch.d = d;
+			pinch.mid = mid;
+			schedule();
+		}
+
 		function touchMove(e) {
-			if (!touch || touch.id !== e.pointerId) return;
+			if (pinch && pinch.pts[e.pointerId]) return pinchMove(e);
+			if (!touch || touch.id !== e.pointerId || touch.pinch) return;
 			const [x, y] = pos(e);
 			const now = performance.now();
 			const dx = x - touch.x, dy = y - touch.y;
@@ -497,11 +576,13 @@
 		}
 
 		function touchUp(e) {
+			if (pinch && pinch.pts[e.pointerId]) pinch = null;
+			if (touch && touch.pinch && touch.id === e.pointerId) touch = null;
 			if (!touch || touch.id !== e.pointerId) return;
 			const t = touch;
 			touch = null;
 			clearTimeout(t.timer);
-			if (t.long) return;
+			if (t.long || t.pinch) return;
 			if (t.pan) {
 				if (performance.now() - t.t < 100) startMomentum(t.x0, t.y0, t.vx, t.vy);
 				return;
@@ -535,6 +616,7 @@
 			frame();
 		});
 		canvas.addEventListener("pointercancel", (e) => {
+			if (pinch && pinch.pts[e.pointerId]) pinch = null;
 			if (touch && touch.id === e.pointerId) {
 				clearTimeout(touch.timer);
 				touch = null;
@@ -553,11 +635,26 @@
 				e.preventDefault();
 				const scale = e.deltaMode === 1 ? 24 : e.deltaMode === 2 ? height : 1;
 				const [x, y] = pos(e);
-				exports.doui_wheel(-e.deltaX * scale, -e.deltaY * scale, x, y);
+				if (e.ctrlKey) exports.doui_zoom(Math.exp(-e.deltaY * scale * 0.01), x, y);
+				else exports.doui_wheel(-e.deltaX * scale, -e.deltaY * scale, x, y);
 				schedule();
 			},
 			{ passive: false },
 		);
+		let gestureScale = 1;
+		canvas.addEventListener("gesturestart", (e) => {
+			e.preventDefault();
+			gestureScale = 1;
+		});
+		canvas.addEventListener("gesturechange", (e) => {
+			e.preventDefault();
+			if (touchMode || !e.scale) return;
+			const [x, y] = pos(e);
+			exports.doui_zoom(e.scale / gestureScale, x, y);
+			gestureScale = e.scale;
+			schedule();
+		});
+		canvas.addEventListener("gestureend", (e) => e.preventDefault());
 
 		const primary = isMac ? MOD_CMD : MOD_CTRL;
 

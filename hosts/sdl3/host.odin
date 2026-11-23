@@ -1,6 +1,7 @@
 package doui_sdl3
 
 import doui "../../doui"
+import gr "../gpu"
 import dr "../sdl_renderer"
 import "core:fmt"
 import "core:mem"
@@ -9,6 +10,11 @@ import "core:strings"
 import sdl "vendor:sdl3"
 
 App_Proc :: proc(ui: ^doui.Context, data: rawptr)
+
+Renderer_Kind :: enum {
+	SDL,
+	GPU,
+}
 
 Config :: struct {
 	title:            cstring,
@@ -21,6 +27,10 @@ Config :: struct {
 	font_bold_italic: cstring,
 	fallbacks:        []cstring,
 	dark:             bool,
+	image_source:     proc(src: string, allocator: mem.Allocator) -> ([]u8, bool),
+	draw_host:        proc(renderer: ^sdl.Renderer, rect: doui.Rect, density: f32, user: rawptr),
+	draw_gpu:         gr.Draw_Host,
+	renderer:         Renderer_Kind,
 }
 
 Stats :: struct {
@@ -39,6 +49,9 @@ Host :: struct {
 	window:       ^sdl.Window,
 	sdl_renderer: ^sdl.Renderer,
 	renderer:     dr.Renderer,
+	backend:      Renderer_Kind,
+	gpu_device:   ^sdl.GPUDevice,
+	gpu:          gr.Renderer,
 	ui:           doui.Context,
 	out:          ^doui.Output,
 	cursors:      [doui.Cursor]^sdl.Cursor,
@@ -50,6 +63,7 @@ Host :: struct {
 	quit:         bool,
 	start:        u64,
 	painted:      bool,
+	more_frames:  bool,
 	script:       Script,
 	frames:       int,
 	paints:       int,
@@ -103,7 +117,31 @@ clip_set :: proc(user: rawptr, text: string) {
 @(private)
 shape_tramp :: proc(user: rawptr, font: doui.Font, size: f32, text: string, out: ^doui.Shaped) {
 	host := (^Host)(user)
+	if host.backend == .GPU {
+		gr.shape(&host.gpu, font, size, text, out)
+		return
+	}
 	dr.shape(&host.renderer, font, size, text, out)
+}
+
+@(private)
+image_tramp :: proc(user: rawptr, src: string) -> doui.Image_Info {
+	host := (^Host)(user)
+	if host.backend == .GPU {
+		return gr.image_info(&host.gpu, src)
+	}
+	return dr.image_info(&host.renderer, src)
+}
+
+@(private)
+wake_tramp :: proc(user: rawptr) {
+	wake_frame((^Host)(user))
+}
+
+@(private)
+read_image_file :: proc(src: string, allocator: mem.Allocator) -> ([]u8, bool) {
+	data, err := os.read_entire_file(src, allocator)
+	return data, err == nil
 }
 
 open :: proc(host: ^Host, config: Config) -> bool {
@@ -140,17 +178,41 @@ open :: proc(host: ^Host, config: Config) -> bool {
 		_ = sdl.RaiseWindow(host.window)
 	}
 
-	host.sdl_renderer = sdl.CreateRenderer(host.window, nil)
-	if host.sdl_renderer == nil {
-		fmt.eprintln("SDL_CreateRenderer:", sdl.GetError())
-		return false
+	host.backend = config.renderer
+	switch os.get_env("DOUI_RENDERER", context.temp_allocator) {
+	case "gpu":
+		host.backend = .GPU
+	case "sdl":
+		host.backend = .SDL
 	}
-	_ = sdl.SetRenderVSync(host.sdl_renderer, 1)
+
+	image_source := config.image_source
+	if image_source == nil {
+		image_source = read_image_file
+	}
 
 	density := sdl.GetWindowPixelDensity(host.window)
-	if !dr.init(&host.renderer, host.sdl_renderer, density) {
-		fmt.eprintln("TTF init:", sdl.GetError())
-		return false
+	if host.backend == .GPU {
+		if !open_gpu(host, density) {
+			return false
+		}
+		host.gpu.image_source = config.image_source
+		host.gpu.draw_host = config.draw_gpu
+		gr.set_wake(&host.gpu, wake_tramp, host)
+	} else {
+		host.sdl_renderer = sdl.CreateRenderer(host.window, nil)
+		if host.sdl_renderer == nil {
+			fmt.eprintln("SDL_CreateRenderer:", sdl.GetError())
+			return false
+		}
+		_ = sdl.SetRenderVSync(host.sdl_renderer, 1)
+
+		if !dr.init(&host.renderer, host.sdl_renderer, density) {
+			fmt.eprintln("TTF init:", sdl.GetError())
+			return false
+		}
+		host.renderer.image_source = image_source
+		host.renderer.draw_host = config.draw_host
 	}
 
 	regular := first_font(default_fonts[:])
@@ -179,17 +241,17 @@ open :: proc(host: ^Host, config: Config) -> bool {
 	}
 
 	synthetic_bold := config.font_bold == nil
-	regular_font := dr.add_font(&host.renderer, regular)
-	medium_font := dr.add_font(&host.renderer, medium)
-	bold_font := dr.add_font(&host.renderer, bold, synthetic_bold)
-	mono_font := dr.add_font(&host.renderer, mono)
-	italic_font := dr.add_font(&host.renderer, italic, false, config.font_italic == nil)
+	regular_font := add_font(host, regular)
+	medium_font := add_font(host, medium)
+	bold_font := add_font(host, bold, synthetic_bold)
+	mono_font := add_font(host, mono)
+	italic_font := add_font(host, italic, false, config.font_italic == nil)
 
 	bold_italic_font: doui.Font
 	if config.font_bold_italic != nil {
-		bold_italic_font = dr.add_font(&host.renderer, config.font_bold_italic)
+		bold_italic_font = add_font(host, config.font_bold_italic)
 	} else {
-		bold_italic_font = dr.add_font(&host.renderer, bold, synthetic_bold, true)
+		bold_italic_font = add_font(host, bold, synthetic_bold, true)
 	}
 
 	fallbacks := config.fallbacks
@@ -197,7 +259,11 @@ open :: proc(host: ^Host, config: Config) -> bool {
 		fallbacks = default_fallbacks[:]
 	}
 	for fallback in fallbacks {
-		dr.add_fallback(&host.renderer, fallback)
+		if host.backend == .GPU {
+			gr.add_fallback(&host.gpu, fallback)
+		} else {
+			dr.add_fallback(&host.renderer, fallback)
+		}
 	}
 
 	doui_host := doui.Host {
@@ -206,6 +272,8 @@ open :: proc(host: ^Host, config: Config) -> bool {
 		shape         = shape_tramp,
 		clipboard_get = clip_get,
 		clipboard_set = clip_set,
+		image         = image_tramp,
+		wake          = wake_tramp,
 		native_menus  = ODIN_OS == .Darwin && !host.script.active,
 	}
 	doui.init(&host.ui, doui_host)
@@ -269,6 +337,31 @@ when ODIN_OS == .Darwin {
 }
 
 @(private)
+open_gpu :: proc(host: ^Host, density: f32) -> bool {
+	host.gpu_device = sdl.CreateGPUDevice(gr.SHADER_FORMAT, false, nil)
+	if host.gpu_device == nil {
+		fmt.eprintln("SDL_CreateGPUDevice:", sdl.GetError())
+		return false
+	}
+	if !sdl.ClaimWindowForGPUDevice(host.gpu_device, host.window) {
+		fmt.eprintln("SDL_ClaimWindowForGPUDevice:", sdl.GetError())
+		return false
+	}
+
+	_ = sdl.SetGPUSwapchainParameters(host.gpu_device, host.window, .SDR, .VSYNC)
+	swapchain_format := sdl.GetGPUSwapchainTextureFormat(host.gpu_device, host.window)
+	return gr.init(&host.gpu, host.gpu_device, host.window, swapchain_format, density)
+}
+
+@(private)
+add_font :: proc(host: ^Host, path: cstring, bold := false, italic := false) -> doui.Font {
+	if host.backend == .GPU {
+		return gr.add_font(&host.gpu, path, bold, italic)
+	}
+	return dr.add_font(&host.renderer, path, bold, italic)
+}
+
+@(private)
 first_font :: proc(paths: []cstring) -> cstring {
 	for path in paths {
 		if os.exists(string(path)) {
@@ -282,7 +375,11 @@ close :: proc(host: ^Host) {
 	trace_close(host)
 	a11y_detach(host)
 	doui.destroy(&host.ui)
-	dr.destroy(&host.renderer)
+	if host.backend == .GPU {
+		gr.destroy(&host.gpu)
+	} else {
+		dr.destroy(&host.renderer)
+	}
 
 	for cursor in host.cursors {
 		if cursor != nil {
@@ -294,7 +391,13 @@ close :: proc(host: ^Host) {
 	delete(host.announce)
 	script_free(&host.script)
 
-	sdl.DestroyRenderer(host.sdl_renderer)
+	if host.sdl_renderer != nil {
+		sdl.DestroyRenderer(host.sdl_renderer)
+	}
+	if host.gpu_device != nil {
+		sdl.ReleaseWindowFromGPUDevice(host.gpu_device, host.window)
+		sdl.DestroyGPUDevice(host.gpu_device)
+	}
 	sdl.DestroyWindow(host.window)
 	sdl.Quit()
 }
@@ -452,6 +555,10 @@ handle :: proc(host: ^Host, event: ^sdl.Event) {
 		delta := doui.Vec2{delta_x * WHEEL_STEP, delta_y * WHEEL_STEP}
 		doui.input_wheel(ui, delta, {event.wheel.mouse_x, event.wheel.mouse_y})
 
+	case .PINCH_UPDATE:
+		doui.input_mods(ui, mods_of(sdl.GetModState()))
+		doui.input_zoom(ui, event.pinch.scale, ui.pointer.pos)
+
 	case .WINDOW_MOUSE_LEAVE:
 		doui.input_pointer_leave(ui)
 
@@ -465,13 +572,22 @@ handle :: proc(host: ^Host, event: ^sdl.Event) {
 		a11y_window_focus(host, false)
 
 	case .WINDOW_PIXEL_SIZE_CHANGED, .WINDOW_DISPLAY_SCALE_CHANGED:
-		dr.set_density(&host.renderer, sdl.GetWindowPixelDensity(host.window))
+		if host.backend == .GPU {
+			gr.set_density(&host.gpu, sdl.GetWindowPixelDensity(host.window))
+		} else {
+			dr.set_density(&host.renderer, sdl.GetWindowPixelDensity(host.window))
+		}
 		clear(&ui.shapes)
 		host.painted = false
 		a11y_update(host)
 
 	case .WINDOW_RESIZED, .WINDOW_EXPOSED:
 		host.painted = false
+
+	case .WINDOW_DISPLAY_CHANGED:
+		if host.backend == .GPU {
+			gr.refresh_rate(&host.gpu)
+		}
 
 	case .KEY_DOWN, .KEY_UP:
 		key := key_of(event.key.key)
@@ -505,10 +621,18 @@ run_app :: proc(host: ^Host) {
 @(private)
 present :: proc(host: ^Host) {
 	doui.zone(.Present)
+	if host.backend == .GPU {
+		gr.present(&host.gpu)
+		return
+	}
 	_ = sdl.RenderPresent(host.sdl_renderer)
 }
 
 frame :: proc(host: ^Host) {
+	if host.backend == .GPU && gr.frame_begin(&host.gpu) {
+		host.painted = false
+	}
+
 	window_width, window_height: i32
 	_ = sdl.GetWindowSize(host.window, &window_width, &window_height)
 	window_size := doui.Vec2{f32(window_width), f32(window_height)}
@@ -547,11 +671,22 @@ frame :: proc(host: ^Host) {
 
 	if out.changed || !host.painted {
 		render_start := sdl.GetTicksNS()
-		dr.render(&host.renderer, out.commands, out.clear_color)
+		if host.backend == .GPU {
+			gr.render(&host.gpu, out.commands, out.clear_color)
+		} else {
+			dr.render(&host.renderer, out.commands, out.clear_color)
+		}
 		render_end := sdl.GetTicksNS()
 
-		if host.script.pending_shot != "" {
-			if dr.screenshot(&host.renderer, host.script.pending_shot) {
+		held := host.backend == .GPU && host.gpu.held
+		if host.script.pending_shot != "" && !held {
+			shot_ok: bool
+			if host.backend == .GPU {
+				shot_ok = gr.screenshot(&host.gpu, host.script.pending_shot)
+			} else {
+				shot_ok = dr.screenshot(&host.renderer, host.script.pending_shot)
+			}
+			if shot_ok {
 				fmt.println("shot", host.script.pending_shot)
 			} else {
 				fmt.println("FAIL shot", host.script.pending_shot, sdl.GetError())
@@ -567,6 +702,13 @@ frame :: proc(host: ^Host) {
 		host.stats.paints += 1
 		host.painted = true
 		host.paints += 1
+	}
+
+	if host.backend == .GPU {
+		host.more_frames = gr.frame_end(&host.gpu)
+		if host.more_frames {
+			host.painted = false
+		}
 	}
 
 	if out.cursor != host.cursor {
@@ -627,7 +769,7 @@ run :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 	event: sdl.Event
 	for !host.quit {
 		timeout: i32 = -1
-		if host.out.rerun {
+		if host.out.rerun || host.more_frames {
 			timeout = 0
 		}
 

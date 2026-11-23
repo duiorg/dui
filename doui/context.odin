@@ -8,6 +8,8 @@ Host :: struct {
 	shape:         proc(user: rawptr, font: Font, size: f32, text: string, out: ^Shaped),
 	clipboard_get: proc(user: rawptr, allocator: mem.Allocator) -> string,
 	clipboard_set: proc(user: rawptr, text: string),
+	image:         proc(user: rawptr, src: string) -> Image_Info,
+	wake:          proc(user: rawptr),
 	native_menus:  bool,
 }
 
@@ -71,6 +73,8 @@ Node_Flag :: enum u8 {
 	No_Blur,
 	Inert,
 	Culled,
+	Intrinsic,
+	Region,
 }
 
 Node_Flags :: bit_set[Node_Flag;u32]
@@ -171,6 +175,7 @@ Pointer :: struct {
 	last_press_time: f64,
 	last_press_pos:  Vec2,
 	wheel:           Vec2,
+	zoom:            f32,
 	moved:           bool,
 }
 
@@ -297,6 +302,7 @@ Context :: struct {
 	commands:           [dynamic]Command,
 	last_hash:          u64,
 	carry_changed:      bool,
+	repaint:            bool,
 	carry_a11y:         bool,
 	a11y:               [dynamic]A11y_Node,
 	a11y_hash:          u64,
@@ -470,6 +476,10 @@ tclone :: proc(ui: ^Context, text: string) -> string {
 
 request_frame :: proc(ui: ^Context) {
 	ui.dirty = true
+}
+
+repaint :: proc(ui: ^Context) {
+	ui.repaint = true
 }
 
 wake :: proc(ui: ^Context, at: f64) {

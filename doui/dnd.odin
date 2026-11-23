@@ -61,6 +61,9 @@ paint_drag_preview :: proc(ui: ^Context) {
 		command.b += offset
 		command.color.a = u8(f32(command.color.a) * DRAG_PREVIEW_FADE)
 		command.border.a = u8(f32(command.border.a) * DRAG_PREVIEW_FADE)
+		if command.kind == .Image {
+			command.opacity *= DRAG_PREVIEW_FADE
+		}
 		append(&ui.commands, command)
 	}
 }

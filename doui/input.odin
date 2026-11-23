@@ -113,6 +113,17 @@ input_wheel :: proc(ui: ^Context, delta: Vec2, pos: Vec2) {
 	ui.pointer.wheel += delta
 }
 
+input_zoom :: proc(ui: ^Context, scale: f32, pos: Vec2) {
+	if scale <= 0 {
+		return
+	}
+	input_pointer_move(ui, pos)
+	if ui.pointer.zoom == 0 {
+		ui.pointer.zoom = 1
+	}
+	ui.pointer.zoom *= scale
+}
+
 input_window_focus :: proc(ui: ^Context, focused: bool) {
 	ui.window_focused = focused
 	if !focused {
@@ -152,6 +163,7 @@ has_input :: proc(ui: ^Context) -> bool {
 		len(ui.pending) > 0 ||
 		pointer.moved ||
 		pointer.wheel != {} ||
+		pointer_zoomed(pointer) ||
 		pointer.pressed[.Left] ||
 		pointer.pressed[.Right] ||
 		pointer.released[.Left] ||

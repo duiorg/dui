@@ -79,6 +79,9 @@ foreign web {
 	web_end :: proc() ---
 	web_cursor :: proc(cursor: i32) ---
 	web_ime :: proc(active: bool, x, y, w, h: f32) ---
+	web_image_info :: proc(src: rawptr, src_len: int, out: rawptr) ---
+	web_image :: proc(src: rawptr, src_len: int, x, y, w, h, u, v, uw, vh, radius, opacity: f32) ---
+	web_wake :: proc() ---
 }
 
 @(private)
@@ -95,6 +98,18 @@ shape :: proc(user: rawptr, font: doui.Font, size: f32, text: string, out: ^doui
 	out.width = h.metrics[0]
 	out.ascent = h.metrics[1]
 	out.descent = h.metrics[2]
+}
+
+@(private)
+image_info :: proc(user: rawptr, src: string) -> doui.Image_Info {
+	h := (^Host)(user)
+	web_image_info(raw_data(src), len(src), &h.metrics)
+	return {state = doui.Image_State(h.metrics[0]), size = {h.metrics[1], h.metrics[2]}}
+}
+
+@(private)
+wake :: proc(user: rawptr) {
+	web_wake()
 }
 
 @(private)
@@ -140,7 +155,15 @@ run :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 
 	doui.init(
 		&host.ui,
-		{user = host, platform = platform(), shape = shape, clipboard_get = clip_get, clipboard_set = clip_set},
+		{
+			user = host,
+			platform = platform(),
+			shape = shape,
+			clipboard_get = clip_get,
+			clipboard_set = clip_set,
+			image = image_info,
+			wake = wake,
+		},
 	)
 	if config.dark {
 		doui.set_theme(&host.ui, doui.theme_dark())
@@ -220,6 +243,23 @@ render :: proc(out: ^doui.Output) {
 			web_group_begin(command.opacity)
 		case .Group_End:
 			web_group_end()
+		case .Image:
+			r := command.rect
+			uv := command.uv
+			web_image(
+				raw_data(command.image),
+				len(command.image),
+				r.x,
+				r.y,
+				r.w,
+				r.h,
+				uv.x,
+				uv.y,
+				uv.w,
+				uv.h,
+				command.radius,
+				command.opacity,
+			)
 		case .Host:
 		}
 	}
@@ -324,6 +364,12 @@ doui_pointer_leave :: proc "c" () {
 doui_wheel :: proc "c" (dx, dy, x, y: f32) {
 	context = host.ctx
 	doui.input_wheel(&host.ui, {dx, dy}, {x, y})
+}
+
+@(export, link_name = "doui_zoom")
+doui_zoom :: proc "c" (scale, x, y: f32) {
+	context = host.ctx
+	doui.input_zoom(&host.ui, scale, {x, y})
 }
 
 @(export, link_name = "doui_key")

@@ -9,11 +9,14 @@ Command_Kind :: enum u8 {
 	Host,
 	Group_Begin,
 	Group_End,
+	Image,
 }
 
 Command :: struct {
 	kind:         Command_Kind,
 	rect:         Rect,
+	uv:           Rect,
+	image:        string,
 	color:        Color,
 	border:       Color,
 	border_width: f32,
@@ -249,7 +252,13 @@ paint_node :: proc(ui: ^Context, node_idx: i32, clip: Rect, parent: Id) {
 			draw_shadow(ui, rect, node.box.radius, node.box.shadow)
 		}
 
-		draw_rect(ui, rect, node.look.fill, node.box.radius, node.look.border, node.box.border_width)
+		if node.box.image != "" {
+			draw_rect(ui, rect, node.look.fill, node.box.radius)
+			draw_image(ui, rect, node.box.image, node.box.fit, node.box.radius)
+			draw_rect(ui, rect, {}, node.box.radius, node.look.border, node.box.border_width)
+		} else {
+			draw_rect(ui, rect, node.look.fill, node.box.radius, node.look.border, node.box.border_width)
+		}
 		if node.look.tint.a > 0 {
 			draw_rect(ui, rect, node.look.tint, node.box.radius)
 		}
@@ -445,6 +454,9 @@ hash_commands :: proc(ui: ^Context) -> u64 {
 		hash = mix(hash, u64(command.font) | u64(transmute(u32)command.size) << 32)
 		hash = mix(hash, u64(transmute(u32)command.opacity))
 		hash = mix(hash, hash_string(command.text))
+		hash = mix(hash, u64(transmute(u32)command.uv.x) | u64(transmute(u32)command.uv.y) << 32)
+		hash = mix(hash, u64(transmute(u32)command.uv.w) | u64(transmute(u32)command.uv.h) << 32)
+		hash = mix(hash, hash_string(command.image))
 		hash = mix(hash, u64(uintptr(command.user)))
 	}
 	return hash

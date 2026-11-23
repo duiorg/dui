@@ -107,6 +107,23 @@ Cursor :: enum u8 {
 	Not_Allowed,
 }
 
+Fit :: enum u8 {
+	Cover,
+	Contain,
+	Fill,
+}
+
+Image_State :: enum u8 {
+	Loading,
+	Ready,
+	Failed,
+}
+
+Image_Info :: struct {
+	state: Image_State,
+	size:  Vec2,
+}
+
 Dir :: enum u8 {
 	Column,
 	Row,
@@ -232,6 +249,8 @@ Box :: struct {
 	row_gap:      f32,
 	fill_min:     f32,
 	fill:         Color,
+	image:        string,
+	fit:          Fit,
 	border:       Color,
 	border_width: f32,
 	radius:       f32,
@@ -269,6 +288,18 @@ Result :: struct {
 	selected:       bool,
 	open:           bool,
 	by_key:         bool,
+}
+
+Region :: struct {
+	using result: Result,
+	pointer:      Vec2,
+	delta:        Vec2,
+	held:         [Mouse_Button]bool,
+	went_down:    [Mouse_Button]bool,
+	went_up:      [Mouse_Button]bool,
+	wheel:        Vec2,
+	zoom:         f32,
+	mods:         Mods,
 }
 
 rgb :: proc(hex: u32, a: u8 = 255) -> Color {

@@ -8,6 +8,7 @@ Immediate-mode UI library for Odin. It works like the web: focus, Tab order, tex
 - `doui/testing/` is a headless harness for tests.
 - `hosts/sdl3/` is the SDL3 host: window, input, clipboard, IME, screen readers through [AccessKit](https://accesskit.dev) (macOS for now) and `DOUI_DO` scripting.
 - `hosts/sdl_renderer/` draws commands with SDL_Renderer and SDL3_ttf.
+- `hosts/gpu/` draws them with SDL_GPU, HarfBuzz and FreeType. Pick it with `Config.renderer = .GPU` or `DOUI_RENDERER=gpu`. `mise run libs` builds its libraries into `build/lib`.
 - `hosts/web/` runs an app in the browser: Odin compiled to wasm, drawn on a Canvas 2D, text measured by the browser. `mise run web:t3` builds and serves the T3 example on port 8080; `mise run web:deploy` puts it on Cloudflare.
 - `examples/gallery/` shows every widget.
 - `examples/t3/` is a T3 Code style chat app: sidebar, streaming replies, markdown, a diff panel and a composer.
@@ -47,6 +48,10 @@ A `scroll` takes arrow keys, Page Up/Down, Space and Home/End when the focused w
 if focused && !doui.composing(ui) && doui.key_pressed(ui, .Enter) do send()
 doui.text_area(ui, &draft, {rows = 2, max_rows = 10})
 ```
+
+**Images.** `doui.image(ui, src, {width = doui.fixed(120), fit = .Cover, alt = "Avatar"})` draws an image at its own size, or keeps its aspect ratio when only one side is set, and shrinks to fit a narrower parent. Any box can show one with `image` and `fit` (`.Cover`, `.Contain`, `.Fill`), drawn above `fill` and below `border`. In `custom`, call `draw_image(ui, rect, src, fit, radius)`. `image_info(ui, src)` says whether it is loading, ready or failed, to draw a placeholder. The host loads `src`: a URL on the web, a file path on SDL unless `Config.image_source` returns the bytes. Call `wake_from_thread(ui)` from another thread to redraw once your data is ready.
+
+**Regions.** `doui.region(ui, box, draw, data)` is a box you draw yourself, like an infinite canvas. It returns `pointer`, `delta`, `held`/`went_down`/`went_up` per button, `wheel` and pinch `zoom`, in local coordinates. After a press it keeps getting input outside its rect until release, and `held` stays true on the release frame so a drag gets its last movement, and it takes the wheel before any scroll box around it. Hosts can draw into it through the `.Host` command (SDL: `Config.draw_host`), and doui draws `draw` on top. When only what the host draws changed, call `doui.repaint(ui)` so the frame is presented.
 
 **Motion.** Pass different values and the box eases to them. Boxes with `hover`, `pressed` or `focus` looks use `theme.transition`. Any other box animates once it has a `transition`:
 

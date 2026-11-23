@@ -39,7 +39,8 @@ begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 	take_events(ui)
 
 	pointer := &ui.pointer
-	pointer_changed := pointer.pressed != {} || pointer.released != {} || pointer.wheel != {}
+	pointer_changed :=
+		pointer.pressed != {} || pointer.released != {} || pointer.wheel != {} || pointer_zoomed(pointer^)
 	ui.dirty = len(ui.events) > 0 || pointer_changed
 	if ui.dirty || pointer.moved {
 		ui.reruns = 0
@@ -148,7 +149,8 @@ end :: proc(ui: ^Context) -> ^Output {
 	out := &ui.out
 	out.commands = ui.commands[:]
 	commands_hash := hash_commands(ui)
-	out.changed = commands_hash != ui.last_hash || ui.carry_changed
+	out.changed = commands_hash != ui.last_hash || ui.carry_changed || ui.repaint
+	ui.repaint = false
 	ui.last_hash = commands_hash
 	out.cursor = pick_cursor(ui)
 	out.ime = ui.ime
@@ -184,6 +186,7 @@ end :: proc(ui: ^Context) -> ^Output {
 	pointer.pressed = {}
 	pointer.released = {}
 	pointer.wheel = {}
+	pointer.zoom = 0
 	pointer.moved = false
 	if ui.active != 0 && !pointer.down[ui.active_button] {
 		ui.active = 0

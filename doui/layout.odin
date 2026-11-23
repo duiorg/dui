@@ -196,6 +196,15 @@ measure_w :: proc(ui: ^Context, node_idx: i32) {
 			}
 		}
 
+		if image_size, intrinsic := intrinsic_size(ui, node); intrinsic && node.box.width.kind == .Fit {
+			pref = image_size.x
+			if node.box.height.kind == .Fixed && image_size.y > 0 {
+				inner_h := max(0, node.box.height.value - node.box.padding.top - node.box.padding.bottom)
+				pref = inner_h * image_size.x / image_size.y
+			}
+			min_size = 0
+		}
+
 		pref += padding
 		min_size += padding
 		if .Scroll_X in node.flags {
@@ -681,6 +690,15 @@ measure_h :: proc(ui: ^Context, node_idx: i32) {
 				pref += node.box.gap * f32(count - 1)
 				min_size += node.box.gap * f32(count - 1)
 			}
+		}
+
+		if image_size, intrinsic := intrinsic_size(ui, node); intrinsic && node.box.height.kind == .Fit {
+			pref = image_size.y
+			if image_size.x > 0 && node.w > 0 {
+				inner_w := max(0, node.w - node.box.padding.left - node.box.padding.right)
+				pref = inner_w * image_size.y / image_size.x
+			}
+			min_size = pref
 		}
 
 		if .Scroll_Y in node.flags {

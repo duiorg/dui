@@ -60,7 +60,22 @@ Motion_Demo :: struct {
 	open:  bool,
 }
 
-PAGES := [?]string{"Buttons", "Forms", "Overlays", "Menus", "Lists", "Text", "Layout", "Todo", "Motion", "Document"}
+PAGES := [?]string {
+	"Buttons",
+	"Forms",
+	"Overlays",
+	"Menus",
+	"Lists",
+	"Text",
+	"Layout",
+	"Todo",
+	"Motion",
+	"Document",
+	"Images",
+}
+LANDSCAPE :: "examples/gallery/assets/landscape.png"
+PORTRAIT :: "examples/gallery/assets/portrait.png"
+MISSING :: "examples/gallery/assets/missing.png"
 FRUITS := [?]string {
 	"Apple",
 	"Banana",
@@ -517,6 +532,73 @@ page_document :: proc(ui: ^doui.Context, state: ^State) {
 	}
 }
 
+page_images :: proc(ui: ^doui.Context, state: ^State) {
+	section(ui, "Images", "Fits, corner radius, backgrounds and a missing file.")
+
+	if doui.row(ui, {gap = 16, wrap = true}) {
+		for fit in doui.Fit {
+			doui.scope(ui, int(fit))
+			if doui.column(ui, {gap = 6}) {
+				doui.image(
+					ui,
+					PORTRAIT,
+					doui.Image_Options {
+						width = doui.fixed(200),
+						height = doui.fixed(140),
+						fit = fit,
+						radius = 12,
+						alt = fmt.tprintf("Portrait, %v", fit),
+					},
+				)
+				doui.muted(ui, fmt.tprintf("%v", fit))
+			}
+		}
+	}
+
+	if doui.box(
+		ui,
+		{
+			image = LANDSCAPE,
+			fit = .Cover,
+			width = doui.grow(),
+			height = doui.fixed(180),
+			radius = 12,
+			padding = doui.all(20),
+			dir = .Column,
+			justify = .End,
+		},
+	) {
+		doui.text(ui, "Text over an image", {size = 24, weight = .Bold, color = {255, 255, 255, 255}})
+		doui.text(ui, "The box draws the image as its background.", {color = {255, 255, 255, 230}})
+	}
+
+	if doui.row(ui, {gap = 16, align = .Center}) {
+		if doui.image_info(ui, MISSING).state == .Failed {
+			if doui.box(
+				ui,
+				{
+					width = doui.fixed(200),
+					height = doui.fixed(140),
+					radius = 12,
+					fill = ui.theme.muted,
+					border = ui.theme.border,
+					border_width = 1,
+					align = .Center,
+					justify = .Center,
+				},
+			) {
+				doui.muted(ui, "Image not found")
+			}
+		} else {
+			doui.image(ui, MISSING, {width = doui.fixed(200), height = doui.fixed(140), radius = 12})
+		}
+		doui.muted(ui, "A missing file falls back to a placeholder.")
+	}
+
+	doui.text(ui, "Intrinsic size", {weight = .Bold})
+	doui.image(ui, PORTRAIT, {alt = "Portrait at its intrinsic size"})
+}
+
 page_layout :: proc(ui: ^doui.Context, state: ^State) {
 	section(ui, "Layout", "Flex rows and columns, grid with auto-fill columns, scrolling.")
 	if doui.grid(ui, {width = doui.grow(), gap = 12, row_gap = 12, fill_min = 180}) {
@@ -945,6 +1027,8 @@ app :: proc(ui: ^doui.Context, data: rawptr) {
 				page_motion(ui, state)
 			case 9:
 				page_document(ui, state)
+			case 10:
+				page_images(ui, state)
 			}
 		}
 	}

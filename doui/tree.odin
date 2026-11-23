@@ -128,6 +128,7 @@ add_node :: proc(ui: ^Context, id: Id, kind: Node_Kind, box: Box, extra: Node_Fl
 	}
 
 	node.box.label = tclone(ui, box.label)
+	node.box.image = tclone(ui, box.image)
 	node.a11y.role = box.role
 	node.a11y.label = node.box.label
 	if .Disabled in node.flags {

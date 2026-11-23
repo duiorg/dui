@@ -18,6 +18,7 @@ Harness :: struct {
 	out:    ^doui.Output,
 	frames: int,
 	runs:   int,
+	images: map[string]doui.Vec2,
 }
 
 MAX_RERUNS :: 6
@@ -61,6 +62,20 @@ fake_clip_set :: proc(user: rawptr, text: string) {
 	append(&harness.clip, text)
 }
 
+@(private)
+fake_image :: proc(user: rawptr, src: string) -> doui.Image_Info {
+	harness := (^Harness)(user)
+	size, ok := harness.images[src]
+	if !ok {
+		return {state = .Loading}
+	}
+	return {state = .Ready, size = size}
+}
+
+set_image :: proc(harness: ^Harness, src: string, size: doui.Vec2) {
+	harness.images[src] = size
+}
+
 start :: proc(
 	harness: ^Harness,
 	app: App,
@@ -79,6 +94,7 @@ start :: proc(
 		shape         = fake_shape,
 		clipboard_get = fake_clip_get,
 		clipboard_set = fake_clip_set,
+		image         = fake_image,
 	}
 	doui.init(&harness.ui, host)
 	harness.ui.theme.motion = 0
@@ -89,6 +105,7 @@ start :: proc(
 stop :: proc(harness: ^Harness) {
 	doui.destroy(&harness.ui)
 	delete(harness.clip)
+	delete(harness.images)
 }
 
 frame :: proc(harness: ^Harness) {
@@ -180,6 +197,12 @@ drag :: proc(harness: ^Harness, from, to: doui.Vec2, steps := 6) {
 wheel :: proc(harness: ^Harness, pos: doui.Vec2, delta: doui.Vec2) {
 	tick(harness)
 	doui.input_wheel(&harness.ui, delta, pos)
+	frame(harness)
+}
+
+zoom :: proc(harness: ^Harness, pos: doui.Vec2, scale: f32) {
+	tick(harness)
+	doui.input_zoom(&harness.ui, scale, pos)
 	frame(harness)
 }
 

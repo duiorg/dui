@@ -2,15 +2,27 @@ package doui_sdl_renderer
 
 import doui "../../doui"
 import "core:math"
+import "core:mem"
 import "core:slice"
 import "core:strings"
 import sdl "vendor:sdl3"
 import ttf "vendor:sdl3/ttf"
+import stbi "vendor:stb/image"
 
 Font_Spec :: struct {
 	path:   cstring,
 	bold:   bool,
 	italic: bool,
+}
+
+Image_Source :: proc(src: string, allocator: mem.Allocator) -> ([]u8, bool)
+
+Draw_Host :: proc(renderer: ^sdl.Renderer, rect: doui.Rect, density: f32, user: rawptr)
+
+@(private)
+Image_Entry :: struct {
+	texture: ^sdl.Texture,
+	info:    doui.Image_Info,
 }
 
 @(private)
@@ -39,6 +51,9 @@ Renderer :: struct {
 	groups:        [dynamic]Group,
 	clip:          sdl.Rect,
 	clipped:       bool,
+	images:        map[string]Image_Entry,
+	image_source:  Image_Source,
+	draw_host:     Draw_Host,
 }
 
 @(private)
@@ -97,6 +112,13 @@ destroy :: proc(renderer: ^Renderer) {
 	}
 	delete(renderer.group_targets)
 	delete(renderer.groups)
+	for src, entry in renderer.images {
+		if entry.texture != nil {
+			sdl.DestroyTexture(entry.texture)
+		}
+		delete(src)
+	}
+	delete(renderer.images)
 
 	if renderer.engine != nil {
 		ttf.DestroyRendererTextEngine(renderer.engine)
@@ -289,15 +311,60 @@ fcol :: proc(color: doui.Color, alpha: f32 = 1) -> sdl.FColor {
 	return {f32(color.r) / 255, f32(color.g) / 255, f32(color.b) / 255, f32(color.a) / 255 * alpha}
 }
 
+image_info :: proc(renderer: ^Renderer, src: string) -> doui.Image_Info {
+	if entry, ok := renderer.images[src]; ok {
+		return entry.info
+	}
+
+	entry := load_image(renderer, src)
+	renderer.images[strings.clone(src)] = entry
+	return entry.info
+}
+
 @(private)
-flush :: proc(renderer: ^Renderer) {
+load_image :: proc(renderer: ^Renderer, src: string) -> Image_Entry {
+	failed := Image_Entry {
+		info = {state = .Failed},
+	}
+	if renderer.image_source == nil {
+		return failed
+	}
+
+	bytes, ok := renderer.image_source(src, context.temp_allocator)
+	if !ok || len(bytes) == 0 {
+		return failed
+	}
+
+	width, height, channels: i32
+	pixels := stbi.load_from_memory(raw_data(bytes), i32(len(bytes)), &width, &height, &channels, 4)
+	if pixels == nil {
+		return failed
+	}
+	defer stbi.image_free(pixels)
+
+	texture := sdl.CreateTexture(renderer.sdl_renderer, .RGBA32, .STATIC, width, height)
+	if texture == nil {
+		return failed
+	}
+	if !sdl.UpdateTexture(texture, nil, pixels, width * 4) {
+		sdl.DestroyTexture(texture)
+		return failed
+	}
+	_ = sdl.SetTextureBlendMode(texture, {.BLEND})
+	_ = sdl.SetTextureScaleMode(texture, .LINEAR)
+
+	return {texture = texture, info = {state = .Ready, size = {f32(width), f32(height)}}}
+}
+
+@(private)
+flush :: proc(renderer: ^Renderer, texture: ^sdl.Texture = nil) {
 	if len(renderer.indices) == 0 {
 		return
 	}
 
 	_ = sdl.RenderGeometry(
 		renderer.sdl_renderer,
-		nil,
+		texture,
 		raw_data(renderer.vertices),
 		i32(len(renderer.vertices)),
 		raw_data(renderer.indices),
@@ -308,9 +375,17 @@ flush :: proc(renderer: ^Renderer) {
 }
 
 @(private)
-vert :: proc(renderer: ^Renderer, pos: [2]f32, color: sdl.FColor) -> i32 {
-	append(&renderer.vertices, sdl.Vertex{position = {pos.x, pos.y}, color = color})
+vert :: proc(renderer: ^Renderer, pos: [2]f32, color: sdl.FColor, tex: [2]f32 = {}) -> i32 {
+	append(&renderer.vertices, sdl.Vertex{position = {pos.x, pos.y}, color = color, tex_coord = {tex.x, tex.y}})
 	return i32(len(renderer.vertices) - 1)
+}
+
+@(private)
+map_uv :: proc(pos: [2]f32, rect, uv: doui.Rect) -> [2]f32 {
+	if rect.w <= 0 || rect.h <= 0 {
+		return {uv.x, uv.y}
+	}
+	return {uv.x + clamp((pos.x - rect.x) / rect.w, 0, 1) * uv.w, uv.y + clamp((pos.y - rect.y) / rect.h, 0, 1) * uv.h}
 }
 
 @(private)
@@ -352,7 +427,7 @@ segs_for :: proc(radius: f32) -> int {
 }
 
 @(private)
-fill_rrect :: proc(renderer: ^Renderer, rect: doui.Rect, radius: f32, color: sdl.FColor) {
+fill_rrect :: proc(renderer: ^Renderer, rect: doui.Rect, radius: f32, color: sdl.FColor, uv := doui.Rect{}) {
 	if rect.w <= 0 || rect.h <= 0 || color.a <= 0 {
 		return
 	}
@@ -362,12 +437,15 @@ fill_rrect :: proc(renderer: ^Renderer, rect: doui.Rect, radius: f32, color: sdl
 	point_count := len(renderer.points)
 
 	transparent := sdl.FColor{color.r, color.g, color.b, 0}
-	center := vert(renderer, {rect.x + rect.w / 2, rect.y + rect.h / 2}, color)
+	middle := [2]f32{rect.x + rect.w / 2, rect.y + rect.h / 2}
+	center := vert(renderer, middle, color, map_uv(middle, rect, uv))
 	for point_idx in 0 ..< point_count {
 		point := renderer.points[point_idx]
 		normal := renderer.normals[point_idx]
-		_ = vert(renderer, point - normal * FEATHER, color)
-		_ = vert(renderer, point + normal * FEATHER, transparent)
+		inner_point := point - normal * FEATHER
+		outer_point := point + normal * FEATHER
+		_ = vert(renderer, inner_point, color, map_uv(inner_point, rect, uv))
+		_ = vert(renderer, outer_point, transparent, map_uv(outer_point, rect, uv))
 	}
 
 	for point_idx in 0 ..< point_count {
@@ -545,6 +623,47 @@ draw_text :: proc(renderer: ^Renderer, command: doui.Command) {
 	_ = ttf.DrawRendererText(ttf_text, text_x, text_y)
 }
 
+@(private)
+draw_image :: proc(renderer: ^Renderer, command: doui.Command) {
+	if command.opacity <= 0 || image_info(renderer, command.image).state != .Ready {
+		return
+	}
+
+	entry := renderer.images[command.image]
+	if entry.texture == nil {
+		return
+	}
+
+	flush(renderer)
+	rect := scale_rect(command.rect, renderer.density)
+	fill_rrect(renderer, rect, command.radius * renderer.density, {1, 1, 1, command.opacity}, command.uv)
+	flush(renderer, entry.texture)
+}
+
+@(private)
+draw_host :: proc(renderer: ^Renderer, command: doui.Command) {
+	if renderer.draw_host == nil {
+		return
+	}
+
+	flush(renderer)
+	sdl_renderer := renderer.sdl_renderer
+	color: sdl.FColor
+	blend: sdl.BlendMode
+	_ = sdl.GetRenderDrawColorFloat(sdl_renderer, &color.r, &color.g, &color.b, &color.a)
+	_ = sdl.GetRenderDrawBlendMode(sdl_renderer, &blend)
+	target := sdl.GetRenderTarget(sdl_renderer)
+
+	renderer.draw_host(sdl_renderer, scale_rect(command.rect, renderer.density), renderer.density, command.user)
+
+	_ = sdl.SetRenderTarget(sdl_renderer, target)
+	_ = sdl.SetRenderViewport(sdl_renderer, nil)
+	_ = sdl.SetRenderScale(sdl_renderer, 1, 1)
+	_ = sdl.SetRenderDrawColorFloat(sdl_renderer, color.r, color.g, color.b, color.a)
+	_ = sdl.SetRenderDrawBlendMode(sdl_renderer, blend)
+	apply_clip(renderer)
+}
+
 render :: proc(renderer: ^Renderer, commands: []doui.Command, clear_color: doui.Color) {
 	doui.zone(.Render)
 
@@ -599,6 +718,9 @@ render :: proc(renderer: ^Renderer, commands: []doui.Command, clear_color: doui.
 				_ = sdl.SetRenderClipRect(renderer.sdl_renderer, &clip_rect)
 			}
 
+		case .Image:
+			draw_image(renderer, command)
+
 		case .Group_Begin:
 			begin_group(renderer, command.opacity)
 
@@ -606,6 +728,7 @@ render :: proc(renderer: ^Renderer, commands: []doui.Command, clear_color: doui.
 			end_group(renderer)
 
 		case .Host:
+			draw_host(renderer, command)
 		}
 	}
 

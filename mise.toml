@@ -1,4 +1,5 @@
 [tools]
+"cargo:naga-cli" = "30.0.1"
 odin = "dev-2026-11a"
 shfmt = "3.14.1"
 
@@ -9,38 +10,58 @@ SDL_FLAGS = "-extra-linker-flags:-L/opt/homebrew/opt/sdl3/lib -L/opt/homebrew/op
 description = "Download the pinned AccessKit C libraries"
 run = "hosts/sdl3/accesskit/fetch.sh"
 
+[tasks.libs]
+description = "Build HarfBuzz, FreeType, SheenBidi, libunibreak and resvg into build/lib"
+sources = ["libs/build.sh", "libs/config/*", "libs/svgr/Cargo.*", "libs/svgr/src/*"]
+outputs = ["build/lib/libharfbuzz.a", "build/lib/libfreetype.a", "build/lib/libsheenbidi.a", "build/lib/libunibreak.a", "build/lib/libsvgr.a"]
+run = "libs/build.sh"
+
 [tasks."demo:gallery"]
 description = "Run the gallery"
-depends = ["accesskit"]
+depends = ["accesskit", "libs"]
 run = 'mkdir -p build && odin run examples/gallery -o:none -out:build/gallery-dev "$SDL_FLAGS"'
 
 [tasks."demo:t3"]
 description = "Run the T3 Code example"
-depends = ["accesskit"]
+depends = ["accesskit", "libs"]
 run = 'mkdir -p build && odin run examples/t3 -o:none -out:build/t3-dev "$SDL_FLAGS"'
 
 [tasks."demo:7guis"]
 description = "Run the 7GUIs tasks"
-depends = ["accesskit"]
+depends = ["accesskit", "libs"]
 run = 'mkdir -p build && odin run examples/7guis -o:none -out:build/7guis-dev "$SDL_FLAGS"'
+
+[tasks."demo:canvas"]
+description = "Run the infinite canvas example"
+depends = ["accesskit", "libs"]
+run = 'mkdir -p build && odin run examples/canvas -o:none -out:build/canvas-dev "$SDL_FLAGS"'
 
 [tasks.build]
 description = "Build the gallery into build/gallery"
-depends = ["accesskit"]
+depends = ["accesskit", "libs"]
 run = 'mkdir -p build && odin build examples/gallery -vet -o:speed -out:build/gallery "$SDL_FLAGS"'
 
 [tasks.test]
-description = "Headless tests of the whole library"
-run = "mkdir -p build && odin test tests -vet -out:build/tests"
+description = "Headless tests of the whole library, and a check that the GPU shader is current"
+run = [
+  "mkdir -p build && odin test tests -vet -out:build/tests",
+  "hosts/gpu/msl.sh --check && hosts/gpu/spv.sh --check",
+]
+
+[tasks.shader]
+description = "Translate hosts/gpu/gpu.wgsl into hosts/gpu/gpu.metal and gpu.spv"
+sources = ["hosts/gpu/gpu.wgsl", "hosts/gpu/msl.sh", "hosts/gpu/spv.sh"]
+outputs = ["hosts/gpu/gpu.metal", "hosts/gpu/gpu.spv"]
+run = ["hosts/gpu/msl.sh", "hosts/gpu/spv.sh"]
 
 [tasks.e2e]
 description = "Gallery driven with real SDL events, shots in build/e2e"
-depends = ["accesskit"]
+depends = ["accesskit", "libs"]
 run = "tests/e2e.sh"
 
 [tasks."e2e:a11y"]
 description = "Gallery driven through the macOS Accessibility API"
-depends = ["accesskit"]
+depends = ["accesskit", "libs"]
 run = "tests/a11y_e2e.sh"
 
 [tasks."e2e:linux"]
@@ -68,6 +89,7 @@ run = 'tests/vm.sh stop ${usage_os:-windows linux}'
 
 [tasks."demo:spec"]
 description = "Render the WHATWG HTML Standard (downloaded once, cached in build/spec)"
+depends = ["libs"]
 run = '''
 mkdir -p build/spec
 [ -f build/spec/index.html ] || curl -sSL -o build/spec/index.html https://html.spec.whatwg.org/
@@ -82,6 +104,10 @@ run = 'hosts/web/build.sh t3 && python3 -m http.server -d build/web/t3 8080'
 [tasks."web:7guis"]
 description = "Build the 7GUIs tasks for the web into build/web/7guis and serve them"
 run = 'hosts/web/build.sh 7guis && python3 -m http.server -d build/web/7guis 8080'
+
+[tasks."web:canvas"]
+description = "Build the infinite canvas example for the web into build/web/canvas and serve it"
+run = 'hosts/web/build.sh canvas && python3 -m http.server -d build/web/canvas 8080'
 
 [tasks."web:deploy"]
 description = "Build the T3 Code example for the web and deploy it to Cloudflare"
