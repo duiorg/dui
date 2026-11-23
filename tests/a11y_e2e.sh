@@ -4,8 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build
-flags="-extra-linker-flags:-L/opt/homebrew/opt/sdl3/lib -L/opt/homebrew/opt/sdl3_ttf/lib -Wl,-rpath,/opt/homebrew/opt/sdl3/lib -Wl,-rpath,/opt/homebrew/opt/sdl3_ttf/lib"
-odin build examples/gallery -out:build/gallery -o:speed "$flags"
+odin build examples/gallery -out:build/gallery -o:speed "$SDL_FLAGS"
 swiftc -O tests/ax/axprobe.swift -o build/axprobe 2>/dev/null
 ./build/gallery >build/a11y-gallery.log 2>&1 &
 pid=$!

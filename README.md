@@ -6,9 +6,8 @@ Immediate-mode UI library for Odin. It works like the web: focus, Tab order, tex
 
 - `doui/` holds the core, with no platform code.
 - `doui/testing/` is a headless harness for tests.
-- `hosts/sdl3/` is the SDL3 host: window, input, clipboard, IME, screen readers through [AccessKit](https://accesskit.dev) (macOS for now) and `DOUI_DO` scripting.
-- `hosts/sdl_renderer/` draws commands with SDL_Renderer and SDL3_ttf.
-- `hosts/gpu/` draws them with SDL_GPU, HarfBuzz and FreeType. Pick it with `Config.renderer = .GPU` or `DOUI_RENDERER=gpu`. `mise run libs` builds its libraries into `build/lib`.
+- `hosts/sdl3/` is the native host, macOS only for now: window, input, clipboard, IME, screen readers through [AccessKit](https://accesskit.dev) and `DOUI_DO` scripting.
+- `hosts/gpu/` draws for it with SDL_GPU on Metal, HarfBuzz, FreeType and ImageIO. `mise run libs` builds its libraries into `build/lib`.
 - `hosts/web/` runs an app in the browser: Odin compiled to wasm, drawn on a Canvas 2D, text measured by the browser. `mise run web:t3` builds and serves the T3 example on port 8080; `mise run web:deploy` puts it on Cloudflare.
 - `examples/gallery/` shows every widget.
 - `examples/t3/` is a T3 Code style chat app: sidebar, streaming replies, markdown, a diff panel and a composer.
@@ -75,7 +74,7 @@ if doui.box(ui, {
 - `.Size` and `.Position` animate the rect that layout picks, so a box can glide to a new size or a new place in a list.
 - `presence(ui, open, {from = {translate = {0, 8}}})` is a box that fades in, and keeps drawing (inert) while it fades out.
 - `tween(ui, target, timing)` returns the in-between `f32`, `Vec2` or `Color` for custom drawing.
-- `theme.motion` scales every duration: 0 turns animation off. The SDL host turns it off when the OS asks for reduced motion (macOS, Windows).
+- `theme.motion` scales every duration: 0 turns animation off. The SDL host turns it off when macOS asks for reduced motion.
 
 **Widgets:**
 - Basics: `button`, `icon_button`, `link`, `text`, `rich_text` (styled spans that wrap together), `heading`, `label`, `muted`, `badge`, `kbd`, `card`, `divider`.
@@ -87,7 +86,7 @@ if doui.box(ui, {
 
 ## Tasks
 
-SDL3 and SDL3_ttf come from Homebrew. AccessKit's prebuilt libraries are downloaded into `hosts/sdl3/accesskit/lib` by `mise run accesskit`, which the build tasks run first. Tasks run with [mise](https://mise.jdx.dev); `mise tasks` lists them.
+Native builds need macOS. SDL3 comes from Homebrew. AccessKit's prebuilt libraries are downloaded into `hosts/sdl3/accesskit/lib` by `mise run accesskit`, which the build tasks run first. Tasks run with [mise](https://mise.jdx.dev); `mise tasks` lists them.
 
 ```sh
 mise run demo:gallery  # run the gallery
@@ -98,15 +97,10 @@ mise run test          # headless tests of the whole library (fake host and font
 mise run demo:spec     # render the HTML Standard (downloaded once into build/spec)
 mise run e2e           # gallery and T3 example driven with real SDL events, shots in build/e2e
 mise run e2e:a11y      # through the macOS Accessibility API (needs Accessibility permission)
-mise run e2e:linux     # tests + e2e in the OrbStack VM vm-1, on X11 (SDL and GPU) and Wayland
-mise run e2e:windows   # tests + e2e in the UTM VM doui-win
-mise run vm:start      # start the UTM VMs (or: vm:start windows)
-mise run vm:stop       # shut them down cleanly
-mise run vm:open linux  # build the gallery in a UTM VM and open it on its screen
+mise run libs          # build HarfBuzz, FreeType, SheenBidi, libunibreak and resvg into build/lib
+mise run shader        # regenerate hosts/gpu/gpu.metal from gpu.wgsl
 ```
 
-The UTM VMs are `doui-win` (Windows 11 ARM, the x64 build runs under emulation) and `doui-linux` (Ubuntu with GNOME on Wayland). Their setup files are in `~/VMs`.
-
-`DOUI_DO` scripts the SDL host, for example `DOUI_DO='click:@Save;expect:text "Saved";shot:out.png' ./build/gallery`. Steps are listed in `hosts/sdl3/script.odin`. In `key:` steps, `mod` is Cmd on macOS and Ctrl elsewhere, `word` is Alt on macOS and Ctrl elsewhere, and `top`/`bottom` jump to the start or end of a document. `platform:mac`, `platform:notmac` or `platform:any` runs the next steps only there.
+`DOUI_DO` scripts the SDL host, for example `DOUI_DO='click:@Save;expect:text "Saved";shot:out.png' ./build/gallery`. Steps are listed in `hosts/sdl3/script.odin`. In `key:` steps, `mod` is Cmd, `word` is Alt, and `top`/`bottom` jump to the start or end of a document.
 
 `DOUI_TRACE=trace.tsv` writes per-frame timings and counters, and prints p50/p95/p99 and the slowest frames on exit. For a fast scrollbar drag in the spec demo: `DOUI_SHOW=1 DOUI_TRACE=trace.tsv DOUI_DO='wait:1500;sweep:@HTML Standard|6|1.5' ./build/spec-demo`.

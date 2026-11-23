@@ -2,12 +2,10 @@ package accesskit
 
 import "core:c"
 
-when ODIN_OS == .Darwin {
-	when ODIN_ARCH == .arm64 {
-		foreign import lib {"lib/macos/arm64/static/libaccesskit.a", "system:AppKit.framework", "system:Foundation.framework", "system:objc"}
-	} else {
-		foreign import lib {"lib/macos/x86_64/static/libaccesskit.a", "system:AppKit.framework", "system:Foundation.framework", "system:objc"}
-	}
+when ODIN_ARCH == .arm64 {
+	foreign import lib {"lib/macos/arm64/static/libaccesskit.a", "system:AppKit.framework", "system:Foundation.framework", "system:objc"}
+} else {
+	foreign import lib {"lib/macos/x86_64/static/libaccesskit.a", "system:AppKit.framework", "system:Foundation.framework", "system:objc"}
 }
 
 Node_Id :: u64
@@ -216,16 +214,14 @@ foreign lib {
 	affine_scale :: proc(s: f64) -> Affine ---
 }
 
-when ODIN_OS == .Darwin {
-	@(default_calling_convention = "c", link_prefix = "accesskit_")
-	foreign lib {
-		macos_queued_events_raise :: proc(events: ^Macos_Queued_Events) ---
-		macos_subclassing_adapter_for_window :: proc(window: rawptr, activation: Activation_Handler, activation_data: rawptr, action: Action_Handler, action_data: rawptr) -> ^Macos_Subclassing_Adapter ---
-		macos_subclassing_adapter_free :: proc(adapter: ^Macos_Subclassing_Adapter) ---
-		macos_subclassing_adapter_update_if_active :: proc(adapter: ^Macos_Subclassing_Adapter, factory: Tree_Update_Factory, data: rawptr) -> ^Macos_Queued_Events ---
-		macos_subclassing_adapter_update_view_focus_state :: proc(adapter: ^Macos_Subclassing_Adapter, focused: bool) -> ^Macos_Queued_Events ---
-		macos_add_focus_forwarder_to_window_class :: proc(class_name: cstring) ---
-	}
+@(default_calling_convention = "c", link_prefix = "accesskit_")
+foreign lib {
+	macos_queued_events_raise :: proc(events: ^Macos_Queued_Events) ---
+	macos_subclassing_adapter_for_window :: proc(window: rawptr, activation: Activation_Handler, activation_data: rawptr, action: Action_Handler, action_data: rawptr) -> ^Macos_Subclassing_Adapter ---
+	macos_subclassing_adapter_free :: proc(adapter: ^Macos_Subclassing_Adapter) ---
+	macos_subclassing_adapter_update_if_active :: proc(adapter: ^Macos_Subclassing_Adapter, factory: Tree_Update_Factory, data: rawptr) -> ^Macos_Queued_Events ---
+	macos_subclassing_adapter_update_view_focus_state :: proc(adapter: ^Macos_Subclassing_Adapter, focused: bool) -> ^Macos_Queued_Events ---
+	macos_add_focus_forwarder_to_window_class :: proc(class_name: cstring) ---
 }
 
 set_label :: proc(node: ^Node, text: string) {

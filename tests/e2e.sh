@@ -6,14 +6,8 @@ cd "$(dirname "$0")/.."
 out=build/e2e
 rm -rf "$out"
 mkdir -p "$out"
-gallery=${DOUI_GALLERY:-./build/gallery}
-if [ -z "${DOUI_GALLERY:-}" ]; then
-	flags=-vet
-	if [ "$(uname)" = Darwin ]; then
-		flags="-extra-linker-flags:-L/opt/homebrew/opt/sdl3/lib -L/opt/homebrew/opt/sdl3_ttf/lib -Wl,-rpath,/opt/homebrew/opt/sdl3/lib -Wl,-rpath,/opt/homebrew/opt/sdl3_ttf/lib"
-	fi
-	odin build examples/gallery -out:build/gallery -o:speed "$flags"
-fi
+gallery=./build/gallery
+odin build examples/gallery -out:build/gallery -o:speed "$SDL_FLAGS"
 
 fails=0
 run() {
@@ -99,6 +93,8 @@ run todo "idle;click:@option:Todo;idle;
 	drag:@group:Ship it>@group:Write the spec;wait:100;snapshot;shot:$out/todo.png;
 	click:@button:Remove Write docs;expect-not:Write docs;expect:text \"2 of 4 left\""
 
+run images "idle;click:@option:Images;idle;wait:500;expect:heading \"Images\";shot:$out/images.png"
+
 run document "idle;click:@option:Document;idle;shot:$out/document.png;
 	dbl:@text:Selection starts here^+10;key:shift+word+right;key:shift+word+right;key:mod+c;
 	expect-clip:Selection starts here;expect-sel:@text:Selection starts here|0,21;
@@ -121,16 +117,14 @@ run document "idle;click:@option:Document;idle;shot:$out/document.png;
 	click:@heading:Field notes~+600;key:end;expect-visible:@text:Note 40;expect-hidden:@heading:Field notes;shot:$out/document-end.png"
 
 run editing "idle;click:@option:Text;idle;
-	click:@textbox:Initials;type:éñü✓;expect:value=\"éñü\";key:mod+a;paste:A👍🏽BC;expect:value=\"A👍🏽B\";
+	click:@textbox:Initials;type:éñü✓;expect:value=\"éñü\";key:mod+a;paste:A👍🏽BC;expect:value=\"A👍🏽B\";wait:100;shot:$out/emoji.png;
 	click:@option:Forms;idle;click:@textbox:Name;type:héllo wörld;key:mod+z;expect-not:héllo;
 	clip:a\r\nb;key:mod+v;expect:value=\"a b\";
 	click:@password:Password;type:hunter two;key:word+left;expect-sel:@password:Password|0,0;
 	dbl:@password:Password;expect-sel:@password:Password|0,10;
 	click:@textbox:Name;key:mod+a;type:Ada Lovelace;dbl:@textbox:Name^+12;sclick:@textbox:Name^+55;
 	expect-sel:@textbox:Name|0,12;key:end;
-	platform:mac;key:word+left;key:cmd+delete;expect:value=\"Ada \";key:ctrl+shift+a;expect-sel:@textbox:Name|0,4;
-	platform:notmac;key:shift+word+left;key:ctrl+insert;expect-clip:Lovelace;key:shift+delete;expect:value=\"Ada \";
-	key:shift+insert;expect:value=\"Ada Lovelace\";platform:any;
+	key:word+left;key:cmd+delete;expect:value=\"Ada \";key:ctrl+shift+a;expect-sel:@textbox:Name|0,4;
 	click:@textarea:Bio;clip:one\r\ntwo;key:mod+v;expect-sel:@textarea:Bio|7,7;
 	drag:@textarea:Bio^>@textarea:Bio~;expect-sel:@textarea:Bio|0,7;
 	key:mod+a;paste:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;
@@ -139,18 +133,16 @@ run editing "idle;click:@option:Text;idle;
 	wait:50;shot:$out/textarea-bar.png;drag:@textarea:Bio~-2>@textarea:Bio^;expect-sel:@textarea:Bio|38,38;
 	wait:50;shot:$out/textarea-bar-top.png;click:@textarea:Bio^;expect-sel:@textarea:Bio|0,0"
 
-if [ -z "${DOUI_GALLERY:-}" ]; then
-	odin build examples/t3 -out:build/t3 -o:speed "$flags"
-	gallery=./build/t3 run t3 "wait:300;expect:textarea \"Message\" focused;
-		click:@Investigate websocket;expect:textarea \"Message\" focused;
-		type:hi;compose:にほ;key:enter;expect-not:button \"Stop\";paste:日本;expect:value=\"hi日本\";key:mod+a;key:backspace;
-		type:line one;key:shift+enter;type:line two;expect:value=\"line one;expect:line two\";
-		key:enter;expect:button \"Stop\";expect-not:value=\"line one;shot:$out/t3-sent.png;
-		key:mod+d;wait:300;expect:heading \"Changes\";key:mod+d;wait:300;expect-not:heading \"Changes\";
-		click:@Claude Opus 5.5;wait:100;key:down;key:down;key:enter;expect:button \"Claude Sonnet 5.5\";
-		key:mod+k;type:port;expect:button \"Port sidebar to raylib\";expect-not:button \"Glyph atlas;
-		key:esc;expect:button \"Glyph atlas for HiDPI text\";shot:$out/t3.png"
-fi
+odin build examples/t3 -out:build/t3 -o:speed "$SDL_FLAGS"
+gallery=./build/t3 run t3 "wait:300;expect:textarea \"Message\" focused;
+	click:@Investigate websocket;expect:textarea \"Message\" focused;
+	type:hi;compose:にほ;key:enter;expect-not:button \"Stop\";paste:日本;expect:value=\"hi日本\";key:mod+a;key:backspace;
+	type:line one;key:shift+enter;type:line two;expect:value=\"line one;expect:line two\";
+	key:enter;expect:button \"Stop\";expect-not:value=\"line one;shot:$out/t3-sent.png;
+	key:mod+d;wait:300;expect:heading \"Changes\";key:mod+d;wait:300;expect-not:heading \"Changes\";
+	click:@Claude Opus 5.5;wait:100;key:down;key:down;key:enter;expect:button \"Claude Sonnet 5.5\";
+	key:mod+k;type:port;expect:button \"Port sidebar to raylib\";expect-not:button \"Glyph atlas;
+	key:esc;expect:button \"Glyph atlas for HiDPI text\";shot:$out/t3.png"
 
 echo
 if [ "$fails" -gt 0 ]; then

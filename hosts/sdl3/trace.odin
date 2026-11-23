@@ -4,7 +4,7 @@ import doui "../../doui"
 import "core:fmt"
 import "core:os"
 import "core:slice"
-@(require) import "core:sys/posix"
+import "core:sys/posix"
 import sdl "vendor:sdl3"
 
 FRAME_BUDGET_MS :: 8.33
@@ -209,11 +209,7 @@ percentile :: proc(sorted: []f64, pct: int) -> f64 {
 
 @(private)
 thread_cpu_ns :: proc() -> i64 {
-	when ODIN_OS == .Windows {
-		return 0
-	} else {
-		spec: posix.timespec
-		posix.clock_gettime(.THREAD_CPUTIME_ID, &spec)
-		return i64(spec.tv_sec) * 1_000_000_000 + i64(spec.tv_nsec)
-	}
+	spec: posix.timespec
+	posix.clock_gettime(.THREAD_CPUTIME_ID, &spec)
+	return i64(spec.tv_sec) * 1_000_000_000 + i64(spec.tv_nsec)
 }

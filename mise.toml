@@ -4,7 +4,7 @@ odin = "dev-2026-11a"
 shfmt = "3.14.1"
 
 [env]
-SDL_FLAGS = "-extra-linker-flags:-L/opt/homebrew/opt/sdl3/lib -L/opt/homebrew/opt/sdl3_ttf/lib -Wl,-rpath,/opt/homebrew/opt/sdl3/lib -Wl,-rpath,/opt/homebrew/opt/sdl3_ttf/lib -Wl,-no_warn_duplicate_libraries"
+SDL_FLAGS = "-extra-linker-flags:-L/opt/homebrew/opt/sdl3/lib -Wl,-rpath,/opt/homebrew/opt/sdl3/lib -Wl,-no_warn_duplicate_libraries"
 
 [tasks.accesskit]
 description = "Download the pinned AccessKit C libraries"
@@ -42,17 +42,17 @@ depends = ["accesskit", "libs"]
 run = 'mkdir -p build && odin build examples/gallery -vet -o:speed -out:build/gallery "$SDL_FLAGS"'
 
 [tasks.test]
-description = "Headless tests of the whole library, and a check that the GPU shader is current"
+description = "Headless tests of the whole library, and a check that the Metal shader is current"
 run = [
   "mkdir -p build && odin test tests -vet -out:build/tests",
-  "hosts/gpu/msl.sh --check && hosts/gpu/spv.sh --check",
+  "hosts/gpu/msl.sh --check",
 ]
 
 [tasks.shader]
-description = "Translate hosts/gpu/gpu.wgsl into hosts/gpu/gpu.metal and gpu.spv"
-sources = ["hosts/gpu/gpu.wgsl", "hosts/gpu/msl.sh", "hosts/gpu/spv.sh"]
-outputs = ["hosts/gpu/gpu.metal", "hosts/gpu/gpu.spv"]
-run = ["hosts/gpu/msl.sh", "hosts/gpu/spv.sh"]
+description = "Translate hosts/gpu/gpu.wgsl into hosts/gpu/gpu.metal"
+sources = ["hosts/gpu/gpu.wgsl", "hosts/gpu/msl.sh"]
+outputs = ["hosts/gpu/gpu.metal"]
+run = "hosts/gpu/msl.sh"
 
 [tasks.e2e]
 description = "Gallery driven with real SDL events, shots in build/e2e"
@@ -64,32 +64,9 @@ description = "Gallery driven through the macOS Accessibility API"
 depends = ["accesskit", "libs"]
 run = "tests/a11y_e2e.sh"
 
-[tasks."e2e:linux"]
-description = "Tests and e2e in OrbStack vm-1 on X11 (SDL and GPU) and Wayland"
-run = "tests/linux/e2e.sh"
-
-[tasks."e2e:windows"]
-description = "Tests and e2e in the UTM VM doui-win"
-run = "tests/windows/e2e.sh"
-
-[tasks."vm:open"]
-description = "Copy the repo into a UTM VM, build it and open the gallery there"
-usage = 'arg "<os>" help="windows or linux"'
-run = 'tests/vm-open.sh "$usage_os"'
-
-[tasks."vm:start"]
-description = "Start UTM VMs"
-usage = 'arg "[os]..." help="windows, linux, or both if empty"'
-run = 'tests/vm.sh start ${usage_os:-windows linux}'
-
-[tasks."vm:stop"]
-description = "Shut down UTM VMs cleanly"
-usage = 'arg "[os]..." help="windows, linux, or both if empty"'
-run = 'tests/vm.sh stop ${usage_os:-windows linux}'
-
 [tasks."demo:spec"]
 description = "Render the WHATWG HTML Standard (downloaded once, cached in build/spec)"
-depends = ["libs"]
+depends = ["accesskit", "libs"]
 run = '''
 mkdir -p build/spec
 [ -f build/spec/index.html ] || curl -sSL -o build/spec/index.html https://html.spec.whatwg.org/

@@ -27,7 +27,6 @@ Script :: struct {
 	size:         [2]i32,
 	keep:         [dynamic]cstring,
 	pos:          [2]f32,
-	skip:         bool,
 	reset_mods:   bool,
 }
 
@@ -254,9 +253,9 @@ parse_key :: proc(spec: string) -> (sdl.Keycode, sdl.Keymod) {
 		case "cmd":
 			keymod += {.LGUI}
 		case "mod":
-			keymod += {.LGUI} if ODIN_OS == .Darwin else {.LCTRL}
+			keymod += {.LGUI}
 		case "word":
-			keymod += {.LALT} if ODIN_OS == .Darwin else {.LCTRL}
+			keymod += {.LALT}
 		case "shift":
 			keymod += {.LSHIFT}
 		case "alt", "opt":
@@ -276,12 +275,8 @@ parse_key :: proc(spec: string) -> (sdl.Keycode, sdl.Keymod) {
 		case "insert":
 			keycode = sdl.K_INSERT
 		case "top", "bottom":
-			keycode = sdl.K_HOME if part == "top" else sdl.K_END
-			keymod += {.LCTRL}
-			if ODIN_OS == .Darwin {
-				keycode = sdl.K_UP if part == "top" else sdl.K_DOWN
-				keymod = keymod - {.LCTRL} + {.LGUI}
-			}
+			keycode = sdl.K_UP if part == "top" else sdl.K_DOWN
+			keymod += {.LGUI}
 		case "space":
 			keycode = sdl.K_SPACE
 		case "left":
@@ -412,20 +407,6 @@ script_step :: proc(host: ^Host) {
 	if colon_idx := strings.index_byte(step, ':'); colon_idx >= 0 {
 		command = step[:colon_idx]
 		arg = step[colon_idx + 1:]
-	}
-
-	if command == "platform" {
-		os_name := "linux"
-		if ODIN_OS == .Darwin {
-			os_name = "mac"
-		} else if ODIN_OS == .Windows {
-			os_name = "windows"
-		}
-		script.skip = !(arg == "any" || arg == os_name || (arg == "notmac" && os_name != "mac"))
-		return
-	}
-	if script.skip {
-		return
 	}
 
 	switch command {

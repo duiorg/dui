@@ -2,6 +2,10 @@ package doui_gpu
 
 import sdl "vendor:sdl3"
 
+when ODIN_OS != .Darwin {
+	#panic("doui: the native host supports macOS only for now")
+}
+
 TEX_R8 :: 0
 TEX_RGBA8 :: 1
 
@@ -32,10 +36,5 @@ gpu_init :: proc(renderer: ^Renderer) -> bool {
 	return gpu_create_pipeline(renderer, SHADER, size_of(Instance), TEX_SLOTS)
 }
 
-when ODIN_OS == .Darwin {
-	SHADER :: #load("gpu.metal", string)
-	SHADER_FORMAT :: sdl.GPUShaderFormat{.MSL}
-} else {
-	SHADER :: #load("gpu.spv", string)
-	SHADER_FORMAT :: sdl.GPUShaderFormat{.SPIRV}
-}
+SHADER :: #load("gpu.metal", string)
+SHADER_FORMAT :: sdl.GPUShaderFormat{.MSL}

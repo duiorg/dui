@@ -1,4 +1,3 @@
-#+build darwin
 package doui_sdl3
 
 import doui "../../doui"

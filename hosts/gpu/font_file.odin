@@ -1,4 +1,3 @@
-#+build !windows
 package doui_gpu
 
 import "core:c"

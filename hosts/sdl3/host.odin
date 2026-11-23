@@ -2,19 +2,17 @@ package doui_sdl3
 
 import doui "../../doui"
 import gr "../gpu"
-import dr "../sdl_renderer"
 import "core:fmt"
 import "core:mem"
 import "core:os"
 import "core:strings"
 import sdl "vendor:sdl3"
 
-App_Proc :: proc(ui: ^doui.Context, data: rawptr)
-
-Renderer_Kind :: enum {
-	SDL,
-	GPU,
+when ODIN_OS != .Darwin {
+	#panic("doui: the native host supports macOS only for now")
 }
+
+App_Proc :: proc(ui: ^doui.Context, data: rawptr)
 
 Config :: struct {
 	title:            cstring,
@@ -28,9 +26,7 @@ Config :: struct {
 	fallbacks:        []cstring,
 	dark:             bool,
 	image_source:     proc(src: string, allocator: mem.Allocator) -> ([]u8, bool),
-	draw_host:        proc(renderer: ^sdl.Renderer, rect: doui.Rect, density: f32, user: rawptr),
-	draw_gpu:         gr.Draw_Host,
-	renderer:         Renderer_Kind,
+	draw_host:        gr.Draw_Host,
 }
 
 Stats :: struct {
@@ -45,34 +41,31 @@ Stats :: struct {
 }
 
 Host :: struct {
-	stats:        Stats,
-	window:       ^sdl.Window,
-	sdl_renderer: ^sdl.Renderer,
-	renderer:     dr.Renderer,
-	backend:      Renderer_Kind,
-	gpu_device:   ^sdl.GPUDevice,
-	gpu:          gr.Renderer,
-	ui:           doui.Context,
-	out:          ^doui.Output,
-	cursors:      [doui.Cursor]^sdl.Cursor,
-	cursor:       doui.Cursor,
-	clip:         [dynamic]u8,
-	use_fake:     bool,
-	ime_on:       bool,
-	ime_rect:     doui.Rect,
-	quit:         bool,
-	start:        u64,
-	painted:      bool,
-	more_frames:  bool,
-	script:       Script,
-	frames:       int,
-	paints:       int,
-	wake_user:    u32,
-	a11y:         rawptr,
-	announce:     [dynamic]string,
-	app:          App_Proc,
-	data:         rawptr,
-	trace:        Trace,
+	stats:       Stats,
+	window:      ^sdl.Window,
+	gpu_device:  ^sdl.GPUDevice,
+	gpu:         gr.Renderer,
+	ui:          doui.Context,
+	out:         ^doui.Output,
+	cursors:     [doui.Cursor]^sdl.Cursor,
+	cursor:      doui.Cursor,
+	clip:        [dynamic]u8,
+	use_fake:    bool,
+	ime_on:      bool,
+	ime_rect:    doui.Rect,
+	quit:        bool,
+	start:       u64,
+	painted:     bool,
+	more_frames: bool,
+	script:      Script,
+	frames:      int,
+	paints:      int,
+	wake_user:   u32,
+	a11y:        rawptr,
+	announce:    [dynamic]string,
+	app:         App_Proc,
+	data:        rawptr,
+	trace:       Trace,
 }
 
 DEFAULT_WINDOW_SIZE :: [2]i32{1100, 760}
@@ -117,31 +110,18 @@ clip_set :: proc(user: rawptr, text: string) {
 @(private)
 shape_tramp :: proc(user: rawptr, font: doui.Font, size: f32, text: string, out: ^doui.Shaped) {
 	host := (^Host)(user)
-	if host.backend == .GPU {
-		gr.shape(&host.gpu, font, size, text, out)
-		return
-	}
-	dr.shape(&host.renderer, font, size, text, out)
+	gr.shape(&host.gpu, font, size, text, out)
 }
 
 @(private)
 image_tramp :: proc(user: rawptr, src: string) -> doui.Image_Info {
 	host := (^Host)(user)
-	if host.backend == .GPU {
-		return gr.image_info(&host.gpu, src)
-	}
-	return dr.image_info(&host.renderer, src)
+	return gr.image_info(&host.gpu, src)
 }
 
 @(private)
 wake_tramp :: proc(user: rawptr) {
 	wake_frame((^Host)(user))
-}
-
-@(private)
-read_image_file :: proc(src: string, allocator: mem.Allocator) -> ([]u8, bool) {
-	data, err := os.read_entire_file(src, allocator)
-	return data, err == nil
 }
 
 open :: proc(host: ^Host, config: Config) -> bool {
@@ -178,42 +158,13 @@ open :: proc(host: ^Host, config: Config) -> bool {
 		_ = sdl.RaiseWindow(host.window)
 	}
 
-	host.backend = config.renderer
-	switch os.get_env("DOUI_RENDERER", context.temp_allocator) {
-	case "gpu":
-		host.backend = .GPU
-	case "sdl":
-		host.backend = .SDL
-	}
-
-	image_source := config.image_source
-	if image_source == nil {
-		image_source = read_image_file
-	}
-
 	density := sdl.GetWindowPixelDensity(host.window)
-	if host.backend == .GPU {
-		if !open_gpu(host, density) {
-			return false
-		}
-		host.gpu.image_source = config.image_source
-		host.gpu.draw_host = config.draw_gpu
-		gr.set_wake(&host.gpu, wake_tramp, host)
-	} else {
-		host.sdl_renderer = sdl.CreateRenderer(host.window, nil)
-		if host.sdl_renderer == nil {
-			fmt.eprintln("SDL_CreateRenderer:", sdl.GetError())
-			return false
-		}
-		_ = sdl.SetRenderVSync(host.sdl_renderer, 1)
-
-		if !dr.init(&host.renderer, host.sdl_renderer, density) {
-			fmt.eprintln("TTF init:", sdl.GetError())
-			return false
-		}
-		host.renderer.image_source = image_source
-		host.renderer.draw_host = config.draw_host
+	if !open_gpu(host, density) {
+		return false
 	}
+	host.gpu.image_source = config.image_source
+	host.gpu.draw_host = config.draw_host
+	gr.set_wake(&host.gpu, wake_tramp, host)
 
 	regular := first_font(default_fonts[:])
 	if config.font != nil {
@@ -233,11 +184,6 @@ open :: proc(host: ^Host, config: Config) -> bool {
 	medium := regular
 	if config.font_medium != nil {
 		medium = config.font_medium
-	} else if host.backend == .GPU {
-		medium = weight_file(regular, MEDIUM_WEIGHT)
-	}
-	if config.font_bold == nil && host.backend == .GPU {
-		bold = weight_file(regular, BOLD_WEIGHT)
 	}
 
 	italic := regular
@@ -245,20 +191,19 @@ open :: proc(host: ^Host, config: Config) -> bool {
 		italic = config.font_italic
 	}
 
-	synthetic_bold := config.font_bold == nil
 	medium_weight: u16 = gr.AS_DESIGNED if config.font_medium != nil else MEDIUM_WEIGHT
 	bold_weight: u16 = gr.AS_DESIGNED if config.font_bold != nil else BOLD_WEIGHT
-	regular_font := add_font(host, regular, REGULAR_WEIGHT)
-	medium_font := add_font(host, medium, medium_weight)
-	bold_font := add_font(host, bold, bold_weight, synthetic_bold)
-	mono_font := add_font(host, mono, REGULAR_WEIGHT)
-	italic_font := add_font(host, italic, REGULAR_WEIGHT, false, config.font_italic == nil)
+	regular_font := gr.add_font(&host.gpu, regular, REGULAR_WEIGHT)
+	medium_font := gr.add_font(&host.gpu, medium, medium_weight)
+	bold_font := gr.add_font(&host.gpu, bold, bold_weight)
+	mono_font := gr.add_font(&host.gpu, mono, REGULAR_WEIGHT)
+	italic_font := gr.add_font(&host.gpu, italic, REGULAR_WEIGHT, config.font_italic == nil)
 
 	bold_italic_font: doui.Font
 	if config.font_bold_italic != nil {
-		bold_italic_font = add_font(host, config.font_bold_italic, gr.AS_DESIGNED)
+		bold_italic_font = gr.add_font(&host.gpu, config.font_bold_italic, gr.AS_DESIGNED)
 	} else {
-		bold_italic_font = add_font(host, bold, bold_weight, synthetic_bold, true)
+		bold_italic_font = gr.add_font(&host.gpu, bold, bold_weight, true)
 	}
 
 	fallbacks := config.fallbacks
@@ -266,30 +211,21 @@ open :: proc(host: ^Host, config: Config) -> bool {
 		fallbacks = default_fallbacks[:]
 	}
 	for fallback in fallbacks {
-		if host.backend == .GPU {
-			gr.add_fallback(&host.gpu, fallback)
-		} else {
-			dr.add_fallback(&host.renderer, fallback)
-		}
+		gr.add_fallback(&host.gpu, fallback)
 	}
-	if host.backend == .GPU && config.fallbacks == nil {
-		for emoji in default_emoji_fonts {
-			if os.exists(string(emoji)) {
-				gr.add_fallback(&host.gpu, emoji)
-				break
-			}
-		}
+	if config.fallbacks == nil && os.exists(string(DEFAULT_EMOJI_FONT)) {
+		gr.add_fallback(&host.gpu, DEFAULT_EMOJI_FONT)
 	}
 
 	doui_host := doui.Host {
 		user          = host,
-		platform      = host_platform(),
+		platform      = .Mac,
 		shape         = shape_tramp,
 		clipboard_get = clip_get,
 		clipboard_set = clip_set,
 		image         = image_tramp,
 		wake          = wake_tramp,
-		native_menus  = ODIN_OS == .Darwin && !host.script.active,
+		native_menus  = !host.script.active,
 	}
 	doui.init(&host.ui, doui_host)
 	if config.dark {
@@ -322,105 +258,13 @@ REGULAR_WEIGHT :: gr.REGULAR_WEIGHT
 MEDIUM_WEIGHT :: 500
 BOLD_WEIGHT :: gr.BOLD_WEIGHT
 
-@(private)
-Weight_File :: struct {
-	regular: cstring,
-	weight:  u16,
-	path:    cstring,
+default_fonts := [?]cstring{"/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/Helvetica.ttc"}
+default_mono_fonts := [?]cstring{"/System/Library/Fonts/SFNSMono.ttf", "/System/Library/Fonts/Menlo.ttc"}
+default_fallbacks := [?]cstring {
+	"/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
+	"/System/Library/Fonts/Apple Symbols.ttf",
 }
-
-when ODIN_OS == .Darwin {
-	default_fonts := [?]cstring{"/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/Helvetica.ttc"}
-	default_mono_fonts := [?]cstring{"/System/Library/Fonts/SFNSMono.ttf", "/System/Library/Fonts/Menlo.ttc"}
-	default_fallbacks := [?]cstring {
-		"/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
-		"/System/Library/Fonts/Apple Symbols.ttf",
-	}
-	default_emoji_fonts := [?]cstring{"/System/Library/Fonts/Apple Color Emoji.ttc"}
-	weight_files: []Weight_File
-} else when ODIN_OS == .Windows {
-	default_fonts := [?]cstring{"C:\\Windows\\Fonts\\segoeui.ttf", "C:\\Windows\\Fonts\\arial.ttf"}
-	default_mono_fonts := [?]cstring{"C:\\Windows\\Fonts\\consola.ttf", "C:\\Windows\\Fonts\\cour.ttf"}
-	default_fallbacks := [?]cstring{"C:\\Windows\\Fonts\\YuGothM.ttc", "C:\\Windows\\Fonts\\seguisym.ttf"}
-	default_emoji_fonts := [?]cstring{"C:\\Windows\\Fonts\\seguiemj.ttf"}
-	weight_files := []Weight_File {
-		{"C:\\Windows\\Fonts\\segoeui.ttf", 600, "C:\\Windows\\Fonts\\seguisb.ttf"},
-		{"C:\\Windows\\Fonts\\segoeui.ttf", 700, "C:\\Windows\\Fonts\\segoeuib.ttf"},
-		{"C:\\Windows\\Fonts\\arial.ttf", 700, "C:\\Windows\\Fonts\\arialbd.ttf"},
-	}
-} else {
-	default_fonts := [?]cstring {
-		"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-		"/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
-		"/usr/share/fonts/TTF/DejaVuSans.ttf",
-		"/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
-		"/usr/share/fonts/noto/NotoSans-Regular.ttf",
-	}
-	default_mono_fonts := [?]cstring {
-		"/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
-		"/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono.ttf",
-		"/usr/share/fonts/TTF/DejaVuSansMono.ttf",
-		"/usr/share/fonts/truetype/noto/NotoSansMono-Regular.ttf",
-		"/usr/share/fonts/noto/NotoSansMono-Regular.ttf",
-	}
-	default_fallbacks := [?]cstring {
-		"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-		"/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
-		"/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
-	}
-	default_emoji_fonts := [?]cstring {
-		"/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
-		"/usr/share/fonts/noto/NotoColorEmoji.ttf",
-		"/usr/share/fonts/google-noto-emoji/NotoColorEmoji.ttf",
-		"/usr/share/fonts/google-noto-color-emoji-fonts/NotoColorEmoji.ttf",
-		"/usr/share/fonts/noto-emoji/NotoColorEmoji.ttf",
-	}
-	weight_files := []Weight_File {
-		{
-			"/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-			700,
-			"/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-		},
-		{
-			"/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
-			700,
-			"/usr/share/fonts/dejavu-sans-fonts/DejaVuSans-Bold.ttf",
-		},
-		{"/usr/share/fonts/TTF/DejaVuSans.ttf", 700, "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"},
-		{
-			"/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
-			500,
-			"/usr/share/fonts/truetype/noto/NotoSans-Medium.ttf",
-		},
-		{
-			"/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
-			600,
-			"/usr/share/fonts/truetype/noto/NotoSans-SemiBold.ttf",
-		},
-		{
-			"/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
-			700,
-			"/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
-		},
-		{"/usr/share/fonts/noto/NotoSans-Regular.ttf", 500, "/usr/share/fonts/noto/NotoSans-Medium.ttf"},
-		{"/usr/share/fonts/noto/NotoSans-Regular.ttf", 600, "/usr/share/fonts/noto/NotoSans-SemiBold.ttf"},
-		{"/usr/share/fonts/noto/NotoSans-Regular.ttf", 700, "/usr/share/fonts/noto/NotoSans-Bold.ttf"},
-	}
-}
-
-@(private)
-weight_file :: proc(regular: cstring, weight: u16) -> cstring {
-	best := regular
-	best_weight: u16 = REGULAR_WEIGHT
-	for candidate in weight_files {
-		heavier := candidate.weight > best_weight && candidate.weight <= weight
-		if heavier && candidate.regular == regular && os.exists(string(candidate.path)) {
-			best = candidate.path
-			best_weight = candidate.weight
-		}
-	}
-	return best
-}
+DEFAULT_EMOJI_FONT :: cstring("/System/Library/Fonts/Apple Color Emoji.ttc")
 
 @(private)
 open_gpu :: proc(host: ^Host, density: f32) -> bool {
@@ -440,14 +284,6 @@ open_gpu :: proc(host: ^Host, density: f32) -> bool {
 }
 
 @(private)
-add_font :: proc(host: ^Host, path: cstring, weight: u16, bold := false, italic := false) -> doui.Font {
-	if host.backend == .GPU {
-		return gr.add_font(&host.gpu, path, weight, italic)
-	}
-	return dr.add_font(&host.renderer, path, bold, italic)
-}
-
-@(private)
 first_font :: proc(paths: []cstring) -> cstring {
 	for path in paths {
 		if os.exists(string(path)) {
@@ -461,11 +297,7 @@ close :: proc(host: ^Host) {
 	trace_close(host)
 	a11y_detach(host)
 	doui.destroy(&host.ui)
-	if host.backend == .GPU {
-		gr.destroy(&host.gpu)
-	} else {
-		dr.destroy(&host.renderer)
-	}
+	gr.destroy(&host.gpu)
 
 	for cursor in host.cursors {
 		if cursor != nil {
@@ -477,9 +309,6 @@ close :: proc(host: ^Host) {
 	delete(host.announce)
 	script_free(&host.script)
 
-	if host.sdl_renderer != nil {
-		sdl.DestroyRenderer(host.sdl_renderer)
-	}
 	if host.gpu_device != nil {
 		sdl.ReleaseWindowFromGPUDevice(host.gpu_device, host.window)
 		sdl.DestroyGPUDevice(host.gpu_device)
@@ -582,16 +411,6 @@ key_of :: proc(keycode: sdl.Keycode) -> doui.Key {
 	return .None
 }
 
-host_platform :: proc() -> doui.Platform {
-	#partial switch ODIN_OS {
-	case .Darwin:
-		return .Mac
-	case .Windows:
-		return .Windows
-	}
-	return .Linux
-}
-
 @(private)
 char_to_byte :: proc(text: string, chars: int) -> int {
 	char_count := 0
@@ -658,11 +477,7 @@ handle :: proc(host: ^Host, event: ^sdl.Event) {
 		a11y_window_focus(host, false)
 
 	case .WINDOW_PIXEL_SIZE_CHANGED, .WINDOW_DISPLAY_SCALE_CHANGED:
-		if host.backend == .GPU {
-			gr.set_density(&host.gpu, sdl.GetWindowPixelDensity(host.window))
-		} else {
-			dr.set_density(&host.renderer, sdl.GetWindowPixelDensity(host.window))
-		}
+		gr.set_density(&host.gpu, sdl.GetWindowPixelDensity(host.window))
 		clear(&ui.shapes)
 		host.painted = false
 		a11y_update(host)
@@ -671,9 +486,7 @@ handle :: proc(host: ^Host, event: ^sdl.Event) {
 		host.painted = false
 
 	case .WINDOW_DISPLAY_CHANGED:
-		if host.backend == .GPU {
-			gr.refresh_rate(&host.gpu)
-		}
+		gr.refresh_rate(&host.gpu)
 
 	case .KEY_DOWN, .KEY_UP:
 		key := key_of(event.key.key)
@@ -707,15 +520,11 @@ run_app :: proc(host: ^Host) {
 @(private)
 present :: proc(host: ^Host) {
 	doui.zone(.Present)
-	if host.backend == .GPU {
-		gr.present(&host.gpu)
-		return
-	}
-	_ = sdl.RenderPresent(host.sdl_renderer)
+	gr.present(&host.gpu)
 }
 
 frame :: proc(host: ^Host) {
-	if host.backend == .GPU && gr.frame_begin(&host.gpu) {
+	if gr.frame_begin(&host.gpu) {
 		host.painted = false
 	}
 
@@ -757,22 +566,11 @@ frame :: proc(host: ^Host) {
 
 	if out.changed || !host.painted {
 		render_start := sdl.GetTicksNS()
-		if host.backend == .GPU {
-			gr.render(&host.gpu, out.commands, out.clear_color)
-		} else {
-			dr.render(&host.renderer, out.commands, out.clear_color)
-		}
+		gr.render(&host.gpu, out.commands, out.clear_color)
 		render_end := sdl.GetTicksNS()
 
-		held := host.backend == .GPU && host.gpu.held
-		if host.script.pending_shot != "" && !held {
-			shot_ok: bool
-			if host.backend == .GPU {
-				shot_ok = gr.screenshot(&host.gpu, host.script.pending_shot)
-			} else {
-				shot_ok = dr.screenshot(&host.renderer, host.script.pending_shot)
-			}
-			if shot_ok {
+		if host.script.pending_shot != "" && !host.gpu.held {
+			if gr.screenshot(&host.gpu, host.script.pending_shot) {
 				fmt.println("shot", host.script.pending_shot)
 			} else {
 				fmt.println("FAIL shot", host.script.pending_shot, sdl.GetError())
@@ -790,11 +588,9 @@ frame :: proc(host: ^Host) {
 		host.paints += 1
 	}
 
-	if host.backend == .GPU {
-		host.more_frames = gr.frame_end(&host.gpu)
-		if host.more_frames {
-			host.painted = false
-		}
+	host.more_frames = gr.frame_end(&host.gpu)
+	if host.more_frames {
+		host.painted = false
 	}
 
 	if out.cursor != host.cursor {

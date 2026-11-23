@@ -252,21 +252,19 @@ FT_COLR_Paint :: struct {
 	},
 }
 
-when ODIN_OS != .Windows {
-	#assert(
-		offset_of(FT_Face_Rec, glyph) == 152 &&
-		offset_of(FT_Glyph_Slot, format) == 144 &&
-		offset_of(FT_Glyph_Slot, outline) == 200,
-	)
-	#assert(
-		size_of(FT_Palette_Data) == 40 &&
-		size_of(FT_Outline) == 40 &&
-		size_of(FT_Bitmap) == 40 &&
-		size_of(FT_Raster_Params) == 96 &&
-		size_of(FT_Outline_Funcs) == 48 &&
-		size_of(FT_COLR_Paint) == 88 &&
-		size_of(FT_Color_Line) == 32 &&
-		size_of(FT_Color_Stop) == 16 &&
-		size_of(FT_Opaque_Paint) == 16,
-	)
-}
+#assert(
+	offset_of(FT_Face_Rec, glyph) == 152 &&
+	offset_of(FT_Glyph_Slot, format) == 144 &&
+	offset_of(FT_Glyph_Slot, outline) == 200,
+)
+#assert(
+	size_of(FT_Palette_Data) == 40 &&
+	size_of(FT_Outline) == 40 &&
+	size_of(FT_Bitmap) == 40 &&
+	size_of(FT_Raster_Params) == 96 &&
+	size_of(FT_Outline_Funcs) == 48 &&
+	size_of(FT_COLR_Paint) == 88 &&
+	size_of(FT_Color_Line) == 32 &&
+	size_of(FT_Color_Stop) == 16 &&
+	size_of(FT_Opaque_Paint) == 16,
+)

@@ -2,12 +2,7 @@ package doui_gpu
 
 import "core:c"
 
-when ODIN_OS == .Linux {
-	@(extra_linker_flags = "-Wl,--exclude-libs,ALL")
-	foreign import harfbuzz {"../../build/lib/libharfbuzz.a", "system:stdc++", "system:m"}
-} else {
-	foreign import harfbuzz "../../build/lib/libharfbuzz.a"
-}
+foreign import harfbuzz "../../build/lib/libharfbuzz.a"
 
 Hb_Blob :: distinct rawptr
 Hb_Face :: distinct rawptr

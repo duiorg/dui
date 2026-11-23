@@ -8,7 +8,7 @@ Map of `designobo/src/render` for moving it into `doui/gpu`. Line numbers are fr
 
 ## GPU
 
-- SDL_GPU, Metal on macOS. One shader, `gpu.wgsl`, compiled by naga to `gpu.metal` (`msl.sh`) and `gpu.spv` (`spv.sh`).
+- SDL_GPU, Metal on macOS. One shader, `gpu.wgsl`, compiled by naga to `gpu.metal` (`msl.sh`).
 - Everything is a 160-byte `Instance` quad (`batch.odin` 23-40): rect, radii, rounded clip, uv, two colors, params, kind, texture slot, a 2×2 transform and an outer clip.
 - `batch_push` (102-108) appends instances; a new `Draw_Command` starts when the 15 texture slots fill up. `batch_flush` (122-131) uploads and draws.
 - Fragment kinds (`fs` 700-835): SDF rounded box with border and gradient, shadow, bitmap glyph, vector glyph, COLR glyph, atlas image cell.
@@ -28,7 +28,7 @@ libunibreak (line breaks, graphemes) → SheenBidi (bidi, scripts) → HarfBuzz 
 ## Images and SVG
 
 - `image.odin` (64-301): states, mips, 256 MB budget, retry. Bytes come from the host's `image_source(url)`.
-- `decode.odin`: 3 decode threads. `imageio_darwin.odin` uses ImageIO and vImage, `imageio_other.odin` stb_image.
+- `decode.odin`: 3 decode threads. `imageio_darwin.odin` uses ImageIO and vImage.
 - `svg.odin` (150-493) + `svgr.odin`: resvg (Rust staticlib) into SVG atlas pages.
 
 ## Scheduler
