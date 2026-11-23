@@ -1,6 +1,9 @@
 package doui_gpu
 
 import doui "../../doui"
+import harfbuzz "../../libs/harfbuzz"
+import sheenbidi "../../libs/sheenbidi"
+import unibreak "../../libs/unibreak"
 import "core:c"
 import "core:slice"
 import "core:unicode/utf8"
@@ -24,7 +27,7 @@ Shaped_Text :: struct {
 }
 
 Shaper :: struct {
-	buffer:     Hb_Buffer,
+	buffer:     harfbuzz.Hb_Buffer,
 	scripts:    rawptr,
 	cache:      map[u64]Shaped_Text,
 	breaks:     [dynamic]u8,
@@ -42,8 +45,8 @@ SHAPE_EVICT_MIN :: 512
 SHAPE_EVICT_AFTER :: 240
 
 shaper_init :: proc(shaper: ^Shaper) {
-	shaper.buffer = hb_buffer_create()
-	shaper.scripts = SBScriptLocatorCreate()
+	shaper.buffer = harfbuzz.hb_buffer_create()
+	shaper.scripts = sheenbidi.SBScriptLocatorCreate()
 	shaper.cache = make(map[u64]Shaped_Text, 1024)
 }
 
@@ -61,10 +64,10 @@ shaper_destroy :: proc(shaper: ^Shaper) {
 	delete(shaper.candidates)
 	delete(shaper.segments)
 	if shaper.buffer != nil {
-		hb_buffer_destroy(shaper.buffer)
+		harfbuzz.hb_buffer_destroy(shaper.buffer)
 	}
 	if shaper.scripts != nil {
-		SBScriptLocatorRelease(shaper.scripts)
+		sheenbidi.SBScriptLocatorRelease(shaper.scripts)
 	}
 }
 
@@ -265,12 +268,12 @@ shape_runs :: proc(renderer: ^Renderer, text: string, primary: int, rtl: bool) {
 	resize(&shaper.script, text_len + 1)
 	resize(&shaper.face, text_len + 1)
 
-	set_graphemebreaks_utf8(bytes, c.size_t(text_len), nil, raw_data(shaper.breaks))
+	unibreak.set_graphemebreaks_utf8(bytes, c.size_t(text_len), nil, raw_data(shaper.breaks))
 	for &starts in shaper.graphemes[:text_len] {
 		starts = false
 	}
 	for _, offset in text {
-		if offset == 0 || shaper.breaks[offset - 1] == GRAPHEMEBREAK_BREAK {
+		if offset == 0 || shaper.breaks[offset - 1] == unibreak.GRAPHEMEBREAK_BREAK {
 			shaper.graphemes[offset] = true
 		}
 	}
@@ -278,11 +281,11 @@ shape_runs :: proc(renderer: ^Renderer, text: string, primary: int, rtl: bool) {
 	for &script in shaper.script[:text_len] {
 		script = 0
 	}
-	sequence := SB_Codepoint_Sequence{0, bytes, uint(text_len)}
-	SBScriptLocatorLoadCodepoints(shaper.scripts, &sequence)
-	for SBScriptLocatorMoveNext(shaper.scripts) {
-		agent := SBScriptLocatorGetAgent(shaper.scripts)
-		run_script := hb_script_from_iso15924_tag(SBScriptGetUnicodeTag(agent.script))
+	sequence := sheenbidi.SB_Codepoint_Sequence{0, bytes, uint(text_len)}
+	sheenbidi.SBScriptLocatorLoadCodepoints(shaper.scripts, &sequence)
+	for sheenbidi.SBScriptLocatorMoveNext(shaper.scripts) {
+		agent := sheenbidi.SBScriptLocatorGetAgent(shaper.scripts)
+		run_script := harfbuzz.hb_script_from_iso15924_tag(sheenbidi.SBScriptGetUnicodeTag(agent.script))
 		for &byte_script in shaper.script[agent.offset:][:agent.length] {
 			byte_script = run_script
 		}
@@ -334,26 +337,26 @@ shape_run :: proc(renderer: ^Renderer, text: string, from, to: int, rtl: bool) {
 	face := &renderer.fonts.faces[face_idx]
 
 	buffer := shaper.buffer
-	hb_buffer_clear_contents(buffer)
-	hb_buffer_add_utf8(buffer, raw_data(text), c.int(len(text)), c.uint(from), c.int(to - from))
-	hb_buffer_set_direction(buffer, rtl ? HB_DIRECTION_RTL : HB_DIRECTION_LTR)
+	harfbuzz.hb_buffer_clear_contents(buffer)
+	harfbuzz.hb_buffer_add_utf8(buffer, raw_data(text), c.int(len(text)), c.uint(from), c.int(to - from))
+	harfbuzz.hb_buffer_set_direction(buffer, rtl ? harfbuzz.HB_DIRECTION_RTL : harfbuzz.HB_DIRECTION_LTR)
 	if shaper.script[from] != 0 {
-		hb_buffer_set_script(buffer, shaper.script[from])
+		harfbuzz.hb_buffer_set_script(buffer, shaper.script[from])
 	}
 
 	flags: u32
 	if from == 0 {
-		flags |= HB_BUFFER_FLAG_BOT
+		flags |= harfbuzz.HB_BUFFER_FLAG_BOT
 	}
 	if to == len(text) {
-		flags |= HB_BUFFER_FLAG_EOT
+		flags |= harfbuzz.HB_BUFFER_FLAG_EOT
 	}
-	hb_buffer_set_flags(buffer, flags)
-	hb_shape(face.harfbuzz_font, buffer, nil, 0)
+	harfbuzz.hb_buffer_set_flags(buffer, flags)
+	harfbuzz.hb_shape(face.harfbuzz_font, buffer, nil, 0)
 
 	count: c.uint
-	glyph_infos := hb_buffer_get_glyph_infos(buffer, &count)
-	positions := hb_buffer_get_glyph_positions(buffer, &count)
+	glyph_infos := harfbuzz.hb_buffer_get_glyph_infos(buffer, &count)
+	positions := harfbuzz.hb_buffer_get_glyph_positions(buffer, &count)
 
 	for glyph_idx in 0 ..< int(count) {
 		info := glyph_infos[glyph_idx]

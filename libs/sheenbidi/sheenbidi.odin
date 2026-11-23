@@ -1,9 +1,10 @@
-package doui_gpu
-
-import "core:c"
+package sheenbidi
 
 foreign import sheenbidi "../../build/lib/libsheenbidi.a"
-foreign import unibreak "../../build/lib/libunibreak.a"
+
+when !#exists("../../build/lib/libsheenbidi.a") {
+	#panic("doui: run mise run libs")
+}
 
 SB_Codepoint_Sequence :: struct {
 	encoding: u32,
@@ -34,15 +35,4 @@ foreign sheenbidi {
 	SBScriptLocatorMoveNext :: proc(locator: rawptr) -> b8 ---
 	SBScriptLocatorGetAgent :: proc(locator: rawptr) -> ^SB_Script_Agent ---
 	SBScriptGetUnicodeTag :: proc(script: u8) -> u32 ---
-}
-
-LINEBREAK_MUSTBREAK :: 0
-LINEBREAK_ALLOWBREAK :: 1
-GRAPHEMEBREAK_BREAK :: 0
-
-@(default_calling_convention = "c")
-foreign unibreak {
-	set_linebreaks_utf8 :: proc(s: [^]u8, len: c.size_t, lang: cstring, brks: [^]u8) ---
-	set_graphemebreaks_utf8 :: proc(s: [^]u8, len: c.size_t, lang: cstring, brks: [^]u8) ---
-	set_wordbreaks_utf8 :: proc(s: [^]u8, len: c.size_t, lang: cstring, brks: [^]u8) ---
 }

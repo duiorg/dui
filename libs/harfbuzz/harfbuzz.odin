@@ -1,8 +1,12 @@
-package doui_gpu
+package harfbuzz
 
 import "core:c"
 
 foreign import harfbuzz "../../build/lib/libharfbuzz.a"
+
+when !#exists("../../build/lib/libharfbuzz.a") {
+	#panic("doui: run mise run libs")
+}
 
 Hb_Blob :: distinct rawptr
 Hb_Face :: distinct rawptr

@@ -1,5 +1,7 @@
 package doui_gpu
 
+import freetype "../../libs/freetype"
+import harfbuzz "../../libs/harfbuzz"
 import "core:c"
 import "core:math"
 
@@ -45,7 +47,7 @@ Atlas :: struct {
 }
 
 Outline :: struct {
-	outline: ^FT_Outline,
+	outline: ^freetype.FT_Outline,
 }
 
 Cell_Box :: struct {
@@ -271,13 +273,17 @@ atlas_upload :: proc(renderer: ^Renderer, atlas: ^Atlas) {
 }
 
 glyph_outline :: proc(face: ^Face, glyph: u32) -> (Outline, bool) {
-	load_flags: i32 = FT_LOAD_NO_SCALE | FT_LOAD_NO_HINTING | FT_LOAD_NO_BITMAP | FT_LOAD_IGNORE_TRANSFORM
-	if FT_Load_Glyph(face.face, c.uint(glyph), load_flags) != 0 {
+	load_flags: i32 =
+		freetype.FT_LOAD_NO_SCALE |
+		freetype.FT_LOAD_NO_HINTING |
+		freetype.FT_LOAD_NO_BITMAP |
+		freetype.FT_LOAD_IGNORE_TRANSFORM
+	if freetype.FT_Load_Glyph(face.face, c.uint(glyph), load_flags) != 0 {
 		return {}, false
 	}
 
 	slot := face.face.glyph
-	is_outline := slot.format == hb_tag("outl")
+	is_outline := slot.format == harfbuzz.hb_tag("outl")
 	is_empty := slot.outline.n_points == 0 || slot.outline.n_contours == 0
 	if !is_outline || is_empty {
 		return {}, false
@@ -288,12 +294,12 @@ glyph_outline :: proc(face: ^Face, glyph: u32) -> (Outline, bool) {
 	}
 	if face.embolden > 0 {
 		strength := c.long(face.embolden)
-		_ = FT_Outline_EmboldenXY(outline.outline, strength, strength)
-		FT_Outline_Translate(outline.outline, strength / 2, 0)
+		_ = freetype.FT_Outline_EmboldenXY(outline.outline, strength, strength)
+		freetype.FT_Outline_Translate(outline.outline, strength / 2, 0)
 	}
 	if face.italic {
-		skew := FT_Matrix{1 << 16, c.long(SYNTHETIC_SKEW * (1 << 16)), 0, 1 << 16}
-		FT_Outline_Transform(outline.outline, &skew)
+		skew := freetype.FT_Matrix{1 << 16, c.long(SYNTHETIC_SKEW * (1 << 16)), 0, 1 << 16}
+		freetype.FT_Outline_Transform(outline.outline, &skew)
 	}
 
 	return outline, true
@@ -346,7 +352,7 @@ raster_outline :: proc(
 	copy(scratch.tags[:], source.tags[:point_count])
 	copy(scratch.contours[:], source.contours[:source.n_contours])
 
-	outline := FT_Outline {
+	outline := freetype.FT_Outline {
 		n_contours = source.n_contours,
 		n_points   = source.n_points,
 		points     = raw_data(scratch.points),
@@ -362,28 +368,28 @@ raster_outline :: proc(
 	}
 
 	cell_start := int(y * page.size + x)
-	target := FT_Bitmap {
+	target := freetype.FT_Bitmap {
 		rows       = c.uint(h),
 		width      = c.uint(w),
 		pitch      = c.int(page.size),
 		buffer     = raw_data(page.data[cell_start:]),
 		num_grays  = 256,
-		pixel_mode = FT_PIXEL_MODE_GRAY,
+		pixel_mode = freetype.FT_PIXEL_MODE_GRAY,
 	}
 
-	params := FT_Raster_Params {
+	params := freetype.FT_Raster_Params {
 		target = &target,
 		source = &outline,
-		flags  = FT_RASTER_FLAG_AA,
+		flags  = freetype.FT_RASTER_FLAG_AA,
 	}
 
-	_ = FT_Outline_Render(renderer.fonts.library, &outline, &params)
+	_ = freetype.FT_Outline_Render(renderer.fonts.library, &outline, &params)
 	page.dirty_y0 = min(page.dirty_y0, y)
 	page.dirty_y1 = max(page.dirty_y1, y + h)
 }
 
 Raster_Scratch :: struct {
-	points:   [dynamic]FT_Vector,
+	points:   [dynamic]freetype.FT_Vector,
 	tags:     [dynamic]u8,
 	contours: [dynamic]u16,
 }

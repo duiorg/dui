@@ -7,7 +7,7 @@ Immediate-mode UI library for Odin. It works like the web: focus, Tab order, tex
 - `doui/` holds the core, with no platform code.
 - `doui/testing/` is a headless harness for tests.
 - `hosts/sdl3/` is the native host, macOS only for now: window, input, clipboard, IME, screen readers through [AccessKit](https://accesskit.dev) and `DOUI_DO` scripting.
-- `hosts/gpu/` draws for it with SDL_GPU on Metal, HarfBuzz, FreeType and ImageIO. `mise run libs` builds its libraries into `build/lib`.
+- `hosts/gpu/` draws for it with SDL_GPU on Metal, HarfBuzz, FreeType and ImageIO. `mise run libs` builds its libraries into `build/lib`; their bindings are the packages in `libs/` (`harfbuzz`, `freetype`, `sheenbidi`, `unibreak`, `resvg`).
 - `hosts/web/` runs an app in the browser: Odin compiled to wasm, drawn on a Canvas 2D, text measured by the browser. `mise run web:t3` builds and serves the T3 example on port 8080; `mise run web:deploy` puts it on Cloudflare.
 - `examples/gallery/` shows every widget.
 - `examples/t3/` is a T3 Code style chat app: sidebar, streaming replies, markdown, a diff panel and a composer.

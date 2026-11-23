@@ -93,6 +93,6 @@ run = 'hosts/web/build.sh t3 && npx -y wrangler@latest deploy -c hosts/web/wrang
 [tasks.format]
 description = "Format the Odin and shell sources"
 run = [
-  "for dir in doui examples hosts tests; do odinfmt -w $dir >/dev/null; done",
+  "for dir in doui examples hosts libs tests; do odinfmt -w $dir >/dev/null; done",
   "shfmt -w $(git ls-files '*.sh')",
 ]

@@ -1,6 +1,10 @@
-package doui_gpu
+package resvg
 
 foreign import svgr "../../build/lib/libsvgr.a"
+
+when !#exists("../../build/lib/libsvgr.a") {
+	#panic("doui: run mise run libs")
+}
 
 Svgr_Doc :: distinct rawptr
 

@@ -1,5 +1,6 @@
 package doui_gpu
 
+import freetype "../../libs/freetype"
 import "base:runtime"
 import "core:c"
 import "core:math"
@@ -180,8 +181,8 @@ close_contour :: proc(decompose: ^Decompose) {
 }
 
 @(private = "file")
-OUTLINE_FUNCS := FT_Outline_Funcs {
-	move_to = proc "c" (to: ^FT_Vector, user: rawptr) -> c.int {
+OUTLINE_FUNCS := freetype.FT_Outline_Funcs {
+	move_to = proc "c" (to: ^freetype.FT_Vector, user: rawptr) -> c.int {
 		decompose := (^Decompose)(user)
 		context = decompose.ctx
 
@@ -196,7 +197,7 @@ OUTLINE_FUNCS := FT_Outline_Funcs {
 
 		return 0
 	},
-	line_to = proc "c" (to: ^FT_Vector, user: rawptr) -> c.int {
+	line_to = proc "c" (to: ^freetype.FT_Vector, user: rawptr) -> c.int {
 		decompose := (^Decompose)(user)
 		context = decompose.ctx
 
@@ -206,7 +207,7 @@ OUTLINE_FUNCS := FT_Outline_Funcs {
 
 		return 0
 	},
-	conic_to = proc "c" (control, to: ^FT_Vector, user: rawptr) -> c.int {
+	conic_to = proc "c" (control, to: ^freetype.FT_Vector, user: rawptr) -> c.int {
 		decompose := (^Decompose)(user)
 		context = decompose.ctx
 
@@ -217,7 +218,7 @@ OUTLINE_FUNCS := FT_Outline_Funcs {
 
 		return 0
 	},
-	cubic_to = proc "c" (control1, control2, to: ^FT_Vector, user: rawptr) -> c.int {
+	cubic_to = proc "c" (control1, control2, to: ^freetype.FT_Vector, user: rawptr) -> c.int {
 		decompose := (^Decompose)(user)
 		context = decompose.ctx
 
@@ -243,7 +244,7 @@ build_vector :: proc(store: ^Glyph_Store, outline: Outline, scale: f32) -> Vecto
 		scale = scale,
 	}
 
-	if FT_Outline_Decompose(outline.outline, &OUTLINE_FUNCS, &decompose) != 0 {
+	if freetype.FT_Outline_Decompose(outline.outline, &OUTLINE_FUNCS, &decompose) != 0 {
 		resize(&store.curves, curves_start)
 		return {base = NO_VECTOR}
 	}

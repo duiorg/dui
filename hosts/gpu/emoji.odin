@@ -1,5 +1,6 @@
 package doui_gpu
 
+import harfbuzz "../../libs/harfbuzz"
 import "base:runtime"
 import "core:c"
 import "core:math"
@@ -34,11 +35,11 @@ emoji_glyph :: proc(
 	face := &renderer.fonts.faces[face_idx]
 	font := face.harfbuzz_font
 	ppem := c.uint(math.ceil(size))
-	hb_font_set_ppem(font, ppem, ppem)
-	defer hb_font_set_ppem(font, 0, 0)
+	harfbuzz.hb_font_set_ppem(font, ppem, ppem)
+	defer harfbuzz.hb_font_set_ppem(font, 0, 0)
 
-	extents: Hb_Glyph_Extents
-	has_extents := hb_font_get_glyph_extents(font, glyph, &extents)
+	extents: harfbuzz.Hb_Glyph_Extents
+	has_extents := harfbuzz.hb_font_get_glyph_extents(font, glyph, &extents)
 	if !has_extents || extents.width <= 0 || extents.height >= 0 {
 		atlas.entries[key] = Glyph_Entry {
 			page = NO_CELL,
@@ -67,11 +68,11 @@ emoji_glyph :: proc(
 	sched_unit_begin(&renderer.sched, UNIT_COLOR)
 	defer sched_unit_end(&renderer.sched, weight)
 
-	blob := hb_ot_color_glyph_reference_png(font, glyph)
-	defer hb_blob_destroy(blob)
+	blob := harfbuzz.hb_ot_color_glyph_reference_png(font, glyph)
+	defer harfbuzz.hb_blob_destroy(blob)
 
 	length: c.uint
-	png := hb_blob_get_data(blob, &length)
+	png := harfbuzz.hb_blob_get_data(blob, &length)
 	heap := runtime.heap_allocator()
 	pixels: []u8
 	png_w, png_h: int

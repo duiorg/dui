@@ -1,8 +1,12 @@
-package doui_gpu
+package freetype
 
 import "core:c"
 
 foreign import freetype "../../build/lib/libfreetype.a"
+
+when !#exists("../../build/lib/libfreetype.a") {
+	#panic("doui: run mise run libs")
+}
 
 FT_Error :: c.int
 FT_Library :: distinct rawptr

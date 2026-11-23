@@ -1,5 +1,7 @@
 package doui_gpu
 
+import freetype "../../libs/freetype"
+import harfbuzz "../../libs/harfbuzz"
 import "core:c"
 import "core:math"
 
@@ -52,7 +54,7 @@ Builder :: struct {
 	stack:           int,
 	failed:          bool,
 	uses_text_color: bool,
-	palette:         []FT_Color,
+	palette:         []freetype.FT_Color,
 	words:           ^[dynamic]u32,
 }
 
@@ -111,16 +113,16 @@ put_box :: proc(builder: ^Builder, box: [4]f32) {
 }
 
 face_has_colr :: proc(font: ^Face) -> bool {
-	tag := c.ulong(hb_tag("COLR"))
+	tag := c.ulong(harfbuzz.hb_tag("COLR"))
 	head: [4]byte
 	head_size := c.ulong(4)
 
-	if FT_Load_Sfnt_Table(font.face, tag, 0, raw_data(head[:]), &head_size) != 0 {
+	if freetype.FT_Load_Sfnt_Table(font.face, tag, 0, raw_data(head[:]), &head_size) != 0 {
 		return false
 	}
 
 	units_per_em := c.uint(font.face.units_per_em)
-	_ = FT_Set_Pixel_Sizes(font.face, units_per_em, units_per_em)
+	_ = freetype.FT_Set_Pixel_Sizes(font.face, units_per_em, units_per_em)
 
 	return true
 }
@@ -153,24 +155,24 @@ colr_scratch_destroy :: proc() {
 
 @(private = "file")
 build_color :: proc(store: ^Glyph_Store, font_index: int, font: ^Face, glyph: u32) -> Vector_Glyph {
-	root: FT_Opaque_Paint
+	root: freetype.FT_Opaque_Paint
 	layered := false
-	if !FT_Get_Color_Glyph_Paint(font.face, c.uint(glyph), FT_COLOR_NO_ROOT_TRANSFORM, &root) {
-		first_layer: FT_Layer_Iterator
+	if !freetype.FT_Get_Color_Glyph_Paint(font.face, c.uint(glyph), freetype.FT_COLOR_NO_ROOT_TRANSFORM, &root) {
+		first_layer: freetype.FT_Layer_Iterator
 		layer_glyph, layer_color: c.uint
-		if !FT_Get_Color_Glyph_Layer(font.face, c.uint(glyph), &layer_glyph, &layer_color, &first_layer) {
+		if !freetype.FT_Get_Color_Glyph_Layer(font.face, c.uint(glyph), &layer_glyph, &layer_color, &first_layer) {
 			return {base = NO_VECTOR}
 		}
 		layered = true
 	}
 
-	palette_data: FT_Palette_Data
-	if FT_Palette_Data_Get(font.face, &palette_data) != 0 {
+	palette_data: freetype.FT_Palette_Data
+	if freetype.FT_Palette_Data_Get(font.face, &palette_data) != 0 {
 		return {base = NO_VECTOR}
 	}
 
-	colors: [^]FT_Color
-	if FT_Palette_Select(font.face, 0, &colors) != 0 || colors == nil {
+	colors: [^]freetype.FT_Color
+	if freetype.FT_Palette_Select(font.face, 0, &colors) != 0 || colors == nil {
 		return {base = NO_VECTOR}
 	}
 
@@ -190,8 +192,8 @@ build_color :: proc(store: ^Glyph_Store, font_index: int, font: ^Face, glyph: u3
 		words      = &scratch_words,
 	}
 
-	corners: [4]FT_Vector
-	if FT_Get_Color_Glyph_ClipBox(font.face, c.uint(glyph), &corners) {
+	corners: [4]freetype.FT_Vector
+	if freetype.FT_Get_Color_Glyph_ClipBox(font.face, c.uint(glyph), &corners) {
 		for corner in corners {
 			point := [2]f32{f32(corner.x), f32(corner.y)} / 64 * font.em_per_unit
 			builder.clip = box_union(builder.clip, {point.x, point.y, point.x, point.y})
@@ -361,9 +363,9 @@ word_box :: proc(words: []u32, at: int) -> [4]f32 {
 }
 
 @(private = "file")
-emit :: proc(builder: ^Builder, op: FT_Opaque_Paint, to_em: Xform) -> [4]f32 {
-	paint: FT_COLR_Paint
-	if builder.failed || !FT_Get_Paint(builder.font.face, op, &paint) {
+emit :: proc(builder: ^Builder, op: freetype.FT_Opaque_Paint, to_em: Xform) -> [4]f32 {
+	paint: freetype.FT_COLR_Paint
+	if builder.failed || !freetype.FT_Get_Paint(builder.font.face, op, &paint) {
 		return EMPTY_BOX
 	}
 
@@ -380,28 +382,28 @@ emit :: proc(builder: ^Builder, op: FT_Opaque_Paint, to_em: Xform) -> [4]f32 {
 	}
 
 	switch paint.format {
-	case FT_COLR_PAINTFORMAT_COLR_LAYERS:
+	case freetype.FT_COLR_PAINTFORMAT_COLR_LAYERS:
 		box := EMPTY_BOX
 		layer_iterator := paint.layers
-		layer: FT_Opaque_Paint
-		for FT_Get_Paint_Layers(builder.font.face, &layer_iterator, &layer) {
+		layer: freetype.FT_Opaque_Paint
+		for freetype.FT_Get_Paint_Layers(builder.font.face, &layer_iterator, &layer) {
 			layer_box := emit(builder, layer, to_em)
 			box = box_union(box, layer_box)
 		}
 
 		return box
 
-	case FT_COLR_PAINTFORMAT_SOLID,
-	     FT_COLR_PAINTFORMAT_LINEAR_GRADIENT,
-	     FT_COLR_PAINTFORMAT_RADIAL_GRADIENT,
-	     FT_COLR_PAINTFORMAT_SWEEP_GRADIENT:
+	case freetype.FT_COLR_PAINTFORMAT_SOLID,
+	     freetype.FT_COLR_PAINTFORMAT_LINEAR_GRADIENT,
+	     freetype.FT_COLR_PAINTFORMAT_RADIAL_GRADIENT,
+	     freetype.FT_COLR_PAINTFORMAT_SWEEP_GRADIENT:
 		if box_empty(builder.clip) {
 			return EMPTY_BOX
 		}
 
 		return emit_layer(builder, {base = NO_VECTOR}, to_em, &paint, to_em)
 
-	case FT_COLR_PAINTFORMAT_GLYPH:
+	case freetype.FT_COLR_PAINTFORMAT_GLYPH:
 		outline := vector_glyph_build(builder.store, builder.font_index, builder.font, u32(paint.glyph.id))
 		if outline.base == NO_VECTOR {
 			return EMPTY_BOX
@@ -422,24 +424,29 @@ emit :: proc(builder: ^Builder, op: FT_Opaque_Paint, to_em: Xform) -> [4]f32 {
 
 		return box
 
-	case FT_COLR_PAINTFORMAT_COLR_GLYPH:
-		child: FT_Opaque_Paint
-		if !FT_Get_Color_Glyph_Paint(builder.font.face, paint.colr_glyph, FT_COLOR_NO_ROOT_TRANSFORM, &child) {
+	case freetype.FT_COLR_PAINTFORMAT_COLR_GLYPH:
+		child: freetype.FT_Opaque_Paint
+		if !freetype.FT_Get_Color_Glyph_Paint(
+			builder.font.face,
+			paint.colr_glyph,
+			freetype.FT_COLOR_NO_ROOT_TRANSFORM,
+			&child,
+		) {
 			return EMPTY_BOX
 		}
 
 		return emit(builder, child, to_em)
 
-	case FT_COLR_PAINTFORMAT_TRANSFORM,
-	     FT_COLR_PAINTFORMAT_TRANSLATE,
-	     FT_COLR_PAINTFORMAT_SCALE,
-	     FT_COLR_PAINTFORMAT_ROTATE,
-	     FT_COLR_PAINTFORMAT_SKEW:
+	case freetype.FT_COLR_PAINTFORMAT_TRANSFORM,
+	     freetype.FT_COLR_PAINTFORMAT_TRANSLATE,
+	     freetype.FT_COLR_PAINTFORMAT_SCALE,
+	     freetype.FT_COLR_PAINTFORMAT_ROTATE,
+	     freetype.FT_COLR_PAINTFORMAT_SKEW:
 		child, child_transform := paint_transform(&paint)
 		child_to_em := xform_mul(to_em, child_transform)
 		return emit(builder, child, child_to_em)
 
-	case FT_COLR_PAINTFORMAT_COMPOSITE:
+	case freetype.FT_COLR_PAINTFORMAT_COMPOSITE:
 		mode := u32(paint.composite.mode)
 		if mode == COLR_COMPOSITE_SRC_OVER {
 			backdrop_box := emit(builder, paint.composite.backdrop, to_em)
@@ -465,16 +472,16 @@ emit :: proc(builder: ^Builder, op: FT_Opaque_Paint, to_em: Xform) -> [4]f32 {
 @(private = "file")
 emit_layers_v0 :: proc(builder: ^Builder, glyph: u32, to_em: Xform) -> [4]f32 {
 	box := EMPTY_BOX
-	iterator: FT_Layer_Iterator
+	iterator: freetype.FT_Layer_Iterator
 	layer_glyph, layer_color: c.uint
-	for FT_Get_Color_Glyph_Layer(builder.font.face, c.uint(glyph), &layer_glyph, &layer_color, &iterator) {
+	for freetype.FT_Get_Color_Glyph_Layer(builder.font.face, c.uint(glyph), &layer_glyph, &layer_color, &iterator) {
 		outline := vector_glyph_build(builder.store, builder.font_index, builder.font, u32(layer_glyph))
 		if outline.base == NO_VECTOR {
 			continue
 		}
 
-		fill := FT_COLR_Paint {
-			format = FT_COLR_PAINTFORMAT_SOLID,
+		fill := freetype.FT_COLR_Paint {
+			format = freetype.FT_COLR_PAINTFORMAT_SOLID,
 		}
 		fill.solid = {
 			palette_index = u16(layer_color),
@@ -486,7 +493,7 @@ emit_layers_v0 :: proc(builder: ^Builder, glyph: u32, to_em: Xform) -> [4]f32 {
 }
 
 @(private = "file")
-paint_transform :: proc(paint: ^FT_COLR_Paint) -> (FT_Opaque_Paint, Xform) {
+paint_transform :: proc(paint: ^freetype.FT_COLR_Paint) -> (freetype.FT_Opaque_Paint, Xform) {
 	around_center :: proc(transform: Xform, center_x, center_y: f32) -> Xform {
 		from_center := Xform {
 			scale    = 1,
@@ -505,7 +512,7 @@ paint_transform :: proc(paint: ^FT_COLR_Paint) -> (FT_Opaque_Paint, Xform) {
 	}
 
 	switch paint.format {
-	case FT_COLR_PAINTFORMAT_TRANSFORM:
+	case freetype.FT_COLR_PAINTFORMAT_TRANSFORM:
 		ft_affine := paint.transform.affine
 		transform := Xform {
 			scale    = fixed(ft_affine.xx),
@@ -517,7 +524,7 @@ paint_transform :: proc(paint: ^FT_COLR_Paint) -> (FT_Opaque_Paint, Xform) {
 		}
 		return paint.transform.paint, transform
 
-	case FT_COLR_PAINTFORMAT_TRANSLATE:
+	case freetype.FT_COLR_PAINTFORMAT_TRANSLATE:
 		translation := Xform {
 			scale    = 1,
 			scale_y  = 1,
@@ -526,7 +533,7 @@ paint_transform :: proc(paint: ^FT_COLR_Paint) -> (FT_Opaque_Paint, Xform) {
 		}
 		return paint.translate.paint, translation
 
-	case FT_COLR_PAINTFORMAT_SCALE:
+	case freetype.FT_COLR_PAINTFORMAT_SCALE:
 		scale := paint.scale
 		scaling := Xform {
 			scale   = fixed(scale.sx),
@@ -534,7 +541,7 @@ paint_transform :: proc(paint: ^FT_COLR_Paint) -> (FT_Opaque_Paint, Xform) {
 		}
 		return scale.paint, around_center(scaling, fixed(scale.center_x), fixed(scale.center_y))
 
-	case FT_COLR_PAINTFORMAT_ROTATE:
+	case freetype.FT_COLR_PAINTFORMAT_ROTATE:
 		rotate := paint.rotate
 		angle := fixed(rotate.angle) * math.PI
 		cos_angle := math.cos(angle)
@@ -547,7 +554,7 @@ paint_transform :: proc(paint: ^FT_COLR_Paint) -> (FT_Opaque_Paint, Xform) {
 		}
 		return rotate.paint, around_center(rotation, fixed(rotate.center_x), fixed(rotate.center_y))
 
-	case FT_COLR_PAINTFORMAT_SKEW:
+	case freetype.FT_COLR_PAINTFORMAT_SKEW:
 		skew := paint.skew
 		tan_x := math.tan(fixed(skew.ax) * math.PI)
 		tan_y := math.tan(fixed(skew.ay) * math.PI)
@@ -564,28 +571,36 @@ paint_transform :: proc(paint: ^FT_COLR_Paint) -> (FT_Opaque_Paint, Xform) {
 }
 
 @(private = "file")
-follow_transforms :: proc(builder: ^Builder, op: FT_Opaque_Paint, to_em: Xform) -> (FT_COLR_Paint, Xform, bool) {
-	fill: FT_COLR_Paint
+follow_transforms :: proc(
+	builder: ^Builder,
+	op: freetype.FT_Opaque_Paint,
+	to_em: Xform,
+) -> (
+	freetype.FT_COLR_Paint,
+	Xform,
+	bool,
+) {
+	fill: freetype.FT_COLR_Paint
 	fill_to_em := to_em
 	current := op
 
 	for _ in 0 ..< COLR_MAX_TRANSFORMS {
-		if !FT_Get_Paint(builder.font.face, current, &fill) {
+		if !freetype.FT_Get_Paint(builder.font.face, current, &fill) {
 			return fill, fill_to_em, false
 		}
 
 		switch fill.format {
-		case FT_COLR_PAINTFORMAT_SOLID,
-		     FT_COLR_PAINTFORMAT_LINEAR_GRADIENT,
-		     FT_COLR_PAINTFORMAT_RADIAL_GRADIENT,
-		     FT_COLR_PAINTFORMAT_SWEEP_GRADIENT:
+		case freetype.FT_COLR_PAINTFORMAT_SOLID,
+		     freetype.FT_COLR_PAINTFORMAT_LINEAR_GRADIENT,
+		     freetype.FT_COLR_PAINTFORMAT_RADIAL_GRADIENT,
+		     freetype.FT_COLR_PAINTFORMAT_SWEEP_GRADIENT:
 			return fill, fill_to_em, true
 
-		case FT_COLR_PAINTFORMAT_TRANSFORM,
-		     FT_COLR_PAINTFORMAT_TRANSLATE,
-		     FT_COLR_PAINTFORMAT_SCALE,
-		     FT_COLR_PAINTFORMAT_ROTATE,
-		     FT_COLR_PAINTFORMAT_SKEW:
+		case freetype.FT_COLR_PAINTFORMAT_TRANSFORM,
+		     freetype.FT_COLR_PAINTFORMAT_TRANSLATE,
+		     freetype.FT_COLR_PAINTFORMAT_SCALE,
+		     freetype.FT_COLR_PAINTFORMAT_ROTATE,
+		     freetype.FT_COLR_PAINTFORMAT_SKEW:
 			child, child_transform := paint_transform(&fill)
 			fill_to_em = xform_mul(fill_to_em, child_transform)
 			current = child
@@ -683,7 +698,7 @@ end_group :: proc(builder: ^Builder, group_at: int, box: [4]f32, pops: int) {
 }
 
 @(private = "file")
-palette_color :: proc(builder: ^Builder, color_index: FT_Color_Index) -> (rgba: u32, foreground: bool) {
+palette_color :: proc(builder: ^Builder, color_index: freetype.FT_Color_Index) -> (rgba: u32, foreground: bool) {
 	alpha := clamp(f32(color_index.alpha) / 16384, 0, 1)
 
 	is_foreground := color_index.palette_index == COLR_FOREGROUND_INDEX
@@ -705,7 +720,7 @@ emit_layer :: proc(
 	builder: ^Builder,
 	outline: Vector_Glyph,
 	to_em: Xform,
-	fill: ^FT_COLR_Paint,
+	fill: ^freetype.FT_COLR_Paint,
 	fill_to_em: Xform,
 ) -> [4]f32 {
 	box := builder.clip
@@ -721,7 +736,7 @@ emit_layer :: proc(
 		return EMPTY_BOX
 	}
 
-	if fill.format == FT_COLR_PAINTFORMAT_SOLID {
+	if fill.format == freetype.FT_COLR_PAINTFORMAT_SOLID {
 		rgba, is_foreground := palette_color(builder, fill.solid)
 		builder.uses_text_color = builder.uses_text_color || is_foreground
 
@@ -741,11 +756,11 @@ emit_layer :: proc(
 		return box
 	}
 
-	line: FT_Color_Line
+	line: freetype.FT_Color_Line
 	kind: u32
 	geometry: [6]f32
 	switch fill.format {
-	case FT_COLR_PAINTFORMAT_LINEAR_GRADIENT:
+	case freetype.FT_COLR_PAINTFORMAT_LINEAR_GRADIENT:
 		gradient := fill.linear
 		line = gradient.line
 		kind = COLR_LINEAR
@@ -768,7 +783,7 @@ emit_layer :: proc(
 
 		geometry = {p0.x, p0.y, direction.x / direction_length_sq, direction.y / direction_length_sq, 0, 0}
 
-	case FT_COLR_PAINTFORMAT_RADIAL_GRADIENT:
+	case freetype.FT_COLR_PAINTFORMAT_RADIAL_GRADIENT:
 		gradient := fill.radial
 		line = gradient.line
 		kind = COLR_RADIAL
@@ -801,10 +816,11 @@ emit_layer :: proc(
 	}
 	stops: [COLR_MAX_STOPS]Stop
 	stop_count := 0
-	color_stop: FT_Color_Stop
+	color_stop: freetype.FT_Color_Stop
 	stop_iterator := line.stops
 
-	for stop_count < COLR_MAX_STOPS && FT_Get_Colorline_Stops(builder.font.face, &color_stop, &stop_iterator) {
+	for stop_count < COLR_MAX_STOPS &&
+	    freetype.FT_Get_Colorline_Stops(builder.font.face, &color_stop, &stop_iterator) {
 		rgba, _ := palette_color(builder, color_stop.color)
 		new_stop := Stop{fixed(color_stop.stop_offset), rgba}
 

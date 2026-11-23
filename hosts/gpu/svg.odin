@@ -1,6 +1,7 @@
 package doui_gpu
 
 import doui "../../doui"
+import resvg "../../libs/resvg"
 import "core:math"
 import "core:strings"
 
@@ -27,7 +28,7 @@ Svg_Source :: struct {
 Svg :: struct {
 	source:     int,
 	color:      doui.Color,
-	doc:        Svgr_Doc,
+	doc:        resvg.Svgr_Doc,
 	failed:     bool,
 	live:       bool,
 	latest:     u64,
@@ -63,7 +64,7 @@ svgs_destroy :: proc(renderer: ^Renderer) {
 	svgs := &renderer.svgs
 	for svg in svgs.list {
 		if svg.doc != nil {
-			svgr_free(svg.doc)
+			resvg.svgr_free(svg.doc)
 		}
 	}
 	for _, raster in svgs.rasters {
@@ -246,7 +247,7 @@ svg_release :: proc(renderer: ^Renderer, id: int) {
 	svgs := &renderer.svgs
 	svg := &svgs.list[id]
 	if svg.doc != nil {
-		svgr_free(svg.doc)
+		resvg.svgr_free(svg.doc)
 	}
 
 	delete_key(&svgs.ids, u64(svg.source) << 32 | u64(svg_color_u32(svg.color)))
@@ -431,7 +432,7 @@ svg_draw_rows :: proc(renderer: ^Renderer, svg: ^Svg, mask: bool, raster: ^Svg_R
 
 	pixel_count := int(raster.w) * int(row_count)
 	resize(&svgs.pixels, pixel_count * 4)
-	drawn := svgr_render(
+	drawn := resvg.svgr_render(
 		svg.doc,
 		u32(raster.w),
 		u32(raster.h),
@@ -588,7 +589,7 @@ draw_svg :: proc(renderer: ^Renderer, command: doui.Command) {
 		if !mask {
 			current_color = svg_color_u32(svg.color)
 		}
-		svg.doc = svgr_parse(raw_data(markup), uint(len(markup)), current_color)
+		svg.doc = resvg.svgr_parse(raw_data(markup), uint(len(markup)), current_color)
 		svg.failed = svg.doc == nil
 	}
 	if svg.failed {
