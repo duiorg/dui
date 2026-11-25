@@ -220,9 +220,11 @@ flush_uploads :: proc(renderer: ^Renderer) {
 
 	if need > 0 {
 		sched_unit_begin(&renderer.sched, UNIT_STAGE)
+
 		mapped := ([^]u8)(sdl.MapGPUTransferBuffer(renderer.device, renderer.transfer, true))
 		mem.copy(mapped, raw_data(renderer.staging), need)
 		sdl.UnmapGPUTransferBuffer(renderer.device, renderer.transfer)
+
 		sched_unit_end(&renderer.sched, need >> 16)
 	}
 

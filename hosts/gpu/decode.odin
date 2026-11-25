@@ -83,33 +83,28 @@ decode_stop :: proc(decoder: ^Decoder) {
 }
 
 decode_pending :: proc(decoder: ^Decoder) -> int {
-	sync.mutex_lock(&decoder.mutex)
-	defer sync.mutex_unlock(&decoder.mutex)
+	sync.guard(&decoder.mutex)
 	return len(decoder.jobs) + decoder.working + len(decoder.done)
 }
 
 decode_done_count :: proc(decoder: ^Decoder) -> int {
-	sync.mutex_lock(&decoder.mutex)
-	defer sync.mutex_unlock(&decoder.mutex)
+	sync.guard(&decoder.mutex)
 	return len(decoder.done)
 }
 
 decode_take_one :: proc(decoder: ^Decoder) -> (Decoded, bool) {
-	sync.mutex_lock(&decoder.mutex)
+	sync.guard(&decoder.mutex)
 	if len(decoder.done) == 0 {
-		sync.mutex_unlock(&decoder.mutex)
 		return {}, false
 	}
 
 	decoded := pop_front(&decoder.done)
-	sync.mutex_unlock(&decoder.mutex)
 	sync.cond_broadcast(&decoder.cond)
 	return decoded, true
 }
 
 decode_next_weight :: proc(decoder: ^Decoder) -> int {
-	sync.mutex_lock(&decoder.mutex)
-	defer sync.mutex_unlock(&decoder.mutex)
+	sync.guard(&decoder.mutex)
 	if len(decoder.done) == 0 {
 		return 1
 	}

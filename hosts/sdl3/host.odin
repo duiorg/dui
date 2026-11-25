@@ -1,7 +1,7 @@
 package doui_sdl3
 
 import doui "../../doui"
-import gr "../gpu"
+import gpu "../gpu"
 import "core:fmt"
 import "core:mem"
 import "core:os"
@@ -26,7 +26,7 @@ Config :: struct {
 	fallbacks:        []cstring,
 	dark:             bool,
 	image_source:     proc(src: string, allocator: mem.Allocator) -> ([]u8, bool),
-	draw_host:        gr.Draw_Host,
+	draw_host:        gpu.Draw_Host,
 }
 
 Stats :: struct {
@@ -44,7 +44,7 @@ Host :: struct {
 	stats:       Stats,
 	window:      ^sdl.Window,
 	gpu_device:  ^sdl.GPUDevice,
-	gpu:         gr.Renderer,
+	gpu:         gpu.Renderer,
 	ui:          doui.Context,
 	out:         ^doui.Output,
 	cursors:     [doui.Cursor]^sdl.Cursor,
@@ -110,13 +110,13 @@ clip_set :: proc(user: rawptr, text: string) {
 @(private)
 shape_tramp :: proc(user: rawptr, font: doui.Font, size: f32, text: string, rtl: bool, out: ^doui.Shaped) {
 	host := (^Host)(user)
-	gr.shape(&host.gpu, font, size, text, rtl, out)
+	gpu.shape(&host.gpu, font, size, text, rtl, out)
 }
 
 @(private)
 image_tramp :: proc(user: rawptr, src: string) -> doui.Image_Info {
 	host := (^Host)(user)
-	return gr.image_info(&host.gpu, src)
+	return gpu.image_info(&host.gpu, src)
 }
 
 @(private)
@@ -192,19 +192,19 @@ open :: proc(host: ^Host, config: Config) -> bool {
 		italic = config.font_italic
 	}
 
-	medium_weight: u16 = gr.AS_DESIGNED if config.font_medium != nil else MEDIUM_WEIGHT
-	bold_weight: u16 = gr.AS_DESIGNED if config.font_bold != nil else BOLD_WEIGHT
-	regular_font := gr.add_font(&host.gpu, regular, REGULAR_WEIGHT)
-	medium_font := gr.add_font(&host.gpu, medium, medium_weight)
-	bold_font := gr.add_font(&host.gpu, bold, bold_weight)
-	mono_font := gr.add_font(&host.gpu, mono, REGULAR_WEIGHT)
-	italic_font := gr.add_font(&host.gpu, italic, REGULAR_WEIGHT, config.font_italic == nil)
+	medium_weight: u16 = gpu.AS_DESIGNED if config.font_medium != nil else MEDIUM_WEIGHT
+	bold_weight: u16 = gpu.AS_DESIGNED if config.font_bold != nil else BOLD_WEIGHT
+	regular_font := gpu.add_font(&host.gpu, regular, REGULAR_WEIGHT)
+	medium_font := gpu.add_font(&host.gpu, medium, medium_weight)
+	bold_font := gpu.add_font(&host.gpu, bold, bold_weight)
+	mono_font := gpu.add_font(&host.gpu, mono, REGULAR_WEIGHT)
+	italic_font := gpu.add_font(&host.gpu, italic, REGULAR_WEIGHT, config.font_italic == nil)
 
 	bold_italic_font: doui.Font
 	if config.font_bold_italic != nil {
-		bold_italic_font = gr.add_font(&host.gpu, config.font_bold_italic, gr.AS_DESIGNED)
+		bold_italic_font = gpu.add_font(&host.gpu, config.font_bold_italic, gpu.AS_DESIGNED)
 	} else {
-		bold_italic_font = gr.add_font(&host.gpu, bold, bold_weight, true)
+		bold_italic_font = gpu.add_font(&host.gpu, bold, bold_weight, true)
 	}
 
 	fallbacks := config.fallbacks
@@ -212,10 +212,10 @@ open :: proc(host: ^Host, config: Config) -> bool {
 		fallbacks = default_fallbacks[:]
 	}
 	for fallback in fallbacks {
-		gr.add_fallback(&host.gpu, fallback)
+		gpu.add_fallback(&host.gpu, fallback)
 	}
 	if config.fallbacks == nil && os.exists(string(DEFAULT_EMOJI_FONT)) {
-		gr.add_fallback(&host.gpu, DEFAULT_EMOJI_FONT)
+		gpu.add_fallback(&host.gpu, DEFAULT_EMOJI_FONT)
 	}
 
 	doui_host := doui.Host {
@@ -255,9 +255,9 @@ open :: proc(host: ^Host, config: Config) -> bool {
 	return true
 }
 
-REGULAR_WEIGHT :: gr.REGULAR_WEIGHT
+REGULAR_WEIGHT :: gpu.REGULAR_WEIGHT
 MEDIUM_WEIGHT :: 500
-BOLD_WEIGHT :: gr.BOLD_WEIGHT
+BOLD_WEIGHT :: gpu.BOLD_WEIGHT
 
 default_fonts := [?]cstring{"/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/Helvetica.ttc"}
 default_mono_fonts := [?]cstring{"/System/Library/Fonts/SFNSMono.ttf", "/System/Library/Fonts/Menlo.ttc"}
@@ -271,7 +271,7 @@ DEFAULT_EMOJI_FONT :: cstring("/System/Library/Fonts/Apple Color Emoji.ttc")
 
 @(private)
 open_gpu :: proc(host: ^Host, density: f32) -> bool {
-	host.gpu_device = sdl.CreateGPUDevice(gr.SHADER_FORMAT, false, nil)
+	host.gpu_device = sdl.CreateGPUDevice(gpu.SHADER_FORMAT, false, nil)
 	if host.gpu_device == nil {
 		fmt.eprintln("SDL_CreateGPUDevice:", sdl.GetError())
 		return false
@@ -283,7 +283,7 @@ open_gpu :: proc(host: ^Host, density: f32) -> bool {
 
 	_ = sdl.SetGPUSwapchainParameters(host.gpu_device, host.window, .SDR, .VSYNC)
 	swapchain_format := sdl.GetGPUSwapchainTextureFormat(host.gpu_device, host.window)
-	return gr.init(&host.gpu, host.gpu_device, host.window, swapchain_format, density)
+	return gpu.init(&host.gpu, host.gpu_device, host.window, swapchain_format, density)
 }
 
 @(private)
@@ -300,7 +300,7 @@ close :: proc(host: ^Host) {
 	trace_close(host)
 	a11y_detach(host)
 	doui.destroy(&host.ui)
-	gr.destroy(&host.gpu)
+	gpu.destroy(&host.gpu)
 
 	for cursor in host.cursors {
 		if cursor != nil {
@@ -481,7 +481,7 @@ handle :: proc(host: ^Host, event: ^sdl.Event) {
 		a11y_window_focus(host, false)
 
 	case .WINDOW_PIXEL_SIZE_CHANGED, .WINDOW_DISPLAY_SCALE_CHANGED:
-		gr.set_density(&host.gpu, sdl.GetWindowPixelDensity(host.window))
+		gpu.set_density(&host.gpu, sdl.GetWindowPixelDensity(host.window))
 		clear(&ui.shapes)
 		host.painted = false
 		a11y_update(host)
@@ -490,7 +490,7 @@ handle :: proc(host: ^Host, event: ^sdl.Event) {
 		host.painted = false
 
 	case .WINDOW_DISPLAY_CHANGED:
-		gr.refresh_rate(&host.gpu)
+		gpu.refresh_rate(&host.gpu)
 
 	case .KEY_DOWN, .KEY_UP:
 		key := key_of(event.key.key)
@@ -524,11 +524,11 @@ run_app :: proc(host: ^Host) {
 @(private)
 present :: proc(host: ^Host) {
 	doui.zone(.Present)
-	gr.present(&host.gpu)
+	gpu.present(&host.gpu)
 }
 
 frame :: proc(host: ^Host) {
-	if gr.frame_begin(&host.gpu) {
+	if gpu.frame_begin(&host.gpu) {
 		host.painted = false
 	}
 
@@ -570,11 +570,11 @@ frame :: proc(host: ^Host) {
 
 	if out.changed || !host.painted {
 		render_start := sdl.GetTicksNS()
-		gr.render(&host.gpu, out.commands, out.clear_color)
+		gpu.render(&host.gpu, out.commands, out.clear_color)
 		render_end := sdl.GetTicksNS()
 
 		if host.script.pending_shot != "" && !host.gpu.held {
-			if gr.screenshot(&host.gpu, host.script.pending_shot) {
+			if gpu.screenshot(&host.gpu, host.script.pending_shot) {
 				fmt.println("shot", host.script.pending_shot)
 			} else {
 				fmt.println("FAIL shot", host.script.pending_shot, sdl.GetError())
@@ -592,7 +592,7 @@ frame :: proc(host: ^Host) {
 		host.paints += 1
 	}
 
-	host.more_frames = gr.frame_end(&host.gpu)
+	host.more_frames = gpu.frame_end(&host.gpu)
 	if host.more_frames {
 		host.painted = false
 	}
@@ -622,7 +622,7 @@ frame :: proc(host: ^Host) {
 		if host.ui.pointer.down[.Right] {
 			doui.input_pointer_button(&host.ui, .Right, false, host.ui.pointer.pos)
 		}
-		frame(host)
+		host.more_frames = true
 	}
 }
 
