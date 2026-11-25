@@ -31,7 +31,25 @@ stats :: proc(ui: ^Context) -> Stats {
 	return (^Web_Host)(ui.host.user).stats
 }
 
-run :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
+run :: proc {
+	run_typed,
+	run_plain,
+}
+
+run_typed :: proc(config: Config, app: proc(ui: ^Context, data: ^$T), data: ^T) -> int {
+	return run_raw(config, transmute(App_Proc)app, data)
+}
+
+run_plain :: proc(config: Config, app: proc(ui: ^Context)) -> int {
+	return run_raw(config, run_plain_tramp, rawptr(app))
+}
+
+@(private)
+run_plain_tramp :: proc(ui: ^Context, data: rawptr) {
+	(proc(ui: ^Context))(data)(ui)
+}
+
+run_raw :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 	host = new(Web_Host)
 	host.ctx = context
 	host.app = app

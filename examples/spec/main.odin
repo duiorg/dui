@@ -436,8 +436,7 @@ cull_off := false
 NARROW_WINDOW :: 1600
 MAX_TEXT_WIDTH :: 1280
 
-app :: proc(ui: ^doui.Context, data: rawptr) {
-	state := (^State)(data)
+app :: proc(ui: ^doui.Context, state: ^State) {
 	if cull_off {
 		ui.cull_disabled = true
 		cull_off = false

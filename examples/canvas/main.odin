@@ -95,8 +95,7 @@ fit :: proc(s: ^State) {
 	s.camera.y = center.y - s.view.h / 2 / s.camera.zoom
 }
 
-draw_canvas :: proc(ui: ^doui.Context, rect: doui.Rect, data: rawptr) {
-	s := (^State)(data)
+draw_canvas :: proc(ui: ^doui.Context, rect: doui.Rect, s: ^State) {
 	zoom := s.camera.zoom
 	theme := &ui.theme
 
@@ -223,8 +222,7 @@ toolbar :: proc(ui: ^doui.Context, s: ^State) {
 	}
 }
 
-app :: proc(ui: ^doui.Context, data: rawptr) {
-	s := (^State)(data)
+app :: proc(ui: ^doui.Context, s: ^State) {
 	camera := s.camera
 	if doui.box(ui, {width = doui.grow(), height = doui.grow()}) {
 		canvas(ui, s)

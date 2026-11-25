@@ -9,8 +9,7 @@ Unzip `doui-macos-arm64.zip` (from `mise run dist`) into your project as `libs/d
 ## Use
 
 ```odin
-app :: proc(ui: ^doui.Context, data: rawptr) {
-	s := (^State)(data)
+app :: proc(ui: ^doui.Context, s: ^State) {
 	if doui.column(ui, {padding = doui.all(16), gap = 8}) {
 		doui.field(ui, &s.name, {label = "Name"})
 		if doui.button(ui, "Save", {variant = .Primary}).clicked do save(s)
@@ -22,11 +21,11 @@ main :: proc() {
 }
 ```
 
-Containers are `if` blocks that close themselves. Ids come from the call site; inside loops, pass `key`. Off-screen boxes skip their body.
+`app` takes a pointer to your state, or nothing: `doui.run(config, app)` with `app :: proc(ui: ^doui.Context)`. Containers are `if` blocks that close themselves. Ids come from the call site; inside loops, pass `key`. Off-screen boxes skip their body.
 
 - **Text:** `text`, `rich_text`, `select_text = true` on a box for document-style selection. Right-to-left text works everywhere.
 - **Images and SVG:** `doui.image(ui, src, ...)`, `doui.svg(ui, markup, ...)`, or `image`/`svg` on any box.
-- **Regions:** `doui.region(ui, box, draw, data)` is a box you draw and handle input for yourself, like a canvas.
+- **Regions:** `doui.region(ui, box, draw, &state)` is a box you draw and handle input for yourself, like a canvas.
 - **Motion:** give a box a `transition` and it eases to new values. `presence` fades boxes in and out; `tween` animates your own values.
 
 **Widgets:**
@@ -41,7 +40,7 @@ Containers are `if` blocks that close themselves. Ids come from the call site; i
 
 - `doui/`: the package. The core makes no draw calls; `sdl_*` is the native host (macOS for now, screen readers through [AccessKit](https://accesskit.dev)), `gpu_*` its renderer, `web_host.odin` the wasm host. `vendor/` holds the C bindings, `testing/` a headless harness.
 - `deps/`: builds SDL3, HarfBuzz, FreeType, SheenBidi, libunibreak and resvg from pinned sources and merges them with AccessKit into `doui/libdoui.a`.
-- `examples/`: `gallery` (every widget), `t3` (a chat app), `7guis`, `spec` (the HTML Standard), `canvas` (an infinite canvas). They import `libs:doui` from `build/dist`, like an app.
+- `examples/`: `todo` (the smallest app), `gallery` (every widget), `t3` (a chat app), `7guis`, `spec` (the HTML Standard), `canvas` (an infinite canvas). They import `libs:doui` from `build/dist`, like an app.
 
 Needs macOS, [mise](https://mise.jdx.dev), cmake and Rust. `mise tasks` lists everything.
 

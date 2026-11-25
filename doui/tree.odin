@@ -330,7 +330,31 @@ custom_trampoline :: proc(ui: ^Context, node: ^Node) {
 	draw^(ui, {node.x, node.y, node.w, node.h}, data)
 }
 
-custom :: proc(ui: ^Context, box: Box, draw: Draw_Proc, data: rawptr = nil, loc := #caller_location) -> Result {
+custom :: proc {
+	custom_typed,
+	custom_plain,
+}
+
+custom_typed :: proc(
+	ui: ^Context,
+	box: Box,
+	draw: proc(ui: ^Context, rect: Rect, data: ^$T),
+	data: ^T,
+	loc := #caller_location,
+) -> Result {
+	return custom_raw(ui, box, transmute(Draw_Proc)draw, data, loc)
+}
+
+custom_plain :: proc(ui: ^Context, box: Box, draw: proc(ui: ^Context, rect: Rect), loc := #caller_location) -> Result {
+	return custom_raw(ui, box, draw_plain_tramp, rawptr(draw), loc)
+}
+
+@(private)
+draw_plain_tramp :: proc(ui: ^Context, rect: Rect, data: rawptr) {
+	(proc(ui: ^Context, rect: Rect))(data)(ui, rect)
+}
+
+custom_raw :: proc(ui: ^Context, box: Box, draw: Draw_Proc, data: rawptr = nil, loc := #caller_location) -> Result {
 	id := make_id(ui, loc, box.key)
 	new_node_idx := add_node(ui, id, .Box, box)
 

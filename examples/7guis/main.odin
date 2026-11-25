@@ -26,8 +26,7 @@ state_init :: proc(s: ^State) {
 	}
 }
 
-app :: proc(ui: ^doui.Context, data: rawptr) {
-	s := (^State)(data)
+app :: proc(ui: ^doui.Context, s: ^State) {
 	if doui.row(ui, {width = doui.grow(), height = doui.grow()}) {
 		if doui.column(
 			ui,

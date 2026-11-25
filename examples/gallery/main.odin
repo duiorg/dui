@@ -1032,8 +1032,7 @@ page_motion :: proc(ui: ^doui.Context, state: ^State) {
 	}
 }
 
-app :: proc(ui: ^doui.Context, data: rawptr) {
-	state := (^State)(data)
+app :: proc(ui: ^doui.Context, state: ^State) {
 	if doui.shortcut(ui, {doui.primary_mod(ui)}, .K) {
 		state.page = (state.page + 1) % len(PAGES)
 	}

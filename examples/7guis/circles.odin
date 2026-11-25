@@ -91,8 +91,7 @@ swap_history :: proc(s: ^Circles, from, to: ^[dynamic][dynamic]Circle) {
 	s.hover, s.target = -1, -1
 }
 
-draw_circles :: proc(ui: ^doui.Context, rect: doui.Rect, data: rawptr) {
-	s := (^Circles)(data)
+draw_circles :: proc(ui: ^doui.Context, rect: doui.Rect, s: ^Circles) {
 	for c, i in s.circles {
 		r := c.diameter / 2
 		fill := i == s.hover ? ui.theme.muted_fg : doui.Color{}

@@ -42,6 +42,11 @@ description = "Run the infinite canvas example"
 depends = ["dist"]
 run = 'mkdir -p build && odin run examples/canvas -o:none -out:build/canvas-dev "$DOUI"'
 
+[tasks."demo:todo"]
+description = "Run the todo example"
+depends = ["dist"]
+run = 'mkdir -p build && odin run examples/todo -o:none -out:build/todo-dev "$DOUI"'
+
 [tasks.build]
 description = "Build the gallery into build/gallery"
 depends = ["dist"]

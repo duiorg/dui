@@ -29,7 +29,37 @@ region_trampoline :: proc(ui: ^Context, node: ^Node) {
 	set_clip(ui, clip, clip != ui.full_clip)
 }
 
-region :: proc(ui: ^Context, box: Box, draw: Draw_Proc = nil, data: rawptr = nil, loc := #caller_location) -> Region {
+region :: proc {
+	region_typed,
+	region_plain,
+	region_bare,
+}
+
+region_typed :: proc(
+	ui: ^Context,
+	box: Box,
+	draw: proc(ui: ^Context, rect: Rect, data: ^$T),
+	data: ^T,
+	loc := #caller_location,
+) -> Region {
+	return region_raw(ui, box, transmute(Draw_Proc)draw, data, loc)
+}
+
+region_plain :: proc(ui: ^Context, box: Box, draw: proc(ui: ^Context, rect: Rect), loc := #caller_location) -> Region {
+	return region_raw(ui, box, draw_plain_tramp, rawptr(draw), loc)
+}
+
+region_bare :: proc(ui: ^Context, box: Box, loc := #caller_location) -> Region {
+	return region_raw(ui, box, nil, nil, loc)
+}
+
+region_raw :: proc(
+	ui: ^Context,
+	box: Box,
+	draw: Draw_Proc = nil,
+	data: rawptr = nil,
+	loc := #caller_location,
+) -> Region {
 	id := make_id(ui, loc, box.key)
 	region_box := box
 	region_box.clip = true

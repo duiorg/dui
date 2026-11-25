@@ -22,7 +22,7 @@ Rg_App :: struct {
 	data:      int,
 }
 
-rg_draw :: proc(ui: ^doui.Context, rect: doui.Rect, data: rawptr) {
+rg_draw :: proc(ui: ^doui.Context, rect: doui.Rect, data: ^int) {
 	doui.draw_rect(ui, {rect.x, rect.y, 10, 10}, REGION_MARK)
 }
 

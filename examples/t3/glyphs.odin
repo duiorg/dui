@@ -75,8 +75,7 @@ arc :: proc(ui: ^doui.Context, c: doui.Vec2, r, a0, a1, w: f32, color: doui.Colo
 }
 
 @(private = "file")
-draw_glyph :: proc(ui: ^doui.Context, rect: doui.Rect, data: rawptr) {
-	g := (^Glyph_Draw)(data)
+draw_glyph :: proc(ui: ^doui.Context, rect: doui.Rect, g: ^Glyph_Draw) {
 	col := g.color
 	s := min(rect.w, rect.h)
 	c := doui.rect_center(rect)
