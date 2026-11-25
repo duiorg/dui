@@ -13,14 +13,23 @@ Menu_State :: struct {
 	layer:         Id,
 	node:          i32,
 	point:         Vec2,
+	style:         ^Menu_Style,
+	placement:     Placement,
+	at_point:      bool,
+	to:            Id,
+	rect:          Rect,
 }
 
 Menu :: struct {
-	side:     Side,
-	align:    Align,
-	width:    f32,
-	key:      u64,
-	disabled: bool,
+	side:      Side,
+	align:     Align,
+	width:     f32,
+	key:       u64,
+	id:        Id,
+	anchor:    Id,
+	disabled:  bool,
+	placement: Placement,
+	style:     ^Menu_Style,
 }
 
 MENU_TAG :: 0x3e9
@@ -123,17 +132,41 @@ top_menu :: proc(ui: ^Context) -> ^Menu_State {
 }
 
 @(private)
-menu_layer_begin :: proc(ui: ^Context, menu_state: ^Menu_State, layer_id: Id, anchor: Anchor, root: bool, width: f32) {
-	menu_width: f32 = 180
+menu_layer_begin :: proc(
+	ui: ^Context,
+	menu_state: ^Menu_State,
+	layer_id: Id,
+	anchor: Anchor,
+	root: bool,
+	width: f32,
+	style: ^Menu_Style,
+	placement: Placement = .Default,
+) {
+	style := style
+	if style == nil {
+		style = &ui.theme.menu
+	}
+	menu_state.style = style
+	menu_state.placement = placement
+	if placement == .Default {
+		menu_state.placement = style.placement
+	}
+	anchor := anchor
+	anchor.placement = menu_state.placement
+
+	menu_width := style.min_width
 	if width > 0 {
 		menu_width = width
 	}
 
-	menu_box := popover_box(ui, fit(menu_width), 4, .Menu, "")
-	menu_box.gap = 0
+	menu_box := Box {
+		width = fit(menu_width),
+		role  = .Menu,
+	}
+	surface_box(&menu_box, style.panel)
 	menu_box.focusable = true
 	menu_box.focus = {
-		border = ui.theme.border,
+		border = style.panel.border,
 	}
 
 	extra: Node_Flags = {.No_Tab}
@@ -305,12 +338,175 @@ menu_hover :: proc(ui: ^Context, menu_state: ^Menu_State, id: Id, result: Result
 }
 
 Menu_Item :: struct {
-	shortcut: string,
-	icon:     Icon,
-	disabled: bool,
-	danger:   bool,
-	key:      u64,
-	checked:  Maybe(bool),
+	shortcut:   string,
+	icon:       Icon,
+	icon_svg:   string,
+	icon_image: string,
+	disabled:   bool,
+	danger:     bool,
+	key:        u64,
+	checked:    Maybe(bool),
+}
+
+@(private)
+Menu_Item_Open :: struct {
+	id:      Id,
+	node:    i32,
+	label:   string,
+	options: Menu_Item,
+	sub:     bool,
+	placed:  bool,
+	native:  bool,
+	outer:   ^Menu_Item_Open,
+}
+
+@(private)
+menu_item_open :: proc(
+	ui: ^Context,
+	id: Id,
+	label: string,
+	options: Menu_Item,
+	result: Result,
+	sub: bool,
+	open: bool,
+) -> i32 {
+	style := top_menu(ui).style
+
+	highlighted := (result.focused && (ui.focus_visible || result.hovered)) || open
+	fill: Color
+	if highlighted {
+		fill = style.highlight
+	}
+
+	item_box := Box {
+		dir = .Row,
+		align = .Center,
+		gap = style.item_gap,
+		width = grow(),
+		height = fixed(style.item_height),
+		padding = style.item_padding,
+		radius = style.item_radius,
+		text = style.item_text,
+		clickable = true,
+		focusable = true,
+		disabled = options.disabled,
+		role = .Menu_Item,
+		label = label,
+		cursor = .Default,
+		focus = {border = {1, 1, 1, 0}},
+		fill = fill,
+		key = options.key,
+	}
+	if options.danger {
+		item_box.text.color = style.danger
+	}
+	if options.disabled && style.disabled.a > 0 {
+		item_box.text.color = style.disabled
+	}
+
+	item_idx := enter_node(ui, id, item_box, {.Roving_Item})
+	if sub {
+		ui.nodes[item_idx].a11y.states += {.Has_Popup}
+		if open {
+			ui.nodes[item_idx].a11y.states += {.Expanded}
+		}
+	}
+
+	checked, has_check := options.checked.?
+	if has_check && checked {
+		ui.nodes[item_idx].a11y.states += {.Checked}
+	}
+
+	if has_check && !style.check_trailing {
+		if checked {
+			menu_tick(ui, id, 1, style, {})
+		} else {
+			icon_child(ui, id, 1, .None, style.icon_size)
+		}
+	} else {
+		icon_color := style.icon
+		if highlighted && style.icon_hover.a > 0 {
+			icon_color = style.icon_hover
+		}
+		if options.danger || (options.disabled && style.disabled.a > 0) {
+			icon_color = {}
+		}
+		icon_source(ui, id, 1, options.icon, options.icon_svg, options.icon_image, style.icon_size, icon_color)
+	}
+	return item_idx
+}
+
+@(private)
+Menu_Tick_Draw :: struct {
+	svg:   string,
+	inset: f32,
+	color: Color,
+}
+
+@(private)
+menu_tick_draw :: proc(ui: ^Context, node: ^Node) {
+	tick := (^Menu_Tick_Draw)(node.draw_data)
+	color := tick.color
+	if color.a == 0 {
+		color = node.style.color
+	}
+	draw_svg(ui, rect_inset(node_rect(node), tick.inset), tick.svg, color)
+}
+
+@(private)
+menu_tick :: proc(ui: ^Context, parent: Id, tag: u64, style: ^Menu_Style, color: Color) {
+	if style.tick_svg == "" {
+		icon_child(ui, parent, tag, .Check, style.icon_size, color)
+		return
+	}
+	tick_idx := add_node(
+		ui,
+		sub_id(parent, tag),
+		.Box,
+		{width = fixed(style.icon_size), height = fixed(style.icon_size)},
+	)
+	tick := new(Menu_Tick_Draw, ui.temp)
+	tick^ = {style.tick_svg, style.tick_inset, color}
+	ui.nodes[tick_idx].draw = menu_tick_draw
+	ui.nodes[tick_idx].draw_data = tick
+}
+
+@(private)
+menu_item_label :: proc(ui: ^Context, item: ^Menu_Item_Open) {
+	if item.placed {
+		return
+	}
+	item.placed = true
+	label_idx := add_node(ui, sub_id(item.id, 2), .Text, {width = grow()})
+	set_text(ui, label_idx, item.label)
+	ui.nodes[label_idx].wrap = false
+}
+
+@(private)
+menu_item_close :: proc(ui: ^Context, item: ^Menu_Item_Open) {
+	style := top_menu(ui).style
+	menu_item_label(ui, item)
+
+	options := item.options
+	if len(options.shortcut) > 0 {
+		shortcut_box := Box {
+			text = style.shortcut,
+		}
+		shortcut_idx := add_node(ui, sub_id(item.id, 3), .Text, shortcut_box)
+		set_text(ui, shortcut_idx, options.shortcut)
+		ui.nodes[shortcut_idx].wrap = false
+		ui.nodes[item.node].a11y.shortcut = ui.nodes[shortcut_idx].text
+	}
+
+	if checked, ok := options.checked.?; ok && checked && style.check_trailing {
+		menu_tick(ui, item.id, 5, style, style.check)
+	}
+
+	if item.sub {
+		icon_child(ui, item.id, 4, .Chevron_Right, style.chevron_size, style.chevron)
+	}
+
+	leave(ui)
 }
 
 @(private)
@@ -323,113 +519,101 @@ menu_item_node :: proc(
 	sub: bool,
 	open: bool,
 ) -> i32 {
-	theme := &ui.theme
-
-	highlighted := (result.focused && (ui.focus_visible || result.hovered)) || open
-	fill: Color
-	if highlighted {
-		fill = theme.hover
+	item := Menu_Item_Open {
+		id      = id,
+		label   = label,
+		options = options,
+		sub     = sub,
 	}
-
-	item_box := Box {
-		dir = .Row,
-		align = .Center,
-		gap = 8,
-		width = grow(),
-		height = fixed(30),
-		padding = {8, 0, 8, 0},
-		radius = theme.radius_sm,
-		clickable = true,
-		focusable = true,
-		disabled = options.disabled,
-		role = .Menu_Item,
-		label = label,
-		cursor = .Default,
-		focus = {border = {1, 1, 1, 0}},
-		fill = fill,
-		key = options.key,
-	}
-	if options.danger {
-		item_box.text.color = theme.danger
-	}
-
-	item_idx := enter_node(ui, id, item_box, {.Roving_Item})
-	if sub {
-		ui.nodes[item_idx].a11y.states += {.Has_Popup}
-		if open {
-			ui.nodes[item_idx].a11y.states += {.Expanded}
-		}
-	}
-
-	if checked, ok := options.checked.?; ok {
-		if checked {
-			ui.nodes[item_idx].a11y.states += {.Checked}
-		}
-
-		check_icon := Icon.None
-		if checked {
-			check_icon = .Check
-		}
-		icon_child(ui, id, 1, check_icon, 16)
-	} else if options.icon != .None {
-		icon_child(ui, id, 1, options.icon, 16)
-	}
-
-	label_idx := add_node(ui, sub_id(id, 2), .Text, {width = grow()})
-	set_text(ui, label_idx, label)
-	ui.nodes[label_idx].wrap = false
-
-	if len(options.shortcut) > 0 {
-		shortcut_box := Box {
-			text = {color = theme.muted_fg, size = theme.small_size},
-		}
-		shortcut_idx := add_node(ui, sub_id(id, 3), .Text, shortcut_box)
-		set_text(ui, shortcut_idx, options.shortcut)
-		ui.nodes[shortcut_idx].wrap = false
-		ui.nodes[item_idx].a11y.shortcut = ui.nodes[shortcut_idx].text
-	}
-
-	if sub {
-		icon_child(ui, id, 4, .Chevron_Right, 14, theme.muted_fg)
-	}
-
-	leave(ui)
-	return item_idx
+	item.node = menu_item_open(ui, id, label, options, result, sub, open)
+	menu_item_close(ui, &item)
+	return item.node
 }
 
-menu_item :: proc(ui: ^Context, label: string, options: Menu_Item = {}, loc := #caller_location) -> bool {
-	if ui.native.menu != 0 {
-		id := make_id(ui, loc, options.key)
-		checked, has_checked := options.checked.?
-		native_item := Native_Item {
-			kind     = .Item,
-			id       = id,
-			label    = label,
-			shortcut = options.shortcut,
-			disabled = options.disabled,
-			checked  = has_checked && checked,
-			danger   = options.danger,
-		}
-		native_add(ui, native_item)
-		return !options.disabled && ui.native.pick == id
+@(private)
+menu_item_native :: proc(ui: ^Context, id: Id, label: string, options: Menu_Item) -> bool {
+	checked, has_checked := options.checked.?
+	native_item := Native_Item {
+		kind     = .Item,
+		id       = id,
+		label    = label,
+		shortcut = options.shortcut,
+		disabled = options.disabled,
+		checked  = has_checked && checked,
+		danger   = options.danger,
 	}
+	native_add(ui, native_item)
+	return !options.disabled && ui.native.pick == id
+}
 
+@(private)
+menu_item_pick :: proc(ui: ^Context, id: Id, options: Menu_Item) -> (Result, bool) {
 	menu_state := top_menu(ui)
 	assert(menu_state != nil, "doui: menu_item outside a menu")
 
-	id := make_id(ui, loc, options.key)
 	result := interact(ui, id)
 	if !options.disabled {
 		menu_hover(ui, menu_state, id, result)
 	}
-	menu_item_node(ui, id, label, options, result, false, false)
-
 	if result.clicked && !options.disabled {
 		ui.close_menus = true
 		ui.dirty = true
-		return true
+		return result, true
 	}
-	return false
+	return result, false
+}
+
+menu_item :: proc(ui: ^Context, label: string, options: Menu_Item = {}, loc := #caller_location) -> bool {
+	id := make_id(ui, loc, options.key)
+	if ui.native.menu != 0 {
+		return menu_item_native(ui, id, label, options)
+	}
+
+	result, clicked := menu_item_pick(ui, id, options)
+	menu_item_node(ui, id, label, options, result, false, false)
+	return clicked
+}
+
+menu_item_begin :: proc(ui: ^Context, label: string, options: Menu_Item = {}, loc := #caller_location) -> bool {
+	id := make_id(ui, loc, options.key)
+	item := new(Menu_Item_Open, ui.temp)
+	item^ = {
+		id      = id,
+		label   = label,
+		options = options,
+		outer   = ui.menu_item,
+	}
+	ui.menu_item = item
+
+	if ui.native.menu != 0 {
+		item.native = true
+		item.placed = true
+		enter_node(ui, id, {position = .Absolute, width = fixed(0), height = fixed(0), clip = true}, {.Hidden_A11y})
+		ui.inert += 1
+		return menu_item_native(ui, id, label, options)
+	}
+
+	result, clicked := menu_item_pick(ui, id, options)
+	item.node = menu_item_open(ui, id, label, options, result, false, false)
+	return clicked
+}
+
+menu_item_text :: proc(ui: ^Context) {
+	item := ui.menu_item
+	assert(item != nil, "doui: menu_item_text outside menu_item_begin")
+	menu_item_label(ui, item)
+}
+
+menu_item_end :: proc(ui: ^Context) {
+	item := ui.menu_item
+	assert(item != nil, "doui: menu_item_end without menu_item_begin")
+	ui.menu_item = item.outer
+	if item.native {
+		ui.inert -= 1
+		leave(ui)
+		return
+	}
+	menu_item_close(ui, item)
 }
 
 menu_check :: proc(
@@ -455,10 +639,20 @@ menu_separator :: proc(ui: ^Context, loc := #caller_location) {
 		return
 	}
 
+	style := top_menu(ui).style
+	if style.separator_before > 0 {
+		enter_node(ui, sub_id(id, 2), {height = fixed(style.separator_before)})
+		leave(ui)
+	}
+
+	thickness := style.separator_width
+	if style.separator_px > 0 {
+		thickness = pixels(ui, style.separator_px)
+	}
 	separator_box := Box {
 		width  = grow(),
-		height = fixed(1),
-		fill   = ui.theme.border,
+		height = fixed(thickness),
+		fill   = style.separator,
 		role   = .Separator,
 	}
 	add_node(ui, id, .Box, separator_box)
@@ -466,7 +660,7 @@ menu_separator :: proc(ui: ^Context, loc := #caller_location) {
 	separator := &ui.nodes[len(ui.nodes) - 1]
 	separator.box.padding = {}
 
-	enter_node(ui, sub_id(id, 1), {height = fixed(4)})
+	enter_node(ui, sub_id(id, 1), {height = fixed(style.separator_after)})
 	leave(ui)
 }
 
@@ -477,9 +671,10 @@ menu_label :: proc(ui: ^Context, label: string, loc := #caller_location) {
 		return
 	}
 
+	style := top_menu(ui).style
 	label_box := Box {
-		padding = {8, 6, 8, 4},
-		text = {size = ui.theme.small_size, weight = .Medium, color = ui.theme.muted_fg},
+		padding = style.label_padding,
+		text    = style.label,
 	}
 	enter_node(ui, id, label_box)
 	text_idx := add_node(ui, sub_id(id, 1), .Text, {})
@@ -574,14 +769,22 @@ submenu :: proc(ui: ^Context, label: string, options: Menu_Item = {}, loc := #ca
 		to     = id,
 		side   = .Right,
 		align  = .Start,
-		offset = 2,
+		offset = parent_menu.style.submenu_offset,
 	}
-	menu_layer_begin(ui, sub_menu, layer_id, anchor, false, 0)
+	menu_layer_begin(ui, sub_menu, layer_id, anchor, false, 0, parent_menu.style, parent_menu.placement)
 
 	menu_node := &ui.nodes[sub_menu.node]
 	menu_node.box.label = tclone(ui, label)
 	menu_node.a11y.label = menu_node.box.label
 	return true
+}
+
+@(private)
+menu_style :: proc(ui: ^Context, options: Menu) -> ^Menu_Style {
+	if options.style != nil {
+		return options.style
+	}
+	return &ui.theme.menu
 }
 
 @(private)
@@ -617,7 +820,10 @@ menu_end :: proc(ui: ^Context, trigger: Result, options: Menu, loc: runtime.Sour
 
 @(require_results, deferred_in_out = menu_end)
 menu :: proc(ui: ^Context, trigger: Result, options: Menu = {}, loc := #caller_location) -> bool {
-	id := make_id(ui, loc, options.key)
+	id := options.id
+	if id == 0 {
+		id = make_id(ui, loc, options.key)
+	}
 	menu_state := menu_state(ui, id)
 	layer_id := sub_id(id, MENU_LAYER_TAG)
 
@@ -625,6 +831,9 @@ menu :: proc(ui: ^Context, trigger: Result, options: Menu = {}, loc := #caller_l
 		menu_state.open = !menu_state.open
 		menu_state.by_key = trigger.by_key
 		menu_state.sub = 0
+		menu_state.at_point = false
+		menu_state.to = 0
+		menu_state.rect = {}
 		ui.dirty = true
 	}
 
@@ -639,10 +848,37 @@ menu :: proc(ui: ^Context, trigger: Result, options: Menu = {}, loc := #caller_l
 		menu_state.sub = 0
 	}
 
-	if trigger_idx := find_node_back(ui, trigger.id); trigger_idx >= 0 {
-		ui.nodes[trigger_idx].a11y.states += {.Has_Popup}
-		if menu_state.open {
-			ui.nodes[trigger_idx].a11y.states += {.Expanded}
+	anchor := Anchor {
+		to     = trigger.id,
+		side   = options.side,
+		align  = options.align,
+		offset = menu_style(ui, options).offset,
+	}
+	if options.anchor != 0 {
+		anchor.to = options.anchor
+	}
+	switch {
+	case menu_state.at_point:
+		anchor = {
+			mode   = .Point,
+			rect   = {menu_state.point.x, menu_state.point.y, 0, 0},
+			side   = .Bottom,
+			align  = .Start,
+			offset = menu_style(ui, options).context_offset,
+		}
+	case menu_state.to != 0:
+		anchor.to = menu_state.to
+	case menu_state.rect != {}:
+		anchor.to = 0
+		anchor.rect = menu_state.rect
+	}
+
+	if anchor.to != 0 {
+		if trigger_idx := find_node_back(ui, anchor.to); trigger_idx >= 0 {
+			ui.nodes[trigger_idx].a11y.states += {.Has_Popup}
+			if menu_state.open {
+				ui.nodes[trigger_idx].a11y.states += {.Expanded}
+			}
 		}
 	}
 
@@ -650,14 +886,69 @@ menu :: proc(ui: ^Context, trigger: Result, options: Menu = {}, loc := #caller_l
 		return false
 	}
 
-	anchor := Anchor {
-		to     = trigger.id,
-		side   = options.side,
-		align  = options.align,
-		offset = 4,
-	}
-	menu_layer_begin(ui, menu_state, layer_id, anchor, true, options.width)
+	menu_layer_begin(ui, menu_state, layer_id, anchor, true, options.width, options.style, options.placement)
 	return true
+}
+
+@(private)
+menu_show :: proc(ui: ^Context, id: Id) -> ^Menu_State {
+	menu_state := menu_state(ui, id)
+	if !menu_state.open {
+		menu_state.by_key = false
+		menu_state.sub = 0
+	}
+	menu_state.open = true
+	menu_state.at_point = false
+	menu_state.to = 0
+	menu_state.rect = {}
+	ui.dirty = true
+	return menu_state
+}
+
+open_menu :: proc(ui: ^Context, id: Id, anchor: Id = 0) {
+	menu_show(ui, id).to = anchor
+}
+
+open_menu_at :: proc(ui: ^Context, id: Id, point: Vec2) {
+	menu_state := menu_show(ui, id)
+	menu_state.at_point = true
+	menu_state.point = point
+}
+
+open_menu_rect :: proc(ui: ^Context, id: Id, rect: Rect) {
+	menu_show(ui, id).rect = rect
+}
+
+close_menu :: proc(ui: ^Context, id: Id) {
+	menu_state := peek_state(ui, sub_id(id, MENU_TAG), Menu_State)
+	if menu_state != nil && menu_state.open {
+		menu_state.open = false
+		menu_state.sub = 0
+		ui.dirty = true
+	}
+}
+
+toggle_menu :: proc(ui: ^Context, id: Id, anchor: Id = 0) {
+	if menu_open(ui, id) {
+		close_menu(ui, id)
+	} else {
+		open_menu(ui, id, anchor)
+	}
+}
+
+menu_open :: proc(ui: ^Context, id: Id = 0) -> bool {
+	if id != 0 {
+		menu_state := peek_state(ui, sub_id(id, MENU_TAG), Menu_State)
+		if menu_state != nil && menu_state.open {
+			return true
+		}
+	}
+	for layer in ui.open_layers {
+		if layer.menu && (id == 0 || layer.anchor == id) {
+			return true
+		}
+	}
+	return false
 }
 
 menu_button :: proc(ui: ^Context, label: string, options: Button = {}, loc := #caller_location) -> Result {
@@ -688,7 +979,10 @@ context_menu_end :: proc(ui: ^Context, options: Menu, loc: runtime.Source_Code_L
 @(require_results, deferred_in_out = context_menu_end)
 context_menu :: proc(ui: ^Context, options: Menu = {}, loc := #caller_location) -> bool {
 	target := ui.last_id
-	id := make_id(ui, loc, options.key)
+	id := options.id
+	if id == 0 {
+		id = make_id(ui, loc, options.key)
+	}
 	menu_state := menu_state(ui, id)
 	layer_id := sub_id(id, MENU_LAYER_TAG)
 
@@ -742,9 +1036,9 @@ context_menu :: proc(ui: ^Context, options: Menu = {}, loc := #caller_location) 
 		rect   = {menu_state.point.x, menu_state.point.y, 0, 0},
 		side   = .Bottom,
 		align  = .Start,
-		offset = 2,
+		offset = menu_style(ui, options).context_offset,
 	}
-	menu_layer_begin(ui, menu_state, layer_id, anchor, true, options.width)
+	menu_layer_begin(ui, menu_state, layer_id, anchor, true, options.width, options.style, options.placement)
 	return true
 }
 
@@ -756,6 +1050,7 @@ Menubar_State :: struct {
 	move:     int,
 	from:     Id,
 	group:    Id,
+	style:    ^Menubar_Style,
 }
 
 @(private)
@@ -766,7 +1061,7 @@ menubar_destroy :: proc(ui: ^Context, data: rawptr) {
 }
 
 @(private)
-menubar_end_proc :: proc(ui: ^Context, box: Box, loc: runtime.Source_Code_Location) {
+menubar_end_proc :: proc(ui: ^Context, box: Box, style: ^Menubar_Style, loc: runtime.Source_Code_Location) {
 	bar := ui.menubar
 	roving_end(ui, bar.group, {horizontal = true, loop = true, home_end = true})
 
@@ -794,30 +1089,41 @@ menubar_end_proc :: proc(ui: ^Context, box: Box, loc: runtime.Source_Code_Locati
 }
 
 @(require_results, deferred_in = menubar_end_proc)
-menubar :: proc(ui: ^Context, box: Box = {}, loc := #caller_location) -> bool {
-	theme := &ui.theme
+menubar :: proc(ui: ^Context, box: Box = {}, style: ^Menubar_Style = nil, loc := #caller_location) -> bool {
+	style := style
+	if style == nil {
+		style = &ui.theme.menubar
+	}
 	id := make_id(ui, loc, box.key)
 	bar, _ := get_state(ui, sub_id(id, 0xba2), Menubar_State, menubar_destroy)
 	clear(&bar.current)
 	bar.group = id
+	bar.style = style
 	ui.menubar = bar
 
+	surface := style.bar
 	bar_box := box
 	bar_box.dir = .Row
 	if bar_box.gap == 0 {
-		bar_box.gap = 2
+		bar_box.gap = style.gap
 	}
 	if bar_box.padding == {} {
-		bar_box.padding = all(4)
+		bar_box.padding = surface.padding
+	}
+	if bar_box.fill.a == 0 {
+		bar_box.fill = surface.fill
 	}
 	if bar_box.border.a == 0 {
-		bar_box.border = theme.border
+		bar_box.border = surface.border
 	}
 	if bar_box.border_width == 0 {
-		bar_box.border_width = 1
+		bar_box.border_width = surface.border_width
 	}
 	if bar_box.radius == 0 {
-		bar_box.radius = theme.radius
+		bar_box.radius = surface.radius
+	}
+	if bar_box.shadow == {} {
+		bar_box.shadow = surface.shadow
 	}
 	bar_box.role = .Menu_Bar
 	bar_box.align = .Center
@@ -863,7 +1169,7 @@ menubar_menu :: proc(ui: ^Context, label: string, options: Menu = {}, loc := #ca
 	bar := ui.menubar
 	assert(bar != nil, "doui: menubar_menu outside a menubar")
 
-	theme := &ui.theme
+	style := bar.style
 	id := make_id(ui, loc, options.key)
 	append(&bar.current, id)
 
@@ -899,21 +1205,21 @@ menubar_menu :: proc(ui: ^Context, label: string, options: Menu = {}, loc := #ca
 
 	fill: Color
 	if open {
-		fill = theme.hover
+		fill = style.open
 	}
 
 	trigger_idx := enter_node(
 		ui,
 		id,
 		{
-			padding = {10, 4, 10, 4},
-			radius = theme.radius_sm,
+			padding = style.trigger_padding,
+			radius = style.trigger_radius,
 			clickable = true,
 			focusable = true,
 			role = .Menu_Item,
 			fill = fill,
-			hover = {fill = theme.hover},
-			text = {weight = .Medium},
+			hover = {fill = style.hover},
+			text = style.trigger_text,
 		},
 		{.Roving_Item},
 	)
@@ -938,8 +1244,8 @@ menubar_menu :: proc(ui: ^Context, label: string, options: Menu = {}, loc := #ca
 		to     = id,
 		side   = .Bottom,
 		align  = .Start,
-		offset = 4,
+		offset = menu_style(ui, options).offset,
 	}
-	menu_layer_begin(ui, menu_state, layer_id, anchor, true, options.width)
+	menu_layer_begin(ui, menu_state, layer_id, anchor, true, options.width, options.style, options.placement)
 	return true
 }

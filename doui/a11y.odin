@@ -33,6 +33,8 @@ Role :: enum u8 {
 	Toolbar,
 	Image,
 	Popover,
+	Status,
+	Banner,
 }
 
 A11y_State :: enum u8 {
@@ -56,6 +58,7 @@ A11y_States :: bit_set[A11y_State;u16]
 
 A11y_Info :: struct {
 	role:        Role,
+	role_name:   string,
 	label:       string,
 	value:       string,
 	placeholder: string,
@@ -73,6 +76,7 @@ A11y_Node :: struct {
 	id:          Id,
 	parent:      i32,
 	role:        Role,
+	role_name:   string,
 	label:       string,
 	value:       string,
 	placeholder: string,
@@ -97,6 +101,32 @@ labels_from_children :: proc(role: Role) -> bool {
 }
 
 @(private)
+interactive_role :: proc(role: Role) -> bool {
+	#partial switch role {
+	case .Button,
+	     .Link,
+	     .Checkbox,
+	     .Switch,
+	     .Radio,
+	     .Tab,
+	     .Menu_Item,
+	     .Option,
+	     .Slider,
+	     .Text_Field,
+	     .Text_Area,
+	     .Password_Field,
+	     .Combobox:
+		return true
+	}
+	return false
+}
+
+@(private)
+interactive_node :: proc(node: ^Node) -> bool {
+	return interactive_role(node.a11y.role) || node.flags & {.Focusable, .Clickable} != {}
+}
+
+@(private)
 collect_text :: proc(ui: ^Context, node_idx: i32, builder: ^strings.Builder) {
 	node := &ui.nodes[node_idx]
 	if node.kind == .Text {
@@ -107,7 +137,8 @@ collect_text :: proc(ui: ^Context, node_idx: i32, builder: ^strings.Builder) {
 	}
 
 	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
-		if .Layer in ui.nodes[child_idx].flags {
+		child := &ui.nodes[child_idx]
+		if .Layer in child.flags || interactive_node(child) {
 			continue
 		}
 		collect_text(ui, child_idx, builder)
@@ -115,25 +146,30 @@ collect_text :: proc(ui: ^Context, node_idx: i32, builder: ^strings.Builder) {
 }
 
 @(private)
-a11y_walk :: proc(ui: ^Context, node_idx: i32, parent: i32, hidden: bool) {
+a11y_walk :: proc(ui: ^Context, node_idx: i32, parent: i32, folded: bool) {
 	node := &ui.nodes[node_idx]
-	child_parent := parent
-	hide_children := hidden
 	if .Hidden_A11y in node.flags {
 		return
 	}
 
+	child_parent := parent
+	fold_children := folded
+	if folded && (interactive_node(node) || .Layer in node.flags) {
+		fold_children = false
+	}
+
 	role := node.a11y.role
-	if node.kind == .Text && !hidden && role == .None && len(node.text) > 0 {
+	if node.kind == .Text && !fold_children && role == .None && len(node.text) > 0 {
 		role = .Static_Text
 	}
 
-	include := role != .None && !hidden
+	include := role != .None && !fold_children
 	if include {
 		a11y_node := A11y_Node {
 			id          = node.id,
 			parent      = parent,
 			role        = role,
+			role_name   = node.a11y.role_name,
 			label       = node.a11y.label,
 			value       = node.a11y.value,
 			placeholder = node.a11y.placeholder,
@@ -164,7 +200,7 @@ a11y_walk :: proc(ui: ^Context, node_idx: i32, parent: i32, hidden: bool) {
 				collect_text(ui, node_idx, &builder)
 				a11y_node.label = strings.to_string(builder)
 			}
-			hide_children = true
+			fold_children = true
 		}
 
 		child_parent = i32(len(ui.a11y))
@@ -172,7 +208,7 @@ a11y_walk :: proc(ui: ^Context, node_idx: i32, parent: i32, hidden: bool) {
 	}
 
 	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
-		a11y_walk(ui, child_idx, child_parent, hide_children)
+		a11y_walk(ui, child_idx, child_parent, fold_children)
 	}
 }
 
@@ -191,6 +227,7 @@ build_a11y :: proc(ui: ^Context) -> bool {
 		hash = mix(hash, u64(a11y_node.id))
 		hash = mix(hash, parent_role_states)
 		hash = mix(hash, hash_string(a11y_node.label))
+		hash = mix(hash, hash_string(a11y_node.role_name))
 		hash = mix(hash, hash_string(a11y_node.value))
 		hash = mix(hash, transmute(u64)a11y_node.num)
 		hash = mix(hash, u64(a11y_node.sel_start) | u64(a11y_node.sel_end) << 32)
@@ -208,7 +245,12 @@ announce :: proc(ui: ^Context, message: string) {
 	append(&ui.announce, tclone(ui, message))
 }
 
-a11y_find :: proc(nodes: []A11y_Node, role: Role, label: string) -> (A11y_Node, bool) {
+a11y_find :: proc {
+	a11y_find_role,
+	a11y_find_named,
+}
+
+a11y_find_role :: proc(nodes: []A11y_Node, role: Role, label: string) -> (A11y_Node, bool) {
 	for node in nodes {
 		if node.role == role && node.label == label {
 			return node, true
@@ -217,6 +259,21 @@ a11y_find :: proc(nodes: []A11y_Node, role: Role, label: string) -> (A11y_Node, 
 
 	for node in nodes {
 		if node.role == role && strings.has_prefix(node.label, label) {
+			return node, true
+		}
+	}
+	return {}, false
+}
+
+a11y_find_named :: proc(nodes: []A11y_Node, role: string, label: string) -> (A11y_Node, bool) {
+	for node in nodes {
+		if role_name(node) == role && node.label == label {
+			return node, true
+		}
+	}
+
+	for node in nodes {
+		if role_name(node) == role && strings.has_prefix(node.label, label) {
 			return node, true
 		}
 	}
@@ -237,7 +294,7 @@ a11y_dump :: proc(nodes: []A11y_Node, allocator := context.temp_allocator) -> st
 		for _ in 0 ..< depth {
 			strings.write_string(&builder, "  ")
 		}
-		strings.write_string(&builder, role_name(node.role))
+		strings.write_string(&builder, role_name(node))
 
 		if len(node.label) > 0 {
 			strings.write_string(&builder, " \"")
@@ -265,7 +322,19 @@ a11y_dump :: proc(nodes: []A11y_Node, allocator := context.temp_allocator) -> st
 	return strings.to_string(builder)
 }
 
-role_name :: proc(role: Role) -> string {
+role_name :: proc {
+	role_name_of_role,
+	role_name_of_node,
+}
+
+role_name_of_node :: proc(node: A11y_Node) -> string {
+	if len(node.role_name) > 0 {
+		return node.role_name
+	}
+	return role_name_of_role(node.role)
+}
+
+role_name_of_role :: proc(role: Role) -> string {
 	switch role {
 	case .None:
 		return "none"
@@ -325,6 +394,10 @@ role_name :: proc(role: Role) -> string {
 		return "toolbar"
 	case .Image:
 		return "image"
+	case .Status:
+		return "status"
+	case .Banner:
+		return "banner"
 	case .Popover:
 		return "popover"
 	}

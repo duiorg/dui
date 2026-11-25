@@ -173,6 +173,28 @@ gpu_draw_host :: proc(renderer: ^Renderer, command: Command) {
 	renderer.draw_host(renderer, scale_rect(command.rect, renderer.density), renderer.density, command.user)
 }
 
+@(private)
+stroke_style :: proc(command: Command) -> u16 {
+	style: u16
+	switch command.border_style {
+	case .Solid:
+		return 0
+	case .Dashed:
+		style = 1
+	case .Dotted:
+		style = 2
+	}
+	sides := command.border_sides
+	width := command.border_width
+	if sides != {} {
+		width = max(sides.left, sides.top, sides.right, sides.bottom)
+	}
+	if width < 3 {
+		style += 4
+	}
+	return style
+}
+
 render :: proc(renderer: ^Renderer, commands: []Command, clear_color: Color) {
 	zone(.Render)
 
@@ -190,6 +212,7 @@ render :: proc(renderer: ^Renderer, commands: []Command, clear_color: Color) {
 		switch command.kind {
 		case .Rect:
 			rect := scale_rect(command.rect, density)
+			sides := command.border_sides
 			push_rect(
 				renderer,
 				rect,
@@ -197,6 +220,9 @@ render :: proc(renderer: ^Renderer, commands: []Command, clear_color: Color) {
 				command.radius * density,
 				command.border,
 				command.border_width * density,
+				[4]f32{sides.top, sides.right, sides.bottom, sides.left} * density,
+				stroke_style(command),
+				command.gradient,
 			)
 
 		case .Shadow:

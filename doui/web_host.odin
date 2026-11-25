@@ -130,16 +130,21 @@ render :: proc(out: ^Output) {
 		switch command.kind {
 		case .Rect:
 			r := command.rect
-			web_rect(
-				r.x,
-				r.y,
-				r.w,
-				r.h,
-				command.radius,
-				rgba(command.color),
-				rgba(command.border),
-				command.border_width,
-			)
+			fill := command.color
+			if command.gradient != nil && command.gradient.count > 0 {
+				fill = command.gradient.stops[0].color
+			}
+			sides := command.border_sides
+			if sides == {} {
+				web_rect(r.x, r.y, r.w, r.h, command.radius, rgba(fill), rgba(command.border), command.border_width)
+				continue
+			}
+			web_rect(r.x, r.y, r.w, r.h, command.radius, rgba(fill), 0, 0)
+			border := rgba(command.border)
+			web_rect(r.x, r.y, r.w, sides.top, 0, border, 0, 0)
+			web_rect(r.x, r.y + r.h - sides.bottom, r.w, sides.bottom, 0, border, 0, 0)
+			web_rect(r.x, r.y, sides.left, r.h, 0, border, 0, 0)
+			web_rect(r.x + r.w - sides.right, r.y, sides.right, r.h, 0, border, 0, 0)
 		case .Shadow:
 			r := command.rect
 			web_shadow(r.x, r.y, r.w, r.h, command.radius, command.width, rgba(command.color))
@@ -199,10 +204,11 @@ render :: proc(out: ^Output) {
 }
 
 @(export, link_name = "doui_resize")
-doui_resize :: proc "c" (w, h: f32, density_changed: bool) {
+doui_resize :: proc "c" (w, h: f32, density: f32) {
 	context = host.ctx
 	host.size = {w, h}
-	if density_changed {
+	if density != host.ui.density {
+		host.ui.density = density
 		clear(&host.ui.shapes)
 	}
 	host.painted = false

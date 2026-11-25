@@ -17,6 +17,7 @@ Text_Options :: struct {
 	no_context_menu: bool,
 	width:           Size,
 	role:            Role,
+	role_name:       string,
 	key:             u64,
 }
 
@@ -85,6 +86,11 @@ add_node :: proc(ui: ^Context, id: Id, kind: Node_Kind, box: Box, extra: Node_Fl
 	assert(ui.in_frame, "doui: add nodes between begin and end")
 	parent := parent_index(ui)
 
+	box := box
+	if box.disabled && box.disabled_look != {} {
+		disabled_box(&box)
+	}
+
 	node: Node
 	node.id = id
 	node.kind = kind
@@ -104,6 +110,9 @@ add_node :: proc(ui: ^Context, id: Id, kind: Node_Kind, box: Box, extra: Node_Fl
 
 	if box.clickable {
 		node.flags += {.Clickable, .Hit}
+	}
+	if box.block_pointer {
+		node.flags += {.Hit}
 	}
 	if box.focusable {
 		node.flags += {.Focusable}
@@ -132,6 +141,7 @@ add_node :: proc(ui: ^Context, id: Id, kind: Node_Kind, box: Box, extra: Node_Fl
 	node.box.image = tclone(ui, box.image)
 	node.box.svg = tclone(ui, box.svg)
 	node.a11y.role = box.role
+	node.a11y.role_name = tclone(ui, box.role_name)
 	node.a11y.label = node.box.label
 	if .Disabled in node.flags {
 		node.a11y.states += {.Disabled}
@@ -153,6 +163,32 @@ add_node :: proc(ui: ^Context, id: Id, kind: Node_Kind, box: Box, extra: Node_Fl
 		register_focus(ui, new_node_idx)
 	}
 	return new_node_idx
+}
+
+@(private)
+disabled_box :: proc(box: ^Box) {
+	look := box.disabled_look
+	if look.fill.a > 0 {
+		box.fill = look.fill
+	}
+	if look.gradient.count > 0 {
+		box.gradient = look.gradient
+	}
+	if look.border.a > 0 {
+		box.border = look.border
+	}
+	if look.border_width > 0 {
+		box.border_width = look.border_width
+	}
+	if look.text.a > 0 {
+		box.text.color = look.text
+	}
+	if look.opacity > 0 {
+		box.opacity = look.opacity
+	}
+	box.hover = {}
+	box.pressed = {}
+	box.focus = {}
 }
 
 enter_node :: proc(ui: ^Context, id: Id, box: Box, extra: Node_Flags = {}) -> i32 {
@@ -243,6 +279,7 @@ text :: proc(ui: ^Context, content: string, options: Text_Options = {}, loc := #
 			dir = options.dir,
 		},
 		role = options.role,
+		role_name = options.role_name,
 	}
 	if options.selectable {
 		box.clickable = true
@@ -280,8 +317,27 @@ text :: proc(ui: ^Context, content: string, options: Text_Options = {}, loc := #
 	return result
 }
 
-heading :: proc(ui: ^Context, content: string, size: f32 = 20, loc := #caller_location) -> Result {
-	return text(ui, content, {size = size, weight = .Bold, role = .Heading}, loc)
+heading :: proc(ui: ^Context, content: string, size: f32 = 0, loc := #caller_location) -> Result {
+	style := ui.theme.texts.heading
+	if size > 0 {
+		style.size = size
+	}
+	options := style_options(style)
+	options.role = .Heading
+	return text(ui, content, options, loc)
+}
+
+@(private)
+style_options :: proc(style: Text_Style) -> Text_Options {
+	return {
+		size = style.size,
+		color = style.color,
+		weight = style.weight,
+		font = style.font,
+		mono = style.mono,
+		line_height = style.line_height,
+		dir = style.dir,
+	}
 }
 
 spacer :: proc(ui: ^Context, loc := #caller_location) {
@@ -296,23 +352,37 @@ spacer :: proc(ui: ^Context, loc := #caller_location) {
 	_ = leaf(ui, spacer_box, loc)
 }
 
-gap :: proc(ui: ^Context, size: f32, loc := #caller_location) {
-	_ = leaf(ui, {width = fixed(size), height = fixed(size)}, loc)
+gap :: proc(ui: ^Context, size: f32, cross: f32 = -1, loc := #caller_location) {
+	across := cross < 0 ? size : cross
+	parent := current_node(ui)
+	if parent != nil && parent.box.dir == .Row {
+		_ = leaf(ui, {width = fixed(size), height = fixed(across)}, loc)
+	} else {
+		_ = leaf(ui, {width = fixed(across), height = fixed(size)}, loc)
+	}
+}
+
+pixels :: proc(ui: ^Context, count: f32) -> f32 {
+	if ui.density <= 0 {
+		return count
+	}
+	return count / ui.density
 }
 
 divider :: proc(ui: ^Context, loc := #caller_location) {
 	parent := current_node(ui)
 
+	style := ui.theme.divider
 	divider_box := Box {
-		fill = ui.theme.border,
+		fill = style.color,
 		role = .Separator,
 	}
 	if parent != nil && parent.box.dir == .Row {
-		divider_box.width = fixed(1)
+		divider_box.width = fixed(style.width)
 		divider_box.height = grow()
 	} else {
 		divider_box.width = grow()
-		divider_box.height = fixed(1)
+		divider_box.height = fixed(style.width)
 	}
 	_ = leaf(ui, divider_box, loc)
 }

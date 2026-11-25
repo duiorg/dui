@@ -190,7 +190,11 @@ doc_scroll_app :: proc(ui: ^doui.Context, data: rawptr) {
 		if doui.column(ui, {}) {
 			doui.field(ui, &s.line, {label = "Line", width = doui.fixed(200)})
 		}
-		if doui.scroll(ui, {width = doui.fixed(300), height = doui.fixed(200), label = "Doc", role = .Group}) {
+		if doui.scroll(
+			ui,
+			{width = doui.fixed(300), height = doui.fixed(200), label = "Doc", role = .Group},
+			keys = .Page,
+		) {
 			for i in 0 ..< 200 {
 				doui.text(ui, "Line of the document", {key = u64(i)})
 			}
@@ -314,4 +318,34 @@ copy_keeps_spacing_of_skipped_paragraphs :: proc(t: ^testing.T) {
 	copied := dt.clipboard(&h)
 	testing.expect_value(t, strings.count(copied, "Paragraph\n\nParagraph"), 150)
 	testing.expect_value(t, strings.count(copied, "\n\n"), 299)
+}
+
+@(test)
+long_word_moves_to_next_line_before_breaking :: proc(t: ^testing.T) {
+	h: dt.Harness
+	dt.start(&h, proc(ui: ^doui.Context, data: rawptr) {})
+	defer dt.stop(&h)
+
+	style := doui.Text_Style {
+		size = 10,
+	}
+	plain := doui.layout_text(&h.ui, "hi abcdefghijkl mn", style, 6 * 8, context.temp_allocator)
+	want := []string{"hi ", "abcdefgh", "ijkl mn"}
+	testing.expect_value(t, len(plain.lines), len(want))
+	for line, line_idx in plain.lines {
+		if line_idx < len(want) {
+			testing.expect_value(t, plain.text[line.start:line.end], want[line_idx])
+		}
+	}
+
+	spans := []doui.Span{{text = "hi "}, {text = "abcdefghijkl"}, {text = " mn"}}
+	rich := doui.layout_rich(&h.ui, spans, style, 6 * 8, context.temp_allocator)
+	testing.expect_value(t, len(rich.lines), 3)
+	if len(rich.lines) == 3 {
+		second := rich.frags[rich.lines[1].first]
+		testing.expect_value(t, second.span, 1)
+		testing.expect_value(t, second.start, 0)
+		testing.expect_value(t, second.end, 8)
+		testing.expect_value(t, rich.lines[0].width, 12)
+	}
 }

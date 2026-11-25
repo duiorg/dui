@@ -7,19 +7,6 @@ import "core:math"
 import "core:mem"
 
 
-MAX_STOPS :: 8
-
-Gradient :: struct {
-	angle: f32,
-	count: u32,
-	stops: [MAX_STOPS]Gradient_Stop,
-}
-
-Gradient_Stop :: struct {
-	pos:   f32,
-	color: Color,
-}
-
 RAMP_WIDTH :: 256
 RAMP_ROWS :: 1024
 

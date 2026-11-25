@@ -321,6 +321,7 @@ draw_timeline :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 			role = .Scroll_Area,
 			label = "Conversation",
 		},
+		keys = .Page,
 	) {
 		scroll_id := doui.current_id(ui)
 		if doui.column(ui, {width = doui.grow(max = COL_MAX), gap = 20, select_text = true}) {

@@ -149,10 +149,17 @@ process_pointer :: proc(ui: ^Context) {
 		ui.active_button = .Left
 
 		ui.scroll_click = 0
+		on_control := false
 		for id in ui.chain {
-			if .Scroll_Y in ui.previous[id].flags {
-				ui.scroll_click = id
+			flags := ui.previous[id].flags
+			if .Scroll_Y in flags {
+				if !on_control || click_target == sub_id(id, SCROLLBAR_TAG) || click_target == sub_id(id, SCROLLBAR_TAG + 0x100) {
+					ui.scroll_click = id
+				}
 				break
+			}
+			if .Clickable in flags || .Focusable in flags {
+				on_control = true
 			}
 		}
 

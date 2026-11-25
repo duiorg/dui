@@ -9,6 +9,7 @@ Layer_Options :: struct {
 	menu:        bool,
 	autofocus:   bool,
 	passthrough: bool,
+	keep_focus:  bool,
 	box:         Box,
 	extra:       Node_Flags,
 	closing:     bool,
@@ -20,10 +21,6 @@ Layer_State :: struct {
 }
 
 LAYER_TAG :: 0x1a7e
-POPOVER_PADDING :: 16
-DIALOG_WIDTH :: 440
-TOOLTIP_DELAY :: 0.5
-TOOLTIP_GRACE :: 0.4
 LAYER_ENTER_SLIDE :: 4
 
 @(private)
@@ -62,7 +59,7 @@ layer_begin :: proc(ui: ^Context, id: Id, options: Layer_Options) -> i32 {
 	} else {
 		layer_state: ^Layer_State
 		layer_state, fresh = get_state(ui, sub_id(id, LAYER_TAG), Layer_State, layer_state_destroy)
-		if fresh {
+		if fresh && !options.keep_focus {
 			layer_state.restore = ui.focus
 		}
 
@@ -89,6 +86,9 @@ layer_begin :: proc(ui: ^Context, id: Id, options: Layer_Options) -> i32 {
 	if options.modal {
 		flags += {.Modal}
 	}
+	if options.keep_focus {
+		flags += {.No_Blur}
+	}
 
 	layer_idx := enter_node(ui, id, options.box, flags)
 	if options.closing {
@@ -104,6 +104,7 @@ layer_begin :: proc(ui: ^Context, id: Id, options: Layer_Options) -> i32 {
 		dismissable = options.dismissable,
 		menu        = options.menu,
 		autofocus   = fresh && options.autofocus,
+		keep_focus  = options.keep_focus,
 		order       = ui.layer_order,
 	}
 	append(&ui.layers, layer)
@@ -125,11 +126,48 @@ layer_end :: proc(ui: ^Context) {
 	leave(ui)
 }
 
+@(private)
+layer_close :: proc(ui: ^Context, options: Layer_Options, key: u64, loc: runtime.Source_Code_Location, ok: bool) {
+	if ok {
+		layer_end(ui)
+	}
+}
+
+@(require_results, deferred_in_out = layer_close)
+layer :: proc(ui: ^Context, options: Layer_Options, key: u64 = 0, loc := #caller_location) -> bool {
+	layer_begin(ui, make_id(ui, loc, key), options)
+	return true
+}
+
 layer_forget_restore :: proc(ui: ^Context, id: Id) {
 	layer_state := peek_state(ui, sub_id(id, LAYER_TAG), Layer_State)
 	if layer_state != nil {
 		layer_state.restore = 0
 	}
+}
+
+layer_takes_keys :: proc(ui: ^Context) -> bool {
+	if ui.focus != 0 {
+		return true
+	}
+	for layer in ui.open_layers {
+		if !layer.keep_focus {
+			return true
+		}
+	}
+	return false
+}
+
+layer_takes_pointer :: proc(ui: ^Context) -> bool {
+	if len(ui.chain) > 0 {
+		return true
+	}
+	for layer in ui.open_layers {
+		if !layer.keep_focus {
+			return true
+		}
+	}
+	return false
 }
 
 @(private)
@@ -157,30 +195,26 @@ dismiss_outside :: proc(ui: ^Context) {
 }
 
 Popover :: struct {
-	side:   Side,
-	align:  Align,
-	width:  Size,
-	anchor: Id,
-	label:  string,
-	modal:  bool,
-	pad:    f32,
+	side:       Side,
+	align:      Align,
+	width:      Size,
+	anchor:     Id,
+	label:      string,
+	modal:      bool,
+	keep_focus: bool,
+	placement:  Placement,
+	style:      ^Popover_Style,
 }
 
 @(private)
-popover_box :: proc(ui: ^Context, width: Size, padding: f32, role: Role, label: string) -> Box {
-	theme := &ui.theme
-	return {
+surface_layer_box :: proc(surface: Surface, width: Size, role: Role, label: string) -> Box {
+	box := Box {
 		width = width,
-		padding = all(padding),
-		gap = 8,
-		fill = theme.popover,
-		border = theme.border,
-		border_width = 1,
-		radius = theme.radius,
-		shadow = {color = theme.shadow, offset = {0, 4}, blur = 16},
-		role = role,
+		role  = role,
 		label = label,
 	}
+	surface_box(&box, surface)
+	return box
 }
 
 @(private)
@@ -190,7 +224,7 @@ popover_end :: proc(ui: ^Context, open: ^bool, options: Popover, loc: runtime.So
 	}
 
 	id := ui.nodes[ui.stack[len(ui.stack) - 1]].id
-	if layer_escape(ui, id) {
+	if !options.keep_focus && layer_escape(ui, id) {
 		open^ = false
 		ui.dirty = true
 	}
@@ -221,18 +255,31 @@ popover :: proc(ui: ^Context, open: ^bool, options: Popover = {}, loc := #caller
 		width = fit()
 	}
 
-	padding: f32 = POPOVER_PADDING
-	if options.pad != 0 {
-		padding = options.pad
+	style := options.style
+	if style == nil {
+		style = &ui.theme.popover
 	}
 
-	popover := popover_box(ui, width, padding, .Popover, options.label)
+	popover := surface_layer_box(style.surface, width, .Popover, options.label)
+	popover.gap = style.gap
 	popover.opacity = max(shown, 0.01)
 
+	placement := options.placement
+	if placement == .Default {
+		placement = style.placement
+	}
+
 	layer_options := Layer_Options {
-		anchor = {to = anchor, side = options.side, align = options.align, offset = 6 - 6 * (1 - shown)},
+		anchor = {
+			to = anchor,
+			side = options.side,
+			align = options.align,
+			offset = style.offset - style.offset * (1 - shown),
+			placement = placement,
+		},
 		dismissable = true,
-		autofocus = true,
+		autofocus = !options.keep_focus,
+		keep_focus = options.keep_focus,
 		modal = options.modal,
 		box = popover,
 		closing = !open^,
@@ -247,6 +294,8 @@ Dialog :: struct {
 	width:       f32,
 	no_close:    bool,
 	alert:       bool,
+	clip:        bool,
+	style:       ^Dialog_Style,
 }
 
 @(private)
@@ -266,7 +315,10 @@ dialog_end :: proc(ui: ^Context, open: ^bool, options: Dialog, loc: runtime.Sour
 
 @(require_results, deferred_in_out = dialog_end)
 dialog :: proc(ui: ^Context, open: ^bool, options: Dialog = {}, loc := #caller_location) -> bool {
-	theme := &ui.theme
+	style := options.style
+	if style == nil {
+		style = &ui.theme.dialog
+	}
 	id := make_id(ui, loc)
 	if open^ && !options.alert && ui.pointer.pressed[.Left] && ui.hot == id {
 		open^ = false
@@ -278,67 +330,42 @@ dialog :: proc(ui: ^Context, open: ^bool, options: Dialog = {}, loc := #caller_l
 		return false
 	}
 
-	padding := all(16)
-	padding.top += 24 * (1 - shown)
+	padding := all(style.scrim_padding)
+	padding.top += style.slide * (1 - shown)
 
 	layer_options := Layer_Options {
 		anchor = {mode = .Fill},
 		modal = true,
 		autofocus = true,
-		box = {
-			fill = theme.overlay,
-			align = .Center,
-			justify = .Center,
-			padding = padding,
-			opacity = max(shown, 0.01),
-		},
+		box = {fill = style.scrim, align = .Center, justify = .Center, padding = padding, opacity = max(shown, 0.01)},
 		closing = !open^,
 	}
 	layer_begin(ui, id, layer_options)
 
-	width: f32 = DIALOG_WIDTH
+	width := style.width
 	if options.width > 0 {
 		width = options.width
 	}
 
-	enter_node(
-		ui,
-		sub_id(id, 0xd1a),
-		{
-			width = {kind = .Grow, value = 1, max = width},
-			padding = all(24),
-			gap = 16,
-			fill = theme.bg,
-			border = theme.border,
-			border_width = 1,
-			radius = theme.radius_lg,
-			shadow = {color = theme.shadow, offset = {0, 10}, blur = 30},
-			role = .Dialog,
-			label = options.title,
-			clickable = false,
-		},
-		{.Hit},
-	)
+	panel := surface_layer_box(style.panel, {kind = .Grow, value = 1, max = width}, .Dialog, options.title)
+	panel.gap = style.gap
+	panel.clip = options.clip
+	enter_node(ui, sub_id(id, 0xd1a), panel, {.Hit})
 	ui.nodes[len(ui.nodes) - 1].a11y.states += {.Modal}
 
 	has_title := len(options.title) > 0
 	has_description := len(options.description) > 0
 	if has_title || !options.no_close {
-		enter_node(ui, sub_id(id, 0x7171e), {dir = .Row, width = grow(), align = .Start, gap = 8})
+		enter_node(ui, sub_id(id, 0x7171e), {dir = .Row, width = grow(), align = .Start, gap = style.header_gap})
 
 		if has_title || has_description {
-			enter_node(ui, sub_id(id, 0x7172), {width = grow(), gap = 6})
+			enter_node(ui, sub_id(id, 0x7172), {width = grow(), gap = style.title_gap})
 			if has_title {
-				title_idx := add_node(
-					ui,
-					sub_id(id, 0x7173),
-					.Text,
-					{text = {size = 18, weight = .Bold}, role = .Heading},
-				)
+				title_idx := add_node(ui, sub_id(id, 0x7173), .Text, {text = style.title, role = .Heading})
 				set_text(ui, title_idx, options.title)
 			}
 			if has_description {
-				description_idx := add_node(ui, sub_id(id, 0x7174), .Text, {text = {color = theme.muted_fg}})
+				description_idx := add_node(ui, sub_id(id, 0x7174), .Text, {text = style.description})
 				set_text(ui, description_idx, options.description)
 			}
 			leave(ui)
@@ -352,12 +379,12 @@ dialog :: proc(ui: ^Context, open: ^bool, options: Dialog = {}, loc := #caller_l
 				close_id,
 				.Box,
 				{
-					width = fixed(24),
-					height = fixed(24),
-					radius = theme.radius_sm,
+					width = fixed(style.close_size),
+					height = fixed(style.close_size),
+					radius = style.close_radius,
 					clickable = true,
 					focusable = true,
-					hover = {fill = theme.hover},
+					hover = {fill = style.close_hover},
 					cursor = .Pointer,
 					role = .Button,
 					label = "Close",
@@ -365,6 +392,7 @@ dialog :: proc(ui: ^Context, open: ^bool, options: Dialog = {}, loc := #caller_l
 				{.No_Tab},
 			)
 			ui.nodes[len(ui.nodes) - 1].draw = close_draw
+			ui.nodes[len(ui.nodes) - 1].draw_data = new_clone(Close_Draw{style.close_inset, style.close_icon}, ui.temp)
 			if result.clicked {
 				open^ = false
 				ui.dirty = true
@@ -376,9 +404,15 @@ dialog :: proc(ui: ^Context, open: ^bool, options: Dialog = {}, loc := #caller_l
 }
 
 @(private)
+Close_Draw :: struct {
+	inset: f32,
+	color: Color,
+}
+
+@(private)
 close_draw :: proc(ui: ^Context, node: ^Node) {
-	rect := node_rect(node)
-	draw_icon(ui, .Close, rect_inset(rect, 4), ui.theme.muted_fg)
+	close := (^Close_Draw)(node.draw_data)
+	draw_icon(ui, .Close, rect_inset(node_rect(node), close.inset), close.color)
 }
 
 @(private)
@@ -401,6 +435,7 @@ Tooltip :: struct {
 	below: bool,
 	delay: f64,
 	key:   u64,
+	style: ^Tooltip_Style,
 }
 
 tooltip :: proc(ui: ^Context, content: string, options: Tooltip = {}, loc := #caller_location) {
@@ -410,8 +445,12 @@ tooltip :: proc(ui: ^Context, content: string, options: Tooltip = {}, loc := #ca
 	}
 
 	tooltip_state := &ui.tooltip
+	style := options.style
+	if style == nil {
+		style = &ui.theme.tooltip
+	}
 
-	delay: f64 = TOOLTIP_DELAY
+	delay := style.delay
 	if options.delay > 0 {
 		delay = options.delay
 	}
@@ -440,7 +479,7 @@ tooltip :: proc(ui: ^Context, content: string, options: Tooltip = {}, loc := #ca
 	if tooltip_state.target != target {
 		tooltip_state.target = target
 		tooltip_state.since = ui.time
-		if keyboard || ui.time - tooltip_state.last_shown < TOOLTIP_GRACE {
+		if keyboard || ui.time - tooltip_state.last_shown < style.grace {
 			tooltip_state.since = ui.time - delay
 		}
 	}
@@ -457,7 +496,6 @@ tooltip :: proc(ui: ^Context, content: string, options: Tooltip = {}, loc := #ca
 	}
 
 	tooltip_state.last_shown = ui.time
-	theme := &ui.theme
 	id := make_id(ui, loc, options.key)
 
 	side: Side = .Top
@@ -465,18 +503,13 @@ tooltip :: proc(ui: ^Context, content: string, options: Tooltip = {}, loc := #ca
 		side = .Bottom
 	}
 
+	tooltip_box := surface_layer_box(style.surface, {kind = .Fit, max = style.max_width}, .Tooltip, "")
+	tooltip_box.text = style.text
 	layer_options := Layer_Options {
-		anchor = {to = target, side = side, align = .Center, offset = 6},
+		anchor = {to = target, side = side, align = .Center, offset = style.offset},
 		passthrough = true,
 		enter = true,
-		box = {
-			padding = {8, 5, 8, 5},
-			fill = theme.primary,
-			radius = theme.radius_sm,
-			role = .Tooltip,
-			text = {color = theme.primary_fg, size = theme.small_size},
-			width = {kind = .Fit, max = 280},
-		},
+		box = tooltip_box,
 	}
 	layer_begin(ui, id, layer_options)
 

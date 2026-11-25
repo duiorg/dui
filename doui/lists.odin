@@ -15,6 +15,7 @@ List_Ctx :: struct {
 	commit:   int,
 	follow:   bool,
 	node:     i32,
+	style:    ^Option_Style,
 }
 
 Listbox :: struct {
@@ -22,6 +23,7 @@ Listbox :: struct {
 	height: Size,
 	label:  string,
 	key:    u64,
+	style:  ^Listbox_Style,
 }
 
 @(private)
@@ -45,19 +47,14 @@ listbox_end :: proc(ui: ^Context, selected: ^int, options: Listbox, loc: runtime
 
 @(require_results, deferred_in = listbox_end)
 listbox :: proc(ui: ^Context, selected: ^int, options: Listbox = {}, loc := #caller_location) -> bool {
-	theme := &ui.theme
+	style := options.style
+	if style == nil {
+		style = &ui.theme.listbox
+	}
 	id := make_id(ui, loc, options.key)
 
-	list_box := Box {
-		width        = options.width,
-		height       = options.height,
-		padding      = all(4),
-		border       = theme.border,
-		border_width = 1,
-		radius       = theme.radius,
-		role         = .Listbox,
-		label        = options.label,
-	}
+	list_box := surface_layer_box(style.surface, options.width, .Listbox, options.label)
+	list_box.height = options.height
 	if list_box.width == {} {
 		list_box.width = grow()
 	}
@@ -70,6 +67,7 @@ listbox :: proc(ui: ^Context, selected: ^int, options: Listbox = {}, loc := #cal
 		commit   = -1,
 		follow   = true,
 		node     = list_idx,
+		style    = &style.option,
 	}
 	append(&ui.lists, list)
 	roving_begin(ui, id)
@@ -85,7 +83,7 @@ Option :: struct {
 
 option :: proc(ui: ^Context, label: string, options: Option = {}, loc := #caller_location) -> Result {
 	list := &ui.lists[len(ui.lists) - 1]
-	theme := &ui.theme
+	style := list.style
 
 	option_idx := list.count
 	list.count += 1
@@ -108,13 +106,13 @@ option :: proc(ui: ^Context, label: string, options: Option = {}, loc := #caller
 
 	fill: Color
 	if selected {
-		fill = theme.secondary_hover
+		fill = style.selected
 	} else if highlighted {
-		fill = theme.hover
+		fill = style.highlight
 	}
 
 	hover := Look {
-		fill = theme.hover,
+		fill = style.hover,
 	}
 	if selected {
 		hover = {}
@@ -126,10 +124,10 @@ option :: proc(ui: ^Context, label: string, options: Option = {}, loc := #caller
 		{
 			dir = .Row,
 			align = .Center,
-			gap = 8,
+			gap = style.gap,
 			width = grow(),
-			padding = {8, 6, 8, 6},
-			radius = theme.radius_sm,
+			padding = style.padding,
+			radius = style.radius,
 			clickable = true,
 			focusable = true,
 			disabled = options.disabled,
@@ -148,7 +146,7 @@ option :: proc(ui: ^Context, label: string, options: Option = {}, loc := #caller
 	}
 
 	if options.icon != .None {
-		icon_child(ui, id, 1, options.icon, 16)
+		icon_child(ui, id, 1, options.icon, style.icon_size)
 	}
 
 	label_idx := add_node(ui, sub_id(id, 2), .Text, {width = grow()})
@@ -156,13 +154,13 @@ option :: proc(ui: ^Context, label: string, options: Option = {}, loc := #caller
 	ui.nodes[label_idx].wrap = false
 
 	if len(options.hint) > 0 {
-		hint_idx := add_node(ui, sub_id(id, 3), .Text, {text = {color = theme.muted_fg, size = theme.small_size}})
+		hint_idx := add_node(ui, sub_id(id, 3), .Text, {text = style.hint})
 		set_text(ui, hint_idx, options.hint)
 		ui.nodes[hint_idx].wrap = false
 	}
 
 	if selected && !list.follow {
-		icon_child(ui, id, 4, .Check, 14)
+		icon_child(ui, id, 4, .Check, style.check_size)
 	}
 
 	leave(ui)
@@ -180,6 +178,7 @@ Select :: struct {
 	disabled:    bool,
 	label:       string,
 	key:         u64,
+	style:       ^Select_Style,
 }
 
 Select_State :: struct {
@@ -193,7 +192,10 @@ select :: proc(
 	select_options: Select = {},
 	loc := #caller_location,
 ) -> Result {
-	theme := &ui.theme
+	style := select_options.style
+	if style == nil {
+		style = &ui.theme.select
+	}
 	id := make_id(ui, loc, select_options.key)
 	select_state, _ := get_state(ui, sub_id(id, 0x5e1ec7), Select_State)
 	result := interact(ui, id)
@@ -241,17 +243,17 @@ select :: proc(
 
 	width := select_options.width
 	if width == {} {
-		width = fixed(200)
+		width = fixed(style.width)
 	}
 
-	trigger_box := variant_box(ui, .Outline, false)
+	trigger_box := variant_box(style.trigger)
 	trigger_box.dir = .Row
 	trigger_box.align = .Center
-	trigger_box.gap = 8
+	trigger_box.gap = style.gap
 	trigger_box.width = width
-	trigger_box.height = fixed(theme.control_h)
-	trigger_box.padding = {12, 0, 10, 0}
-	trigger_box.radius = theme.radius
+	trigger_box.height = fixed(style.height)
+	trigger_box.padding = style.padding
+	trigger_box.radius = style.radius
 	trigger_box.clickable = true
 	trigger_box.focusable = true
 	trigger_box.disabled = select_options.disabled
@@ -273,7 +275,7 @@ select :: proc(
 	}
 	trigger.a11y.value = tclone(ui, current_label)
 
-	label_color := theme.muted_fg
+	label_color := style.placeholder
 	if has_value {
 		label_color = {}
 	}
@@ -282,15 +284,14 @@ select :: proc(
 	ui.nodes[label_idx].wrap = false
 	ui.nodes[label_idx].flags += {.Hidden_A11y}
 
-	icon_child(ui, id, 2, .Chevron_Down, 14, theme.muted_fg)
+	icon_child(ui, id, 2, .Chevron_Down, style.chevron_size, style.chevron)
 	leave(ui)
 
 	if select_state.open {
-		popover := popover_box(ui, fit(), 4, .Listbox, select_options.label)
-		popover.gap = 0
+		popover := surface_layer_box(style.popup, fit(), .Listbox, select_options.label)
 
 		layer_options := Layer_Options {
-			anchor = {to = id, side = .Bottom, align = .Start, offset = 4, match_width = true},
+			anchor = {to = id, side = .Bottom, align = .Start, offset = style.offset, match_width = true},
 			dismissable = true,
 			autofocus = true,
 			box = popover,
@@ -300,7 +301,7 @@ select :: proc(
 
 		selected := value^
 		scroll_id := sub_id(layer_id, LIST_SCROLL_TAG)
-		scroll_begin(ui, scroll_id, {width = grow(), height = {kind = .Fit, max = 280}}, false)
+		scroll_begin(ui, scroll_id, {width = grow(), height = {kind = .Fit, max = style.max_height}}, false)
 
 		list := List_Ctx {
 			id       = layer_id,
@@ -308,6 +309,7 @@ select :: proc(
 			ids      = make([dynamic]Id, 0, len(options), ui.temp),
 			commit   = -1,
 			follow   = false,
+			style    = &style.option,
 		}
 		append(&ui.lists, list)
 		roving_begin(ui, layer_id)
@@ -353,6 +355,7 @@ Combobox :: struct {
 	label:       string,
 	key:         u64,
 	empty:       string,
+	style:       ^Combobox_Style,
 }
 
 Combobox_State :: struct {
@@ -377,7 +380,10 @@ combobox :: proc(
 	options: Combobox = {},
 	loc := #caller_location,
 ) -> Result {
-	theme := &ui.theme
+	style := options.style
+	if style == nil {
+		style = &ui.theme.combobox
+	}
 	id := make_id(ui, loc, options.key)
 	combobox_state, _ := get_state(ui, sub_id(id, 0xc0b0), Combobox_State)
 	layer_id := sub_id(id, LIST_LAYER_TAG)
@@ -446,7 +452,7 @@ combobox :: proc(
 
 	width := options.width
 	if width == {} {
-		width = fixed(240)
+		width = fixed(style.width)
 	}
 	enter_node(ui, id, {width = width})
 
@@ -473,21 +479,25 @@ combobox :: proc(
 	if combobox_state.open {
 		ui.nodes[field_idx].a11y.states += {.Expanded}
 
-		popover := popover_box(ui, fit(), 4, .Listbox, options.label)
-		popover.gap = 0
+		popover := surface_layer_box(style.popup, fit(), .Listbox, options.label)
 
 		layer_options := Layer_Options {
-			anchor = {to = id, side = .Bottom, align = .Start, offset = 4, match_width = true},
+			anchor = {to = id, side = .Bottom, align = .Start, offset = style.offset, match_width = true},
 			dismissable = true,
 			box = popover,
 			extra = {.No_Blur},
 			enter = true,
 		}
 		layer_begin(ui, layer_id, layer_options)
-		scroll_begin(ui, sub_id(layer_id, LIST_SCROLL_TAG), {width = grow(), height = {kind = .Fit, max = 260}}, false)
+		scroll_begin(
+			ui,
+			sub_id(layer_id, LIST_SCROLL_TAG),
+			{width = grow(), height = {kind = .Fit, max = style.max_height}},
+			false,
+		)
 
 		if len(filtered) == 0 {
-			enter_node(ui, sub_id(layer_id, 0xe), {padding = all(8), text = {color = theme.muted_fg}})
+			enter_node(ui, sub_id(layer_id, 0xe), {padding = style.empty_padding, text = {color = style.empty}})
 			empty_idx := add_node(ui, sub_id(layer_id, 0xf), .Text, {})
 
 			empty_text := "No results"
@@ -513,7 +523,7 @@ combobox :: proc(
 
 			fill: Color
 			if active {
-				fill = theme.hover
+				fill = style.option.highlight
 			}
 
 			option_idx := enter_node(
@@ -522,10 +532,10 @@ combobox :: proc(
 				{
 					dir = .Row,
 					align = .Center,
-					gap = 8,
+					gap = style.option.gap,
 					width = grow(),
-					padding = {8, 6, 8, 6},
-					radius = theme.radius_sm,
+					padding = style.option.padding,
+					radius = style.option.radius,
 					clickable = true,
 					role = .Option,
 					label = items[item_idx],
@@ -546,7 +556,7 @@ combobox :: proc(
 			ui.nodes[label_idx].wrap = false
 
 			if selected {
-				icon_child(ui, option_id, 3, .Check, 14)
+				icon_child(ui, option_id, 3, .Check, style.option.check_size)
 			}
 			leave(ui)
 		}
@@ -586,6 +596,7 @@ Tabs :: struct {
 	key:   u64,
 	label: string,
 	width: Size,
+	style: ^Tabs_Style,
 }
 
 @(private)
@@ -596,25 +607,22 @@ tabs_end :: proc(ui: ^Context, selected: ^int, labels: []string, options: Tabs, 
 
 @(require_results, deferred_in = tabs_end)
 tabs :: proc(ui: ^Context, selected: ^int, labels: []string, options: Tabs = {}, loc := #caller_location) -> bool {
-	theme := &ui.theme
+	style := options.style
+	if style == nil {
+		style = &ui.theme.tabs
+	}
 	id := make_id(ui, loc, options.key)
 
 	width := options.width
 	if width == {} {
 		width = grow()
 	}
-	enter_node(ui, id, {width = width, gap = 12})
+	enter_node(ui, id, {width = width, gap = style.panel_gap})
 
 	list_id := sub_id(id, 1)
-	list_box := Box {
-		dir     = .Row,
-		padding = all(4),
-		gap     = 4,
-		fill    = theme.muted,
-		radius  = theme.radius,
-		role    = .Tab_List,
-		label   = options.label,
-	}
+	list_box := surface_layer_box(style.list, {}, .Tab_List, options.label)
+	list_box.dir = .Row
+	list_box.gap = style.list_gap
 	enter_node(ui, list_id, list_box)
 	roving_begin(ui, list_id)
 
@@ -631,32 +639,28 @@ tabs :: proc(ui: ^Context, selected: ^int, labels: []string, options: Tabs = {},
 
 		is_selected := selected^ == tab_idx
 
-		text_color := theme.muted_fg
+		tab_text := style.text
 		hover := Look {
-			text = theme.fg,
+			text = style.hover_text,
 		}
 		if is_selected {
-			text_color = theme.fg
+			tab_text.color = style.selected_text
 			hover = {}
 		}
 
 		tab_box := Box {
-			padding = {12, 5, 12, 5},
-			radius = theme.radius_sm,
+			padding   = style.tab_padding,
+			radius    = style.tab_radius,
 			clickable = true,
 			focusable = true,
-			role = .Tab,
-			cursor = .Pointer,
-			text = {weight = .Medium, color = text_color},
-			hover = hover,
+			role      = .Tab,
+			cursor    = .Pointer,
+			text      = tab_text,
+			hover     = hover,
 		}
 		if is_selected {
-			tab_box.fill = theme.bg
-			tab_box.shadow = {
-				color  = with_alpha(theme.shadow, theme.shadow.a / 2),
-				offset = {0, 1},
-				blur   = 2,
-			}
+			tab_box.fill = style.selected_fill
+			tab_box.shadow = style.selected_shadow
 		}
 
 		tab_node_idx := enter_node(ui, tab_id, tab_box, {.Roving_Item})
@@ -684,6 +688,6 @@ tabs :: proc(ui: ^Context, selected: ^int, labels: []string, options: Tabs = {},
 	if selected^ >= 0 && selected^ < len(labels) {
 		panel_label = labels[selected^]
 	}
-	enter_node(ui, sub_id(id, 2), {width = grow(), gap = 12, role = .Tab_Panel, label = panel_label})
+	enter_node(ui, sub_id(id, 2), {width = grow(), gap = style.panel_gap, role = .Tab_Panel, label = panel_label})
 	return true
 }

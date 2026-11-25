@@ -204,8 +204,28 @@ Shadow :: struct {
 	spread: f32,
 }
 
+MAX_GRADIENT_STOPS :: 4
+
+Gradient_Stop :: struct {
+	pos:   f32,
+	color: Color,
+}
+
+Gradient :: struct {
+	angle: f32,
+	count: u32,
+	stops: [MAX_GRADIENT_STOPS]Gradient_Stop,
+}
+
+Border_Style :: enum u8 {
+	Solid,
+	Dashed,
+	Dotted,
+}
+
 Look :: struct {
 	fill:         Color,
+	gradient:     Gradient,
 	border:       Color,
 	text:         Color,
 	tint:         Color,
@@ -235,44 +255,53 @@ Text_Style :: struct {
 }
 
 Box :: struct {
-	dir:          Dir,
-	width:        Size,
-	height:       Size,
-	padding:      Pad,
-	gap:          f32,
-	align:        Align,
-	justify:      Justify,
-	wrap:         bool,
-	position:     Position,
-	offset:       Vec2,
-	span:         int,
-	columns:      []Size,
-	row_gap:      f32,
-	fill_min:     f32,
-	fill:         Color,
-	image:        string,
-	fit:          Fit,
-	svg:          string,
-	border:       Color,
-	border_width: f32,
-	radius:       f32,
-	shadow:       Shadow,
-	hover:        Look,
-	pressed:      Look,
-	focus:        Look,
-	translate:    Vec2,
-	transition:   Transition,
-	text:         Text_Style,
-	clip:         bool,
-	opacity:      f32,
-	role:         Role,
-	label:        string,
-	clickable:    bool,
-	focusable:    bool,
-	select_text:  bool,
-	disabled:     bool,
-	cursor:       Cursor,
-	key:          u64,
+	dir:           Dir,
+	width:         Size,
+	height:        Size,
+	padding:       Pad,
+	gap:           f32,
+	align:         Align,
+	justify:       Justify,
+	wrap:          bool,
+	position:      Position,
+	offset:        Vec2,
+	anchor:        Vec2,
+	pivot:         Vec2,
+	span:          int,
+	columns:       []Size,
+	row_gap:       f32,
+	fill_min:      f32,
+	fill:          Color,
+	gradient:      Gradient,
+	image:         string,
+	fit:           Fit,
+	svg:           string,
+	border:        Color,
+	border_width:  f32,
+	border_sides:  Pad,
+	border_style:  Border_Style,
+	border_above:  bool,
+	radius:        f32,
+	shadow:        Shadow,
+	hover:         Look,
+	pressed:       Look,
+	focus:         Look,
+	disabled_look: Look,
+	translate:     Vec2,
+	transition:    Transition,
+	text:          Text_Style,
+	clip:          bool,
+	opacity:       f32,
+	role:          Role,
+	role_name:     string,
+	label:         string,
+	clickable:     bool,
+	block_pointer: bool,
+	focusable:     bool,
+	select_text:   bool,
+	disabled:      bool,
+	cursor:        Cursor,
+	key:           u64,
 }
 
 Result :: struct {
@@ -287,6 +316,8 @@ Result :: struct {
 	focus_visible:  bool,
 	changed:        bool,
 	submitted:      bool,
+	committed:      bool,
+	cancelled:      bool,
 	selected:       bool,
 	open:           bool,
 	by_key:         bool,
@@ -310,6 +341,30 @@ rgb :: proc(hex: u32, a: u8 = 255) -> Color {
 
 with_alpha :: proc(c: Color, a: u8) -> Color {
 	return {c.r, c.g, c.b, a}
+}
+
+linear_gradient :: proc(angle: f32, colors: ..Color) -> Gradient {
+	gradient := Gradient {
+		angle = angle,
+		count = u32(min(len(colors), MAX_GRADIENT_STOPS)),
+	}
+	for stop_idx in 0 ..< int(gradient.count) {
+		pos: f32 = 0
+		if gradient.count > 1 {
+			pos = f32(stop_idx) / f32(gradient.count - 1)
+		}
+		gradient.stops[stop_idx] = {pos, colors[stop_idx]}
+	}
+	return gradient
+}
+
+gradient_stops :: proc(angle: f32, stops: ..Gradient_Stop) -> Gradient {
+	gradient := Gradient {
+		angle = angle,
+		count = u32(min(len(stops), MAX_GRADIENT_STOPS)),
+	}
+	copy(gradient.stops[:gradient.count], stops)
+	return gradient
 }
 
 rect_contains :: proc(r: Rect, p: Vec2) -> bool {

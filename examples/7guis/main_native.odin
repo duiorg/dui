@@ -14,6 +14,7 @@ main :: proc() {
 		font        = "examples/gallery/assets/Inter-Regular.ttf",
 		font_medium = "examples/gallery/assets/Inter-Medium.ttf",
 		font_bold   = "examples/gallery/assets/Inter-SemiBold.ttf",
+		theme       = doui.theme_light(),
 	}
 
 	exit_code := doui.run(config, app, &state)

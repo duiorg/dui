@@ -201,3 +201,57 @@ disclosure_toggle :: proc(t: ^testing.T) {
 	testing.expect(t, dt.has(&harness, .Static_Text, "hidden stuff"), "opened")
 	testing.expect(t, .Expanded in dt.find(&harness, .Button, "Advanced").states, "expanded")
 }
+
+@(test)
+text_divider_icon_styles :: proc(t: ^testing.T) {
+	harness: dt.Harness
+	dt.start(&harness, proc(ui: ^doui.Context, data: rawptr) {
+		if doui.column(ui, {padding = doui.all(20), gap = 10, width = doui.fixed(300)}) {
+			doui.heading(ui, "Title")
+			doui.label(ui, "Name")
+			doui.muted(ui, "Hint")
+			doui.divider(ui)
+			if doui.row(ui, {role = .Group, label = "Icon"}) {
+				doui.icon(ui, .Check)
+			}
+			doui.text(ui, "Pick me", {selectable = true})
+		}
+	})
+	defer dt.stop(&harness)
+
+	theme := &harness.ui.theme
+	theme.texts.heading.size = 30
+	theme.texts.label.color = {1, 2, 3, 255}
+	theme.texts.muted.color = {4, 5, 6, 255}
+	theme.texts.selection = {7, 8, 9, 255}
+	theme.divider = {
+		color = {10, 11, 12, 255},
+		width = 3,
+	}
+	theme.icon_size = 24
+	dt.frame(&harness)
+
+	testing.expect_value(t, dt.find(&harness, .Heading, "Title").rect.h, 43)
+	testing.expect_value(t, dt.find(&harness, .Group, "Icon").rect.w, 24)
+
+	seen: [4]bool
+	for command in harness.out.commands {
+		if command.kind == .Text && command.text == "Name" && command.color == {1, 2, 3, 255} {
+			seen[0] = true
+		}
+		if command.kind == .Text && command.text == "Hint" && command.color == {4, 5, 6, 255} {
+			seen[1] = true
+		}
+		if command.kind == .Rect && command.color == {10, 11, 12, 255} && command.rect.h == 3 {
+			seen[2] = true
+		}
+	}
+
+	dt.triple_click(&harness, dt.center(dt.find(&harness, .Static_Text, "Pick me")))
+	for command in harness.out.commands {
+		if command.kind == .Rect && command.color == {7, 8, 9, 255} {
+			seen[3] = true
+		}
+	}
+	testing.expect_value(t, seen, [4]bool{true, true, true, true})
+}

@@ -63,12 +63,20 @@ push_rect :: proc(
 	radius: f32 = 0,
 	border: Color = {},
 	border_width: f32 = 0,
+	sides: [4]f32 = {},
+	style: u16 = 0,
+	gradient: ^Gradient = nil,
 ) {
+	per_side := sides != {}
 	stroke_width := border_width
+	if per_side {
+		stroke_width = max(sides[0], sides[1], sides[2], sides[3])
+	}
 	if border.a == 0 {
 		stroke_width = 0
 	}
-	if fill.a == 0 && stroke_width <= 0 {
+	has_gradient := gradient != nil && gradient.count > 0
+	if fill.a == 0 && !has_gradient && stroke_width <= 0 {
 		return
 	}
 	if rect.w <= 0 || rect.h <= 0 {
@@ -88,6 +96,24 @@ push_rect :: proc(
 		color1 = border,
 		params = {QUAD_PAD, stroke_width, 0, 1},
 		meta   = {u8(Instance_Kind.Rect), u8(fill_kind), 0, u8(Stroke_Align.Inside)},
+		extra  = {0, style},
+	}
+
+	if has_gradient {
+		instance.meta[1] = u8(Instance_Fill.Gradient)
+		instance.uv = gradient_line(gradient.angle, rect.w, rect.h)
+		instance.extra.x = ramp_row(renderer, &renderer.ramps, gradient)
+		if per_side && stroke_width > 0 {
+			gradient_fill := instance
+			gradient_fill.params.y = 0
+			batch_push(&renderer.batch, gradient_fill)
+			instance.meta[1] = u8(Instance_Fill.None)
+		}
+	}
+
+	if per_side && stroke_width > 0 {
+		instance.meta[3] = u8(Stroke_Align.Sides)
+		instance.uv = sides
 	}
 	batch_push(&renderer.batch, instance)
 }

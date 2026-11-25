@@ -24,6 +24,7 @@ Stroke_Align :: enum u8 {
 	Inside  = 0,
 	Center  = 1,
 	Outside = 2,
+	Sides   = 3,
 }
 
 Instance :: struct {

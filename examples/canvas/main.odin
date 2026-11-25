@@ -105,7 +105,7 @@ draw_canvas :: proc(ui: ^doui.Context, rect: doui.Rect, s: ^State) {
 		radius := CARD_RADIUS * zoom
 
 		doui.draw_shadow(ui, box, radius, {color = theme.shadow, offset = {0, 2 * zoom}, blur = 12 * zoom})
-		doui.draw_rect(ui, box, theme.popover, radius, theme.border, 1)
+		doui.draw_rect(ui, box, theme.popover_bg, radius, theme.border, 1)
 		doui.draw_rect(ui, {box.x, box.y, 6 * zoom, box.h}, card.color, radius)
 
 		if card_idx == s.selected {
@@ -197,7 +197,7 @@ toolbar :: proc(ui: ^doui.Context, s: ^State) {
 			gap = 4,
 			padding = doui.all(6),
 			radius = ui.theme.radius_lg,
-			fill = ui.theme.popover,
+			fill = ui.theme.popover_bg,
 			border = ui.theme.border,
 			border_width = 1,
 			shadow = {color = ui.theme.shadow, offset = {0, 4}, blur = 16},

@@ -10,10 +10,6 @@ Todo :: struct {
 	done: bool,
 }
 
-Todo_Drag :: struct {
-	from: int,
-}
-
 State :: struct {
 	page:     int,
 	dark:     bool,
@@ -718,6 +714,108 @@ page_layout :: proc(ui: ^doui.Context, state: ^State) {
 			doui.text(ui, fmt.tprintf("Log line %d: something happened", line_idx + 1), {mono = true, size = 12})
 		}
 	}
+
+	page_boxes(ui)
+}
+
+page_boxes :: proc(ui: ^doui.Context) {
+	theme := ui.theme
+	tile := doui.Box {
+		width   = doui.fixed(150),
+		height  = doui.fixed(96),
+		padding = doui.all(12),
+		radius  = 12,
+		align   = .Center,
+		justify = .Center,
+	}
+
+	doui.text(ui, "Box fills and borders", {weight = .Bold})
+	if doui.row(ui, {gap = 12, wrap = true, row_gap = 12, width = doui.grow()}) {
+		gradient := tile
+		gradient.gradient = doui.linear_gradient(135, doui.rgb(0x6366f1), doui.rgb(0xec4899))
+		gradient.hover = {
+			gradient = doui.linear_gradient(135, doui.rgb(0x8b5cf6), doui.rgb(0xf97316)),
+		}
+		gradient.text = {
+			color = doui.rgb(0xffffff),
+		}
+		if doui.box(ui, gradient) {
+			doui.text(ui, "Gradient", {weight = .Bold})
+		}
+
+		stops := tile
+		stops.gradient = doui.gradient_stops(
+			90,
+			{0, doui.rgb(0x22c55e)},
+			{0.3, doui.rgb(0x06b6d4)},
+			{1, doui.with_alpha(doui.rgb(0x06b6d4), 0)},
+		)
+		stops.border = theme.border
+		stops.border_width = 1
+		if doui.box(ui, stops) {
+			doui.text(ui, "Stops, fade out")
+		}
+
+		dashed := tile
+		dashed.border = theme.muted_fg
+		dashed.border_width = 2
+		dashed.border_style = .Dashed
+		if doui.box(ui, dashed) {
+			doui.text(ui, "Dashed")
+		}
+
+		dotted := tile
+		dotted.border = theme.muted_fg
+		dotted.border_width = 3
+		dotted.border_style = .Dotted
+		if doui.box(ui, dotted) {
+			doui.text(ui, "Dotted")
+		}
+
+		underline := tile
+		underline.radius = 0
+		underline.fill = theme.muted
+		underline.border = theme.primary
+		underline.border_sides = {
+			bottom = 3,
+		}
+		if doui.box(ui, underline) {
+			doui.text(ui, "Bottom only")
+		}
+
+		sides := tile
+		sides.border = doui.rgb(0xf59e0b)
+		sides.border_sides = {
+			left   = 6,
+			top    = 1,
+			right  = 1,
+			bottom = 1,
+		}
+		if doui.box(ui, sides) {
+			doui.text(ui, "Per side")
+		}
+
+		above := tile
+		above.padding = {}
+		above.clip = true
+		above.border = doui.with_alpha(theme.fg, 60)
+		above.border_width = 4
+		above.border_above = true
+		if doui.box(ui, above) {
+			cover := doui.Box {
+				width = doui.grow(),
+				height = doui.grow(),
+				radius = 12,
+				gradient = doui.linear_gradient(180, doui.rgb(0x0ea5e9), doui.rgb(0x1e3a8a)),
+				align = .Center,
+				justify = .Center,
+				text = {color = doui.rgb(0xffffff)},
+			}
+			if doui.box(ui, cover) {
+				doui.text(ui, "Border above")
+			}
+		}
+	}
 }
 
 page_todo :: proc(ui: ^doui.Context, state: ^State) {
@@ -741,7 +839,8 @@ page_todo :: proc(ui: ^doui.Context, state: ^State) {
 
 		doui.radio_group(ui, &state.filter, {"All", "Active", "Done"}, {horizontal = true, label = "Filter"})
 
-		if doui.column(ui, {gap = 4, width = doui.grow()}) {
+		order: doui.Reorder
+		if doui.reorder(ui, &order, {gap = 4, width = doui.grow()}) {
 			for &todo, todo_idx in state.todos {
 				if state.filter == 1 && todo.done {
 					continue
@@ -751,29 +850,16 @@ page_todo :: proc(ui: ^doui.Context, state: ^State) {
 				}
 
 				doui.scope(ui, todo.text)
-				over := doui.drag_over(ui, doui.id(ui, "item"), Todo_Drag)
-
-				row_fill: doui.Color
-				row_border: doui.Color
-				row_border_width: f32 = 0
-				if over {
-					row_fill = ui.theme.hover
-					row_border = ui.theme.ring
-					row_border_width = 1
-				}
-
-				if doui.row(
+				if doui.reorder_item(
 					ui,
+					todo_idx,
 					{
-						key = 1,
+						dir = .Row,
 						gap = 8,
 						align = .Center,
 						width = doui.grow(),
 						padding = {6, 4, 6, 4},
 						radius = 6,
-						fill = row_fill,
-						border = row_border,
-						border_width = row_border_width,
 						role = .Group,
 						label = todo.text,
 					},
@@ -789,14 +875,29 @@ page_todo :: proc(ui: ^doui.Context, state: ^State) {
 						break
 					}
 				}
-
-				doui.drag_source(ui, Todo_Drag{todo_idx})
-				if dropped, ok := doui.drop_target(ui, Todo_Drag); ok && dropped.from != todo_idx {
-					moved := state.todos[dropped.from]
-					ordered_remove(&state.todos, dropped.from)
-					inject_at(&state.todos, todo_idx, moved)
-					break
-				}
+			}
+		}
+		if order.moved {
+			moved := state.todos[order.from]
+			ordered_remove(&state.todos, order.from)
+			inject_at(&state.todos, order.to, moved)
+		}
+		if doui.drag_preview(
+			ui,
+			{
+				dir = .Row,
+				gap = 8,
+				align = .Center,
+				padding = {6, 4, 6, 4},
+				radius = 6,
+				fill = ui.theme.bg,
+				border = ui.theme.border,
+				border_width = 1,
+			},
+		) {
+			if drag, ok := doui.dragging(ui, doui.Reorder_Drag); ok && drag.index < len(state.todos) {
+				doui.icon(ui, .Grip, 14, ui.theme.muted_fg)
+				doui.text(ui, state.todos[drag.index].text)
 			}
 		}
 
@@ -1084,6 +1185,7 @@ app :: proc(ui: ^doui.Context, state: ^State) {
 				role = .Scroll_Area,
 				label = "Content",
 			},
+			keys = .Page,
 		) {
 			switch state.page {
 			case 0:
@@ -1133,6 +1235,7 @@ main :: proc() {
 		font        = "examples/gallery/assets/Inter-Regular.ttf",
 		font_medium = "examples/gallery/assets/Inter-Medium.ttf",
 		font_bold   = "examples/gallery/assets/Inter-SemiBold.ttf",
+		theme       = doui.theme_light(),
 	}
 
 	exit_code := doui.run(config, app, &state)

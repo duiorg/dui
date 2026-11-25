@@ -28,6 +28,7 @@ Shaped :: struct {
 	level:    u8,
 	rtl:      bool,
 	bidi:     bool,
+	pending:  bool,
 }
 
 Ime :: struct {
@@ -201,6 +202,7 @@ Event :: struct {
 	target:  Id,
 	action:  A11y_Action,
 	value:   f64,
+	carries: u8,
 }
 
 Focus_Entry :: struct {
@@ -220,6 +222,7 @@ Layer :: struct {
 	dismissable: bool,
 	menu:        bool,
 	autofocus:   bool,
+	keep_focus:  bool,
 	order:       u64,
 }
 
@@ -228,12 +231,20 @@ Layer_Prev :: struct {
 	anchor:      Id,
 	dismissable: bool,
 	menu:        bool,
+	keep_focus:  bool,
 }
 
 Anchor_Mode :: enum u8 {
 	Rect,
 	Point,
 	Fill,
+}
+
+Placement :: enum u8 {
+	Default,
+	Flip,
+	Shift,
+	Flip_Shift,
 }
 
 Anchor :: struct {
@@ -244,6 +255,7 @@ Anchor :: struct {
 	align:       Align,
 	offset:      f32,
 	match_width: bool,
+	placement:   Placement,
 }
 
 Drag :: struct {
@@ -258,6 +270,11 @@ Drag :: struct {
 	rect:      Rect,
 	dropped:   bool,
 	cancelled: bool,
+	hide:      bool,
+	custom:    bool,
+	lock:      [2]bool,
+	bounds:    Rect,
+	painted:   Rect,
 }
 
 Context :: struct {
@@ -269,6 +286,7 @@ Context :: struct {
 	frame:              u64,
 	time:               f64,
 	size:               Vec2,
+	density:            f32,
 	in_frame:           bool,
 	nodes:              [dynamic]Node,
 	stack:              [dynamic]i32,
@@ -287,6 +305,8 @@ Context :: struct {
 	pending:            [dynamic]Event,
 	events:             [dynamic]Event,
 	pending_text:       [dynamic]u8,
+	held:               [dynamic]Event,
+	held_text:          [dynamic]u8,
 	chain:              [dynamic]Id,
 	hot:                Id,
 	active:             Id,
@@ -339,9 +359,12 @@ Context :: struct {
 	reduce_motion:      bool,
 	previous_time:      f64,
 	drag_command_end:   int,
+	drag_saved:         [dynamic]Command,
+	reorder:            ^Reorder_State,
 	menu_mode:          bool,
 	mods:               Mods,
 	menus:              [dynamic]^Menu_State,
+	menu_item:          ^Menu_Item_Open,
 	lists:              [dynamic]List_Ctx,
 	close_menus:        bool,
 	menu_right:         bool,
@@ -368,6 +391,7 @@ Context :: struct {
 	sel_pins:           [dynamic]Id,
 	scroll_click:       Id,
 	key_scroll:         Id,
+	key_scroll_page:    bool,
 	main_scroll:        Id,
 	main_scroll_area:   f32,
 	prev_main_scroll:   Id,
@@ -376,8 +400,9 @@ Context :: struct {
 init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
 	ui.host = host
 	ui.allocator = allocator
-	ui.theme = theme_light()
+	ui.theme = theme_plain()
 	ui.window_focused = true
+	ui.density = 1
 	arena_init(&ui.arena)
 	arena_init(&ui.native_arena)
 	ui.temp = arena_allocator(&ui.arena)
@@ -397,6 +422,8 @@ init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
 	ui.pending = make([dynamic]Event, 0, 32, allocator)
 	ui.events = make([dynamic]Event, 0, 32, allocator)
 	ui.pending_text = make([dynamic]u8, 0, 256, allocator)
+	ui.held = make([dynamic]Event, 0, 8, allocator)
+	ui.held_text = make([dynamic]u8, 0, 64, allocator)
 	ui.chain = make([dynamic]Id, 0, 32, allocator)
 	ui.focus_order = make([dynamic]Focus_Entry, 0, 64, allocator)
 	ui.dismissed = make([dynamic]Id, 0, 8, allocator)
@@ -445,6 +472,8 @@ destroy :: proc(ui: ^Context) {
 	delete(ui.pending)
 	delete(ui.events)
 	delete(ui.pending_text)
+	delete(ui.held)
+	delete(ui.held_text)
 	delete(ui.chain)
 	delete(ui.focus_order)
 	delete(ui.dismissed)

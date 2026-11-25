@@ -185,7 +185,7 @@ find_label :: proc(nodes: []A11y_Node, spec: string) -> (A11y_Node, bool) {
 	}
 
 	role_matches :: proc(node: A11y_Node, want_role: string) -> bool {
-		return want_role == "" || role_name(node.role) == want_role
+		return want_role == "" || role_name(node) == want_role || role_name(node.role) == want_role
 	}
 
 	for node in nodes {
@@ -322,7 +322,7 @@ snapshot :: proc(host: ^Sdl_Host) {
 		for _ in 0 ..< depth {
 			fmt.print("  ")
 		}
-		fmt.printf("%s", role_name(node.role))
+		fmt.printf("%s", role_name(node))
 		if len(node.label) > 0 {
 			fmt.printf(" %q", node.label)
 		}
@@ -577,7 +577,7 @@ script_step :: proc(host: ^Sdl_Host) {
 		fmt.println("focus:", host.ui.focus)
 		for node in host.out.a11y {
 			if .Focused in node.states {
-				fmt.printfln("focus: %s %q", role_name(node.role), node.label)
+				fmt.printfln("focus: %s %q", role_name(node), node.label)
 			}
 		}
 
@@ -592,6 +592,8 @@ script_step :: proc(host: ^Sdl_Host) {
 		theme := theme_light()
 		if arg == "dark" {
 			theme = theme_dark()
+		} else if arg == "plain" {
+			theme = theme_plain()
 		}
 		set_theme(&host.ui, theme)
 		wake_frame(host)

@@ -499,7 +499,7 @@
 				fontCss.clear();
 				metrics.clear();
 			}
-			exports.doui_resize(width, height, changed);
+			exports.doui_resize(width, height, dpr);
 			frame();
 		}
 

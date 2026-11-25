@@ -4,6 +4,7 @@ import "core:fmt"
 
 MAX_RERUNS :: 4
 MAX_UNCULL_RERUNS :: 16
+MAX_EVENT_CARRIES :: 2
 
 begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 	assert(!ui.in_frame, "doui: begin called twice")
@@ -72,6 +73,7 @@ begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 		}
 	}
 
+	ui.focus_before = ui.focus
 	ui.no_cull = ui.reveal != 0 || ui.focus_by_key || ui.full_next
 	ui.full_next = false
 	for event in ui.events {
@@ -93,7 +95,7 @@ begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 		{
 			width = fixed(size.x),
 			height = fixed(size.y),
-			text = {font = theme.font, size = theme.text_size, color = theme.fg, weight = .Regular},
+			text = {size = theme.text_size, color = theme.fg, weight = .Regular},
 		},
 	)
 	evict_shapes(ui)
@@ -124,6 +126,7 @@ end :: proc(ui: ^Context) -> ^Output {
 	drag_frame_end(ui)
 	gc_states(ui)
 	fix_focus(ui)
+	carry_events(ui)
 
 	layout(ui)
 	after_layout(ui)
@@ -139,6 +142,7 @@ end :: proc(ui: ^Context) -> ^Output {
 			anchor      = layer.anchor.to,
 			dismissable = layer.dismissable,
 			menu        = layer.menu,
+			keep_focus  = layer.keep_focus,
 		}
 		append(&ui.open_layers, open_layer)
 	}
@@ -274,6 +278,68 @@ fix_focus :: proc(ui: ^Context) {
 		}
 		ui.pending_focus = 0
 	}
+}
+
+@(private)
+carry_events :: proc(ui: ^Context) {
+	if ui.focus == ui.focus_before {
+		clear(&ui.held)
+		clear(&ui.held_text)
+		consumed := false
+		for event in ui.events {
+			if event.handled {
+				consumed = true
+			} else if consumed {
+				move_event(event, &ui.held, &ui.held_text)
+			}
+		}
+		return
+	}
+
+	carried := make([dynamic]Event, 0, len(ui.held) + len(ui.events), ui.temp)
+	for event in ui.held {
+		held := event
+		#partial switch event.kind {
+		case .Text:
+			held.text = string(ui.held_text[event.cursor:][:int(event.value)])
+		case .Compose:
+			held.text = string(ui.held_text[int(event.target):][:int(event.value)])
+		}
+		move_event(held, &carried, &ui.pending_text)
+	}
+	clear(&ui.held)
+	clear(&ui.held_text)
+	for event in ui.events {
+		if !event.handled {
+			move_event(event, &carried, &ui.pending_text)
+		}
+	}
+
+	if len(carried) == 0 {
+		return
+	}
+	inject_at(&ui.pending, 0, ..carried[:])
+	ui.dirty = true
+}
+
+@(private)
+move_event :: proc(event: Event, events: ^[dynamic]Event, text: ^[dynamic]u8) {
+	if event.carries >= MAX_EVENT_CARRIES || event.kind == .A11y {
+		return
+	}
+
+	moved := event
+	moved.carries += 1
+	moved.text = ""
+	#partial switch event.kind {
+	case .Text:
+		moved.cursor = len(text)
+		append(text, event.text)
+	case .Compose:
+		moved.target = Id(len(text))
+		append(text, event.text)
+	}
+	append(events, moved)
 }
 
 @(private)

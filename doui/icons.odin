@@ -212,8 +212,12 @@ icon_node_draw :: proc(ui: ^Context, node: ^Node) {
 	draw_icon(ui, icon_draw.icon, node_rect(node), color)
 }
 
-icon :: proc(ui: ^Context, icon: Icon, size: f32 = 16, color: Color = {}, loc := #caller_location) {
+icon :: proc(ui: ^Context, icon: Icon, size: f32 = 0, color: Color = {}, loc := #caller_location) {
 	id := make_id(ui, loc)
+	size := size
+	if size <= 0 {
+		size = ui.theme.icon_size
+	}
 	icon_box := Box {
 		width  = fixed(size),
 		height = fixed(size),
@@ -240,4 +244,39 @@ icon_child :: proc(ui: ^Context, parent: Id, tag: u64, icon: Icon, size: f32, co
 
 	ui.nodes[new_node_idx].draw = icon_node_draw
 	ui.nodes[new_node_idx].draw_data = icon_draw
+}
+
+@(private)
+icon_source :: proc(
+	ui: ^Context,
+	parent: Id,
+	tag: u64,
+	icon: Icon,
+	svg: string,
+	image: string,
+	size: f32,
+	color: Color = {},
+) -> bool {
+	switch {
+	case svg != "":
+		svg_box := Box {
+			width  = fixed(size),
+			height = fixed(size),
+			svg    = svg,
+		}
+		svg_box.text.color = color
+		add_node(ui, sub_id(parent, tag), .Box, svg_box)
+	case image != "":
+		add_node(
+			ui,
+			sub_id(parent, tag),
+			.Box,
+			{width = fixed(size), height = fixed(size), image = image, fit = .Contain},
+		)
+	case icon != .None:
+		icon_child(ui, parent, tag, icon, size, color)
+	case:
+		return false
+	}
+	return true
 }

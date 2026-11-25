@@ -5,7 +5,6 @@ import "core:fmt"
 import "core:math"
 
 SWITCH_DURATION :: 0.12
-SLIDER_THUMB :: 16
 
 Variant :: enum u8 {
 	Default,
@@ -28,100 +27,82 @@ Button :: struct {
 	variant:    Variant,
 	size:       Button_Size,
 	icon:       Icon,
+	icon_svg:   string,
+	icon_image: string,
 	icon_right: Icon,
 	disabled:   bool,
+	focusable:  Maybe(bool),
 	width:      Size,
 	key:        u64,
 	label:      string,
+	role_name:  string,
 	selected:   bool,
+	style:      ^Button_Style,
 }
 
 @(private)
-variant_box :: proc(ui: ^Context, variant: Variant, selected: bool) -> Box {
-	theme := &ui.theme
+variant_box :: proc(look: Variant_Look) -> Box {
 	box: Box
-	switch variant {
-	case .Default, .Outline:
-		box.fill = theme.bg
-		box.border = theme.input
-		box.border_width = 1
-		box.hover = {
-			fill = theme.hover,
-		}
-		box.pressed = {
-			fill = theme.secondary_hover,
-		}
-	case .Primary:
-		box.fill = theme.primary
-		box.text.color = theme.primary_fg
-		box.hover = {
-			fill = theme.primary_hover,
-		}
-	case .Secondary:
-		box.fill = theme.secondary
-		box.hover = {
-			fill = theme.secondary_hover,
-		}
-	case .Ghost:
-		box.hover = {
-			fill = theme.hover,
-		}
-		box.pressed = {
-			fill = theme.secondary_hover,
-		}
-	case .Danger:
-		box.fill = theme.danger
-		box.text.color = theme.danger_fg
-		box.hover = {
-			fill = theme.danger_hover,
-		}
-	case .Link:
-		box.text.color = theme.ring
+	box.fill = look.fill
+	box.border = look.border
+	box.border_width = look.border_width
+	box.text.color = look.text
+	box.hover = {
+		fill = look.hover,
+		text = look.hover_text,
 	}
-
-	if selected {
-		box.fill = theme.secondary_hover
+	box.pressed = {
+		fill = look.pressed,
 	}
 	return box
 }
 
 @(private)
-button_box :: proc(ui: ^Context, options: Button) -> Box {
-	theme := &ui.theme
-	box := variant_box(ui, options.variant, options.selected)
+button_style :: proc(ui: ^Context, options: Button) -> ^Button_Style {
+	if options.style != nil {
+		return options.style
+	}
+	return &ui.theme.button
+}
 
-	height := theme.control_h
-	padding_x: f32 = 14
-	switch options.size {
-	case .Medium:
-	case .Small:
-		height = 28
-		padding_x = 10
-	case .Large:
-		height = 40
-		padding_x = 20
-	case .Icon:
-		padding_x = 0
+@(private)
+button_box :: proc(ui: ^Context, options: Button) -> Box {
+	style := button_style(ui, options)
+	look := style.variants[options.variant]
+	box := variant_box(look)
+	if options.selected {
+		box.fill = style.selected
+		if look.selected.a > 0 {
+			box.fill = look.selected
+			box.hover.fill = {}
+		}
+		if look.selected_text.a > 0 {
+			box.text.color = look.selected_text
+			box.hover.text = {}
+		}
 	}
 
+	metrics := style.sizes[options.size]
 	box.dir = .Row
 	box.align = .Center
 	box.justify = .Center
-	box.gap = 6
-	box.height = fixed(height)
+	box.gap = style.gap
+	box.height = fixed(metrics.height)
 	box.width = options.width
 	if options.size == .Icon && options.width == {} {
-		box.width = fixed(height)
+		box.width = fixed(metrics.height)
 	}
-	box.padding = {padding_x, 0, padding_x, 0}
-	box.radius = theme.radius
+	box.padding = {metrics.padding, 0, metrics.padding, 0}
+	box.radius = style.radius
 	box.clickable = true
-	box.focusable = true
+	box.focusable = options.focusable.? or_else true
 	box.disabled = options.disabled
+	box.disabled_look = style.disabled
 	box.cursor = .Pointer
 	box.role = .Button
 	box.label = options.label
-	box.text.weight = .Medium
+	box.role_name = options.role_name
+	box.text = merge_style(box.text, style.text)
 	box.key = options.key
 	return box
 }
@@ -135,10 +116,8 @@ button :: proc(ui: ^Context, label: string, options: Button = {}, loc := #caller
 		box.label = fmt.tprint(options.icon)
 	}
 	enter_node(ui, id, box)
-
-	if options.icon != .None {
-		icon_child(ui, id, 1, options.icon, 16)
-	}
+	icon_size := button_style(ui, options).icon_size
+	icon_source(ui, id, 1, options.icon, options.icon_svg, options.icon_image, icon_size)
 
 	if len(label) > 0 {
 		label_idx := add_node(ui, sub_id(id, 2), .Text, {})
@@ -148,7 +127,7 @@ button :: proc(ui: ^Context, label: string, options: Button = {}, loc := #caller
 	}
 
 	if options.icon_right != .None {
-		icon_child(ui, id, 3, options.icon_right, 16)
+		icon_child(ui, id, 3, options.icon_right, icon_size)
 	}
 
 	leave(ui)
@@ -179,15 +158,27 @@ button_box_begin :: proc(ui: ^Context, options: Button, loc := #caller_location)
 }
 
 Check :: struct {
+	disabled:  bool,
+	indicator: bool,
+	key:       u64,
+	mixed:     bool,
+	style:     ^Check_Style,
+}
+
+Switch :: struct {
 	disabled: bool,
 	key:      u64,
-	mixed:    bool,
+	style:    ^Switch_Style,
 }
 
 @(private)
 Check_Draw :: struct {
 	on:    bool,
 	mixed: bool,
+	mark:  Color,
+	tick:  Icon,
+	svg:   string,
+	inset: f32,
 }
 
 @(private)
@@ -195,66 +186,107 @@ check_draw :: proc(ui: ^Context, node: ^Node) {
 	check := (^Check_Draw)(node.draw_data)
 	rect := node_rect(node)
 	if check.mixed {
-		draw_icon(ui, .Minus, rect_inset(rect, 1), ui.theme.primary_fg)
+		draw_icon(ui, .Minus, rect_inset(rect, 1), check.mark)
+	} else if check.on && check.svg != "" {
+		draw_svg(ui, rect_inset(rect, check.inset), check.svg, check.mark)
 	} else if check.on {
-		draw_icon(ui, .Check, rect_inset(rect, 0), ui.theme.primary_fg)
+		draw_icon(ui, check.tick, rect_inset(rect, check.inset), check.mark)
 	}
 }
 
 checkbox :: proc(ui: ^Context, label: string, value: ^bool, options: Check = {}, loc := #caller_location) -> Result {
-	theme := &ui.theme
+	style := options.style
+	if style == nil {
+		style = &ui.theme.checkbox
+	}
 	id := make_id(ui, loc, options.key)
-	result := interact(ui, id)
-	if result.clicked && !options.disabled {
-		value^ = !value^
-		result.changed = true
-		ui.dirty = true
+	interactive := !options.indicator
+	result := Result {
+		id = id,
+	}
+	if interactive {
+		result = interact(ui, id)
+		if result.clicked && !options.disabled {
+			value^ = !value^
+			result.changed = true
+			ui.dirty = true
+		}
 	}
 
 	on := value^
-	row_idx := enter_node(
-		ui,
-		id,
-		{
-			dir = .Row,
-			align = .Center,
-			gap = 8,
-			clickable = true,
-			focusable = true,
-			disabled = options.disabled,
-			role = .Checkbox,
-			cursor = .Pointer,
-			focus = {border = {1, 1, 1, 0}},
-		},
-	)
+	fill := style.fill
+	border := style.border
+	mark := style.mark
+	if on || options.mixed {
+		fill = style.on_fill
+		border = style.on_border
+	}
+
+	row := Box {
+		dir = .Row,
+		align = .Center,
+		gap = style.gap,
+		clickable = interactive,
+		focusable = interactive,
+		disabled = options.disabled,
+		role = .Checkbox,
+		cursor = interactive ? .Pointer : .Default,
+		focus = {border = {1, 1, 1, 0}},
+	}
+	if options.disabled {
+		look := style.disabled
+		if on || options.mixed {
+			look = style.disabled_on
+		}
+		if look != {} {
+			fill = look.fill
+			border = look.border
+			if look.mark.a > 0 {
+				mark = look.mark
+			}
+			row.disabled_look = {
+				text    = look.text,
+				opacity = 1,
+			}
+		}
+	}
+
+	row_idx := enter_node(ui, id, row)
 	if on && !options.mixed {
 		ui.nodes[row_idx].a11y.states += {.Checked}
 	}
 	if options.mixed {
 		ui.nodes[row_idx].a11y.states += {.Mixed}
 	}
-
-	fill := theme.bg
-	border := theme.input
-	if on || options.mixed {
-		fill = theme.primary
-		border = theme.primary
+	if options.indicator {
+		ui.nodes[row_idx].a11y.states += {.Read_Only}
 	}
 
 	box_idx := add_node(
 		ui,
 		sub_id(id, 1),
 		.Box,
-		{width = fixed(16), height = fixed(16), radius = 4, fill = fill, border = border, border_width = 1},
+		{
+			width = fixed(style.size),
+			height = fixed(style.size),
+			radius = style.radius,
+			fill = fill,
+			border = border,
+			border_width = style.border_width,
+		},
 	)
 
+	tick := style.tick
+	if tick == .None {
+		tick = .Check
+	}
 	check := new(Check_Draw, ui.temp)
-	check^ = {on, options.mixed}
+	check^ = {on, options.mixed, mark, tick, style.tick_svg, style.tick_inset}
 	ui.nodes[box_idx].draw = check_draw
 	ui.nodes[box_idx].draw_data = check
 
 	if result.focus_visible {
-		ring_on(ui, box_idx)
+		ring_on(ui, box_idx, style.ring)
 	}
 	if len(label) > 0 {
 		label_text(ui, id, label)
@@ -265,12 +297,8 @@ checkbox :: proc(ui: ^Context, label: string, value: ^bool, options: Check = {},
 }
 
 @(private)
-ring_on :: proc(ui: ^Context, node_idx: i32) {
-	node := &ui.nodes[node_idx]
-	node.box.shadow = {
-		color  = ui.theme.ring,
-		spread = 2,
-	}
+ring_on :: proc(ui: ^Context, node_idx: i32, ring: Shadow) {
+	ui.nodes[node_idx].box.shadow = ring
 }
 
 @(private)
@@ -282,29 +310,37 @@ label_text :: proc(ui: ^Context, id: Id, label: string) {
 
 @(private)
 Switch_Draw :: struct {
-	t: f32,
+	t:     f32,
+	style: Switch_Style,
 }
 
 @(private)
 switch_draw :: proc(ui: ^Context, node: ^Node) {
 	switch_data := (^Switch_Draw)(node.draw_data)
+	style := &switch_data.style
 	rect := node_rect(node)
-	knob := rect.h - 4
-	x := rect.x + 2 + switch_data.t * (rect.w - 4 - knob)
-	knob_rect := Rect{x, rect.y + 2, knob, knob}
+	inset := style.inset
+	knob := rect.h - inset * 2
+	x := rect.x + inset + switch_data.t * (rect.w - inset * 2 - knob)
+	knob_rect := Rect{x, rect.y + inset, knob, knob}
 
-	draw_shadow(ui, knob_rect, knob / 2, {color = ui.theme.shadow, offset = {0, 1}, blur = 3})
-	draw_rect(ui, knob_rect, ui.theme.bg, knob / 2)
+	if style.knob_shadow != {} {
+		draw_shadow(ui, knob_rect, style.knob_radius, style.knob_shadow)
+	}
+	draw_rect(ui, knob_rect, style.knob, style.knob_radius)
 }
 
 toggle_switch :: proc(
 	ui: ^Context,
 	label: string,
 	value: ^bool,
-	options: Check = {},
+	options: Switch = {},
 	loc := #caller_location,
 ) -> Result {
-	theme := &ui.theme
+	style := options.style
+	if style == nil {
+		style = &ui.theme.toggle
+	}
 	id := make_id(ui, loc, options.key)
 	result := interact(ui, id)
 	if result.clicked && !options.disabled {
@@ -326,7 +362,7 @@ toggle_switch :: proc(
 		{
 			dir = .Row,
 			align = .Center,
-			gap = 8,
+			gap = style.gap,
 			clickable = true,
 			focusable = true,
 			disabled = options.disabled,
@@ -339,16 +375,21 @@ toggle_switch :: proc(
 		ui.nodes[row_idx].a11y.states += {.Checked}
 	}
 
-	track := blend(theme.input, theme.primary, thumb)
-	track_idx := add_node(ui, sub_id(id, 1), .Box, {width = fixed(36), height = fixed(20), radius = 10, fill = track})
+	track := blend(style.off, style.on, thumb)
+	track_idx := add_node(
+		ui,
+		sub_id(id, 1),
+		.Box,
+		{width = fixed(style.width), height = fixed(style.height), radius = style.radius, fill = track},
+	)
 
 	switch_data := new(Switch_Draw, ui.temp)
-	switch_data.t = thumb
+	switch_data^ = {thumb, style^}
 	ui.nodes[track_idx].draw = switch_draw
 	ui.nodes[track_idx].draw_data = switch_data
 
 	if result.focus_visible {
-		ring_on(ui, track_idx)
+		ring_on(ui, track_idx, style.ring)
 	}
 	if len(label) > 0 {
 		label_text(ui, id, label)
@@ -373,14 +414,16 @@ Radio_Group :: struct {
 	disabled:   bool,
 	label:      string,
 	key:        u64,
+	style:      ^Radio_Style,
 }
 
 @(private)
 radio_dot_draw :: proc(ui: ^Context, node: ^Node) {
+	style := (^Radio_Style)(node.draw_data)
 	rect := node_rect(node)
-	dot := rect.w * 0.5
+	dot := rect.w * style.dot_scale
 	dot_rect := Rect{rect.x + (rect.w - dot) / 2, rect.y + (rect.h - dot) / 2, dot, dot}
-	draw_rect(ui, dot_rect, ui.theme.primary, dot / 2)
+	draw_rect(ui, dot_rect, style.dot, style.dot_radius)
 }
 
 radio_group :: proc(
@@ -390,17 +433,20 @@ radio_group :: proc(
 	group: Radio_Group = {},
 	loc := #caller_location,
 ) -> Result {
-	theme := &ui.theme
+	style := group.style
+	if style == nil {
+		style = &ui.theme.radio
+	}
 	id := make_id(ui, loc, group.key)
 
 	group_result: Result
 	group_result.id = id
 
 	dir := Dir.Column
-	gap: f32 = 10
+	gap := style.column_gap
 	if group.horizontal {
 		dir = .Row
-		gap = 16
+		gap = style.row_gap
 	}
 	enter_node(ui, id, {dir = dir, gap = gap, role = .Radio_Group, label = group.label})
 	roving_begin(ui, id)
@@ -421,7 +467,7 @@ radio_group :: proc(
 			{
 				dir = .Row,
 				align = .Center,
-				gap = 8,
+				gap = style.gap,
 				clickable = true,
 				focusable = true,
 				disabled = group.disabled,
@@ -436,22 +482,30 @@ radio_group :: proc(
 			mark_stop(ui, option_id)
 		}
 
-		border := theme.input
+		border := style.border
 		if selected {
-			border = theme.primary
+			border = style.on_border
 		}
 
 		circle_idx := add_node(
 			ui,
 			sub_id(option_id, 1),
 			.Box,
-			{width = fixed(16), height = fixed(16), radius = 8, fill = theme.bg, border = border, border_width = 1},
+			{
+				width = fixed(style.size),
+				height = fixed(style.size),
+				radius = style.radius,
+				fill = style.fill,
+				border = border,
+				border_width = style.border_width,
+			},
 		)
 		if selected {
 			ui.nodes[circle_idx].draw = radio_dot_draw
+			ui.nodes[circle_idx].draw_data = new_clone(style^, ui.temp)
 		}
 		if result.focus_visible {
-			ring_on(ui, circle_idx)
+			ring_on(ui, circle_idx, style.ring)
 		}
 
 		label_text(ui, option_id, option)
@@ -481,35 +535,41 @@ Slider :: struct {
 	disabled: bool,
 	label:    string,
 	key:      u64,
+	style:    ^Slider_Style,
 }
 
 @(private)
 Slider_Draw :: struct {
-	t: f32,
+	t:     f32,
+	style: Slider_Style,
 }
 
 @(private)
 slider_draw :: proc(ui: ^Context, node: ^Node) {
 	slider_data := (^Slider_Draw)(node.draw_data)
-	theme := &ui.theme
+	style := &slider_data.style
 	rect := node_rect(node)
-	thumb: f32 = SLIDER_THUMB
+	thumb := style.thumb_size
+	track_h := style.track_height
 
-	track_y := rect.y + (rect.h - 6) / 2
-	draw_rect(ui, {rect.x, track_y, rect.w, 6}, theme.secondary_hover, 3)
+	track_y := rect.y + (rect.h - track_h) / 2
+	draw_rect(ui, {rect.x, track_y, rect.w, track_h}, style.track, style.track_radius)
 
 	thumb_x := rect.x + slider_data.t * (rect.w - thumb)
-	draw_rect(ui, {rect.x, track_y, thumb_x + thumb / 2 - rect.x, 6}, theme.primary, 3)
+	draw_rect(ui, {rect.x, track_y, thumb_x + thumb / 2 - rect.x, track_h}, style.fill, style.track_radius)
 
 	thumb_y := rect.y + (rect.h - thumb) / 2
 	if ui.focus == node.id && ui.focus_visible {
-		ring_rect := Rect{thumb_x - 4, thumb_y - 4, thumb + 8, thumb + 8}
-		draw_rect(ui, ring_rect, with_alpha(theme.ring, 70), (thumb + 8) / 2)
+		spread := style.ring_spread
+		ring_rect := Rect{thumb_x - spread, thumb_y - spread, thumb + spread * 2, thumb + spread * 2}
+		draw_rect(ui, ring_rect, style.ring, style.thumb_radius + spread)
 	}
 
 	thumb_rect := Rect{thumb_x, thumb_y, thumb, thumb}
-	draw_shadow(ui, thumb_rect, thumb / 2, {color = theme.shadow, offset = {0, 1}, blur = 3})
-	draw_rect(ui, thumb_rect, theme.bg, thumb / 2, theme.primary, 2)
+	if style.thumb_shadow != {} {
+		draw_shadow(ui, thumb_rect, style.thumb_radius, style.thumb_shadow)
+	}
+	draw_rect(ui, thumb_rect, style.thumb, style.thumb_radius, style.thumb_border, style.thumb_border_width)
 }
 
 slider :: proc(
@@ -518,6 +578,10 @@ slider :: proc(
 	options: Slider = {min = 0, max = 100, step = 1},
 	loc := #caller_location,
 ) -> Result {
+	style := options.style
+	if style == nil {
+		style = &ui.theme.slider
+	}
 	id := make_id(ui, loc, options.key)
 	result := interact(ui, id)
 
@@ -537,7 +601,7 @@ slider :: proc(
 
 	if !options.disabled {
 		if ui.active == id && ui.pointer.down[.Left] && result.rect.w > 0 {
-			thumb: f32 = SLIDER_THUMB
+			thumb := style.thumb_size
 			track_w := max(1, result.rect.w - thumb)
 			fraction := clamp((ui.pointer.pos.x - result.rect.x - thumb / 2) / track_w, 0, 1)
 			new_value = lo + fraction * (hi - lo)
@@ -590,7 +654,7 @@ slider :: proc(
 		.Box,
 		{
 			width = width,
-			height = fixed(20),
+			height = fixed(style.height),
 			clickable = true,
 			focusable = true,
 			disabled = options.disabled,
@@ -609,7 +673,7 @@ slider :: proc(
 	node.a11y.value = fmt.aprint(new_value, allocator = ui.temp)
 
 	slider_data := new(Slider_Draw, ui.temp)
-	slider_data.t = (new_value - lo) / (hi - lo)
+	slider_data^ = {(new_value - lo) / (hi - lo), style^}
 	node.draw = slider_draw
 	node.draw_data = slider_data
 
@@ -618,15 +682,24 @@ slider :: proc(
 	return result
 }
 
-progress :: proc(ui: ^Context, fraction: f32, label: string = "", loc := #caller_location) {
-	theme := &ui.theme
+progress :: proc(
+	ui: ^Context,
+	fraction: f32,
+	label: string = "",
+	style: ^Progress_Style = nil,
+	loc := #caller_location,
+) {
+	style := style
+	if style == nil {
+		style = &ui.theme.progress
+	}
 	id := make_id(ui, loc)
 
 	bar_box := Box {
 		width  = grow(),
-		height = fixed(8),
-		radius = 4,
-		fill   = theme.secondary_hover,
+		height = fixed(style.height),
+		radius = style.radius,
+		fill   = style.track,
 		clip   = true,
 		role   = .Slider,
 		label  = label,
@@ -639,19 +712,27 @@ progress :: proc(ui: ^Context, fraction: f32, label: string = "", loc := #caller
 	node.a11y.states += {.Read_Only}
 
 	fill_width := percent(clamp(fraction, 0, 1) * 100)
-	add_node(ui, sub_id(id, 1), .Box, {width = fill_width, height = grow(), fill = theme.primary, radius = 4})
+	add_node(ui, sub_id(id, 1), .Box, {width = fill_width, height = grow(), fill = style.fill, radius = style.radius})
 	leave(ui)
 }
 
-badge :: proc(ui: ^Context, content: string, variant: Variant = .Secondary, loc := #caller_location) {
-	theme := &ui.theme
-	box := variant_box(ui, variant, false)
+badge :: proc(
+	ui: ^Context,
+	content: string,
+	variant: Variant = .Secondary,
+	style: ^Badge_Style = nil,
+	loc := #caller_location,
+) {
+	style := style
+	if style == nil {
+		style = &ui.theme.badge
+	}
+	box := variant_box(style.variants[variant])
 	box.hover = {}
 	box.pressed = {}
-	box.padding = {8, 2, 8, 2}
-	box.radius = 999
-	box.text.size = theme.small_size
-	box.text.weight = .Medium
+	box.padding = style.padding
+	box.radius = style.radius
+	box.text = merge_style(box.text, style.text)
 
 	id := make_id(ui, loc)
 	enter_node(ui, id, box)
@@ -661,18 +742,17 @@ badge :: proc(ui: ^Context, content: string, variant: Variant = .Secondary, loc 
 	leave(ui)
 }
 
-kbd :: proc(ui: ^Context, content: string, loc := #caller_location) {
-	theme := &ui.theme
+kbd :: proc(ui: ^Context, content: string, style: ^Kbd_Style = nil, loc := #caller_location) {
+	style := style
+	if style == nil {
+		style = &ui.theme.kbd
+	}
 	id := make_id(ui, loc)
 
 	key_box := Box {
-		padding = {6, 1, 6, 1},
-		radius = 4,
-		fill = theme.muted,
-		border = theme.border,
-		border_width = 1,
-		text = {size = theme.small_size, mono = true, color = theme.muted_fg},
+		text = style.text,
 	}
+	surface_box(&key_box, style.surface)
 	enter_node(ui, id, key_box)
 	text_idx := add_node(ui, sub_id(id, 1), .Text, {})
 	set_text(ui, text_idx, content)
@@ -681,60 +761,69 @@ kbd :: proc(ui: ^Context, content: string, loc := #caller_location) {
 }
 
 label :: proc(ui: ^Context, content: string, loc := #caller_location) -> Result {
-	return text(ui, content, {weight = .Medium, size = ui.theme.text_size}, loc)
+	return text(ui, content, style_options(ui.theme.texts.label), loc)
 }
 
 muted :: proc(ui: ^Context, content: string, loc := #caller_location) -> Result {
-	return text(ui, content, {color = ui.theme.muted_fg, size = ui.theme.small_size + 1}, loc)
+	return text(ui, content, style_options(ui.theme.texts.muted), loc)
 }
 
 @(private)
-card_end :: proc(ui: ^Context, box: Box, loc: runtime.Source_Code_Location) {
+card_end :: proc(ui: ^Context, box: Box, style: ^Card_Style, loc: runtime.Source_Code_Location) {
 	leave(ui)
 }
 
 @(require_results, deferred_in = card_end)
-card :: proc(ui: ^Context, box: Box = {}, loc := #caller_location) -> bool {
-	theme := &ui.theme
+card :: proc(ui: ^Context, box: Box = {}, style: ^Card_Style = nil, loc := #caller_location) -> bool {
+	style := style
+	if style == nil {
+		style = &ui.theme.card
+	}
+	surface := style.surface
 	card_box := box
 	if card_box.padding == {} {
-		card_box.padding = all(20)
+		card_box.padding = surface.padding
 	}
 	if card_box.gap == 0 {
-		card_box.gap = 12
+		card_box.gap = style.gap
 	}
 	if card_box.fill.a == 0 {
-		card_box.fill = theme.bg
+		card_box.fill = surface.fill
 	}
 	if card_box.border.a == 0 {
-		card_box.border = theme.border
+		card_box.border = surface.border
 	}
 	if card_box.border_width == 0 {
-		card_box.border_width = 1
+		card_box.border_width = surface.border_width
 	}
 	if card_box.radius == 0 {
-		card_box.radius = theme.radius_lg
+		card_box.radius = surface.radius
 	}
 	if card_box.shadow == {} {
-		card_box.shadow = {
-			color  = with_alpha(theme.shadow, theme.shadow.a / 3),
-			offset = {0, 1},
-			blur   = 3,
-		}
+		card_box.shadow = surface.shadow
 	}
 
 	enter(ui, card_box, loc)
 	return true
 }
 
-link :: proc(ui: ^Context, content: string, key: u64 = 0, loc := #caller_location) -> Result {
-	theme := &ui.theme
+link :: proc(
+	ui: ^Context,
+	content: string,
+	key: u64 = 0,
+	style: ^Link_Style = nil,
+	loc := #caller_location,
+) -> Result {
+	style := style
+	if style == nil {
+		style = &ui.theme.link
+	}
 	id := make_id(ui, loc, key)
 	result := interact(ui, id)
 
-	color := theme.ring
+	color := style.color
 	if result.hovered {
-		color = theme.primary_hover
+		color = style.hover
 	}
 
 	link_box := Box {
@@ -747,8 +836,9 @@ link :: proc(ui: ^Context, content: string, key: u64 = 0, loc := #caller_locatio
 	link_idx := add_node(ui, id, .Text, link_box)
 	set_text(ui, link_idx, content)
 	ui.nodes[link_idx].wrap = false
-	if result.hovered {
+	if result.hovered && style.underline > 0 {
 		ui.nodes[link_idx].draw = underline_draw
+		ui.nodes[link_idx].draw_data = new_clone(style^, ui.temp)
 	}
 
 	ui.last_id = id
@@ -761,11 +851,13 @@ underline_draw :: proc(ui: ^Context, node: ^Node) {
 	if node.layout == nil {
 		return
 	}
-	draw_rect(ui, {node.x, node.y + node.h - 2, node.layout.width, 1}, node.style.color)
+	style := (^Link_Style)(node.draw_data)
+	draw_rect(ui, {node.x, node.y + node.h - 2, node.layout.width, style.underline}, node.style.color)
 }
 
 Disclosure :: struct {
-	key: u64,
+	key:   u64,
+	style: ^Disclosure_Style,
 }
 
 @(private)
@@ -794,7 +886,10 @@ disclosure :: proc(
 	options: Disclosure = {},
 	loc := #caller_location,
 ) -> bool {
-	theme := &ui.theme
+	style := options.style
+	if style == nil {
+		style = &ui.theme.disclosure
+	}
 	id := make_id(ui, loc, options.key)
 	enter_node(ui, sub_id(id, 0xd15), {width = grow()})
 
@@ -811,14 +906,14 @@ disclosure :: proc(
 		{
 			dir = .Row,
 			align = .Center,
-			gap = 6,
+			gap = style.gap,
 			width = grow(),
-			padding = {4, 6, 4, 6},
-			radius = theme.radius_sm,
+			padding = style.padding,
+			radius = style.radius,
 			clickable = true,
 			focusable = true,
 			role = .Button,
-			hover = {fill = theme.hover},
+			hover = {fill = style.hover},
 			cursor = .Pointer,
 		},
 	)
@@ -830,9 +925,9 @@ disclosure :: proc(
 	} else {
 		ui.nodes[header_idx].a11y.states += {.Collapsed}
 	}
-	icon_child(ui, header_id, 2, chevron, 14, theme.muted_fg)
+	icon_child(ui, header_id, 2, chevron, style.chevron_size, style.chevron)
 
-	title_idx := add_node(ui, sub_id(header_id, 3), .Text, {text = {weight = .Medium}})
+	title_idx := add_node(ui, sub_id(header_id, 3), .Text, {text = style.title})
 	set_text(ui, title_idx, title)
 	leave(ui)
 
@@ -843,8 +938,8 @@ disclosure :: proc(
 
 	body := Box {
 		width = grow(),
-		padding = {24, 4, 0, 4},
-		gap = 8,
+		padding = style.body_padding,
+		gap = style.body_gap,
 		clip = true,
 		transition = {properties = {.Size}},
 	}

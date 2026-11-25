@@ -201,8 +201,8 @@ open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 		native_menus  = !host.script.active,
 	}
 	init(&host.ui, doui_host)
-	if config.dark {
-		set_theme(&host.ui, theme_dark())
+	if theme, ok := config.theme.?; ok {
+		set_theme(&host.ui, theme)
 	}
 
 	theme := &host.ui.theme
@@ -222,6 +222,7 @@ open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 	host.ime_on = true
 
 	host.ui.reduce_motion = system_reduce_motion()
+	host.ui.density = host.gpu.density
 	a11y_attach(host)
 	trace_open(host)
 	return true
@@ -452,6 +453,7 @@ handle :: proc(host: ^Sdl_Host, event: ^sdl.Event) {
 
 	case .WINDOW_PIXEL_SIZE_CHANGED, .WINDOW_DISPLAY_SCALE_CHANGED:
 		set_density(&host.gpu, sdl.GetWindowPixelDensity(host.window))
+		ui.density = host.gpu.density
 		clear(&ui.shapes)
 		host.painted = false
 		a11y_update(host)

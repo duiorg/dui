@@ -10,7 +10,7 @@ main :: proc() {
 
 	config := doui.Config {
 		title       = "T3 Code",
-		dark        = true,
+		theme       = doui.theme_dark(),
 		font        = "fonts/Inter-Regular.ttf",
 		font_medium = "fonts/Inter-Medium.ttf",
 		font_bold   = "fonts/Inter-SemiBold.ttf",

@@ -75,12 +75,19 @@ apply_theme :: proc(ui: ^doui.Context) {
 	theme.border = C_BORDER
 	theme.input = C_BORDER_HI
 	theme.ring = C_ACCENT
-	theme.popover = C_CARD
+	theme.popover_bg = C_CARD
 	theme.hover = C_HOVER
 	theme.secondary = C_CARD
 	theme.secondary_hover = C_HOVER
 	theme.selection = doui.Color{0x7C, 0x8C, 0xFF, 90}
 	theme.text_size = 14
+	doui.theme_styles(&theme)
+	theme.button.radius = 6
+	theme.button.variants[.Ghost] = {
+		text       = C_MUTED,
+		hover      = C_HOVER,
+		hover_text = C_TEXT,
+	}
 	doui.set_theme(ui, theme)
 }
 
@@ -125,15 +132,10 @@ icon_button :: proc(
 	key: u64 = 0,
 	loc := #caller_location,
 ) -> bool {
-	box := button_box(label, false, true, key)
-	box.width = doui.fixed(size)
-	box.height = doui.fixed(size)
-	box.padding = {}
-	box.justify = .Center
-	box.radius = 6
-	if doui.box(ui, box, loc) {
-		color := doui.here(ui).hovered ? C_TEXT : C_MUTED
-		glyph(ui, g, 14, color)
+	style := ui.theme.button
+	style.sizes[.Icon] = {size, 0}
+	if doui.button_box_begin(ui, {variant = .Ghost, size = .Icon, label = label, key = key, style = &style}, loc) {
+		glyph(ui, g, 14, doui.here(ui).hovered ? C_TEXT : C_MUTED)
 	}
 	return doui.interact(ui, ui.last_id).clicked
 }

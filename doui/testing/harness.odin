@@ -98,6 +98,7 @@ start :: proc(
 		image         = fake_image,
 	}
 	doui.init(&harness.ui, host)
+	doui.set_theme(&harness.ui, doui.theme_light())
 	harness.ui.theme.motion = 0
 
 	frame(harness)
@@ -240,7 +241,12 @@ a11y :: proc(harness: ^Harness, target: doui.Id, action: doui.A11y_Action, text 
 	frame(harness)
 }
 
-find :: proc(harness: ^Harness, role: doui.Role, label: string, loc := #caller_location) -> doui.A11y_Node {
+find :: proc {
+	find_role,
+	find_named,
+}
+
+find_role :: proc(harness: ^Harness, role: doui.Role, label: string, loc := #caller_location) -> doui.A11y_Node {
 	node, ok := doui.a11y_find(harness.out.a11y, role, label)
 	if !ok {
 		fmt.eprintfln("%v: no %v %q in tree:\n%s", loc, role, label, dump(harness))
@@ -249,7 +255,26 @@ find :: proc(harness: ^Harness, role: doui.Role, label: string, loc := #caller_l
 	return node
 }
 
-has :: proc(harness: ^Harness, role: doui.Role, label: string) -> bool {
+find_named :: proc(harness: ^Harness, role: string, label: string, loc := #caller_location) -> doui.A11y_Node {
+	node, ok := doui.a11y_find(harness.out.a11y, role, label)
+	if !ok {
+		fmt.eprintfln("%v: no %s %q in tree:\n%s", loc, role, label, dump(harness))
+		panic("doui_testing: node not found", loc)
+	}
+	return node
+}
+
+has :: proc {
+	has_role,
+	has_named,
+}
+
+has_role :: proc(harness: ^Harness, role: doui.Role, label: string) -> bool {
+	_, ok := doui.a11y_find(harness.out.a11y, role, label)
+	return ok
+}
+
+has_named :: proc(harness: ^Harness, role: string, label: string) -> bool {
 	_, ok := doui.a11y_find(harness.out.a11y, role, label)
 	return ok
 }
@@ -258,14 +283,30 @@ center :: proc(node: doui.A11y_Node) -> doui.Vec2 {
 	return {node.rect.x + node.rect.w / 2, node.rect.y + node.rect.h / 2}
 }
 
-click_on :: proc(harness: ^Harness, role: doui.Role, label: string, loc := #caller_location) {
-	node := find(harness, role, label, loc)
-	click(harness, center(node))
+click_on :: proc {
+	click_on_role,
+	click_on_named,
 }
 
-hover_on :: proc(harness: ^Harness, role: doui.Role, label: string, loc := #caller_location) {
-	node := find(harness, role, label, loc)
-	move(harness, center(node))
+click_on_role :: proc(harness: ^Harness, role: doui.Role, label: string, loc := #caller_location) {
+	click(harness, center(find(harness, role, label, loc)))
+}
+
+click_on_named :: proc(harness: ^Harness, role: string, label: string, loc := #caller_location) {
+	click(harness, center(find(harness, role, label, loc)))
+}
+
+hover_on :: proc {
+	hover_on_role,
+	hover_on_named,
+}
+
+hover_on_role :: proc(harness: ^Harness, role: doui.Role, label: string, loc := #caller_location) {
+	move(harness, center(find(harness, role, label, loc)))
+}
+
+hover_on_named :: proc(harness: ^Harness, role: string, label: string, loc := #caller_location) {
+	move(harness, center(find(harness, role, label, loc)))
 }
 
 focused :: proc(harness: ^Harness) -> doui.A11y_Node {

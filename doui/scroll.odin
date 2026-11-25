@@ -13,13 +13,20 @@ Scroll_State :: struct {
 	pending:     Vec2,
 	vel:         Vec2,
 	step_t:      f64,
+	keys:        Scroll_Keys,
+	smooth:      Maybe(f32),
+}
+
+Scroll_Keys :: enum u8 {
+	Click,
+	Focus,
+	Page,
+	None,
 }
 
 SCROLL_TAG :: 0x5c011
-SCROLLBAR_TRACK_WIDTH :: 16
-SCROLLBAR_MIN_THUMB :: 40
-SCROLLBAR_FADE_DELAY :: 1.2
-SMOOTH_SCROLL_FACTOR :: 0.3
+SCROLLBAR_FADE_TAG :: 0xfade
+SCROLLBAR_TAG :: 0xba5
 SMOOTH_SCROLL_MAX_STEP :: 0.05
 SMOOTH_SCROLL_FIRST_STEP :: 1.0 / 120
 SMOOTH_SCROLL_REST_DISTANCE :: 0.5
@@ -37,8 +44,17 @@ max_offset :: proc(scroll_state: ^Scroll_State) -> Vec2 {
 }
 
 @(private)
-scroll_begin :: proc(ui: ^Context, id: Id, box: Box, horizontal: bool) -> i32 {
+scroll_begin :: proc(
+	ui: ^Context,
+	id: Id,
+	box: Box,
+	horizontal: bool,
+	keys := Scroll_Keys.Click,
+	smooth: Maybe(f32) = nil,
+) -> i32 {
 	scroll_state, _ := get_state(ui, sub_id(id, SCROLL_TAG), Scroll_State)
+	scroll_state.keys = keys
+	scroll_state.smooth = smooth
 
 	clipped_box := box
 	clipped_box.clip = true
@@ -49,7 +65,7 @@ scroll_begin :: proc(ui: ^Context, id: Id, box: Box, horizontal: bool) -> i32 {
 	}
 	new_node_idx := enter_node(ui, id, clipped_box, flags)
 	if previous, ok := ui.previous[id];
-	   ok && previous.rect.w * previous.rect.h > ui.main_scroll_area && !inside_layer(ui) {
+	   ok && keys == .Page && previous.rect.w * previous.rect.h > ui.main_scroll_area && !inside_layer(ui) {
 		ui.main_scroll = id
 		ui.main_scroll_area = previous.rect.w * previous.rect.h
 	}
@@ -97,7 +113,7 @@ scroll_step :: proc(ui: ^Context, scroll_state: ^Scroll_State) {
 		return
 	}
 
-	smooth_time := motion_speed(ui) * ui.theme.transition.duration * SMOOTH_SCROLL_FACTOR
+	smooth_time := motion_speed(ui) * (scroll_state.smooth.? or_else ui.theme.scrollbar.smooth)
 	if smooth_time <= 0 {
 		scroll_state.offset += scroll_state.pending
 		scroll_state.pending = {}
@@ -146,19 +162,26 @@ Scrollbar_Geometry :: struct {
 }
 
 @(private)
-scrollbar_geometry :: proc(view_rect: Rect, scroll_state: ^Scroll_State, axis := 1) -> Scrollbar_Geometry {
-	track := Rect{view_rect.w - SCROLLBAR_TRACK_WIDTH, 2, SCROLLBAR_TRACK_WIDTH, view_rect.h - 4}
+scrollbar_geometry :: proc(
+	style: ^Scrollbar_Style,
+	view_rect: Rect,
+	scroll_state: ^Scroll_State,
+	axis := 1,
+) -> Scrollbar_Geometry {
+	track_w := style.track_width
+	ends := style.end_inset
+	track := Rect{view_rect.w - track_w, ends, track_w, view_rect.h - 2 * ends}
 	length := track.h
 	view := view_rect.h
 	if axis == 0 {
-		track = {2, view_rect.h - SCROLLBAR_TRACK_WIDTH, view_rect.w - 4, SCROLLBAR_TRACK_WIDTH}
+		track = {ends, view_rect.h - track_w, view_rect.w - 2 * ends, track_w}
 		if scroll_state.content.y > view_rect.h + 1 {
-			track.w -= SCROLLBAR_TRACK_WIDTH
+			track.w -= track_w
 		}
 		length = track.w
 		view = view_rect.w
 	}
-	thumb_h := min(length, max(SCROLLBAR_MIN_THUMB, length * view / scroll_state.content[axis]))
+	thumb_h := min(length, max(style.min_thumb, length * view / scroll_state.content[axis]))
 	span := max(1, length - thumb_h)
 	return Scrollbar_Geometry{track = track, thumb_h = thumb_h, span = span}
 }
@@ -175,7 +198,7 @@ drag_thumb :: proc(ui: ^Context, id: Id, scroll_state: ^Scroll_State) {
 	}
 
 	axis := scroll_state.drag_axis
-	geometry := scrollbar_geometry(previous.rect, scroll_state, axis)
+	geometry := scrollbar_geometry(&ui.theme.scrollbar, previous.rect, scroll_state, axis)
 	max_scroll := max_offset(scroll_state)
 
 	track_start := [2]f32{previous.rect.x + geometry.track.x, previous.rect.y + geometry.track.y}
@@ -192,7 +215,7 @@ scroll_finish :: proc(ui: ^Context) {
 	previous, ok := ui.previous[id]
 
 	if scroll_state != nil && ok {
-		reach := scroll_keys_reach(ui, id, node_idx)
+		reach := scroll_keys_reach(ui, id, node_idx, scroll_state.keys)
 		for &event in ui.events {
 			if !reach {
 				break
@@ -224,9 +247,11 @@ scroll_finish :: proc(ui: ^Context) {
 			scroll_state.drag = false
 		}
 
-		recent := ui.time - scroll_state.last_active < SCROLLBAR_FADE_DELAY
+		bar_style := &ui.theme.scrollbar
+		visible_until := scroll_state.last_active + f64(bar_style.visible_for)
+		recent := ui.time < visible_until
 		if recent {
-			wake(ui, scroll_state.last_active + 1.25)
+			wake(ui, visible_until + 0.05)
 		}
 
 		first_axis := .Scroll_X in ui.nodes[node_idx].flags ? 0 : 1
@@ -237,10 +262,10 @@ scroll_finish :: proc(ui: ^Context) {
 			}
 
 			tag := u64(axis == 0 ? 0x100 : 0)
-			bar_id := sub_id(id, 0xba5 + tag)
+			bar_id := sub_id(id, SCROLLBAR_TAG + tag)
 			bar := interact(ui, bar_id)
 
-			geometry := scrollbar_geometry(previous.rect, scroll_state, axis)
+			geometry := scrollbar_geometry(bar_style, previous.rect, scroll_state, axis)
 			track := geometry.track
 			thumb_h := geometry.thumb_h
 			max_scroll := max_offset(scroll_state)
@@ -265,10 +290,6 @@ scroll_finish :: proc(ui: ^Context) {
 			}
 
 			dragging := scroll_state.drag && scroll_state.drag_axis == axis
-			if !is_hovered(ui, id) && !recent && !dragging {
-				continue
-			}
-
 			add_node(
 				ui,
 				bar_id,
@@ -283,18 +304,28 @@ scroll_finish :: proc(ui: ^Context) {
 				{.Hidden_A11y},
 			)
 
-			thumb_color := ui.theme.scrollbar
 			active := bar.hovered || dragging
-			if active {
-				thumb_color = with_alpha(thumb_color, u8(min(255, int(thumb_color.a) * 2)))
+			visible := active || recent || (bar_style.on_hover && is_hovered(ui, id))
+			shown: f32 = visible ? 1 : 0
+			if bar_style.fade > 0 {
+				shown = presence_value(ui, sub_id(id, SCROLLBAR_FADE_TAG + tag), visible, {duration = bar_style.fade})
+			}
+			if shown <= 0 {
+				continue
 			}
 
-			thumb_w: f32 = 6
+			thumb_color := bar_style.thumb
 			if active {
-				thumb_w = 10
+				thumb_color = bar_style.thumb_hover
+			}
+			thumb_color = fade_color(thumb_color, shown)
+
+			thumb_w := bar_style.width
+			if active {
+				thumb_w = bar_style.active_width
 			}
 
-			if active {
+			if active && bar_style.band.a > 0 {
 				band := Rect{track.x, 0, track.w, view}
 				if axis == 0 {
 					band = {0, track.y, view, track.h}
@@ -308,15 +339,16 @@ scroll_finish :: proc(ui: ^Context) {
 						offset = {band.x, band.y},
 						width = fixed(band.w),
 						height = fixed(band.h),
-						fill = with_alpha(ui.theme.scrollbar, ui.theme.scrollbar.a / 4),
+						fill = fade_color(bar_style.band, shown),
 					},
 					{.Hidden_A11y},
 				)
 			}
 
-			thumb := Rect{track.x + track.w - thumb_w - 3, track.y + thumb_y, thumb_w, thumb_h}
+			inset := bar_style.inset
+			thumb := Rect{track.x + track.w - thumb_w - inset, track.y + thumb_y, thumb_w, thumb_h}
 			if axis == 0 {
-				thumb = {track.x + thumb_y, track.y + track.h - thumb_w - 3, thumb_h, thumb_w}
+				thumb = {track.x + thumb_y, track.y + track.h - thumb_w - inset, thumb_h, thumb_w}
 			}
 			add_node(
 				ui,
@@ -328,13 +360,21 @@ scroll_finish :: proc(ui: ^Context) {
 					width = fixed(thumb.w),
 					height = fixed(thumb.h),
 					fill = thumb_color,
-					radius = thumb_w / 2,
+					radius = bar_style.rounded ? thumb_w / 2 : 0,
 				},
 				{.Hidden_A11y},
 			)
 		}
 	}
 	leave(ui)
+}
+
+@(private)
+fade_color :: proc(color: Color, amount: f32) -> Color {
+	if amount >= 1 {
+		return color
+	}
+	return with_alpha(color, u8(f32(color.a) * amount + 0.5))
 }
 
 @(private)
@@ -360,12 +400,18 @@ pick_key_scroll :: proc(ui: ^Context) {
 	ui.main_scroll_area = 0
 
 	ui.key_scroll = 0
+	ui.key_scroll_page = false
 	if _, ok := ui.previous[ui.scroll_click]; ok && ui.scroll_click != 0 {
 		ui.key_scroll = ui.scroll_click
 		return
 	}
+	ui.key_scroll_page = true
 	for id in ui.chain {
-		if .Scroll_Y in ui.previous[id].flags {
+		if .Scroll_Y not_in ui.previous[id].flags {
+			continue
+		}
+		scroll_state := scroll_state(ui, id)
+		if scroll_state != nil && scroll_state.keys == .Page {
 			ui.key_scroll = id
 			return
 		}
@@ -376,7 +422,10 @@ pick_key_scroll :: proc(ui: ^Context) {
 }
 
 @(private)
-scroll_keys_reach :: proc(ui: ^Context, id: Id, node_idx: i32) -> bool {
+scroll_keys_reach :: proc(ui: ^Context, id: Id, node_idx: i32, keys: Scroll_Keys) -> bool {
+	if keys == .None {
+		return false
+	}
 	if ui.focus != 0 {
 		focused, ok := ui.previous[ui.focus]
 		if ok && .Text_Input in focused.flags {
@@ -388,6 +437,9 @@ scroll_keys_reach :: proc(ui: ^Context, id: Id, node_idx: i32) -> bool {
 		if !ok || .Selectable not_in focused.flags {
 			return false
 		}
+	}
+	if keys == .Focus || (keys == .Click && ui.key_scroll_page) {
+		return false
 	}
 	return is_inside(ui, ui.key_scroll, id)
 }
@@ -444,14 +496,28 @@ node_in_subtree_open :: proc(ui: ^Context, id: Id, root: i32) -> bool {
 }
 
 @(private)
-scroll_end :: proc(ui: ^Context, box: Box, horizontal: bool, loc: runtime.Source_Code_Location) {
+scroll_end :: proc(
+	ui: ^Context,
+	box: Box,
+	horizontal: bool,
+	keys: Scroll_Keys,
+	smooth: Maybe(f32),
+	loc: runtime.Source_Code_Location,
+) {
 	scroll_finish(ui)
 }
 
 @(require_results, deferred_in = scroll_end)
-scroll :: proc(ui: ^Context, box: Box, horizontal := false, loc := #caller_location) -> bool {
+scroll :: proc(
+	ui: ^Context,
+	box: Box,
+	horizontal := false,
+	keys := Scroll_Keys.Click,
+	smooth: Maybe(f32) = nil,
+	loc := #caller_location,
+) -> bool {
 	id := make_id(ui, loc, box.key)
-	scroll_begin(ui, id, box, horizontal)
+	scroll_begin(ui, id, box, horizontal, keys, smooth)
 	return true
 }
 

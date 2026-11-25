@@ -459,6 +459,7 @@ app :: proc(ui: ^doui.Context, state: ^State) {
 		if doui.scroll(
 			ui,
 			{width = doui.grow(), height = doui.grow(), align = .Center, role = .Scroll_Area, label = "HTML Standard"},
+			keys = .Page,
 		) {
 			state.scroll_id = doui.current_id(ui)
 
@@ -580,6 +581,7 @@ main :: proc() {
 	config := doui.Config {
 		title = "HTML Standard - doui",
 		size  = {1400, 900},
+		theme = doui.theme_light(),
 	}
 	when ODIN_OS == .Darwin {
 		config.font = "/System/Library/Fonts/Supplemental/Arial.ttf"

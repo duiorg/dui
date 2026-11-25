@@ -40,5 +40,5 @@ app :: proc(ui: ^doui.Context, s: ^State) {
 
 main :: proc() {
 	state: State
-	doui.run({title = "Todo", size = {480, 400}}, app, &state)
+	doui.run({title = "Todo", size = {480, 400}, theme = doui.theme_light()}, app, &state)
 }

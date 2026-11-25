@@ -578,6 +578,15 @@ apply_look :: proc(visual: ^Visual, look: Look) {
 }
 
 @(private)
+look_gradient :: proc(gradient: ^Gradient, look: Look) {
+	if look.gradient.count > 0 {
+		gradient^ = look.gradient
+	} else if look.fill.a == 255 {
+		gradient^ = {}
+	}
+}
+
+@(private)
 mix_visual :: proc(a, b: Visual, amount: f32) -> Visual {
 	a, b := a, b
 	match_hidden_rgb(a.colors[:], b.colors[:])
@@ -630,8 +639,9 @@ resolve_look :: proc(ui: ^Context, node: ^Node, id: Id, box: Box) {
 	has_states := box.hover != {} || box.pressed != {} || box.focus != {}
 	if !has_states && box.transition == {} {
 		node.look = {
-			fill   = box.fill,
-			border = box.border,
+			fill     = box.fill,
+			border   = box.border,
+			gradient = box.gradient,
 		}
 		return
 	}
@@ -643,17 +653,21 @@ resolve_look :: proc(ui: ^Context, node: ^Node, id: Id, box: Box) {
 		put_color(target.colors[:], 2, node.style.color)
 	}
 
+	gradient := box.gradient
 	if .Disabled not_in node.flags {
 		hovered := is_hovered(ui, id) && ui.inert == 0
 		pressed := hovered && ui.active == id && ui.pointer.down[.Left]
 		if hovered {
 			apply_look(&target, box.hover)
+			look_gradient(&gradient, box.hover)
 		}
 		if ui.focus == id {
 			apply_look(&target, box.focus)
+			look_gradient(&gradient, box.focus)
 		}
 		if pressed {
 			apply_look(&target, box.pressed)
+			look_gradient(&gradient, box.pressed)
 		}
 	}
 
@@ -691,9 +705,10 @@ resolve_look :: proc(ui: ^Context, node: ^Node, id: Id, box: Box) {
 
 	shown := box_motion.shown
 	node.look = {
-		fill   = values_color(shown.colors[0:4]),
-		border = values_color(shown.colors[4:8]),
-		tint   = values_color(shown.colors[12:16]),
+		fill     = values_color(shown.colors[0:4]),
+		border   = values_color(shown.colors[4:8]),
+		tint     = values_color(shown.colors[12:16]),
+		gradient = gradient,
 	}
 	if tracks_text {
 		node.look.text = values_color(shown.colors[8:12])

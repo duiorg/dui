@@ -13,7 +13,7 @@ Config :: struct {
 	font_italic:      cstring,
 	font_bold_italic: cstring,
 	fallbacks:        []cstring,
-	dark:             bool,
+	theme:            Maybe(Theme),
 }
 
 Stats :: struct {
@@ -72,8 +72,8 @@ run_raw :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 			wake = wake_tramp,
 		},
 	)
-	if config.dark {
-		set_theme(&host.ui, theme_dark())
+	if theme, ok := config.theme.?; ok {
+		set_theme(&host.ui, theme)
 	}
 
 	sans :: "system-ui, -apple-system, Segoe UI, sans-serif"

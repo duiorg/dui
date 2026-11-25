@@ -180,6 +180,7 @@ foreign lib {
 	node_set_active_descendant :: proc(node: ^Node, value: Node_Id) ---
 	node_set_label_with_length :: proc(node: ^Node, value: [^]u8, length: c.size_t) ---
 	node_set_description_with_length :: proc(node: ^Node, value: [^]u8, length: c.size_t) ---
+	node_set_role_description_with_length :: proc(node: ^Node, value: [^]u8, length: c.size_t) ---
 	node_set_value_with_length :: proc(node: ^Node, value: [^]u8, length: c.size_t) ---
 	node_set_placeholder_with_length :: proc(node: ^Node, value: [^]u8, length: c.size_t) ---
 	node_set_keyboard_shortcut_with_length :: proc(node: ^Node, value: [^]u8, length: c.size_t) ---
@@ -240,6 +241,12 @@ set_value :: proc(node: ^Node, text: string) {
 set_description :: proc(node: ^Node, text: string) {
 	if len(text) > 0 {
 		node_set_description_with_length(node, raw_data(text), len(text))
+	}
+}
+
+set_role_description :: proc(node: ^Node, text: string) {
+	if len(text) > 0 {
+		node_set_role_description_with_length(node, raw_data(text), len(text))
 	}
 }
 

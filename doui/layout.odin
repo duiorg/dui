@@ -1151,8 +1151,8 @@ place :: proc(ui: ^Context, node_idx: i32) {
 		}
 
 		if child.box.position == .Absolute {
-			child.x = node.x + child.box.offset.x
-			child.y = node.y + child.box.offset.y
+			child.x = node.x + child.box.anchor.x * node.w - child.box.pivot.x * child.w + child.box.offset.x
+			child.y = node.y + child.box.anchor.y * node.h - child.box.pivot.y * child.h + child.box.offset.y
 		}
 		move_child(ui, node, child)
 		if child.box.position != .Absolute && node.scroll != {} {
@@ -1277,31 +1277,49 @@ layout_layer :: proc(ui: ^Context, layer: Layer) {
 		right_space := view_w - margin - (anchor_rect.x + anchor_rect.w + anchor.offset)
 		left_space := anchor_rect.x - anchor.offset - margin
 
-		switch side {
-		case .Bottom:
-			if h > below && above > below {
-				side = .Top
-			}
-		case .Top:
-			if h > above && below > above {
-				side = .Bottom
-			}
-		case .Right:
-			if w > right_space && left_space > right_space {
-				side = .Left
-			}
-		case .Left:
-			if w > left_space && right_space > left_space {
-				side = .Right
+		space := [Side]f32 {
+			.Bottom = below,
+			.Top    = above,
+			.Right  = right_space,
+			.Left   = left_space,
+		}
+		opposite := [Side]Side {
+			.Bottom = .Top,
+			.Top    = .Bottom,
+			.Right  = .Left,
+			.Left   = .Right,
+		}
+		size := side == .Bottom || side == .Top ? h : w
+		other := opposite[side]
+		if size > space[side] {
+			switch anchor.placement {
+			case .Default, .Flip:
+				if space[other] > space[side] {
+					side = other
+				}
+			case .Flip_Shift:
+				if size <= space[other] {
+					side = other
+				}
+			case .Shift:
 			}
 		}
+		shift := anchor.placement == .Shift || (anchor.placement == .Flip_Shift && size > space[side])
 
 		switch side {
 		case .Bottom:
 			y = anchor_rect.y + anchor_rect.h + anchor.offset
-			h = min(h, max(below, LAYER_MIN_HEIGHT))
+			if shift {
+				h = min(h, view_h - 2 * margin)
+			} else {
+				h = min(h, max(below, LAYER_MIN_HEIGHT))
+			}
 		case .Top:
-			h = min(h, max(above, LAYER_MIN_HEIGHT))
+			if shift {
+				h = min(h, view_h - 2 * margin)
+			} else {
+				h = min(h, max(above, LAYER_MIN_HEIGHT))
+			}
 			y = anchor_rect.y - anchor.offset - h
 		case .Right:
 			x = anchor_rect.x + anchor_rect.w + anchor.offset

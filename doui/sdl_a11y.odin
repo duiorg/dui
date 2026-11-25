@@ -56,7 +56,7 @@ ak_role :: proc(role: Role) -> ak.Role {
 		return .Multiline_Text_Input
 	case .Password_Field:
 		return .Password_Input
-	case .Static_Text:
+	case .Static_Text, .Status, .Banner:
 		return .Label
 	case .Heading:
 		return .Heading
@@ -208,6 +208,7 @@ build_node :: proc(
 	} else {
 		ak.set_label(node, source.label)
 	}
+	ak.set_role_description(node, source.role_name)
 	ak.set_placeholder(node, source.placeholder)
 	ak.set_keyboard_shortcut(node, source.shortcut)
 

@@ -85,16 +85,11 @@ icon_button_builtin :: proc(
 	key: u64 = 0,
 	loc := #caller_location,
 ) -> bool {
-	box := button_box(label, false, true, key)
-	box.width = doui.fixed(size)
-	box.height = doui.fixed(size)
-	box.padding = {}
-	box.justify = .Center
-	box.radius = 5
-	if doui.box(ui, box, loc) {
-		doui.icon(ui, icon, size * 0.5, doui.here(ui).hovered ? C_TEXT : C_MUTED)
-	}
-	return doui.interact(ui, ui.last_id).clicked
+	style := ui.theme.button
+	style.sizes[.Icon] = {size, 0}
+	style.icon_size = size * 0.5
+	style.radius = 5
+	return doui.icon_button(ui, icon, label, {key = key, style = &style}, loc).clicked
 }
 
 draw_thread_row :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {

@@ -11,22 +11,30 @@ EDIT_STATE_TAG :: 0xed17
 SELECTION_STATE_TAG :: 0x5e1
 
 Field :: struct {
-	placeholder:     string,
-	label:           string,
-	width:           Size,
-	disabled:        bool,
-	read_only:       bool,
-	max_len:         int,
-	autofocus:       bool,
-	rows:            int,
-	max_rows:        int,
-	mono:            bool,
-	key:             u64,
-	borderless:      bool,
-	password:        bool,
-	no_context_menu: bool,
-	invalid:         bool,
-	dir:             Text_Dir,
+	placeholder:      string,
+	label:            string,
+	width:            Size,
+	disabled:         bool,
+	read_only:        bool,
+	max_len:          int,
+	autofocus:        bool,
+	rows:             int,
+	max_rows:         int,
+	mono:             bool,
+	key:              u64,
+	borderless:       bool,
+	password:         bool,
+	no_context_menu:  bool,
+	invalid:          bool,
+	dir:              Text_Dir,
+	style:            ^Field_Style,
+	align:            Align,
+	id:               Id,
+	prefix:           string,
+	suffix:           string,
+	select_on_focus:  bool,
+	revert_on_escape: bool,
+	blur_on_enter:    bool,
 }
 
 Edit_Kind :: enum u8 {
@@ -65,6 +73,8 @@ Edit_State :: struct {
 	after:       bool,
 	granularity: int,
 	bar_grab:    f32,
+	original:    [dynamic]u8,
+	menu_edit:   bool,
 }
 
 @(private)
@@ -80,6 +90,7 @@ edit_destroy :: proc(ui: ^Context, data: rawptr) {
 	delete(edit_state.undo)
 	delete(edit_state.redo)
 	delete(edit_state.compose)
+	delete(edit_state.original)
 }
 
 @(private)
@@ -94,6 +105,7 @@ Edit_Ctx :: struct {
 	changed:   bool,
 	read_only: bool,
 	password:  bool,
+	align:     Align,
 }
 
 @(private)
@@ -134,8 +146,18 @@ ec_layout :: proc(edit: ^Edit_Ctx) -> ^Text_Layout {
 
 	display := ec_display(edit, ec_text(edit))
 	text_layout := layout_text(edit.ui, display, edit.style, max_w, edit.ui.temp)
-	align_text(text_layout, edit.wrap_w, .Start)
+	field_align(text_layout, edit.wrap_w, edit.align, edit.multiline)
 	return text_layout
+}
+
+@(private)
+field_align :: proc(text_layout: ^Text_Layout, w: f32, align: Align, multiline: bool) -> f32 {
+	align_w := w
+	if !multiline {
+		align_w = max(w, text_layout.width)
+	}
+	align_text(text_layout, align_w, align)
+	return align_w
 }
 
 @(private)
@@ -777,6 +799,9 @@ ec_act :: proc(edit: ^Edit_Ctx, action: Edit_Action) {
 }
 
 @(private)
+FIELD_TEXT_TAG :: 0xf1e7
+
+@(private)
 Field_Draw :: struct {
 	text_layout: ^Text_Layout,
 	anchor:      int,
@@ -785,6 +810,7 @@ Field_Draw :: struct {
 	compose_hi:  int,
 	scroll:      Vec2,
 	padding:     Pad,
+	bleed:       Pad,
 	placeholder: string,
 	focused:     bool,
 	caret:       bool,
@@ -793,6 +819,9 @@ Field_Draw :: struct {
 	upstream:    bool,
 	after:       bool,
 	bar_active:  bool,
+	align:       Align,
+	style:       ^Field_Style,
+	scrollbar:   Scrollbar_Style,
 }
 
 @(private)
@@ -811,8 +840,9 @@ area_bar :: proc(rect: Rect, inner_h, content_h, scroll_y: f32) -> (Rect, Rect, 
 @(private)
 field_draw :: proc(ui: ^Context, node: ^Node) {
 	field_draw := (^Field_Draw)(node.draw_data)
-	theme := &ui.theme
+	style := field_draw.style
 	padding := field_draw.padding
+	bleed := field_draw.bleed
 	text_layout := field_draw.text_layout
 
 	inner := Rect {
@@ -821,22 +851,44 @@ field_draw :: proc(ui: ^Context, node: ^Node) {
 		node.w - padding.left - padding.right,
 		node.h - padding.top - padding.bottom,
 	}
-	clip := rect_intersect(node.clip_rect, {node.x + 1, node.y + 1, node.w - 2, node.h - 2})
+	if !field_draw.multiline && field_draw.scroll.x > 0 {
+		bleed.left = min(bleed.left, 0)
+	}
+	if !field_draw.multiline && text_layout.width - field_draw.scroll.x > inner.w + 0.5 {
+		bleed.right = min(bleed.right, 0)
+	}
+	bounds := Rect {
+		node.x - bleed.left,
+		node.y - bleed.top,
+		node.w + bleed.left + bleed.right,
+		node.h + bleed.top + bleed.bottom,
+	}
+	clip := rect_intersect(node.clip_rect, bounds)
 	set_clip(ui, clip, true)
 
 	origin_x := inner.x - field_draw.scroll.x
 	origin_y := inner.y - field_draw.scroll.y
-	align_text(text_layout, max(1, inner.w), .Start)
+	align_w := field_align(text_layout, max(1, inner.w), field_draw.align, field_draw.multiline)
 	if !field_draw.multiline {
 		origin_y = inner.y + (inner.h - text_layout.line_h) / 2
 	}
 
 	if field_draw.focused || field_draw.anchor != field_draw.head {
-		selection_color := with_alpha(theme.selection, 120)
+		selection_color := style.selection_unfocused
 		if field_draw.focused {
-			selection_color = theme.selection
+			selection_color = style.selection
 		}
-		draw_selection(ui, text_layout, origin_x, origin_y, field_draw.anchor, field_draw.head, selection_color)
+		draw_selection(
+			ui,
+			text_layout,
+			origin_x,
+			origin_y,
+			field_draw.anchor,
+			field_draw.head,
+			selection_color,
+			style.selection_radius,
+			style.selection_pad,
+		)
 	}
 
 	if field_draw.empty && len(field_draw.placeholder) > 0 {
@@ -845,9 +897,21 @@ field_draw :: proc(ui: ^Context, node: ^Node) {
 			placeholder_w = inner.w
 		}
 		placeholder_layout := layout_text(ui, field_draw.placeholder, node.style, placeholder_w, ui.temp)
-		draw_layout(ui, placeholder_layout, origin_x, origin_y, inner.w, .Start, theme.muted_fg)
+		placeholder_align_w := max(inner.w, placeholder_layout.width)
+		if field_draw.multiline {
+			placeholder_align_w = inner.w
+		}
+		draw_layout(
+			ui,
+			placeholder_layout,
+			origin_x,
+			origin_y,
+			placeholder_align_w,
+			field_draw.align,
+			style.placeholder,
+		)
 	} else {
-		draw_layout(ui, text_layout, origin_x, origin_y, inner.w, .Start, node.style.color)
+		draw_layout(ui, text_layout, origin_x, origin_y, align_w, field_draw.align, node.style.color)
 	}
 
 	if field_draw.compose_hi > field_draw.compose_lo {
@@ -861,33 +925,139 @@ field_draw :: proc(ui: ^Context, node: ^Node) {
 
 	if field_draw.caret {
 		caret := caret_pos(text_layout, field_draw.head, field_draw.upstream, field_draw.after)
-		caret_x := max(origin_x + caret.x - 0.75, clip.x)
-		caret_rect := Rect{caret_x, origin_y + caret.y + 2, 1.5, text_layout.line_h - 4}
-		draw_rect(ui, caret_rect, theme.fg)
+		caret_x := origin_x + caret.x - style.caret_width / 2
+		caret_x = max(min(caret_x, clip.x + clip.w - style.caret_width), clip.x)
+		caret_rect := Rect{caret_x, origin_y + caret.y + 2, style.caret_width, text_layout.line_h - 4}
+		draw_rect(ui, caret_rect, style.caret)
 	}
 
 	if field_draw.multiline {
 		node_rect := Rect{node.x, node.y, node.w, node.h}
 		if _, thumb, ok := area_bar(node_rect, inner.h, text_layout.height, field_draw.scroll.y); ok {
-			bar_w: f32 = 4
-			color := theme.scrollbar
+			bar := &field_draw.scrollbar
+			bar_w := bar.field_width
+			color := bar.thumb
 			if field_draw.bar_active {
-				bar_w = 6
-				color = with_alpha(color, u8(min(255, int(color.a) * 2)))
+				bar_w = bar.field_active_width
+				color = bar.thumb_hover
 			}
-			draw_rect(ui, {thumb.x + thumb.w - bar_w - 1, thumb.y, bar_w, thumb.h}, color, bar_w / 2)
+			radius: f32 = 0
+			if bar.rounded {
+				radius = bar_w / 2
+			}
+			draw_rect(ui, {thumb.x + thumb.w - bar_w - 1, thumb.y, bar_w, thumb.h}, color, radius)
 		}
 	}
 
 	set_clip(ui, node.clip_rect, node.clip_rect != ui.full_clip)
 }
 
+@(private)
+Field_Open :: struct {
+	id:        Id,
+	options:   Field,
+	edit:      Edit_Ctx,
+	box:       Box,
+	draw:      ^Field_Draw,
+	style:     Text_Style,
+	text_h:    f32,
+	ring:      Shadow,
+	value:     string,
+	lo:        int,
+	hi:        int,
+	multiline: bool,
+	placed:    bool,
+}
+
 field :: proc(ui: ^Context, builder: ^strings.Builder, options: Field = {}, loc := #caller_location) -> Result {
-	return field_impl(ui, builder, options, false, loc)
+	if options.prefix == "" && options.suffix == "" {
+		return field_impl(ui, builder, options, false, loc)
+	}
+
+	result := field_begin(ui, builder, options, loc)
+	if options.prefix != "" {
+		text(ui, options.prefix, {nowrap = true})
+	}
+	field_text(ui)
+	if options.suffix != "" {
+		text(ui, options.suffix, {nowrap = true})
+	}
+	field_end(ui)
+	return result
 }
 
 text_area :: proc(ui: ^Context, builder: ^strings.Builder, options: Field = {}, loc := #caller_location) -> Result {
 	return field_impl(ui, builder, options, true, loc)
+}
+
+field_begin :: proc(ui: ^Context, builder: ^strings.Builder, options: Field = {}, loc := #caller_location) -> Result {
+	result, open := field_core(ui, builder, options, false, true, loc)
+	field_style := open.draw.style
+	padding := open.draw.padding
+
+	frame := open.box
+	frame.dir = .Row
+	frame.align = .Center
+	frame.gap = field_style.gap
+	frame.padding = padding
+	frame.text = open.style
+	if field_style.adornment.a > 0 {
+		frame.text.color = field_style.adornment
+	}
+
+	open.text_h = max(0, field_style.height - padding.top - padding.bottom)
+	open.draw.padding = {}
+	open.draw.bleed = {field_style.gap / 2, padding.top, field_style.gap / 2, padding.bottom}
+
+	node_idx := enter_node(ui, open.id, frame, {.Text_Input})
+	field_node(ui, node_idx, open)
+	ui.nodes[node_idx].draw_data = open
+	return result
+}
+
+field_text :: proc(ui: ^Context) {
+	frame := field_frame(ui)
+	assert(frame != nil, "doui: field_text outside field_begin")
+	open := (^Field_Open)(frame.draw_data)
+	if open.placed {
+		return
+	}
+	open.placed = true
+
+	text_box := Box {
+		width  = grow(),
+		height = fixed(open.text_h),
+		text   = open.style,
+	}
+	node_idx := add_node(ui, sub_id(open.id, FIELD_TEXT_TAG), .Box, text_box, {.Hidden_A11y})
+	ui.nodes[node_idx].draw = field_draw
+	ui.nodes[node_idx].draw_data = open.draw
+}
+
+field_end :: proc(ui: ^Context) {
+	frame := field_frame(ui)
+	assert(frame != nil, "doui: field_end outside field_begin")
+	open := (^Field_Open)(frame.draw_data)
+	if !open.placed {
+		field_text(ui)
+	}
+	frame.draw_data = nil
+	leave(ui)
+
+	if field_menu(ui, open) {
+		open.edit.state.menu_edit = true
+	}
+}
+
+@(private)
+field_frame :: proc(ui: ^Context) -> ^Node {
+	for stack_idx := len(ui.stack) - 1; stack_idx >= 0; stack_idx -= 1 {
+		node := &ui.nodes[ui.stack[stack_idx]]
+		if node.draw_data != nil && node.draw == nil && .Text_Input in node.flags {
+			return node
+		}
+	}
+	return nil
 }
 
 @(private)
@@ -898,8 +1068,97 @@ field_impl :: proc(
 	multiline: bool,
 	loc: runtime.Source_Code_Location,
 ) -> Result {
+	result, open := field_core(ui, builder, options, multiline, false, loc)
+	node_idx := add_node(ui, open.id, .Box, open.box, {.Text_Input})
+	field_node(ui, node_idx, open)
+	ui.nodes[node_idx].draw = field_draw
+	ui.nodes[node_idx].draw_data = open.draw
+
+	ui.last_id = open.id
+	ui.last_node = node_idx
+	if field_menu(ui, open) {
+		result.changed = true
+	}
+	return result
+}
+
+@(private)
+field_node :: proc(ui: ^Context, node_idx: i32, open: ^Field_Open) {
+	node := &ui.nodes[node_idx]
+	options := &open.options
+	node.box.shadow = open.ring
+	if options.invalid {
+		node.a11y.states += {.Invalid}
+	}
+	if !open.edit.password {
+		node.a11y.value = open.value
+	}
+	node.a11y.placeholder = tclone(ui, options.placeholder)
+	node.a11y.sel_start = i32(open.lo)
+	node.a11y.sel_end = i32(open.hi)
+	if open.multiline {
+		node.a11y.states += {.Multiline}
+	}
+	if options.read_only {
+		node.a11y.states += {.Read_Only}
+	}
+}
+
+@(private)
+field_menu :: proc(ui: ^Context, open: ^Field_Open) -> bool {
+	edit := &open.edit
+	edit_state := edit.state
+	edit_state.menu_open = false
+	if open.options.no_context_menu || open.options.disabled {
+		return false
+	}
+
+	selection_lo, selection_hi := sel_range(edit_state)
+	has_selection := selection_lo != selection_hi
+	can_cut := !edit.password && has_selection && !edit.read_only
+	can_copy := !edit.password && has_selection
+	can_paste := !edit.read_only
+	has_text := len(ec_text(edit)) > 0
+
+	action, menu_open := text_menu(ui, true, can_cut, can_copy, can_paste, has_text)
+	edit_state.menu_open = menu_open
+	if action == .None {
+		return false
+	}
+
+	edit.changed = false
+	ec_act(edit, action)
+	ui.dirty = true
+	return edit.changed
+}
+
+@(private)
+field_snapshot :: proc(edit_state: ^Edit_State, text: string) {
+	clear(&edit_state.original)
+	append(&edit_state.original, text)
+}
+
+@(private)
+field_core :: proc(
+	ui: ^Context,
+	builder: ^strings.Builder,
+	options: Field,
+	multiline: bool,
+	adorned: bool,
+	loc: runtime.Source_Code_Location,
+) -> (
+	Result,
+	^Field_Open,
+) {
 	theme := &ui.theme
-	id := make_id(ui, loc, options.key)
+	field_style := options.style
+	if field_style == nil {
+		field_style = &theme.field
+	}
+	id := options.id
+	if id == 0 {
+		id = make_id(ui, loc, options.key)
+	}
 	edit_state, fresh := get_state(ui, sub_id(id, EDIT_STATE_TAG), Edit_State, edit_destroy)
 	buffer := &builder.buf
 
@@ -921,25 +1180,43 @@ field_impl :: proc(
 	if parent != nil {
 		style = parent.style
 	}
+	style = merge_style(style, field_style.text)
 	if options.mono {
 		style.mono = true
 	}
 	if options.dir != .Auto {
 		style.dir = options.dir
 	}
-	if style.size == 0 {
-		style.size = theme.text_size
+
+	align := options.align
+	if align == .Start {
+		align = field_style.align
 	}
 
-	padding := Pad{10, 6, 10, 6}
+	padding := field_style.padding
 	if options.borderless {
 		padding = {}
 	}
 
 	previous, has_previous := ui.previous[id]
+	area: Rect
+	if adorned {
+		text_previous, has_text := ui.previous[sub_id(id, FIELD_TEXT_TAG)]
+		has_previous = has_previous && has_text
+		area = text_previous.rect
+	} else if has_previous {
+		rect := previous.rect
+		area = {
+			rect.x + padding.left,
+			rect.y + padding.top,
+			rect.w - padding.left - padding.right,
+			rect.h - padding.top - padding.bottom,
+		}
+	}
+
 	inner_w: f32 = 200
 	if has_previous {
-		inner_w = previous.rect.w - padding.left - padding.right
+		inner_w = area.w
 	}
 
 	password := options.password && !multiline
@@ -953,16 +1230,23 @@ field_impl :: proc(
 		max_len   = options.max_len,
 		read_only = options.read_only || options.disabled,
 		password  = password,
+		align     = align,
 	}
 
 	submitted := false
+	committed := false
+	cancelled := false
+	leave_field := false
 	focused := result.focused && !options.disabled
 
 	gained_focus := focused && !edit_state.was_focused
+	if gained_focus {
+		field_snapshot(edit_state, string(buffer[:]))
+	}
 	if gained_focus && !result.pressed && !result.right_clicked {
 		edit_state.anchor = 0
 		edit_state.head = len(buffer)
-		if multiline {
+		if multiline && !options.select_on_focus {
 			edit_state.anchor = len(buffer)
 		}
 		edit_state.blink = ui.time
@@ -971,6 +1255,7 @@ field_impl :: proc(
 	if !focused && edit_state.was_focused && !edit_state.menu_open {
 		edit_state.anchor = edit_state.head
 		clear(&edit_state.compose)
+		committed = string(buffer[:]) != string(edit_state.original[:])
 	}
 
 	edit_state.was_focused = focused || edit_state.menu_open
@@ -983,15 +1268,12 @@ field_impl :: proc(
 		ui.a11y_value_id = 0
 	}
 
+	line_h := line_height_of(style)
 	origin := Vec2{}
 	if has_previous {
-		line_h := line_height_of(style)
-		origin = {
-			previous.rect.x + padding.left - edit_state.scroll.x,
-			previous.rect.y + padding.top - edit_state.scroll.y,
-		}
+		origin = {area.x - edit_state.scroll.x, area.y - edit_state.scroll.y}
 		if !multiline {
-			origin.y = previous.rect.y + (previous.rect.h - line_h) / 2
+			origin.y = area.y + (area.h - line_h) / 2
 		}
 	}
 
@@ -1026,6 +1308,15 @@ field_impl :: proc(
 			if ui.pointer.pos.y >= bar_thumb.y && ui.pointer.pos.y <= bar_thumb.y + bar_thumb.h {
 				edit_state.bar_grab = ui.pointer.pos.y - bar_thumb.y
 			}
+		} else if result.pressed && ui.pointer.pressed[.Left] && gained_focus && options.select_on_focus {
+			edit_state.anchor = 0
+			edit_state.head = len(buffer)
+			edit_state.upstream = false
+			edit_state.after = false
+			edit_state.granularity = 1
+			edit_state.drag_mode = 0
+			edit_state.has_goal = false
+			edit_state.blink = ui.time
 		} else if result.pressed && ui.pointer.pressed[.Left] {
 			offset, upstream := ec_hit(&edit, ui.pointer.pos - origin)
 			clicks := ui.pointer.clicks
@@ -1080,8 +1371,8 @@ field_impl :: proc(
 
 			auto_scroll: Vec2
 			if !multiline {
-				left_edge := field_rect.x + padding.left
-				right_edge := field_rect.x + field_rect.w - padding.right
+				left_edge := area.x
+				right_edge := area.x + area.w
 				if pointer_pos.x < left_edge {
 					auto_scroll.x = pointer_pos.x - left_edge
 				}
@@ -1103,12 +1394,9 @@ field_impl :: proc(
 				edit_state.scroll.y = max(0, edit_state.scroll.y)
 				wake(ui, ui.time + 1.0 / 60)
 
-				origin = {
-					previous.rect.x + padding.left - edit_state.scroll.x,
-					previous.rect.y + padding.top - edit_state.scroll.y,
-				}
+				origin = {area.x - edit_state.scroll.x, area.y - edit_state.scroll.y}
 				if !multiline {
-					origin.y = previous.rect.y + (previous.rect.h - line_height_of(style)) / 2
+					origin.y = area.y + (area.h - line_h) / 2
 				}
 			}
 
@@ -1153,7 +1441,7 @@ field_impl :: proc(
 
 		composing_at_start := len(edit_state.compose) > 0
 		for &event in ui.events {
-			if event.handled {
+			if event.handled || leave_field {
 				continue
 			}
 
@@ -1188,6 +1476,20 @@ field_impl :: proc(
 
 				if event.key == .Enter && !multiline && event.mods == {} {
 					submitted = true
+					committed = true
+					field_snapshot(edit_state, ec_text(&edit))
+					leave_field = options.blur_on_enter
+					event.handled = true
+					continue
+				}
+
+				if event.key == .Escape && options.revert_on_escape && event.mods == {} {
+					original := string(edit_state.original[:])
+					if !edit.read_only && ec_text(&edit) != original {
+						ec_replace(&edit, 0, len(buffer), original, .Other)
+					}
+					cancelled = true
+					leave_field = true
 					event.handled = true
 					continue
 				}
@@ -1200,6 +1502,19 @@ field_impl :: proc(
 			case .A11y:
 			}
 		}
+	}
+
+	if leave_field {
+		if ui.focus == id {
+			blur(ui)
+		}
+		focused = false
+		result.focused = false
+		result.focus_visible = false
+		edit_state.was_focused = false
+		edit_state.anchor = edit_state.head
+		clear(&edit_state.compose)
+		ui.dirty = true
 	}
 
 	text := ec_text(&edit)
@@ -1230,8 +1545,8 @@ field_impl :: proc(
 		layout_w = max(1, inner_w)
 	}
 	text_layout := layout_text(ui, display, style, layout_w, ui.temp)
-	align_text(text_layout, max(1, inner_w), .Start)
-	line_h := text_layout.line_h
+	field_align(text_layout, max(1, inner_w), align, multiline)
+	line_h = text_layout.line_h
 
 	rows := 4
 	if options.rows > 0 {
@@ -1246,14 +1561,14 @@ field_impl :: proc(
 	if has_previous {
 		caret_point := caret_pos(text_layout, caret, upstream, after)
 		if !multiline {
-			if caret_point.x - edit_state.scroll.x > inner_w - 2 {
-				edit_state.scroll.x = caret_point.x - inner_w + 2
+			if caret_point.x - edit_state.scroll.x > inner_w {
+				edit_state.scroll.x = caret_point.x - inner_w
 			}
 			if caret_point.x - edit_state.scroll.x < 0 {
 				edit_state.scroll.x = caret_point.x
 			}
 
-			max_scroll_x := max(0, text_layout.width - inner_w + 2)
+			max_scroll_x := max(0, text_layout.width - inner_w)
 			edit_state.scroll.x = clamp(edit_state.scroll.x, 0, max_scroll_x)
 			edit_state.scroll.y = 0
 		} else {
@@ -1291,23 +1606,34 @@ field_impl :: proc(
 		}
 	}
 
-	height := theme.control_h
+	height := field_style.height
 	if multiline {
 		height = inner_h + padding.top + padding.bottom
 	}
 
-	border := theme.input
-	ring := theme.ring
+	border := field_style.border
+	ring := field_style.ring
 	if options.invalid {
-		border = theme.danger
-		ring = theme.danger
+		border = field_style.invalid_border
+		ring = field_style.invalid_ring
 	}
+	fill := field_style.fill
 	if focused {
-		border = ring
+		border = options.invalid ? field_style.invalid_border : field_style.focus_border
+		if field_style.focus_fill.a > 0 {
+			fill = field_style.focus_fill
+		}
+	} else if !options.disabled && is_hovered(ui, id) {
+		if field_style.hover_fill.a > 0 {
+			fill = field_style.hover_fill
+		}
+		if field_style.hover_border.a > 0 && !options.invalid {
+			border = field_style.hover_border
+		}
 	}
 
-	fill := theme.bg
-	border_width: f32 = 1
+	radius := field_style.radius
+	border_width := field_style.border_width
 	if options.borderless {
 		fill = {}
 		border = {}
@@ -1322,45 +1648,36 @@ field_impl :: proc(
 		role = .Password_Field
 	}
 
-	field_box := Box {
-		width = width,
-		height = fixed(height),
-		fill = fill,
-		border = border,
-		border_width = border_width,
-		radius = theme.radius,
-		clickable = true,
-		focusable = !options.disabled,
-		disabled = options.disabled,
-		cursor = .Text,
-		role = role,
-		label = options.label,
-		text = {mono = options.mono},
-	}
-	new_node_idx := add_node(ui, id, .Box, field_box, {.Text_Input})
-	node := &ui.nodes[new_node_idx]
-
-	if focused && !options.borderless {
-		node.box.shadow = {
-			color  = with_alpha(ring, 60),
-			spread = 3,
-		}
-	}
-
-	if options.invalid {
-		node.a11y.states += {.Invalid}
-	}
+	open := new(Field_Open, ui.temp)
+	open.id = id
+	open.options = options
+	open.style = style
+	open.multiline = multiline
+	open.lo = lo
+	open.hi = hi
 	if !password {
-		node.a11y.value = tclone(ui, text)
+		open.value = tclone(ui, text)
 	}
-	node.a11y.placeholder = tclone(ui, options.placeholder)
-	node.a11y.sel_start = i32(lo)
-	node.a11y.sel_end = i32(hi)
-	if multiline {
-		node.a11y.states += {.Multiline}
+	open.box = Box {
+		width        = width,
+		height       = fixed(height),
+		fill         = fill,
+		border       = border,
+		border_width = border_width,
+		radius       = radius,
+		clickable    = true,
+		focusable    = !options.disabled,
+		disabled     = options.disabled,
+		cursor       = .Text,
+		role         = role,
+		label        = options.label,
+		text         = style,
 	}
-	if options.read_only {
-		node.a11y.states += {.Read_Only}
+	if focused && !options.borderless && ring.a > 0 && field_style.ring_spread > 0 {
+		open.ring = {
+			color  = ring,
+			spread = field_style.ring_spread,
+		}
 	}
 
 	caret_on := false
@@ -1379,8 +1696,8 @@ field_impl :: proc(
 		wake(ui, next + 0.001)
 	}
 
-	field_draw_data := new(Field_Draw, ui.temp)
-	field_draw_data^ = {
+	open.draw = new(Field_Draw, ui.temp)
+	open.draw^ = {
 		text_layout = text_layout,
 		anchor      = anchor,
 		head        = caret,
@@ -1388,6 +1705,7 @@ field_impl :: proc(
 		compose_hi  = compose_hi,
 		scroll      = edit_state.scroll,
 		padding     = padding,
+		bleed       = {-border_width, -border_width, -border_width, -border_width},
 		placeholder = tclone(ui, options.placeholder),
 		focused     = focused,
 		caret       = caret_on,
@@ -1395,56 +1713,40 @@ field_impl :: proc(
 		multiline   = multiline,
 		upstream    = upstream,
 		after       = after,
+		align       = align,
+		style       = new_clone(field_style^, ui.temp),
+		scrollbar   = theme.scrollbar,
 		bar_active  = edit_state.drag_mode ==
 			4 || (is_hovered(ui, id) && has_previous && ui.pointer.pos.x >= previous.rect.x + previous.rect.w - 10),
 	}
 	if !focused {
-		field_draw_data.anchor = field_draw_data.head
+		open.draw.anchor = open.draw.head
 	}
-	node.draw = field_draw
-	node.draw_data = field_draw_data
 
 	if focused && has_previous {
 		caret_point := caret_pos(text_layout, caret, upstream, after)
-
-		origin_y := previous.rect.y + padding.top - edit_state.scroll.y
+		origin_y := area.y - edit_state.scroll.y
 		if !multiline {
-			origin_y = previous.rect.y + (previous.rect.h - line_h) / 2
+			origin_y = area.y + (area.h - line_h) / 2
 		}
-
-		caret_x := previous.rect.x + padding.left - edit_state.scroll.x + caret_point.x
+		caret_x := area.x - edit_state.scroll.x + caret_point.x
 		ui.ime = {
 			active = true,
 			rect   = {caret_x, origin_y + caret_point.y, 2, line_h},
 		}
 	}
 
-	ui.last_id = id
-	ui.last_node = new_node_idx
-	edit_state.menu_open = false
-
-	if !options.no_context_menu && !options.disabled {
-		selection_lo, selection_hi := sel_range(edit_state)
-		has_selection := selection_lo != selection_hi
-		can_cut := !password && has_selection && !edit.read_only
-		can_copy := !password && has_selection
-		can_paste := !edit.read_only
-		has_text := len(ec_text(&edit)) > 0
-
-		action, open := text_menu(ui, true, can_cut, can_copy, can_paste, has_text)
-		edit_state.menu_open = open
-		if action != .None {
-			ec_act(&edit, action)
-			ui.dirty = true
-		}
-	}
-
 	if edit.changed {
 		ui.dirty = true
 	}
-	result.changed = edit.changed
+	result.id = id
+	result.changed = edit.changed || edit_state.menu_edit
+	edit_state.menu_edit = false
 	result.submitted = submitted
-	return result
+	result.committed = committed
+	result.cancelled = cancelled
+	open.edit = edit
+	return result, open
 }
 
 @(private)
@@ -1698,7 +2000,7 @@ paint_text_selection :: proc(ui: ^Context, node: ^Node, x, y: f32) {
 	if selection == nil || selection.anchor == selection.head {
 		return
 	}
-	draw_selection(ui, node.layout, x, y, selection.anchor, selection.head, ui.theme.selection)
+	draw_selection(ui, node.layout, x, y, selection.anchor, selection.head, ui.theme.texts.selection)
 }
 
 text_selection :: proc(ui: ^Context, id: Id) -> (int, int) {

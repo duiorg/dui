@@ -19,6 +19,13 @@ shape :: proc(ui: ^Context, font: Font, size: f32, text: string, rtl := false) -
 	}
 
 	if cached, ok := ui.shapes[key]; ok {
+		if cached.shaped.pending && cached.frame != ui.frame && ui.host.shape != nil {
+			clear(&cached.shaped.clusters)
+			cached.shaped.width = 0
+			cached.shaped.pending = false
+			ui.host.shape(ui.host.user, font, size, text, rtl, &cached.shaped)
+			cached.shaped.rtl = rtl
+		}
 		cached.frame = ui.frame
 		return &cached.shaped
 	}
