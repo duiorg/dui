@@ -1,17 +1,15 @@
 #+build !js
 package canvas
 
-import doui "../../doui"
-import gpu "../../hosts/gpu"
-import host "../../hosts/sdl3"
 import "core:math"
 import "core:os"
+import "libs:doui"
 
 GRID_STEP :: 24
 GRID_MIN_PX :: 10
 MAX_DOTS :: 20000
 
-draw_grid :: proc(renderer: ^gpu.Renderer, rect: doui.Rect, density: f32, user: rawptr) {
+draw_grid :: proc(renderer: ^doui.Renderer, rect: doui.Rect, density: f32, user: rawptr) {
 	s := (^State)(user)
 	step := GRID_STEP * s.camera.zoom * density
 	for step < GRID_MIN_PX * density {
@@ -28,7 +26,11 @@ draw_grid :: proc(renderer: ^gpu.Renderer, rect: doui.Rect, density: f32, user: 
 	dots := 0
 	for y := origin_y; y < rect.y + rect.h && dots < MAX_DOTS; y += step {
 		for x := origin_x; x < rect.x + rect.w; x += step {
-			gpu.push_rect(renderer, {math.round(x - dot / 2), math.round(y - dot / 2), dot, dot}, {115, 120, 133, 115})
+			doui.push_rect(
+				renderer,
+				{math.round(x - dot / 2), math.round(y - dot / 2), dot, dot},
+				{115, 120, 133, 115},
+			)
 			dots += 1
 		}
 	}
@@ -38,7 +40,7 @@ main :: proc() {
 	state: State
 	state_init(&state)
 
-	config := host.Config {
+	config := doui.Config {
 		title       = "Canvas",
 		size        = {1100, 720},
 		font        = "examples/gallery/assets/Inter-Regular.ttf",
@@ -47,7 +49,7 @@ main :: proc() {
 		draw_host   = draw_grid,
 	}
 
-	exit_code := host.run(config, app, &state)
+	exit_code := doui.run(config, app, &state)
 	if exit_code != 0 {
 		os.exit(exit_code)
 	}

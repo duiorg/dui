@@ -1,8 +1,8 @@
 package canvas
 
-import doui "../../doui"
 import "core:fmt"
 import "core:math"
+import "libs:doui"
 
 MIN_ZOOM :: 0.1
 MAX_ZOOM :: 8

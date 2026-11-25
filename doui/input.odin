@@ -259,4 +259,3 @@ shortcut :: proc(ui: ^Context, mods: Mods, key: Key) -> bool {
 	}
 	return false
 }
-

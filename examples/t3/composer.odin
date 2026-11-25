@@ -1,7 +1,7 @@
 package t3
 
-import doui "../../doui"
 import "core:strings"
+import "libs:doui"
 
 PLACEHOLDER :: "Ask anything, @tag files/folders, or use / to show available commands"
 

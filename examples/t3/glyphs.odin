@@ -1,7 +1,7 @@
 package t3
 
-import doui "../../doui"
 import "core:math"
+import "libs:doui"
 
 Glyph :: enum u8 {
 	Folder,

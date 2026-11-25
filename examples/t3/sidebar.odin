@@ -1,8 +1,8 @@
 package t3
 
-import doui "../../doui"
 import "core:fmt"
 import "core:strings"
+import "libs:doui"
 
 status_color :: proc(status: Status) -> doui.Color {
 	switch status {

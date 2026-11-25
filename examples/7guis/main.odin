@@ -1,7 +1,7 @@
 package sevenguis
 
-import doui "../../doui"
 import "core:strings"
+import "libs:doui"
 
 TASKS := [?]string{"Counter", "Temperature Converter", "Flight Booker", "Timer", "CRUD", "Circle Drawer", "Cells"}
 

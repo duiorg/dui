@@ -51,5 +51,3 @@ zone_end :: proc(which: Zone, start: time.Tick) {
 count :: proc(which: Counter, amount := 1) {
 	profile.counters[which] += amount
 }
-
-

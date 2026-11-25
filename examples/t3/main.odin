@@ -1,8 +1,8 @@
 package t3
 
-import doui "../../doui"
 import "core:fmt"
 import "core:strings"
+import "libs:doui"
 
 C_BG :: doui.Color{0x0B, 0x0B, 0x0C, 255}
 C_SIDEBAR :: doui.Color{0x11, 0x11, 0x13, 255}

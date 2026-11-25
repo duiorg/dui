@@ -2,7 +2,7 @@ build/
 /gallery
 *.dSYM/
 .DS_Store
-/hosts/sdl3/accesskit/lib/
 .wrangler/
-/libs/.cache/
-/libs/svgr/target/
+/deps/.cache/
+/deps/svgr/target/
+/doui/libdoui.a

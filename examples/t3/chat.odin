@@ -1,8 +1,8 @@
 package t3
 
-import doui "../../doui"
 import "core:fmt"
 import "core:strings"
+import "libs:doui"
 
 BODY :: 14
 BODY_LH :: 22

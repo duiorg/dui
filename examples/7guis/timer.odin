@@ -1,7 +1,7 @@
 package sevenguis
 
-import doui "../../doui"
 import "core:fmt"
+import "libs:doui"
 
 Timer :: struct {
 	elapsed, duration: f32,

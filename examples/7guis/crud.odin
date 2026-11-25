@@ -1,8 +1,8 @@
 package sevenguis
 
-import doui "../../doui"
 import "core:fmt"
 import "core:strings"
+import "libs:doui"
 
 Person :: struct {
 	name, surname: string,

@@ -4,95 +4,106 @@ odin = "dev-2026-11a"
 shfmt = "3.14.1"
 
 [env]
-LINK_FLAGS = "-extra-linker-flags:-Wl,-no_warn_duplicate_libraries"
+DOUI = "-collection:libs=build/dist"
 
-[tasks.accesskit]
-description = "Download the pinned AccessKit C libraries"
-run = "hosts/sdl3/accesskit/fetch.sh"
+[tasks.deps]
+description = "Build SDL3, HarfBuzz, FreeType, SheenBidi, libunibreak and resvg, fetch AccessKit, and merge them into doui/libdoui.a"
+sources = ["deps/build.sh", "deps/accesskit.sh", "deps/config/*", "deps/svgr/Cargo.*", "deps/svgr/src/*"]
+outputs = ["doui/libdoui.a"]
+run = "deps/build.sh"
 
-[tasks.libs]
-description = "Build HarfBuzz, FreeType, SheenBidi, libunibreak, resvg and SDL3 into build/lib"
-sources = ["libs/build.sh", "libs/config/*", "libs/svgr/Cargo.*", "libs/svgr/src/*"]
-outputs = ["build/lib/libharfbuzz.a", "build/lib/libfreetype.a", "build/lib/libsheenbidi.a", "build/lib/libunibreak.a", "build/lib/libsvgr.a", "build/lib/libSDL3.a"]
-run = "libs/build.sh"
+[tasks.dist]
+description = "Copy the doui package into build/dist/doui and zip it as build/doui-macos-arm64.zip"
+depends = ["deps"]
+sources = ["doui/**/*", "LICENSE"]
+outputs = ["build/doui-macos-arm64.zip", "build/dist/doui/libdoui.a"]
+run = [
+  "mkdir -p build/dist/doui && rsync -a --delete --exclude gpu.wgsl doui/ LICENSE build/dist/doui/",
+  "rm -f build/doui-macos-arm64.zip && cd build/dist && zip -qr ../doui-macos-arm64.zip doui",
+]
 
 [tasks."demo:gallery"]
 description = "Run the gallery"
-depends = ["accesskit", "libs"]
-run = 'mkdir -p build && odin run examples/gallery -o:none -out:build/gallery-dev "$LINK_FLAGS"'
+depends = ["dist"]
+run = 'mkdir -p build && odin run examples/gallery -o:none -out:build/gallery-dev "$DOUI"'
 
 [tasks."demo:t3"]
 description = "Run the T3 Code example"
-depends = ["accesskit", "libs"]
-run = 'mkdir -p build && odin run examples/t3 -o:none -out:build/t3-dev "$LINK_FLAGS"'
+depends = ["dist"]
+run = 'mkdir -p build && odin run examples/t3 -o:none -out:build/t3-dev "$DOUI"'
 
 [tasks."demo:7guis"]
 description = "Run the 7GUIs tasks"
-depends = ["accesskit", "libs"]
-run = 'mkdir -p build && odin run examples/7guis -o:none -out:build/7guis-dev "$LINK_FLAGS"'
+depends = ["dist"]
+run = 'mkdir -p build && odin run examples/7guis -o:none -out:build/7guis-dev "$DOUI"'
 
 [tasks."demo:canvas"]
 description = "Run the infinite canvas example"
-depends = ["accesskit", "libs"]
-run = 'mkdir -p build && odin run examples/canvas -o:none -out:build/canvas-dev "$LINK_FLAGS"'
+depends = ["dist"]
+run = 'mkdir -p build && odin run examples/canvas -o:none -out:build/canvas-dev "$DOUI"'
 
 [tasks.build]
 description = "Build the gallery into build/gallery"
-depends = ["accesskit", "libs"]
-run = 'mkdir -p build && odin build examples/gallery -vet -o:speed -out:build/gallery "$LINK_FLAGS"'
+depends = ["dist"]
+run = 'mkdir -p build && odin build examples/gallery -vet -o:speed -out:build/gallery "$DOUI"'
 
 [tasks.test]
 description = "Headless tests of the whole library, and a check that the Metal shader is current"
+depends = ["deps"]
 run = [
   "mkdir -p build && odin test tests -vet -out:build/tests",
-  "hosts/gpu/msl.sh --check",
+  "scripts/msl.sh --check",
 ]
 
 [tasks.shader]
-description = "Translate hosts/gpu/gpu.wgsl into hosts/gpu/gpu.metal"
-sources = ["hosts/gpu/gpu.wgsl", "hosts/gpu/msl.sh"]
-outputs = ["hosts/gpu/gpu.metal"]
-run = "hosts/gpu/msl.sh"
+description = "Translate doui/gpu.wgsl into doui/gpu.metal"
+sources = ["doui/gpu.wgsl", "scripts/msl.sh"]
+outputs = ["doui/gpu.metal"]
+run = "scripts/msl.sh"
 
 [tasks.e2e]
 description = "Gallery driven with real SDL events, shots in build/e2e"
-depends = ["accesskit", "libs"]
+depends = ["dist"]
 run = "tests/e2e.sh"
 
 [tasks."e2e:a11y"]
 description = "Gallery driven through the macOS Accessibility API"
-depends = ["accesskit", "libs"]
+depends = ["dist"]
 run = "tests/a11y_e2e.sh"
 
 [tasks."demo:spec"]
 description = "Render the WHATWG HTML Standard (downloaded once, cached in build/spec)"
-depends = ["accesskit", "libs"]
+depends = ["dist"]
 run = '''
 mkdir -p build/spec
 [ -f build/spec/index.html ] || curl -sSL -o build/spec/index.html https://html.spec.whatwg.org/
 [ build/spec/spec.txt -nt examples/spec/convert.py ] || python3 -I examples/spec/convert.py build/spec/index.html build/spec/spec.txt
-odin build examples/spec -vet -o:speed -out:build/spec-demo "$LINK_FLAGS" && ./build/spec-demo
+odin build examples/spec -vet -o:speed -out:build/spec-demo "$DOUI" && ./build/spec-demo
 '''
 
 [tasks."web:t3"]
 description = "Build the T3 Code example for the web into build/web/t3 and serve it"
-run = 'hosts/web/build.sh t3 && python3 -m http.server -d build/web/t3 8080'
+depends = ["dist"]
+run = 'scripts/web.sh t3 && python3 -m http.server -d build/web/t3 8080'
 
 [tasks."web:7guis"]
 description = "Build the 7GUIs tasks for the web into build/web/7guis and serve them"
-run = 'hosts/web/build.sh 7guis && python3 -m http.server -d build/web/7guis 8080'
+depends = ["dist"]
+run = 'scripts/web.sh 7guis && python3 -m http.server -d build/web/7guis 8080'
 
 [tasks."web:canvas"]
 description = "Build the infinite canvas example for the web into build/web/canvas and serve it"
-run = 'hosts/web/build.sh canvas && python3 -m http.server -d build/web/canvas 8080'
+depends = ["dist"]
+run = 'scripts/web.sh canvas && python3 -m http.server -d build/web/canvas 8080'
 
 [tasks."web:deploy"]
 description = "Build the T3 Code example for the web and deploy it to Cloudflare"
-run = 'hosts/web/build.sh t3 && npx -y wrangler@latest deploy -c hosts/web/wrangler.jsonc'
+depends = ["dist"]
+run = 'scripts/web.sh t3 && npx -y wrangler@latest deploy -c scripts/wrangler.jsonc'
 
 [tasks.format]
 description = "Format the Odin and shell sources"
 run = [
-  "for dir in doui examples hosts libs tests; do odinfmt -w $dir >/dev/null; done",
+  "for f in $(git ls-files '*.odin' | grep -v '^doui/vendor/sdl3/'); do odinfmt -w $f >/dev/null; done",
   "shfmt -w $(git ls-files '*.sh')",
 ]

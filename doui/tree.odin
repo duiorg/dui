@@ -367,4 +367,3 @@ width :: proc(ui: ^Context) -> f32 {
 	}
 	return ui.size.x
 }
-

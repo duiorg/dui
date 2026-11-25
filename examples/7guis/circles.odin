@@ -1,9 +1,9 @@
 package sevenguis
 
-import doui "../../doui"
 import "core:fmt"
 import "core:math/linalg"
 import "core:slice"
+import "libs:doui"
 
 Circle :: struct {
 	center:   doui.Vec2,

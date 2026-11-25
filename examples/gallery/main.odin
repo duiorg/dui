@@ -1,10 +1,9 @@
 package gallery
 
-import doui "../../doui"
-import host "../../hosts/sdl3"
 import "core:fmt"
 import "core:os"
 import "core:strings"
+import "libs:doui"
 
 Todo :: struct {
 	text: string,
@@ -1129,7 +1128,7 @@ main :: proc() {
 	state.todos[1].done = true
 	state.motion.order = {0, 1, 2, 3, 4}
 
-	config := host.Config {
+	config := doui.Config {
 		title       = "doui gallery",
 		size        = {1100, 760},
 		font        = "examples/gallery/assets/Inter-Regular.ttf",
@@ -1137,7 +1136,7 @@ main :: proc() {
 		font_bold   = "examples/gallery/assets/Inter-SemiBold.ttf",
 	}
 
-	exit_code := host.run(config, app, &state)
+	exit_code := doui.run(config, app, &state)
 	if exit_code != 0 {
 		os.exit(exit_code)
 	}

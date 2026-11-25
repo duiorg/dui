@@ -1,0 +1,90 @@
+#+build js
+package doui
+
+App_Proc :: proc(ui: ^Context, data: rawptr)
+
+Config :: struct {
+	title:            cstring,
+	size:             [2]i32,
+	font:             cstring,
+	font_medium:      cstring,
+	font_bold:        cstring,
+	font_mono:        cstring,
+	font_italic:      cstring,
+	font_bold_italic: cstring,
+	fallbacks:        []cstring,
+	dark:             bool,
+}
+
+Stats :: struct {
+	build_ms:   f64,
+	end_ms:     f64,
+	render_ms:  f64,
+	present_ms: f64,
+	builds:     int,
+	paints:     int,
+	nodes:      int,
+	commands:   int,
+}
+
+stats :: proc(ui: ^Context) -> Stats {
+	return (^Web_Host)(ui.host.user).stats
+}
+
+run :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
+	host = new(Web_Host)
+	host.ctx = context
+	host.app = app
+	host.data = data
+
+	if config.title != nil {
+		title := string(config.title)
+		web_set_title(raw_data(title), len(title))
+	}
+
+	init(
+		&host.ui,
+		{
+			user = host,
+			platform = platform(),
+			shape = shape_tramp,
+			clipboard_get = clip_get,
+			clipboard_set = clip_set,
+			image = image_tramp,
+			wake = wake_tramp,
+		},
+	)
+	if config.dark {
+		set_theme(&host.ui, theme_dark())
+	}
+
+	sans :: "system-ui, -apple-system, Segoe UI, sans-serif"
+	mono :: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+
+	index: i32
+	theme := &host.ui.theme
+	theme.font = add_font(&index, config.font, sans, 400)
+	theme.font_medium = add_font(&index, config.font_medium != nil ? config.font_medium : config.font, sans, 500)
+	theme.font_bold = add_font(
+		&index,
+		config.font_bold != nil ? config.font_bold : config.font,
+		sans,
+		config.font_bold != nil ? 400 : 700,
+	)
+	theme.font_mono = add_font(&index, config.font_mono, mono, 400)
+	theme.font_italic = add_font(
+		&index,
+		config.font_italic != nil ? config.font_italic : config.font,
+		sans,
+		400,
+		config.font_italic == nil,
+	)
+	if config.font_bold_italic != nil {
+		theme.font_bold_italic = add_font(&index, config.font_bold_italic, sans, 400)
+	} else if config.font_bold != nil {
+		theme.font_bold_italic = add_font(&index, config.font_bold, sans, 400, true)
+	} else {
+		theme.font_bold_italic = add_font(&index, config.font, sans, 700, true)
+	}
+	return 0
+}

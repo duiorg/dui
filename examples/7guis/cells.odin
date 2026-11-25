@@ -1,9 +1,9 @@
 package sevenguis
 
-import "../../doui"
 import "core:fmt"
 import "core:strconv"
 import "core:strings"
+import "libs:doui"
 
 ROWS :: 100
 COLS :: 26

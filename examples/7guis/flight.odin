@@ -1,11 +1,11 @@
 package sevenguis
 
-import doui "../../doui"
 import "core:fmt"
 import "core:strconv"
 import "core:strings"
 import "core:time"
 import "core:time/datetime"
+import "libs:doui"
 
 Flight :: struct {
 	kind:        int,

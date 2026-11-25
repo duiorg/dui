@@ -1,8 +1,8 @@
 package t3
 
-import doui "../../doui"
 import "core:fmt"
 import "core:path/slashpath"
+import "libs:doui"
 
 DIFF_LH :: 19
 

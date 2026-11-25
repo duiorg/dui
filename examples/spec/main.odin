@@ -1,13 +1,12 @@
 package spec
 
-import doui "../../doui"
-import host "../../hosts/sdl3"
 import "core:fmt"
 import "core:os"
 import "core:slice"
 import "core:strconv"
 import "core:strings"
 import "core:time"
+import "libs:doui"
 
 Item_Kind :: enum u8 {
 	Box,
@@ -339,7 +338,7 @@ render_range :: proc(ui: ^doui.Context, doc: ^Doc, from, to: int) {
 }
 
 update_stats :: proc(ui: ^doui.Context, state: ^State) {
-	stats := host.stats(ui)
+	stats := doui.stats(ui)
 	timings := [4]f64{stats.build_ms, stats.end_ms, stats.render_ms, stats.present_ms}
 
 	if state.avg == {} {
@@ -385,7 +384,7 @@ stat :: proc(ui: ^doui.Context, name, value: string) {
 
 toolbar :: proc(ui: ^doui.Context, state: ^State) {
 	doc := &state.doc
-	stats := host.stats(ui)
+	stats := doui.stats(ui)
 	if doui.column(
 		ui,
 		{width = doui.grow(), padding = doui.pad(12, 8), gap = 8, fill = ui.theme.muted, text = {size = 13}},
@@ -499,7 +498,7 @@ bench :: proc(ui: ^doui.Context, state: ^State) {
 		return
 	}
 
-	stats := host.stats(ui)
+	stats := doui.stats(ui)
 	if state.bench_t0 == 0 {
 		if stats.paints < 3 {
 			return
@@ -579,7 +578,7 @@ main :: proc() {
 	}
 	fmt.printfln("loaded %d items, %d spans in %.0f ms", len(state.doc.items), len(state.doc.spans), state.doc.load_ms)
 
-	config := host.Config {
+	config := doui.Config {
 		title = "HTML Standard - doui",
 		size  = {1400, 900},
 	}
@@ -600,7 +599,7 @@ main :: proc() {
 		cull_off = true
 	}
 
-	exit_code := host.run(config, app, &state)
+	exit_code := doui.run(config, app, &state)
 	if exit_code != 0 {
 		os.exit(exit_code)
 	}

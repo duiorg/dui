@@ -1,10 +1,10 @@
 package sevenguis
 
-import doui "../../doui"
 import "core:fmt"
 import "core:math"
 import "core:strconv"
 import "core:strings"
+import "libs:doui"
 
 Temperature :: struct {
 	celsius, fahrenheit: strings.Builder,
