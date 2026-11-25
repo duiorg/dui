@@ -44,7 +44,7 @@ Containers are `if` blocks that close themselves. Ids come from the call site; i
 
 ## Tasks
 
-Needs macOS, SDL3 from Homebrew and [mise](https://mise.jdx.dev). `mise tasks` lists everything.
+Needs macOS, [mise](https://mise.jdx.dev), cmake and Rust; SDL3 and the other libraries are built from pinned sources. `mise tasks` lists everything.
 
 ```sh
 mise run libs          # build the C libraries into build/lib

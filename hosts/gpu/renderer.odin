@@ -4,7 +4,7 @@ import doui "../../doui"
 import "core:math"
 import "core:mem"
 import "core:strings"
-import sdl "vendor:sdl3"
+import sdl "../../libs/sdl3"
 
 Image_Source :: proc(src: string, allocator: mem.Allocator) -> ([]u8, bool)
 

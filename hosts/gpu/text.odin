@@ -2,7 +2,7 @@ package doui_gpu
 
 import doui "../../doui"
 import "core:math"
-import sdl "vendor:sdl3"
+import sdl "../../libs/sdl3"
 
 text_init :: proc(renderer: ^Renderer) -> bool {
 	if !fonts_init(&renderer.fonts) {

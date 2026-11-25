@@ -1,6 +1,6 @@
 package doui_gpu
 
-import sdl "vendor:sdl3"
+import sdl "../../libs/sdl3"
 
 when ODIN_OS != .Darwin {
 	#panic("doui: the native host supports macOS only for now")

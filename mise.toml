@@ -4,42 +4,42 @@ odin = "dev-2026-11a"
 shfmt = "3.14.1"
 
 [env]
-SDL_FLAGS = "-extra-linker-flags:-L/opt/homebrew/opt/sdl3/lib -Wl,-rpath,/opt/homebrew/opt/sdl3/lib -Wl,-no_warn_duplicate_libraries"
+LINK_FLAGS = "-extra-linker-flags:-Wl,-no_warn_duplicate_libraries"
 
 [tasks.accesskit]
 description = "Download the pinned AccessKit C libraries"
 run = "hosts/sdl3/accesskit/fetch.sh"
 
 [tasks.libs]
-description = "Build HarfBuzz, FreeType, SheenBidi, libunibreak and resvg into build/lib"
+description = "Build HarfBuzz, FreeType, SheenBidi, libunibreak, resvg and SDL3 into build/lib"
 sources = ["libs/build.sh", "libs/config/*", "libs/svgr/Cargo.*", "libs/svgr/src/*"]
-outputs = ["build/lib/libharfbuzz.a", "build/lib/libfreetype.a", "build/lib/libsheenbidi.a", "build/lib/libunibreak.a", "build/lib/libsvgr.a"]
+outputs = ["build/lib/libharfbuzz.a", "build/lib/libfreetype.a", "build/lib/libsheenbidi.a", "build/lib/libunibreak.a", "build/lib/libsvgr.a", "build/lib/libSDL3.a"]
 run = "libs/build.sh"
 
 [tasks."demo:gallery"]
 description = "Run the gallery"
 depends = ["accesskit", "libs"]
-run = 'mkdir -p build && odin run examples/gallery -o:none -out:build/gallery-dev "$SDL_FLAGS"'
+run = 'mkdir -p build && odin run examples/gallery -o:none -out:build/gallery-dev "$LINK_FLAGS"'
 
 [tasks."demo:t3"]
 description = "Run the T3 Code example"
 depends = ["accesskit", "libs"]
-run = 'mkdir -p build && odin run examples/t3 -o:none -out:build/t3-dev "$SDL_FLAGS"'
+run = 'mkdir -p build && odin run examples/t3 -o:none -out:build/t3-dev "$LINK_FLAGS"'
 
 [tasks."demo:7guis"]
 description = "Run the 7GUIs tasks"
 depends = ["accesskit", "libs"]
-run = 'mkdir -p build && odin run examples/7guis -o:none -out:build/7guis-dev "$SDL_FLAGS"'
+run = 'mkdir -p build && odin run examples/7guis -o:none -out:build/7guis-dev "$LINK_FLAGS"'
 
 [tasks."demo:canvas"]
 description = "Run the infinite canvas example"
 depends = ["accesskit", "libs"]
-run = 'mkdir -p build && odin run examples/canvas -o:none -out:build/canvas-dev "$SDL_FLAGS"'
+run = 'mkdir -p build && odin run examples/canvas -o:none -out:build/canvas-dev "$LINK_FLAGS"'
 
 [tasks.build]
 description = "Build the gallery into build/gallery"
 depends = ["accesskit", "libs"]
-run = 'mkdir -p build && odin build examples/gallery -vet -o:speed -out:build/gallery "$SDL_FLAGS"'
+run = 'mkdir -p build && odin build examples/gallery -vet -o:speed -out:build/gallery "$LINK_FLAGS"'
 
 [tasks.test]
 description = "Headless tests of the whole library, and a check that the Metal shader is current"
@@ -71,7 +71,7 @@ run = '''
 mkdir -p build/spec
 [ -f build/spec/index.html ] || curl -sSL -o build/spec/index.html https://html.spec.whatwg.org/
 [ build/spec/spec.txt -nt examples/spec/convert.py ] || python3 -I examples/spec/convert.py build/spec/index.html build/spec/spec.txt
-odin build examples/spec -vet -o:speed -out:build/spec-demo "$SDL_FLAGS" && ./build/spec-demo
+odin build examples/spec -vet -o:speed -out:build/spec-demo "$LINK_FLAGS" && ./build/spec-demo
 '''
 
 [tasks."web:t3"]

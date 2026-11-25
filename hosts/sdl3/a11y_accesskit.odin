@@ -6,7 +6,7 @@ import "base:runtime"
 import "core:fmt"
 import "core:strings"
 import "core:unicode/utf8"
-import sdl "vendor:sdl3"
+import sdl "../../libs/sdl3"
 
 @(private = "file")
 ROOT :: ak.Node_Id(0xd0e1_0000_0000_0001)

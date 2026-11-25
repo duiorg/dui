@@ -6,7 +6,7 @@ import NS "core:sys/darwin/Foundation"
 import objc "core:sys/darwin/ObjectiveC"
 import "core:unicode/utf8"
 import AK "vendor:darwin/AppKit"
-import sdl "vendor:sdl3"
+import sdl "../../libs/sdl3"
 
 @(private = "file")
 picked: int = -1

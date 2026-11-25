@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the libraries doui's GPU renderer links, as static libraries in build/lib/: HarfBuzz
 # (shaping), FreeType (fonts, outlines, rasteriser), SheenBidi (bidi, script runs), libunibreak
-# (line and grapheme breaks) and resvg (svgr/, SVG). Sources are pinned tarballs, downloaded once
+# (line and grapheme breaks), resvg (svgr/, SVG) and SDL3 (windows, input, GPU; needs cmake). Sources are pinned tarballs, downloaded once
 # into libs/.cache and checked against their SHA-256; resvg needs the Rust toolchain
 # svgr/rust-toolchain.toml pins. Returns at once while its inputs are unchanged. Finished
 # libraries are kept by input hash in /tmp/doui/libs (LIBS_CACHE to change it).
@@ -13,13 +13,18 @@ sources=(
 	"freetype-2.15.0 https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz 93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5"
 	"SheenBidi-3.0.0 https://github.com/Tehreer/SheenBidi/archive/refs/tags/v3.0.0.tar.gz 86c56014034739ba39a24c23eb00323b0bf6f737354f665786015fca842af786"
 	"libunibreak-8.0 https://github.com/adah1972/libunibreak/releases/download/libunibreak_8_0/libunibreak-8.0.tar.gz 9c4fad6e517338a098373acc9f35579ae2c325e6446666fb9ac2666ba15ceba4"
+	"SDL3-3.4.18 https://github.com/libsdl-org/SDL/releases/download/release-3.4.18/SDL3-3.4.18.tar.gz 9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3"
 )
-libs=(harfbuzz freetype sheenbidi unibreak svgr)
+libs=(harfbuzz freetype sheenbidi unibreak svgr SDL3)
 out="$PWD/../build/lib"
 
 hash_cmd() { if command -v shasum >/dev/null; then shasum -a 256 "$@"; else sha256sum "$@"; fi; }
 command -v cargo >/dev/null || {
 	echo "cargo not found (install rustup: https://rustup.rs)" >&2
+	exit 1
+}
+command -v cmake >/dev/null || {
+	echo "cmake not found (brew install cmake)" >&2
 	exit 1
 }
 stamp="$( (
@@ -115,6 +120,13 @@ svgr_target="$PWD/.cache/svgr"
 (cd svgr && MACOSX_DEPLOYMENT_TARGET=13.0 CARGO_TARGET_DIR="$svgr_target" cargo build --quiet --release --locked) &
 pids+=($!)
 
+sdl_build="$PWD/.cache/sdl3"
+rm -rf "$sdl_build"
+(cmake -S "$src/SDL3-3.4.18" -B "$sdl_build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
+	-DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF >/dev/null &&
+	cmake --build "$sdl_build" -j >/dev/null) &
+pids+=($!)
+
 for pid in "${pids[@]}"; do
 	wait "$pid"
 done
@@ -129,6 +141,7 @@ archive harfbuzz "$obj"/hb_*.o
 archive freetype "$obj"/ft_*.o
 archive sheenbidi "$obj"/sb_*.o
 archive unibreak "$obj"/ub_*.o
+cp "$sdl_build/libSDL3.a" "$out/libSDL3.a"
 if [ "$(uname)" = Darwin ]; then
 	svgr_objs="$svgr_target/objs"
 	rm -rf "$svgr_objs"

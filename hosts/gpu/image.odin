@@ -3,7 +3,7 @@ package doui_gpu
 import doui "../../doui"
 import "base:runtime"
 import "core:strings"
-import sdl "vendor:sdl3"
+import sdl "../../libs/sdl3"
 
 Image_State :: enum u8 {
 	Idle,
