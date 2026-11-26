@@ -57,38 +57,12 @@ State :: struct {
 	worktree:       bool,
 	toast:          string,
 	toast_at:       f64,
-	themed:         bool,
 }
 
 toast :: proc(ui: ^doui.Context, s: ^State, text: string) {
 	delete(s.toast)
 	s.toast = strings.clone(text)
 	s.toast_at = ui.time
-}
-
-apply_theme :: proc(ui: ^doui.Context) {
-	theme := ui.theme
-	theme.bg = C_BG
-	theme.fg = C_TEXT
-	theme.muted = C_CARD
-	theme.muted_fg = C_MUTED
-	theme.border = C_BORDER
-	theme.input = C_BORDER_HI
-	theme.ring = C_ACCENT
-	theme.popover_bg = C_CARD
-	theme.hover = C_HOVER
-	theme.secondary = C_CARD
-	theme.secondary_hover = C_HOVER
-	theme.selection = doui.Color{0x7C, 0x8C, 0xFF, 90}
-	theme.text_size = 14
-	doui.theme_styles(&theme)
-	theme.button.radius = 6
-	theme.button.variants[.Ghost] = {
-		text       = C_MUTED,
-		hover      = C_HOVER,
-		hover_text = C_TEXT,
-	}
-	ui.theme = theme
 }
 
 button_box :: proc(label: string, active := false, ghost := false, key: u64 = 0) -> doui.Box {
@@ -228,10 +202,6 @@ draw_toast :: proc(ui: ^doui.Context, s: ^State) {
 }
 
 app :: proc(ui: ^doui.Context, s: ^State) {
-	if !s.themed {
-		apply_theme(ui)
-		s.themed = true
-	}
 	narrow := ui.size.x < NARROW_W
 	if narrow != s.narrow {
 		s.narrow = narrow

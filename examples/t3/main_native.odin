@@ -11,7 +11,7 @@ main :: proc() {
 	config := doui.Config {
 		title       = "T3 Code",
 		size        = {1400, 900},
-		theme       = doui.theme_dark(),
+		theme       = t3_styles(),
 		font        = "examples/gallery/assets/Inter-Regular.ttf",
 		font_medium = "examples/gallery/assets/Inter-Medium.ttf",
 		font_bold   = "examples/gallery/assets/Inter-SemiBold.ttf",
