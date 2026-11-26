@@ -65,7 +65,7 @@ m_app :: proc(ui: ^doui.Context, data: rawptr) {
 			{
 				width = doui.fixed(300),
 				height = doui.fixed(300),
-				fill = ui.theme.muted,
+				fill = LIGHT_MUTED,
 				role = .Group,
 				label = "Canvas",
 			},

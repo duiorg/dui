@@ -446,7 +446,7 @@ kit_grid_app :: proc(ui: ^doui.Context, data: rawptr) {
 				card := doui.Box {
 					width  = doui.fixed(100),
 					height = doui.fixed(60),
-					fill   = ui.theme.muted,
+					fill   = LIGHT_MUTED,
 					role   = .Group,
 					label  = item,
 				}

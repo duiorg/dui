@@ -48,7 +48,7 @@ l_app :: proc(ui: ^doui.Context, data: rawptr) {
 				height = doui.fixed(200),
 				role = .Scroll_Area,
 				label = "Rows",
-				border = ui.theme.border,
+				border = LIGHT_BORDER,
 				border_width = 1,
 			},
 		) {

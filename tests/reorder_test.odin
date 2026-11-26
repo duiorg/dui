@@ -27,7 +27,7 @@ ro_app :: proc(ui: ^doui.Context, data: rawptr) {
 				if doui.reorder_item(
 					ui,
 					item_idx,
-					{width = doui.grow(), height = doui.fixed(30), fill = ui.theme.muted, role = .Group, label = item},
+					{width = doui.grow(), height = doui.fixed(30), fill = LIGHT_MUTED, role = .Group, label = item},
 				) {
 					doui.text(ui, item)
 				}
@@ -42,7 +42,7 @@ ro_app :: proc(ui: ^doui.Context, data: rawptr) {
 	}
 
 	if state.custom {
-		if doui.drag_preview(ui, {fill = ui.theme.bg, radius = 6, role = .Group, label = "Preview"}) {
+		if doui.drag_preview(ui, {fill = LIGHT_BG, radius = 6, role = .Group, label = "Preview"}) {
 			if drag, ok := doui.dragging(ui, doui.Reorder_Drag); ok {
 				state.preview = state.items[drag.index]
 				doui.text(ui, state.items[drag.index])

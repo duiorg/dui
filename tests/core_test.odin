@@ -22,9 +22,9 @@ d_app :: proc(ui: ^doui.Context, data: rawptr) {
 			doui.scope(ui, item)
 			over := doui.drag_over(ui, doui.id(ui, "row"), Item_Drag)
 
-			row_fill := ui.theme.muted
+			row_fill := LIGHT_MUTED
 			if over {
-				row_fill = ui.theme.hover
+				row_fill = LIGHT_HOVER
 			}
 
 			if doui.box(
@@ -188,7 +188,7 @@ idle_app :: proc(ui: ^doui.Context, data: rawptr) {
 		doui.checkbox(ui, "Toggle", &state.on)
 		for row_idx in 0 ..< state.row_count {
 			doui.scope(ui, row_idx)
-			if doui.row(ui, {gap = 8, padding = doui.all(4), fill = ui.theme.muted, radius = 4}) {
+			if doui.row(ui, {gap = 8, padding = doui.all(4), fill = LIGHT_MUTED, radius = 4}) {
 				doui.text(ui, "Item label that is reasonably long")
 				doui.button(ui, "Edit", {size = .Small})
 			}
@@ -318,3 +318,8 @@ click_without_move_reports_change :: proc(t: ^testing.T) {
 	dt.frame(&harness)
 	testing.expect(t, !harness.out.changed)
 }
+
+LIGHT_BG :: doui.Color{0xff, 0xff, 0xff, 0xff}
+LIGHT_MUTED :: doui.Color{0xf4, 0xf4, 0xf5, 0xff}
+LIGHT_HOVER :: doui.Color{0, 0, 0, 12}
+LIGHT_BORDER :: doui.Color{0xe4, 0xe4, 0xe7, 0xff}
