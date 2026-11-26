@@ -214,6 +214,12 @@ doui_resize :: proc "c" (w, h: f32, density: f32) {
 	host.painted = false
 }
 
+@(export, link_name = "doui_prefers")
+doui_prefers :: proc "c" (dark, reduced_motion: bool) {
+	host.ui.prefers_dark = dark
+	host.ui.prefers_reduced_motion = reduced_motion
+}
+
 @(export, link_name = "doui_invalidate")
 doui_invalidate :: proc "c" () {
 	host.painted = false

@@ -153,7 +153,7 @@ transition_properties :: proc(transition: Transition) -> Transition_Properties {
 }
 
 motion_speed :: proc(ui: ^Context) -> f32 {
-	if ui.reduce_motion {
+	if ui.prefers_reduced_motion {
 		return 0
 	}
 	return max(ui.theme.motion, 0)

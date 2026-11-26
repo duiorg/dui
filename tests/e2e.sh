@@ -68,7 +68,7 @@ run lists "idle;click:@option:Lists;idle;
 	click:@option:Banana;key:down;expect:option \"Blueberry\" focused selected;
 	paste:m;expect:option \"Mango\" focused selected;key:end;expect:option \"Strawberry\" focused selected;
 	click:@tab:Password;key:right;expect:tab \"Team\" focused selected;expect:Invite your team;
-	click:@Advanced settings;expect:Enable experimental features;theme:dark;wait:50;shot:$out/lists-dark.png"
+	click:@Advanced settings;expect:Enable experimental features;prefers-dark:on;wait:400;shot:$out/lists-dark.png"
 
 run text "idle;click:@option:Text;idle;dbl:@text:Immediate mode;key:mod+c;wait:50;shot:$out/text-select.png;
 	rclick:@text:Immediate mode;wait:50;expect:menuitem \"Copy\";expect-not:menuitem \"Paste\";key:esc;

@@ -564,6 +564,10 @@ script_step :: proc(host: ^Sdl_Host) {
 		motion, _ := strconv.parse_f32(arg)
 		host.ui.theme.motion = motion
 
+	case "prefers-dark":
+		host.ui.prefers_dark = arg != "off"
+		wake_frame(host)
+
 	case "theme":
 		theme := theme_light()
 		if arg == "dark" {

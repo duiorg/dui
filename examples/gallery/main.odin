@@ -12,7 +12,8 @@ Todo :: struct {
 
 State :: struct {
 	page:     int,
-	dark:     bool,
+	dark:     Maybe(bool),
+	styled:   Maybe(bool),
 	clicks:   int,
 	name:     strings.Builder,
 	email:    strings.Builder,
@@ -1127,7 +1128,19 @@ page_motion :: proc(ui: ^doui.Context, state: ^State) {
 	}
 }
 
+follow_dark :: proc(ui: ^doui.Context, state: ^State) {
+	dark := state.dark.? or_else ui.prefers_dark
+	if styled, ok := state.styled.?; ok && styled == dark do return
+
+	state.styled = dark
+	C = dark ? DARK : LIGHT
+	motion := ui.theme.motion
+	ui.theme = colored_styles(C)
+	ui.theme.motion = motion
+}
+
 app :: proc(ui: ^doui.Context, state: ^State) {
+	follow_dark(ui, state)
 	if doui.shortcut(ui, {doui.primary_mod(ui)}, .K) {
 		state.page = (state.page + 1) % len(PAGES)
 	}
@@ -1141,12 +1154,9 @@ app :: proc(ui: ^doui.Context, state: ^State) {
 				doui.text(ui, "doui", {size = 18, weight = .Bold})
 				doui.spacer(ui)
 
-				if doui.icon_button(ui, state.dark ? .Sun : .Moon, state.dark ? "Light mode" : "Dark mode").clicked {
-					state.dark = !state.dark
-					C = state.dark ? DARK : LIGHT
-					motion := ui.theme.motion
-					ui.theme = colored_styles(C)
-					ui.theme.motion = motion
+				dark := state.dark.? or_else ui.prefers_dark
+				if doui.icon_button(ui, dark ? .Sun : .Moon, dark ? "Light mode" : "Dark mode").clicked {
+					state.dark = !dark
 				}
 			}
 

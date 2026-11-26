@@ -151,7 +151,7 @@ motion_off_snaps :: proc(t: ^testing.T) {
 	testing.expect_value(t, a_node(&harness, "Card").look.fill, BLUE)
 
 	harness.ui.theme.motion = 1
-	harness.ui.reduce_motion = true
+	harness.ui.prefers_reduced_motion = true
 	state.on = false
 	dt.frame(&harness)
 	testing.expect_value(t, a_node(&harness, "Card").look.fill, GREY)

@@ -465,6 +465,17 @@
 			}
 		}
 
+		const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+		const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
+		function prefers() {
+			exports.doui_prefers(darkQuery.matches, motionQuery.matches);
+			exports.doui_invalidate();
+			schedule();
+		}
+		prefers();
+		darkQuery.addEventListener("change", prefers);
+		motionQuery.addEventListener("change", prefers);
+
 		function resetInput() {
 			input.value = SENTINEL;
 			input.setSelectionRange(SENTINEL.length, SENTINEL.length);
