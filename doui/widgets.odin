@@ -848,9 +848,8 @@ link :: proc(
 
 @(private)
 underline_draw :: proc(ui: ^Context, node: ^Node) {
-	if node.layout == nil {
-		return
-	}
+	if node.layout == nil do return
+
 	style := (^Link_Style)(node.draw_data)
 	draw_rect(ui, {node.x, node.y + node.h - 2, node.layout.width, style.underline}, node.style.color)
 }

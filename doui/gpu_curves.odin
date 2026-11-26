@@ -92,9 +92,7 @@ glyph_store_begin_frame :: proc(store: ^Glyph_Store) {
 
 glyph_store_upload :: proc(renderer: ^Renderer, store: ^Glyph_Store) {
 	upload :: proc(renderer: ^Renderer, which: i32, data: rawptr, elem_size, count: int, sent, buffer_cap: ^int) {
-		if count == sent^ {
-			return
-		}
+		if count == sent^ do return
 
 		if count > buffer_cap^ {
 			buffer_cap^ = max(count + count / 2, 1 << 12)
@@ -297,15 +295,11 @@ build_vector :: proc(store: ^Glyph_Store, outline: Outline, scale: f32) -> Vecto
 			clear(&scratch.band)
 
 			for curve in curves {
-				if curve.p1[across] == curve.p2[across] && curve.p2[across] == curve.p3[across] {
-					continue
-				}
+				if curve.p1[across] == curve.p2[across] && curve.p2[across] == curve.p3[across] do continue
 
 				curve_low := min(curve.p1[across], curve.p2[across], curve.p3[across])
 				curve_high := max(curve.p1[across], curve.p2[across], curve.p3[across])
-				if curve_high < band_start || curve_low > band_end {
-					continue
-				}
+				if curve_high < band_start || curve_low > band_end do continue
 
 				entry := Band_Entry {
 					key = max(curve.p1[axis], curve.p2[axis], curve.p3[axis]),
@@ -331,9 +325,7 @@ build_vector :: proc(store: ^Glyph_Store, outline: Outline, scale: f32) -> Vecto
 
 @(private = "file")
 emit :: proc(store: ^Glyph_Store, p1, p2, p3: [2]f32) {
-	if p1 == p3 && p2 == p3 {
-		return
-	}
+	if p1 == p3 && p2 == p3 do return
 
 	p2 := p2
 	if p2 == p1 || p2 == p3 {

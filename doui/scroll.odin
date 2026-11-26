@@ -122,9 +122,7 @@ scroll_step :: proc(ui: ^Context, scroll_state: ^Scroll_State) {
 	}
 
 	step_seconds := f32(min(ui.time - scroll_state.step_t, SMOOTH_SCROLL_MAX_STEP))
-	if step_seconds <= 0 {
-		return
-	}
+	if step_seconds <= 0 do return
 
 	omega := 2 / smooth_time
 	x := omega * step_seconds
@@ -188,14 +186,10 @@ scrollbar_geometry :: proc(
 
 @(private)
 drag_thumb :: proc(ui: ^Context, id: Id, scroll_state: ^Scroll_State) {
-	if !scroll_state.drag || !ui.pointer.down[.Left] {
-		return
-	}
+	if !scroll_state.drag || !ui.pointer.down[.Left] do return
 
 	previous, ok := ui.previous[id]
-	if !ok {
-		return
-	}
+	if !ok do return
 
 	axis := scroll_state.drag_axis
 	geometry := scrollbar_geometry(&ui.theme.scrollbar, previous.rect, scroll_state, axis)
@@ -217,24 +211,16 @@ scroll_finish :: proc(ui: ^Context) {
 	if scroll_state != nil && ok {
 		reach := scroll_keys_reach(ui, id, node_idx, scroll_state.keys)
 		for &event in ui.events {
-			if !reach {
-				break
-			}
-			if event.kind != .Key || event.handled {
-				continue
-			}
+			if !reach do break
+			if event.kind != .Key || event.handled do continue
 
 			delta, is_scroll_key := scroll_key_delta(ui, event, previous.rect, .Scroll_X in ui.nodes[node_idx].flags)
-			if !is_scroll_key {
-				continue
-			}
+			if !is_scroll_key do continue
 
 			max_scroll := max_offset(scroll_state)
 			target := scroll_state.offset + scroll_state.pending + delta
 			target = {clamp(target.x, 0, max_scroll.x), clamp(target.y, 0, max_scroll.y)}
-			if target == scroll_state.offset + scroll_state.pending {
-				continue
-			}
+			if target == scroll_state.offset + scroll_state.pending do continue
 
 			event.handled = true
 			scroll_state.offset = target
@@ -257,9 +243,7 @@ scroll_finish :: proc(ui: ^Context) {
 		first_axis := .Scroll_X in ui.nodes[node_idx].flags ? 0 : 1
 		for axis in first_axis ..= 1 {
 			view := axis == 0 ? previous.rect.w : previous.rect.h
-			if scroll_state.content[axis] <= view + 1 {
-				continue
-			}
+			if scroll_state.content[axis] <= view + 1 do continue
 
 			tag := u64(axis == 0 ? 0x100 : 0)
 			bar_id := sub_id(id, SCROLLBAR_TAG + tag)
@@ -310,9 +294,7 @@ scroll_finish :: proc(ui: ^Context) {
 			if bar_style.fade > 0 {
 				shown = presence_value(ui, sub_id(id, SCROLLBAR_FADE_TAG + tag), visible, {duration = bar_style.fade})
 			}
-			if shown <= 0 {
-				continue
-			}
+			if shown <= 0 do continue
 
 			thumb_color := bar_style.thumb
 			if active {
@@ -407,9 +389,8 @@ pick_key_scroll :: proc(ui: ^Context) {
 	}
 	ui.key_scroll_page = true
 	for id in ui.chain {
-		if .Scroll_Y not_in ui.previous[id].flags {
-			continue
-		}
+		if .Scroll_Y not_in ui.previous[id].flags do continue
+
 		scroll_state := scroll_state(ui, id)
 		if scroll_state != nil && scroll_state.keys == .Page {
 			ui.key_scroll = id
@@ -525,9 +506,7 @@ scroll :: proc(
 pick_wheel_target :: proc(ui: ^Context) {
 	ui.wheel_target = 0
 	wheel := ui.pointer.wheel
-	if wheel == {} {
-		return
-	}
+	if wheel == {} do return
 
 	first: Id
 	for id in ui.chain {
@@ -536,14 +515,10 @@ pick_wheel_target :: proc(ui: ^Context) {
 			ui.wheel_target = id
 			return
 		}
-		if .Scroll_Y not_in previous.flags {
-			continue
-		}
+		if .Scroll_Y not_in previous.flags do continue
 
 		scroll_state := scroll_state(ui, id)
-		if scroll_state == nil {
-			continue
-		}
+		if scroll_state == nil do continue
 
 		if first == 0 {
 			first = id
@@ -572,14 +547,10 @@ after_layout :: proc(ui: ^Context) {
 	zone(.After_Layout)
 
 	for &node in ui.nodes {
-		if .Scroll_Y not_in node.flags {
-			continue
-		}
+		if .Scroll_Y not_in node.flags do continue
 
 		scroll_state := scroll_state(ui, node.id)
-		if scroll_state == nil {
-			continue
-		}
+		if scroll_state == nil do continue
 
 		scroll_state.content = {node.content_w, node.content_h}
 		scroll_state.view = {node.w, node.h}
@@ -597,17 +568,13 @@ after_layout :: proc(ui: ^Context) {
 	if target == 0 && ui.focus_by_key {
 		target = ui.focus
 	}
-	if target == 0 {
-		return
-	}
+	if target == 0 do return
 
 	ui.reveal = 0
 	ui.focus_by_key = false
 
 	target_idx := find_node(ui, target)
-	if target_idx < 0 {
-		return
-	}
+	if target_idx < 0 do return
 
 	node := &ui.nodes[target_idx]
 	rect := node_rect(node)

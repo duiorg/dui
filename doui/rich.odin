@@ -299,9 +299,7 @@ layout_rich :: proc(
 				}
 			}
 
-			if newline < 0 {
-				break
-			}
+			if newline < 0 do break
 
 			rich_emit(&builder, builder.solid_x, span_idx)
 			builder.x = 0
@@ -346,18 +344,14 @@ layout_rich :: proc(
 draw_rich :: proc(ui: ^Context, rich_layout: ^Rich_Layout, x, y, w: f32, align: Align, clip: Rect) {
 	for line in rich_layout.lines {
 		top := y + line.y
-		if top + line.h < clip.y || top > clip.y + clip.h {
-			continue
-		}
+		if top + line.h < clip.y || top > clip.y + clip.h do continue
 
 		line_x := x + rich_line_x(rich_layout, line, w, align)
 
 		baseline := top + (line.h - (line.ascent + line.descent)) / 2 + line.ascent
 
 		for frag in rich_layout.frags[line.first:line.first + line.count] {
-			if frag.end <= frag.start {
-				continue
-			}
+			if frag.end <= frag.start do continue
 
 			run := rich_layout.runs[frag.span]
 			frag_x := line_x + frag.x
@@ -458,9 +452,8 @@ rich_bidi :: proc(
 		}
 		para_level := bidi_levels(text[para_start:para_end], dir, levels[para_start:para_end], ui.temp)
 		append(&paras, [2]int{para_start, int(para_level)})
-		if newline < 0 {
-			break
-		}
+		if newline < 0 do break
+
 		levels[para_end] = para_level
 		para_start = para_end + 1
 	}
@@ -470,9 +463,7 @@ rich_bidi :: proc(
 		first := len(frags)
 		line_frags := builder.frags[line.first:line.first + line.count]
 		line.first = i32(first)
-		if len(line_frags) == 0 {
-			continue
-		}
+		if len(line_frags) == 0 do continue
 
 		head := line_frags[0]
 		tail := line_frags[len(line_frags) - 1]
@@ -512,9 +503,8 @@ rich_bidi :: proc(
 				next := at + 1
 				for next < int(frag.end) && span_base + next != trail {
 					next_level := span_base + next >= trail ? para_level : levels[span_base + next]
-					if next_level != level {
-						break
-					}
+					if next_level != level do break
+
 					next += 1
 				}
 				append(&frags, Rich_Frag{span = frag.span, start = i32(at), end = i32(next), level = level})

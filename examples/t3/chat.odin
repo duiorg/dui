@@ -44,9 +44,8 @@ inline_spans :: proc(text: string, size: f32, bold_all := false) -> []doui.Span 
 	bold := false
 	start := 0
 	flush :: proc(spans: ^[dynamic]doui.Span, text: string, size: f32, bold: bool) {
-		if len(text) == 0 {
-			return
-		}
+		if len(text) == 0 do return
+
 		style := doui.Text_Style {
 			size  = size,
 			color = C_TEXT,
@@ -223,9 +222,8 @@ draw_work :: proc(ui: ^doui.Context, m: ^Message) {
 	if doui.interact(ui, ui.last_id).clicked {
 		m.expanded = !m.expanded
 	}
-	if !m.expanded || !has_work {
-		return
-	}
+	if !m.expanded || !has_work do return
+
 	if doui.column(
 		ui,
 		{

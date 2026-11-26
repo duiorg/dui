@@ -148,9 +148,8 @@ shelf_alloc :: proc(renderer: ^Renderer, atlas: ^Atlas, w, h: i32) -> (page: int
 
 	oldest := -1
 	for &candidate, page_idx in atlas.pages {
-		if candidate.last_frame >= renderer.frame {
-			continue
-		}
+		if candidate.last_frame >= renderer.frame do continue
+
 		if oldest < 0 || candidate.last_frame < atlas.pages[oldest].last_frame {
 			oldest = page_idx
 		}
@@ -262,9 +261,7 @@ raster_budget_spent :: proc(renderer: ^Renderer) -> bool {
 
 atlas_upload :: proc(renderer: ^Renderer, atlas: ^Atlas) {
 	for &page in atlas.pages {
-		if page.dirty_y0 >= page.dirty_y1 {
-			continue
-		}
+		if page.dirty_y0 >= page.dirty_y1 do continue
 
 		rows := page.dirty_y1 - page.dirty_y0
 		first_dirty_pixel := &page.data[int(page.dirty_y0 * page.size * atlas_pixel_bytes(atlas))]

@@ -71,9 +71,7 @@ interact :: proc(ui: ^Context, id: Id) -> Result {
 compute_chain :: proc(ui: ^Context) {
 	clear(&ui.chain)
 	ui.hot = 0
-	if !ui.pointer.inside {
-		return
-	}
+	if !ui.pointer.inside do return
 
 	pointer_pos := ui.pointer.pos
 	for hit_idx := len(ui.prev_hits) - 1; hit_idx >= 0; hit_idx -= 1 {
@@ -99,9 +97,7 @@ chain_first :: proc(ui: ^Context, want: Node_Flags) -> Id {
 		if .Disabled not_in previous.flags && previous.flags & want != {} {
 			return id
 		}
-		if .Layer in previous.flags {
-			break
-		}
+		if .Layer in previous.flags do break
 	}
 	return 0
 }

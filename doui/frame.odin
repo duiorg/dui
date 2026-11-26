@@ -48,9 +48,7 @@ frame_begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 	}
 
 	for event in ui.events {
-		if event.kind != .A11y {
-			continue
-		}
+		if event.kind != .A11y do continue
 
 		switch event.action {
 		case .None:
@@ -234,23 +232,19 @@ fix_focus :: proc(ui: ^Context) {
 	}
 	ui.focus_restore = 0
 	for &layer in ui.layers {
-		if !layer.autofocus {
-			continue
-		}
+		if !layer.autofocus do continue
+
 		layer.autofocus = false
 
 		layer_node := &ui.nodes[layer.node]
 		first: Id
 		autofocus: Id
 		for entry in ui.focus_order {
-			if entry.node < layer.node || entry.node > layer_node.end {
-				continue
-			}
+			if entry.node < layer.node || entry.node > layer_node.end do continue
 
 			wants_autofocus := .Autofocus in ui.nodes[entry.node].flags
-			if !entry.tab && !wants_autofocus {
-				continue
-			}
+			if !entry.tab && !wants_autofocus do continue
+
 			if first == 0 {
 				first = entry.id
 			}
@@ -315,18 +309,15 @@ carry_events :: proc(ui: ^Context) {
 		}
 	}
 
-	if len(carried) == 0 {
-		return
-	}
+	if len(carried) == 0 do return
+
 	inject_at(&ui.pending, 0, ..carried[:])
 	ui.dirty = true
 }
 
 @(private)
 move_event :: proc(event: Event, events: ^[dynamic]Event, text: ^[dynamic]u8) {
-	if event.carries >= MAX_EVENT_CARRIES || event.kind == .A11y {
-		return
-	}
+	if event.carries >= MAX_EVENT_CARRIES || event.kind == .A11y do return
 
 	moved := event
 	moved.carries += 1

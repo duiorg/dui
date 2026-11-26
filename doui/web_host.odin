@@ -234,9 +234,7 @@ doui_frame :: proc "c" () -> f64 {
 		build_ms += built - start
 		end_ms += web_now() - built
 		host.stats.builds += 1
-		if !host.out.rerun {
-			break
-		}
+		if !host.out.rerun do break
 	}
 
 	out := host.out

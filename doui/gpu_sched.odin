@@ -262,14 +262,10 @@ sched_unit_begin :: proc(sched: ^Scheduler, kind: Unit_Kind) {
 }
 
 sched_unit_end :: proc(sched: ^Scheduler, weight := 1) {
-	if sched.depth == 0 {
-		return
-	}
+	if sched.depth == 0 do return
 
 	sched.depth -= 1
-	if sched.depth >= len(sched.stack) {
-		return
-	}
+	if sched.depth >= len(sched.stack) do return
 
 	unit := sched.stack[sched.depth]
 	ms := real_ms() - unit.started_at

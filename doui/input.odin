@@ -17,9 +17,7 @@ A11y_Action :: enum u8 {
 
 input_key :: proc(ui: ^Context, key: Key, mods: Mods, down := true, repeat := false) {
 	ui.mods = mods
-	if !down {
-		return
-	}
+	if !down do return
 
 	ui.keyboard_mode = true
 	key_event := Event {
@@ -32,9 +30,7 @@ input_key :: proc(ui: ^Context, key: Key, mods: Mods, down := true, repeat := fa
 }
 
 input_text :: proc(ui: ^Context, text: string) {
-	if len(text) == 0 {
-		return
-	}
+	if len(text) == 0 do return
 
 	text_start := len(ui.pending_text)
 	append(&ui.pending_text, text)
@@ -105,9 +101,8 @@ input_wheel :: proc(ui: ^Context, delta: Vec2, pos: Vec2) {
 }
 
 input_zoom :: proc(ui: ^Context, scale: f32, pos: Vec2) {
-	if scale <= 0 {
-		return
-	}
+	if scale <= 0 do return
+
 	input_pointer_move(ui, pos)
 	if ui.pointer.zoom == 0 {
 		ui.pointer.zoom = 1
@@ -247,12 +242,8 @@ shortcut :: proc(ui: ^Context, mods: Mods, key: Key) -> bool {
 
 	for &event in ui.events {
 		is_match := event.kind == .Key && !event.handled && event.key == key && event.mods == mods
-		if !is_match {
-			continue
-		}
-		if in_text && text_input_keys(ui, event) {
-			continue
-		}
+		if !is_match do continue
+		if in_text && text_input_keys(ui, event) do continue
 
 		event.handled = true
 		return true

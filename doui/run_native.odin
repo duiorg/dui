@@ -105,9 +105,7 @@ run_raw :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 			}
 		}
 
-		if host.quit {
-			break
-		}
+		if host.quit do break
 
 		frame(host)
 		trace_work_end(host)

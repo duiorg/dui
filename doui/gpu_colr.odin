@@ -478,9 +478,7 @@ emit_layers_v0 :: proc(builder: ^Builder, glyph: u32, to_em: Xform) -> [4]f32 {
 	layer_glyph, layer_color: c.uint
 	for freetype.FT_Get_Color_Glyph_Layer(builder.font.face, c.uint(glyph), &layer_glyph, &layer_color, &iterator) {
 		outline := vector_glyph_build(builder.store, builder.font_index, builder.font, u32(layer_glyph))
-		if outline.base == NO_VECTOR {
-			continue
-		}
+		if outline.base == NO_VECTOR do continue
 
 		fill := freetype.FT_COLR_Paint {
 			format = freetype.FT_COLR_PAINTFORMAT_SOLID,
@@ -688,9 +686,7 @@ begin_group :: proc(builder: ^Builder) -> int {
 @(private = "file")
 end_group :: proc(builder: ^Builder, group_at: int, box: [4]f32, pops: int) {
 	builder.stack -= pops
-	if box_empty(box) {
-		return
-	}
+	if box_empty(box) do return
 
 	builder.words[group_at + 1] = u32(len(builder.words))
 

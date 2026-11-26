@@ -66,17 +66,12 @@ tab_candidates :: proc(ui: ^Context) -> [dynamic]Focus_Entry {
 	candidates := make([dynamic]Focus_Entry, 0, len(ui.focus_order), ui.temp)
 
 	for entry in ui.focus_order {
-		if !entry.tab {
-			continue
-		}
-		if trap != 0 && !node_inside_layer(ui, entry.node, trap) {
-			continue
-		}
+		if !entry.tab do continue
+		if trap != 0 && !node_inside_layer(ui, entry.node, trap) do continue
+
 		if entry.group != 0 {
 			stop := group_stop(ui, entry.group)
-			if stop != entry.id {
-				continue
-			}
+			if stop != entry.id do continue
 		}
 		append(&candidates, entry)
 	}
@@ -111,9 +106,8 @@ group_stop :: proc(ui: ^Context, group: Id) -> Id {
 	first: Id
 	stop: Id
 	for entry in ui.focus_order {
-		if entry.group != group {
-			continue
-		}
+		if entry.group != group do continue
+
 		if entry.id == ui.focus {
 			return entry.id
 		}
@@ -133,9 +127,7 @@ group_stop :: proc(ui: ^Context, group: Id) -> Id {
 
 focus_next :: proc(ui: ^Context, backwards: bool) {
 	candidates := tab_candidates(ui)
-	if len(candidates) == 0 {
-		return
-	}
+	if len(candidates) == 0 do return
 
 	at := -1
 	for entry, candidate_idx in candidates {
@@ -205,9 +197,8 @@ roving_end :: proc(ui: ^Context, group: Id, options: Roving) -> Id {
 	members := make([dynamic]Focus_Entry, 0, 16, ui.temp)
 	at := -1
 	for entry in ui.focus_order {
-		if entry.group != group {
-			continue
-		}
+		if entry.group != group do continue
+
 		if entry.id == ui.focus {
 			at = len(members)
 		}
@@ -220,9 +211,7 @@ roving_end :: proc(ui: ^Context, group: Id, options: Roving) -> Id {
 
 	target := -1
 	for &event in ui.events {
-		if event.handled {
-			continue
-		}
+		if event.handled do continue
 
 		if event.kind == .Key && event.mods == {} {
 			step := 0
@@ -257,9 +246,7 @@ roving_end :: proc(ui: ^Context, group: Id, options: Roving) -> Id {
 				}
 			}
 
-			if step == 0 {
-				continue
-			}
+			if step == 0 do continue
 
 			current := at
 			if target >= 0 {

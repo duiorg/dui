@@ -93,9 +93,7 @@ svg_attribute :: proc(tag: string, name: string) -> string {
 		starts_word := at == 0 || svg_space(rest[at - 1])
 		after := strings.trim_left(rest[at + len(name):], " \t\r\n")
 		rest = rest[at + len(name):]
-		if !starts_word || len(after) == 0 || after[0] != '=' {
-			continue
-		}
+		if !starts_word || len(after) == 0 || after[0] != '=' do continue
 
 		value := strings.trim_left(after[1:], " \t\r\n")
 		if len(value) == 0 || (value[0] != '"' && value[0] != '\'') {
@@ -128,9 +126,7 @@ svg_view_box :: proc(value: string) -> (Vec2, bool) {
 	rest := value
 	for count < 4 {
 		rest = strings.trim_left(rest, " \t\r\n,")
-		if len(rest) == 0 {
-			break
-		}
+		if len(rest) == 0 do break
 
 		end := 0
 		for end < len(rest) && !svg_space(rest[end]) && rest[end] != ',' {
@@ -162,9 +158,7 @@ fit_svg :: proc(rect: Rect, size: Vec2) -> Rect {
 
 draw_svg :: proc(ui: ^Context, rect: Rect, markup: string, color: Color) {
 	size, ok := svg_size(markup)
-	if !ok {
-		return
-	}
+	if !ok do return
 
 	command := Command {
 		kind    = .Svg,

@@ -71,9 +71,7 @@ draw_rect :: proc(
 ) {
 	has_border := border.a != 0 && (border_width > 0 || border_sides != {})
 	has_gradient := gradient != nil && gradient.count > 0
-	if fill.a == 0 && !has_gradient && !has_border {
-		return
-	}
+	if fill.a == 0 && !has_gradient && !has_border do return
 
 	command := Command {
 		kind         = .Rect,
@@ -107,9 +105,7 @@ draw_line :: proc(ui: ^Context, a, b: Vec2, width: f32, color: Color) {
 }
 
 draw_text :: proc(ui: ^Context, pos: Vec2, text: string, font: Font, size: f32, color: Color, rtl := false) {
-	if len(text) == 0 {
-		return
-	}
+	if len(text) == 0 do return
 
 	command := Command {
 		kind  = .Text,
@@ -124,9 +120,7 @@ draw_text :: proc(ui: ^Context, pos: Vec2, text: string, font: Font, size: f32, 
 }
 
 draw_shadow :: proc(ui: ^Context, rect: Rect, radius: f32, shadow: Shadow) {
-	if shadow.color.a == 0 {
-		return
-	}
+	if shadow.color.a == 0 do return
 
 	shadow_rect := Rect {
 		rect.x + shadow.offset.x - shadow.spread,
@@ -175,9 +169,7 @@ text_origin :: proc(text_layout: ^Text_Layout, line: Line, x, y: f32) -> Vec2 {
 draw_layout :: proc(ui: ^Context, text_layout: ^Text_Layout, x, y, w: f32, align: Align, color: Color) {
 	align_text(text_layout, w, align)
 	for line in text_layout.lines {
-		if line.end <= line.start {
-			continue
-		}
+		if line.end <= line.start do continue
 
 		origin := text_origin(text_layout, line, x + line.x, y)
 		if !is_bidi(line) {
@@ -211,18 +203,14 @@ draw_selection :: proc(
 ) {
 	low := min(a, b)
 	high := max(a, b)
-	if low == high {
-		return
-	}
+	if low == high do return
 
 	for line, line_idx in text_layout.lines {
 		start := max(low, line.start)
 		end := min(high, line.end)
 
 		continues_below := high > line.end && line_idx + 1 < len(text_layout.lines)
-		if start > end || (start == end && !continues_below) {
-			continue
-		}
+		if start > end || (start == end && !continues_below) do continue
 
 		if is_bidi(line) {
 			for span in range_spans(text_layout, line_idx, start, end, ui.temp) {
@@ -246,9 +234,7 @@ draw_selection :: proc(
 		if continues_below && !line.soft {
 			x1 += text_layout.size * 0.35
 		}
-		if x1 <= x0 {
-			continue
-		}
+		if x1 <= x0 do continue
 
 		draw_rect(ui, {x + x0 - pad, y + line.y, x1 - x0 + pad * 2, text_layout.line_h}, color, radius)
 	}
@@ -406,9 +392,8 @@ paint_node :: proc(ui: ^Context, node_idx: i32, clip: Rect, parent: Id) {
 	}
 
 	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
-		if .Layer in ui.nodes[child_idx].flags {
-			continue
-		}
+		if .Layer in ui.nodes[child_idx].flags do continue
+
 		paint_node(ui, child_idx, child_clip, node.id)
 	}
 	ui.paint_scroller = saved_scroller
@@ -486,9 +471,7 @@ remember_culled_run :: proc(ui: ^Context, node: ^Node, rect: Rect, clip: Rect, p
 	}
 
 	run_moved := abs(rect.y - predicted_top) > 0.5
-	if !run_moved {
-		return
-	}
+	if !run_moved do return
 
 	gap: f32 = 0
 	if node.parent >= 0 {
@@ -528,9 +511,7 @@ paint_all :: proc(ui: ^Context) {
 	ui.drag_command_start = -1
 	ui.drag_command_end = -1
 	ui.drag_saved = nil
-	if len(ui.nodes) == 0 {
-		return
-	}
+	if len(ui.nodes) == 0 do return
 
 	paint_node(ui, 0, ui.full_clip, 0)
 

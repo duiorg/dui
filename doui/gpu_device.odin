@@ -69,9 +69,7 @@ gpu_device_init :: proc(
 
 gpu_device_destroy :: proc(renderer: ^Renderer) {
 	device := renderer.device
-	if device == nil {
-		return
-	}
+	if device == nil do return
 
 	if renderer.command_buffer != nil {
 		_ = sdl.SubmitGPUCommandBuffer(renderer.command_buffer)
@@ -200,9 +198,7 @@ stage_buffer :: proc(renderer: ^Renderer, buffer: ^sdl.GPUBuffer, offset: u32, d
 
 @(private)
 flush_uploads :: proc(renderer: ^Renderer) {
-	if len(renderer.uploads) == 0 {
-		return
-	}
+	if len(renderer.uploads) == 0 do return
 
 	command_buffer := ensure_cmd(renderer)
 	need := len(renderer.staging)
@@ -271,9 +267,7 @@ grow_buffer :: proc(
 	size: int,
 	usage: sdl.GPUBufferUsageFlags,
 ) {
-	if buffer^ != nil && capacity^ >= size {
-		return
-	}
+	if buffer^ != nil && capacity^ >= size do return
 
 	if buffer^ != nil {
 		append(&renderer.doomed_buffers, buffer^)
@@ -437,9 +431,7 @@ gpu_create_target :: proc(renderer: ^Renderer, w, h: u32) -> u32 {
 
 gpu_texture_upload :: proc(renderer: ^Renderer, texture: u32, x, y, w, h: i32, format: i32, data: rawptr) {
 	handle_in_range := texture != 0 && int(texture) < len(renderer.textures)
-	if !handle_in_range || renderer.textures[texture].texture == nil {
-		return
-	}
+	if !handle_in_range || renderer.textures[texture].texture == nil do return
 
 	bytes_per_pixel := 1
 	if format == TEX_RGBA8 {
@@ -453,9 +445,7 @@ gpu_texture_upload :: proc(renderer: ^Renderer, texture: u32, x, y, w, h: i32, f
 
 gpu_delete_texture :: proc(renderer: ^Renderer, texture: u32) {
 	handle_in_range := texture != 0 && int(texture) < len(renderer.textures)
-	if !handle_in_range || renderer.textures[texture].texture == nil {
-		return
-	}
+	if !handle_in_range || renderer.textures[texture].texture == nil do return
 
 	append(&renderer.doomed, renderer.textures[texture].texture)
 	renderer.textures[texture] = {}
@@ -510,9 +500,7 @@ bind_common :: proc(renderer: ^Renderer, pass: ^sdl.GPURenderPass, w, h: f32) {
 
 gpu_clear_target :: proc(renderer: ^Renderer, target: ^Target) {
 	texture := texture_of(renderer, target.texture)
-	if target.texture == 0 {
-		return
-	}
+	if target.texture == 0 do return
 
 	flush_uploads(renderer)
 	color_target := sdl.GPUColorTargetInfo {
@@ -527,9 +515,7 @@ gpu_clear_target :: proc(renderer: ^Renderer, target: ^Target) {
 }
 
 gpu_pass_begin :: proc(renderer: ^Renderer, target: ^Target, instances: rawptr, size: int) {
-	if renderer.pipeline == nil || target.texture == 0 {
-		return
-	}
+	if renderer.pipeline == nil || target.texture == 0 do return
 
 	grow_buffer(renderer, &renderer.instances, &renderer.instances_cap, size, {.VERTEX})
 	instance_bytes := ([^]u8)(instances)[:size]
@@ -559,9 +545,7 @@ gpu_pass_begin :: proc(renderer: ^Renderer, target: ^Target, instances: rawptr, 
 }
 
 gpu_draw :: proc(renderer: ^Renderer, first, count: i32, textures: [^]u32, texture_count: i32) {
-	if renderer.pass == nil {
-		return
-	}
+	if renderer.pass == nil do return
 
 	bindings: [TEX_SLOTS + 1]sdl.GPUTextureSamplerBinding
 	bindings[0] = {texture_of(renderer, renderer.ramps.texture), renderer.sampler}
@@ -594,9 +578,7 @@ gpu_capture :: proc(renderer: ^Renderer) -> (pixels: []u8, w, h: u32, ok: bool) 
 	}
 
 	target := renderer.textures[renderer.main.texture]
-	if target.texture == nil {
-		return
-	}
+	if target.texture == nil do return
 
 	w = min(renderer.frame_w, target.w)
 	h = min(renderer.frame_h, target.h)
@@ -605,9 +587,8 @@ gpu_capture :: proc(renderer: ^Renderer) -> (pixels: []u8, w, h: u32, ok: bool) 
 		size  = w * h * 4,
 	}
 	download := sdl.CreateGPUTransferBuffer(renderer.device, transfer_info)
-	if download == nil {
-		return
-	}
+	if download == nil do return
+
 	defer sdl.ReleaseGPUTransferBuffer(renderer.device, download)
 
 	copy_pass := sdl.BeginGPUCopyPass(command_buffer)
@@ -627,16 +608,14 @@ gpu_capture :: proc(renderer: ^Renderer) -> (pixels: []u8, w, h: u32, ok: bool) 
 
 	renderer.command_buffer = nil
 	fence := sdl.SubmitGPUCommandBufferAndAcquireFence(command_buffer)
-	if fence == nil {
-		return
-	}
+	if fence == nil do return
+
 	_ = sdl.WaitForGPUFences(renderer.device, true, &fence, 1)
 	sdl.ReleaseGPUFence(renderer.device, fence)
 
 	mapped := ([^]u8)(sdl.MapGPUTransferBuffer(renderer.device, download, false))
-	if mapped == nil {
-		return
-	}
+	if mapped == nil do return
+
 	pixels = make([]u8, w * h * 4, context.temp_allocator)
 	copy(pixels, mapped[:w * h * 4])
 	sdl.UnmapGPUTransferBuffer(renderer.device, download)

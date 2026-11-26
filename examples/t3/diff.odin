@@ -60,9 +60,7 @@ draw_diff_line :: proc(ui: ^doui.Context, l: Diff_Line, idx: int) {
 
 draw_diff_panel :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 	open := doui.tween(ui, s.diff_open ? f32(1) : 0, {duration = 0.22, ease = doui.EASE_OUT})
-	if open < 0.005 {
-		return
-	}
+	if open < 0.005 do return
 
 	diff_w: f32 = s.narrow ? ui.size.x : DIFF_W
 	if doui.row(ui, {width = doui.fixed(f32(int(diff_w * open + 0.5))), height = doui.grow(), clip = true}) {
@@ -109,9 +107,8 @@ draw_diff_panel :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 			t.diff_sel = clamp(t.diff_sel, 0, len(t.diffs) - 1)
 			if doui.column(ui, {width = doui.grow(), padding = {8, 6, 8, 6}}) {
 				for d, idx in t.diffs {
-					if idx >= 8 {
-						break
-					}
+					if idx >= 8 do break
+
 					selected := idx == t.diff_sel
 					box := button_box(d.path, selected, true, u64(idx) + 1)
 					box.width = doui.grow()

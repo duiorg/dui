@@ -241,9 +241,7 @@ push_undo :: proc(edit: ^Edit_Ctx, kind: Edit_Kind) {
 
 @(private)
 ec_replace :: proc(edit: ^Edit_Ctx, lo, hi: int, insert: string, kind: Edit_Kind) {
-	if edit.read_only {
-		return
-	}
+	if edit.read_only do return
 
 	text := normalize_newlines(insert, edit.ui.temp)
 	if !edit.multiline && strings.contains_rune(text, '\n') {
@@ -263,9 +261,7 @@ ec_replace :: proc(edit: ^Edit_Ctx, lo, hi: int, insert: string, kind: Edit_Kind
 		text = grapheme_prefix(text, max(0, room))
 	}
 
-	if lo == hi && len(text) == 0 {
-		return
-	}
+	if lo == hi && len(text) == 0 do return
 
 	push_undo(edit, kind)
 	buf_replace(edit.buffer, lo, hi, text)
@@ -332,14 +328,10 @@ ec_vertical :: proc(edit: ^Edit_Ctx, dir: int, extend: bool) {
 
 @(private)
 ec_copy :: proc(edit: ^Edit_Ctx) {
-	if edit.password {
-		return
-	}
+	if edit.password do return
 
 	lo, hi := sel_range(edit.state)
-	if lo == hi {
-		return
-	}
+	if lo == hi do return
 
 	host := edit.ui.host
 	if host.clipboard_set != nil {
@@ -349,9 +341,7 @@ ec_copy :: proc(edit: ^Edit_Ctx) {
 
 @(private)
 ec_cut :: proc(edit: ^Edit_Ctx) {
-	if edit.password {
-		return
-	}
+	if edit.password do return
 
 	lo, hi := sel_range(edit.state)
 	ec_copy(edit)
@@ -363,9 +353,7 @@ ec_cut :: proc(edit: ^Edit_Ctx) {
 @(private)
 ec_paste :: proc(edit: ^Edit_Ctx) {
 	host := edit.ui.host
-	if host.clipboard_get == nil || edit.read_only {
-		return
-	}
+	if host.clipboard_get == nil || edit.read_only do return
 
 	lo, hi := sel_range(edit.state)
 	clipboard := host.clipboard_get(host.user, edit.ui.temp)
@@ -685,9 +673,7 @@ ec_key :: proc(edit: ^Edit_Ctx, event: ^Event) -> bool {
 @(private)
 ec_undo :: proc(edit: ^Edit_Ctx) {
 	edit_state := edit.state
-	if edit.read_only || len(edit_state.undo) == 0 {
-		return
-	}
+	if edit.read_only || len(edit_state.undo) == 0 do return
 
 	entry := pop(&edit_state.undo)
 	current := Undo_Entry {
@@ -712,9 +698,7 @@ ec_undo :: proc(edit: ^Edit_Ctx) {
 @(private)
 ec_redo :: proc(edit: ^Edit_Ctx) {
 	edit_state := edit.state
-	if edit.read_only || len(edit_state.redo) == 0 {
-		return
-	}
+	if edit.read_only || len(edit_state.redo) == 0 do return
 
 	entry := pop(&edit_state.redo)
 	current := Undo_Entry {
@@ -1019,9 +1003,8 @@ field_text :: proc(ui: ^Context) {
 	frame := field_frame(ui)
 	assert(frame != nil, "doui: field_text outside field_begin")
 	open := (^Field_Open)(frame.draw_data)
-	if open.placed {
-		return
-	}
+	if open.placed do return
+
 	open.placed = true
 
 	text_box := Box {
@@ -1441,9 +1424,7 @@ field_core :: proc(
 
 		composing_at_start := len(edit_state.compose) > 0
 		for &event in ui.events {
-			if event.handled || leave_field {
-				continue
-			}
+			if event.handled || leave_field do continue
 
 			switch event.kind {
 			case .Compose:
@@ -1997,9 +1978,8 @@ selectable_text :: proc(ui: ^Context, node_idx: i32, result: Result, menu: bool)
 @(private)
 paint_text_selection :: proc(ui: ^Context, node: ^Node, x, y: f32) {
 	selection := peek_state(ui, sub_id(node.id, SELECTION_STATE_TAG), Sel_State)
-	if selection == nil || selection.anchor == selection.head {
-		return
-	}
+	if selection == nil || selection.anchor == selection.head do return
+
 	draw_selection(ui, node.layout, x, y, selection.anchor, selection.head, ui.theme.texts.selection)
 }
 
@@ -2031,9 +2011,8 @@ composing :: proc(ui: ^Context) -> bool {
 
 set_field_selection :: proc(ui: ^Context, id: Id, anchor, head: int) {
 	edit_state := peek_state(ui, sub_id(id, EDIT_STATE_TAG), Edit_State)
-	if edit_state == nil {
-		return
-	}
+	if edit_state == nil do return
+
 	edit_state.anchor = anchor
 	edit_state.head = head
 }

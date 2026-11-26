@@ -221,16 +221,12 @@ merge_grid_cell :: proc(
 @(private)
 split_grid_run :: proc(ui: ^Context, parent_idx: i32) {
 	spacer_idx := ui.nodes[parent_idx].last
-	if spacer_idx < 0 || ui.nodes[spacer_idx].grid_run == 0 {
-		return
-	}
+	if spacer_idx < 0 || ui.nodes[spacer_idx].grid_run == 0 do return
 
 	spacer := &ui.nodes[spacer_idx]
 	run := &ui.grid_runs[spacer.grid_run - 1]
 	pending_count := run.pending
-	if pending_count == 0 {
-		return
-	}
+	if pending_count == 0 do return
 
 	first_pending_idx := spacer.cull_first + spacer.cull_count - pending_count
 	cull_width := spacer.cull_width
@@ -276,9 +272,7 @@ split_grid_run :: proc(ui: ^Context, parent_idx: i32) {
 advance_grid_column :: proc(ui: ^Context, parent_idx: i32, child_idx: i32) {
 	parent_node := &ui.nodes[parent_idx]
 	column_count := grid_column_count(parent_node)
-	if column_count == 0 || !in_flow(&ui.nodes[child_idx]) {
-		return
-	}
+	if column_count == 0 || !in_flow(&ui.nodes[child_idx]) do return
 
 	span := clamp(i32(ui.nodes[child_idx].box.span), 1, column_count)
 	if parent_node.grid_column + span > column_count {
@@ -344,14 +338,10 @@ check_culled :: proc(ui: ^Context) {
 	zone(.Cull_Check)
 
 	clear(&ui.uncull)
-	if len(ui.culled) == 0 {
-		return
-	}
+	if len(ui.culled) == 0 do return
 
 	for &node in ui.nodes {
-		if .Culled not_in node.flags {
-			continue
-		}
+		if .Culled not_in node.flags do continue
 
 		rect := node_rect(&node)
 		run := ui.cull_items[node.cull_first:][:node.cull_count]
@@ -374,9 +364,7 @@ check_culled :: proc(ui: ^Context) {
 
 		clip := node.clip_rect
 		overlaps_view := rect.y + rect.h > clip.y && rect.y < clip.y + clip.h
-		if !overlaps_view {
-			continue
-		}
+		if !overlaps_view do continue
 
 		item_y := rect.y
 		for item in run {

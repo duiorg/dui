@@ -42,9 +42,8 @@ zone :: proc(which: Zone) -> time.Tick {
 }
 
 zone_end :: proc(which: Zone, start: time.Tick) {
-	if !profile.enabled {
-		return
-	}
+	if !profile.enabled do return
+
 	profile.zone_ns[which] += i64(time.tick_since(start))
 }
 

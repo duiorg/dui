@@ -214,9 +214,8 @@ select :: proc(
 			}
 
 			for &event in ui.events {
-				if event.kind != .Text || event.handled {
-					continue
-				}
+				if event.kind != .Text || event.handled do continue
+
 				event.handled = true
 
 				query := strings.to_lower(event.text, ui.temp)

@@ -45,9 +45,7 @@ fit_image :: proc(rect: Rect, size: Vec2, fit: Fit) -> (Rect, Rect) {
 
 draw_image :: proc(ui: ^Context, rect: Rect, src: string, fit: Fit = .Cover, radius: f32 = 0) {
 	info := image_info(ui, src)
-	if info.state != .Ready || info.size.x <= 0 || info.size.y <= 0 {
-		return
-	}
+	if info.state != .Ready || info.size.x <= 0 || info.size.y <= 0 do return
 
 	dest, uv := fit_image(rect, info.size, fit)
 	command := Command {

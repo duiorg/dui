@@ -53,16 +53,13 @@ script_load :: proc(script: ^Script) {
 		}
 	}
 
-	if len(source) == 0 {
-		return
-	}
+	if len(source) == 0 do return
 
 	script.active = true
 	for part in strings.split(source, ";", context.temp_allocator) {
 		step := strings.trim_space(part)
-		if len(step) == 0 {
-			continue
-		}
+		if len(step) == 0 do continue
+
 		append(&script.steps, strings.clone(step))
 	}
 }
@@ -374,17 +371,12 @@ script_step :: proc(host: ^Sdl_Host) {
 		sdl.SetModState({})
 		script.reset_mods = false
 	}
-	if current < script.wait_until {
-		return
-	}
-	if host.out.rerun || host.ui.full_next {
-		return
-	}
+	if current < script.wait_until do return
+	if host.out.rerun || host.ui.full_next do return
 
 	if script.idle {
-		if host.out.wake_at > 0 && current < script.idle_until {
-			return
-		}
+		if host.out.wake_at > 0 && current < script.idle_until do return
+
 		script.idle = false
 	}
 
@@ -413,14 +405,10 @@ script_step :: proc(host: ^Sdl_Host) {
 	switch command {
 	case "click", "dbl", "tpl", "sclick", "rclick", "hover", "move":
 		pos, ok := target(host, arg)
-		if !ok {
-			return
-		}
+		if !ok do return
 
 		push_at(host, ev_move(host, pos), 0)
-		if command == "hover" || command == "move" {
-			return
-		}
+		if command == "hover" || command == "move" do return
 
 		button: u8 = sdl.BUTTON_LEFT
 		if command == "rclick" {
@@ -451,15 +439,11 @@ script_step :: proc(host: ^Sdl_Host) {
 
 	case "drag", "mdrag":
 		ends := strings.split(arg, ">", context.temp_allocator)
-		if len(ends) != 2 {
-			return
-		}
+		if len(ends) != 2 do return
 
 		from, from_ok := target(host, ends[0])
 		to, to_ok := target(host, ends[1])
-		if !from_ok || !to_ok {
-			return
-		}
+		if !from_ok || !to_ok do return
 
 		button: u8 = sdl.BUTTON_LEFT
 		if command == "mdrag" {
@@ -479,14 +463,10 @@ script_step :: proc(host: ^Sdl_Host) {
 
 	case "wheel":
 		parts := strings.split(arg, "|", context.temp_allocator)
-		if len(parts) != 2 {
-			return
-		}
+		if len(parts) != 2 do return
 
 		pos, ok := target(host, parts[0])
-		if !ok {
-			return
-		}
+		if !ok do return
 
 		delta_y, _ := strconv.parse_f32(parts[1])
 		push_at(host, ev_move(host, pos), 0)
@@ -501,14 +481,10 @@ script_step :: proc(host: ^Sdl_Host) {
 
 	case "zoom":
 		parts := strings.split(arg, "|", context.temp_allocator)
-		if len(parts) != 2 {
-			return
-		}
+		if len(parts) != 2 do return
 
 		pos, ok := target(host, parts[0])
-		if !ok {
-			return
-		}
+		if !ok do return
 
 		scale, _ := strconv.parse_f32(parts[1])
 		push_at(host, ev_move(host, pos), 0)
@@ -609,9 +585,7 @@ script_step :: proc(host: ^Sdl_Host) {
 
 	case "a11y":
 		parts := strings.split(arg, "|", context.temp_allocator)
-		if len(parts) < 2 {
-			return
-		}
+		if len(parts) < 2 do return
 
 		node, ok := find_label(host.out.a11y, strings.trim_prefix(parts[1], "@"))
 		if !ok {

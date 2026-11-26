@@ -88,9 +88,8 @@ select_copy_includes_skipped_rows :: proc(t: ^testing.T) {
 
 	visible_idx := 0
 	for para_idx in 0 ..< 600 {
-		if !dt.has(&harness, .Static_Text, sel_line(para_idx)) {
-			continue
-		}
+		if !dt.has(&harness, .Static_Text, sel_line(para_idx)) do continue
+
 		if sel_rect(&harness, para_idx).y > area.rect.y + 20 {
 			visible_idx = para_idx
 			break

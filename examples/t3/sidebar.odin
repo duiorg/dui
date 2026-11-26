@@ -153,9 +153,8 @@ draw_project :: proc(ui: ^doui.Context, s: ^State, p: ^Project, query: string) {
 			count += 1
 		}
 	}
-	if len(query) > 0 && count == 0 {
-		return
-	}
+	if len(query) > 0 && count == 0 do return
+
 	open := p.expanded || len(query) > 0
 
 	doui.scope(ui, p.name)
@@ -208,9 +207,8 @@ sidebar_width :: proc(ui: ^doui.Context, s: ^State) -> f32 {
 
 draw_sidebar_overlay :: proc(ui: ^doui.Context, s: ^State) {
 	open := doui.tween(ui, s.sidebar_open ? f32(1) : 0, {duration = 0.22, ease = doui.EASE_OUT})
-	if open < 0.005 {
-		return
-	}
+	if open < 0.005 do return
+
 	if doui.box(
 		ui,
 		{
@@ -233,9 +231,8 @@ draw_sidebar_overlay :: proc(ui: ^doui.Context, s: ^State) {
 
 draw_sidebar :: proc(ui: ^doui.Context, s: ^State) {
 	open := doui.tween(ui, s.sidebar_open ? f32(1) : 0, {duration = 0.22, ease = doui.EASE_OUT})
-	if open < 0.005 {
-		return
-	}
+	if open < 0.005 do return
+
 	sidebar_w := sidebar_width(ui, s)
 	shown_w := f32(int(sidebar_w * open + 0.5))
 
@@ -318,9 +315,8 @@ draw_sidebar :: proc(ui: ^doui.Context, s: ^State) {
 			doui.gap(ui, 9)
 		}
 
-		if s.narrow {
-			return
-		}
+		if s.narrow do return
+
 		edge_color: doui.Color = C_BORDER
 		if doui.box(
 			ui,

@@ -69,9 +69,7 @@ fallback_shape :: proc(size: f32, text: string, out: ^Shaped, rtl := false) {
 
 @(private)
 evict_shapes :: proc(ui: ^Context) {
-	if len(ui.shapes) < SHAPE_CACHE_LIMIT || ui.frame % SHAPE_EVICT_EVERY != 0 {
-		return
-	}
+	if len(ui.shapes) < SHAPE_CACHE_LIMIT || ui.frame % SHAPE_EVICT_EVERY != 0 do return
 
 	dead_keys := make([dynamic]u64, 0, 64, ui.temp)
 	for key, entry in ui.shapes {
@@ -261,9 +259,8 @@ layout_text :: proc(
 		} else {
 			wrap_para(text_layout, &lines, para, para_start, shaped, max_w)
 		}
-		if newline < 0 {
-			break
-		}
+		if newline < 0 do break
+
 		para_start = newline + 1
 	}
 
@@ -541,9 +538,8 @@ range_spans :: proc(
 	for run in line.runs {
 		run_start := max(start, run.start)
 		run_end := min(end, run.end)
-		if run_start >= run_end {
-			continue
-		}
+		if run_start >= run_end do continue
+
 		a := line.x + run_x(run, run_start)
 		b := line.x + run_x(run, run_end)
 		span := [2]f32{min(a, b), max(a, b)}
@@ -561,9 +557,8 @@ line_of :: proc(text_layout: ^Text_Layout, offset: int) -> int {
 	line_count := len(text_layout.lines)
 	for line_idx in 0 ..< line_count {
 		has_next := line_idx + 1 < line_count
-		if has_next && offset >= text_layout.lines[line_idx + 1].start {
-			continue
-		}
+		if has_next && offset >= text_layout.lines[line_idx + 1].start do continue
+
 		return line_idx
 	}
 	return max(0, line_count - 1)
@@ -633,9 +628,8 @@ offset_in_line_affine :: proc(text_layout: ^Text_Layout, line_idx: int, x: f32) 
 	last := -1
 	for cluster in clusters {
 		cluster_offset := int(cluster.offset)
-		if cluster_offset < rel_start || cluster_offset >= rel_end {
-			continue
-		}
+		if cluster_offset < rel_start || cluster_offset >= rel_end do continue
+
 		if shape_x < cluster.x + cluster.w / 2 {
 			return line.para_start + cluster_offset, false
 		}
@@ -703,20 +697,17 @@ visual_step :: proc(
 	best_after := false
 	best_x: f32
 	for at := line.start; at <= line.end; at = next_grapheme(text, at) {
-		if at == line.end && line.soft {
-			break
-		}
+		if at == line.end && line.soft do break
+
 		before_x := offset_x(line, at)
 		after_x := offset_x(line, at, true)
 		for side in 0 ..< 2 {
 			x := side == 0 ? before_x : after_x
-			if side == 1 && abs(after_x - before_x) < 0.01 {
-				continue
-			}
+			if side == 1 && abs(after_x - before_x) < 0.01 do continue
+
 			ahead := right ? x > here + 0.01 : x < here - 0.01
-			if !ahead {
-				continue
-			}
+			if !ahead do continue
+
 			closer := best < 0 || (right ? x < best_x - 0.01 : x > best_x + 0.01)
 			tie := best >= 0 && abs(x - best_x) <= 0.01 && abs(at - offset) < abs(best - offset)
 			if closer || tie {
@@ -725,9 +716,7 @@ visual_step :: proc(
 				best_x = x
 			}
 		}
-		if at >= line.end {
-			break
-		}
+		if at >= line.end do break
 	}
 	if best >= 0 {
 		return best, best_after, true

@@ -842,12 +842,8 @@ page_todo :: proc(ui: ^doui.Context, state: ^State) {
 		order: doui.Reorder
 		if doui.reorder(ui, &order, {gap = 4, width = doui.grow()}) {
 			for &todo, todo_idx in state.todos {
-				if state.filter == 1 && todo.done {
-					continue
-				}
-				if state.filter == 2 && !todo.done {
-					continue
-				}
+				if state.filter == 1 && todo.done do continue
+				if state.filter == 2 && !todo.done do continue
 
 				doui.scope(ui, todo.text)
 				if doui.reorder_item(

@@ -73,9 +73,7 @@ shaper_destroy :: proc(shaper: ^Shaper) {
 }
 
 shaper_evict :: proc(shaper: ^Shaper, frame: u64) {
-	if frame % GPU_SHAPE_EVICT_EVERY != 0 || len(shaper.cache) < SHAPE_EVICT_MIN {
-		return
-	}
+	if frame % GPU_SHAPE_EVICT_EVERY != 0 || len(shaper.cache) < SHAPE_EVICT_MIN do return
 
 	stale_keys := make([dynamic]u64, 0, 64, context.temp_allocator)
 	for key, shaped in shaper.cache {
@@ -199,9 +197,7 @@ pick_emoji_face :: proc(renderer: ^Renderer, grapheme: string, primary: int) -> 
 	primary_font := fonts.faces[primary]
 	for file in fonts.fallbacks {
 		face_idx := fallback_face(fonts, file, primary_font)
-		if face_idx == NO_FACE {
-			continue
-		}
+		if face_idx == NO_FACE do continue
 
 		face := &fonts.faces[face_idx]
 		if (face.png || face.colr) && face_covers(face, grapheme) {
@@ -239,9 +235,7 @@ pick_face :: proc(renderer: ^Renderer, grapheme: string, primary: int) -> int {
 	primary_font := fonts.faces[primary]
 	for file in fonts.fallbacks {
 		face_idx := fallback_face(fonts, file, primary_font)
-		if face_idx == NO_FACE {
-			continue
-		}
+		if face_idx == NO_FACE do continue
 
 		face := &fonts.faces[face_idx]
 		if face_covers(face, grapheme) {
@@ -312,9 +306,8 @@ shape_runs :: proc(renderer: ^Renderer, text: string, primary: int, rtl: bool) {
 		to := from + 1
 		for to < text_len {
 			same_run := shaper.face[to] == shaper.face[from] && shaper.script[to] == shaper.script[from]
-			if !same_run && utf8.rune_start(text[to]) {
-				break
-			}
+			if !same_run && utf8.rune_start(text[to]) do break
+
 			to += 1
 		}
 

@@ -165,23 +165,19 @@ svg_is_mask :: proc(markup: string) -> bool {
 		search := 0
 		for search < len(markup) {
 			at := strings.index(markup[search:], name)
-			if at < 0 {
-				break
-			}
+			if at < 0 do break
+
 			start := search + at
 			end := start + len(name)
 			search = end
 
 			bounded_before := start == 0 || !svg_name_char(markup[start - 1])
 			bounded_after := end >= len(markup) || !svg_name_char(markup[end])
-			if !bounded_before || !bounded_after {
-				continue
-			}
+			if !bounded_before || !bounded_after do continue
 
 			value, found := svg_paint_value(markup, end)
-			if !found {
-				continue
-			}
+			if !found do continue
+
 			if !svg_plain_paint(value) {
 				return false
 			}
@@ -409,9 +405,7 @@ svg_draw_bands :: proc(
 		} else {
 			has_room = sched_room(&renderer.sched, UNIT_SVG, int(band_rows * raster.w) / SVG_PIXELS_PER_WEIGHT)
 		}
-		if !has_room {
-			break
-		}
+		if !has_room do break
 
 		svg_draw_rows(renderer, svg, mask, raster, band_rows)
 	}
@@ -514,17 +508,14 @@ svg_evict_big :: proc(renderer: ^Renderer, need: int) {
 				oldest_frame = raster.last_frame
 			}
 		}
-		if oldest == 0 {
-			return
-		}
+		if oldest == 0 do return
+
 		svg_drop_raster(renderer, oldest, svg_key_mask(renderer, oldest))
 	}
 }
 
 svgs_end_frame :: proc(renderer: ^Renderer) {
-	if renderer.frame % SVG_SWEEP_EVERY != 0 {
-		return
-	}
+	if renderer.frame % SVG_SWEEP_EVERY != 0 do return
 
 	svgs := &renderer.svgs
 	released := make([dynamic]int, 0, 8, context.temp_allocator)
@@ -564,25 +555,19 @@ svgs_end_frame :: proc(renderer: ^Renderer) {
 
 @(private)
 gpu_draw_svg :: proc(renderer: ^Renderer, command: Command) {
-	if command.opacity <= 0 || len(command.text) == 0 {
-		return
-	}
+	if command.opacity <= 0 || len(command.text) == 0 do return
 
 	rect := scale_rect(command.rect, renderer.density)
 	clip := renderer.clip
 	outside :=
 		rect.x > clip.x + clip.z || rect.y > clip.y + clip.w || rect.x + rect.w < clip.x || rect.y + rect.h < clip.y
-	if rect.w <= 0 || rect.h <= 0 || outside {
-		return
-	}
+	if rect.w <= 0 || rect.h <= 0 || outside do return
 
 	svgs := &renderer.svgs
 	id := svg_intern(renderer, command.text, command.color)
 	svg := &svgs.list[id]
 	mask := svgs.sources[svg.source].mask
-	if mask && command.color.a == 0 {
-		return
-	}
+	if mask && command.color.a == 0 do return
 
 	if svg.doc == nil && !svg.failed {
 		markup := svgs.sources[svg.source].markup
@@ -593,15 +578,11 @@ gpu_draw_svg :: proc(renderer: ^Renderer, command: Command) {
 		svg.doc = resvg.svgr_parse(raw_data(markup), uint(len(markup)), current_color)
 		svg.failed = svg.doc == nil
 	}
-	if svg.failed {
-		return
-	}
+	if svg.failed do return
 
 	raster_w, raster_h, exact := svg_raster_size(rect.w, rect.h)
 	raster, ok := svg_raster(renderer, id, mask, raster_w, raster_h)
-	if !ok {
-		return
-	}
+	if !ok do return
 
 	draw_rect := rect
 	if exact && raster.w == raster_w && raster.h == raster_h {

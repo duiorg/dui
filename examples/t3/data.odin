@@ -152,9 +152,7 @@ add_msg :: proc(t: ^Thread, kind: Msg_Kind, text: string) -> ^Message {
 
 add_diff :: proc(t: ^Thread, path, body: string) {
 	for d in t.diffs {
-		if d.path == path {
-			return
-		}
+		if d.path == path do return
 	}
 	append(&t.diffs, parse_diff(path, body))
 }
@@ -247,9 +245,8 @@ start_sim :: proc(t: ^Thread, script: int, now: f64) {
 }
 
 stop_sim :: proc(t: ^Thread, now: f64) {
-	if !t.sim.active {
-		return
-	}
+	if !t.sim.active do return
+
 	if t.sim.work != nil && t.sim.work.live {
 		t.sim.work.live = false
 		t.sim.work.duration = now - t.sim.work.started

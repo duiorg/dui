@@ -140,9 +140,7 @@ text_runs :: proc(key: ak.Node_Id, value: string) -> []Run {
 
 	run_start := 0
 	for byte_idx := 0; byte_idx < len(value); byte_idx += 1 {
-		if value[byte_idx] != '\n' {
-			continue
-		}
+		if value[byte_idx] != '\n' do continue
 
 		line_run := Run{run_id(key, len(runs) + 1), run_start, value[run_start:byte_idx + 1]}
 		append(&runs, line_run)
@@ -394,9 +392,7 @@ on_action :: proc "c" (request: ^ak.Action_Request, data: rawptr) {
 	defer ak.action_request_free(request)
 
 	id, ok := adapter.ids[request.target_node]
-	if !ok {
-		return
-	}
+	if !ok do return
 
 	ui := &adapter.host.ui
 	#partial switch request.action {
@@ -411,9 +407,7 @@ on_action :: proc "c" (request: ^ak.Action_Request, data: rawptr) {
 	case .Show_Context_Menu:
 		input_a11y(ui, id, .Show_Menu)
 	case .Set_Value:
-		if !request.data.has_value {
-			return
-		}
+		if !request.data.has_value do return
 
 		action_data := request.data.value
 		#partial switch action_data.tag {
@@ -440,9 +434,7 @@ push :: proc(adapter: ^Adapter) {
 a11y_attach :: proc(host: ^Sdl_Host) {
 	props := sdl.GetWindowProperties(host.window)
 	window := sdl.GetPointerProperty(props, sdl.PROP_WINDOW_COCOA_WINDOW_POINTER, nil)
-	if window == nil {
-		return
-	}
+	if window == nil do return
 
 	adapter := new(Adapter)
 	adapter.host = host
@@ -459,9 +451,7 @@ a11y_attach :: proc(host: ^Sdl_Host) {
 
 a11y_detach :: proc(host: ^Sdl_Host) {
 	adapter := (^Adapter)(host.a11y)
-	if adapter == nil {
-		return
-	}
+	if adapter == nil do return
 
 	if adapter.mac != nil {
 		ak.macos_subclassing_adapter_free(adapter.mac)
@@ -474,9 +464,7 @@ a11y_detach :: proc(host: ^Sdl_Host) {
 
 a11y_window_focus :: proc(host: ^Sdl_Host, focused: bool) {
 	adapter := (^Adapter)(host.a11y)
-	if adapter == nil || adapter.mac == nil {
-		return
-	}
+	if adapter == nil || adapter.mac == nil do return
 
 	if events := ak.macos_subclassing_adapter_update_view_focus_state(adapter.mac, focused); events != nil {
 		ak.macos_queued_events_raise(events)
@@ -485,9 +473,7 @@ a11y_window_focus :: proc(host: ^Sdl_Host, focused: bool) {
 
 a11y_update :: proc(host: ^Sdl_Host) {
 	adapter := (^Adapter)(host.a11y)
-	if adapter == nil || adapter.mac == nil || host.out == nil {
-		return
-	}
+	if adapter == nil || adapter.mac == nil || host.out == nil do return
 
 	for message in host.announce {
 		if message == adapter.live {

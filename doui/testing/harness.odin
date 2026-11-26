@@ -117,9 +117,7 @@ frame :: proc(harness: ^Harness) {
 		harness.out = doui.frame_end(&harness.ui)
 		harness.runs += 1
 
-		if !harness.out.rerun {
-			break
-		}
+		if !harness.out.rerun do break
 	}
 	harness.frames += 1
 }
@@ -130,9 +128,7 @@ advance :: proc(harness: ^Harness, seconds: f64) {
 	for {
 		wake_at := harness.out.wake_at
 		wakes_in_window := wake_at > harness.time && wake_at <= end_time
-		if !wakes_in_window {
-			break
-		}
+		if !wakes_in_window do break
 
 		harness.time = wake_at
 		frame(harness)

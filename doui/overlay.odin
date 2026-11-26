@@ -26,9 +26,7 @@ LAYER_ENTER_SLIDE :: 4
 @(private)
 layer_state_destroy :: proc(ui: ^Context, data: rawptr) {
 	layer_state := (^Layer_State)(data)
-	if layer_state.restore == 0 {
-		return
-	}
+	if layer_state.restore == 0 do return
 
 	for entry in ui.focus_order {
 		if entry.id == layer_state.restore {
@@ -177,15 +175,9 @@ layer_escape :: proc(ui: ^Context, id: Id) -> bool {
 
 dismiss_outside :: proc(ui: ^Context) {
 	for layer in ui.open_layers {
-		if !layer.dismissable {
-			continue
-		}
-		if is_hovered(ui, layer.id) {
-			continue
-		}
-		if layer.anchor != 0 && is_hovered(ui, layer.anchor) {
-			continue
-		}
+		if !layer.dismissable do continue
+		if is_hovered(ui, layer.id) do continue
+		if layer.anchor != 0 && is_hovered(ui, layer.anchor) do continue
 
 		append(&ui.dismissed, layer.id)
 		if layer.menu {
@@ -219,9 +211,7 @@ surface_layer_box :: proc(surface: Surface, width: Size, role: Role, label: stri
 
 @(private)
 popover_end :: proc(ui: ^Context, open: ^bool, options: Popover, loc: runtime.Source_Code_Location, ok: bool) {
-	if !ok {
-		return
-	}
+	if !ok do return
 
 	id := ui.nodes[ui.stack[len(ui.stack) - 1]].id
 	if !options.keep_focus && layer_escape(ui, id) {
@@ -300,9 +290,7 @@ Dialog :: struct {
 
 @(private)
 dialog_end :: proc(ui: ^Context, open: ^bool, options: Dialog, loc: runtime.Source_Code_Location, ok: bool) {
-	if !ok {
-		return
-	}
+	if !ok do return
 
 	leave(ui)
 	id := ui.nodes[ui.stack[len(ui.stack) - 1]].id
@@ -440,9 +428,7 @@ Tooltip :: struct {
 
 tooltip :: proc(ui: ^Context, content: string, options: Tooltip = {}, loc := #caller_location) {
 	target := ui.last_id
-	if target == 0 {
-		return
-	}
+	if target == 0 do return
 
 	tooltip_state := &ui.tooltip
 	style := options.style
@@ -468,12 +454,9 @@ tooltip :: proc(ui: ^Context, content: string, options: Tooltip = {}, loc := #ca
 		return
 	}
 
-	if !hovered && !keyboard {
-		return
-	}
-	if tooltip_state.claimed && tooltip_state.target != target {
-		return
-	}
+	if !hovered && !keyboard do return
+	if tooltip_state.claimed && tooltip_state.target != target do return
+
 	tooltip_state.claimed = true
 
 	if tooltip_state.target != target {

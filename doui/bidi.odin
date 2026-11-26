@@ -39,9 +39,8 @@ has_rtl :: proc(text: string) -> bool {
 	n := len(text)
 	for i := 0; i < n; i += 1 {
 		b := text[i]
-		if b < 0xD6 {
-			continue
-		}
+		if b < 0xD6 do continue
+
 		switch b {
 		case 0xD6:
 			if i + 1 < n && text[i + 1] >= 0x90 {
@@ -273,9 +272,8 @@ bidi_levels :: proc(text: string, dir: Text_Dir, levels: []u8, allocator := cont
 		base = 1
 	case .Auto:
 		for class in classes {
-			if class == .L {
-				break
-			}
+			if class == .L do break
+
 			if class == .R || class == .AL {
 				base = 1
 				break
@@ -425,9 +423,7 @@ bidi_reorder :: proc(runs: []$T) {
 			min_odd = min(min_odd, run.level)
 		}
 	}
-	if min_odd == 255 {
-		return
-	}
+	if min_odd == 255 do return
 
 	for level := max_level; level >= min_odd; level -= 1 {
 		i := 0
@@ -516,9 +512,7 @@ bidi_line :: proc(
 				break
 			}
 		}
-		if plain {
-			return
-		}
+		if plain do return
 	}
 
 	levels := make([]u8, end - start, ui.temp)
@@ -527,9 +521,8 @@ bidi_line :: proc(
 		levels[i] = base
 	}
 	for i in 0 ..< trail - start {
-		if para[start + i] != '\t' {
-			continue
-		}
+		if para[start + i] != '\t' do continue
+
 		levels[i] = base
 		for j := i - 1; j >= 0 && is_break_space(para[start + j]); j -= 1 {
 			levels[j] = base

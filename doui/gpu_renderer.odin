@@ -77,9 +77,7 @@ push_instance :: proc(renderer: ^Renderer, instance: Instance) {
 }
 
 push_texture :: proc(renderer: ^Renderer, texture: u32, rect: Rect, uv: [4]f32, radius, opacity: f32, clip: [4]f32) {
-	if texture == 0 || opacity <= 0 || rect.w <= 0 || rect.h <= 0 {
-		return
-	}
+	if texture == 0 || opacity <= 0 || rect.w <= 0 || rect.h <= 0 do return
 
 	slot := batch_slot(&renderer.batch, texture)
 	instance := Instance {
@@ -165,9 +163,7 @@ end_group :: proc(renderer: ^Renderer) {
 
 @(private)
 gpu_draw_host :: proc(renderer: ^Renderer, command: Command) {
-	if renderer.draw_host == nil {
-		return
-	}
+	if renderer.draw_host == nil do return
 
 	flush(renderer)
 	renderer.draw_host(renderer, scale_rect(command.rect, renderer.density), renderer.density, command.user)

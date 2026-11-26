@@ -280,14 +280,10 @@ image_unload :: proc(renderer: ^Renderer, image: ^Image) {
 
 @(private)
 gpu_draw_image :: proc(renderer: ^Renderer, command: Command) {
-	if command.opacity <= 0 {
-		return
-	}
+	if command.opacity <= 0 do return
 
 	id, known := renderer.images.ids[command.image]
-	if !known {
-		return
-	}
+	if !known do return
 
 	image := &renderer.images.list[id]
 	image.last_frame = renderer.frame
@@ -347,9 +343,7 @@ image_retune :: proc(renderer: ^Renderer, id: int, image: ^Image) {
 	grow := capped && limit > image.limit
 	shrink := have >= IMAGE_MIN_PX * 4 && have >= need * IMAGE_SHRINK && limit < image.limit
 
-	if !grow && !shrink {
-		return
-	}
+	if !grow && !shrink do return
 
 	image.upgrading = true
 	image.limit = limit
@@ -370,9 +364,7 @@ images_enforce_budget :: proc(renderer: ^Renderer) {
 			}
 		}
 
-		if oldest < 0 {
-			return
-		}
+		if oldest < 0 do return
 
 		image_unload(renderer, &images.list[oldest])
 		images.evicted += 1

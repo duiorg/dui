@@ -123,14 +123,10 @@ cull_resize_matches_full_layout :: proc(t: ^testing.T) {
 
 	for row_idx in 0 ..< 300 {
 		label := fmt.tprintf("Item %d says something long enough to wrap when the window gets narrow", row_idx)
-		if !dt.has(&full_harness, .Static_Text, label) {
-			continue
-		}
+		if !dt.has(&full_harness, .Static_Text, label) do continue
 
 		full_rect := cull_item(&full_harness, row_idx).rect
-		if full_rect.h == 0 {
-			continue
-		}
+		if full_rect.h == 0 do continue
 
 		testing.expect_value(t, cull_item(&culled_harness, row_idx).rect, full_rect)
 		break

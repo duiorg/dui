@@ -284,9 +284,8 @@ typing_after_a11y_focus_reaches_field :: proc(t: ^testing.T) {
 
 	dt.click_on(&harness, .Button, "Open dialog")
 	for _ in 0 ..< 4 {
-		if dt.focused(&harness).label == "Cancel" {
-			break
-		}
+		if dt.focused(&harness).label == "Cancel" do break
+
 		dt.key(&harness, .Tab)
 	}
 	testing.expect_value(t, dt.focused(&harness).label, "Cancel")

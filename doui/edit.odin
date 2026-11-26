@@ -44,9 +44,8 @@ prev_grapheme :: proc(text: string, offset: int) -> int {
 	cursor := line_start
 	for cursor < offset {
 		next := next_grapheme(text, cursor)
-		if next >= offset {
-			break
-		}
+		if next >= offset do break
+
 		last = next
 		cursor = next
 	}
@@ -89,17 +88,15 @@ word_right :: proc(text: string, offset: int) -> int {
 	cursor := offset
 	for cursor < len(text) {
 		r, size := rune_at(text, cursor)
-		if class_of(r) == .Word {
-			break
-		}
+		if class_of(r) == .Word do break
+
 		cursor += size
 	}
 
 	for cursor < len(text) {
 		r, size := rune_at(text, cursor)
-		if class_of(r) != .Word {
-			break
-		}
+		if class_of(r) != .Word do break
+
 		cursor += size
 	}
 	return cursor
@@ -109,17 +106,15 @@ word_left :: proc(text: string, offset: int) -> int {
 	cursor := offset
 	for cursor > 0 {
 		r, size := rune_before(text, cursor)
-		if class_of(r) == .Word {
-			break
-		}
+		if class_of(r) == .Word do break
+
 		cursor -= size
 	}
 
 	for cursor > 0 {
 		r, size := rune_before(text, cursor)
-		if class_of(r) != .Word {
-			break
-		}
+		if class_of(r) != .Word do break
+
 		cursor -= size
 	}
 	return cursor
@@ -150,18 +145,16 @@ word_at :: proc(text: string, offset: int) -> (int, int) {
 	word_start := at
 	for word_start > 0 {
 		previous_rune, previous_size := rune_before(text, word_start)
-		if previous_rune == '\n' || class_of(previous_rune) != class {
-			break
-		}
+		if previous_rune == '\n' || class_of(previous_rune) != class do break
+
 		word_start -= previous_size
 	}
 
 	word_end := at
 	for word_end < len(text) {
 		next_rune, next_size := rune_at(text, word_end)
-		if next_rune == '\n' || class_of(next_rune) != class {
-			break
-		}
+		if next_rune == '\n' || class_of(next_rune) != class do break
+
 		word_end += next_size
 	}
 	return word_start, word_end
@@ -215,9 +208,8 @@ mask_offset :: proc(text: string, offset: int) -> int {
 unmask_offset :: proc(text: string, masked_offset: int) -> int {
 	cursor := 0
 	for _ in 0 ..< masked_offset / len(MASK_CHAR) {
-		if cursor >= len(text) {
-			break
-		}
+		if cursor >= len(text) do break
+
 		cursor = next_grapheme(text, cursor)
 	}
 	return cursor
@@ -248,18 +240,16 @@ word_next_start :: proc(text: string, offset: int) -> int {
 	if class != .Space {
 		for cursor < len(text) {
 			next_rune, size := rune_at(text, cursor)
-			if class_of(next_rune) != class {
-				break
-			}
+			if class_of(next_rune) != class do break
+
 			cursor += size
 		}
 	}
 
 	for cursor < len(text) && text[cursor] != '\n' {
 		next_rune, size := rune_at(text, cursor)
-		if class_of(next_rune) != .Space {
-			break
-		}
+		if class_of(next_rune) != .Space do break
+
 		cursor += size
 	}
 	return cursor
@@ -287,9 +277,8 @@ grapheme_count :: proc(text: string) -> int {
 grapheme_prefix :: proc(text: string, count: int) -> string {
 	offset := 0
 	for _ in 0 ..< count {
-		if offset >= len(text) {
-			break
-		}
+		if offset >= len(text) do break
+
 		offset = next_grapheme(text, offset)
 	}
 	return text[:offset]

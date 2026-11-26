@@ -77,9 +77,7 @@ card_at :: proc(s: ^State, world: doui.Vec2) -> int {
 }
 
 fit :: proc(s: ^State) {
-	if len(s.cards) == 0 || s.view.w <= 0 || s.view.h <= 0 {
-		return
-	}
+	if len(s.cards) == 0 || s.view.w <= 0 || s.view.h <= 0 do return
 
 	lo := s.cards[0].pos
 	hi := lo + s.cards[0].size
@@ -113,9 +111,8 @@ draw_canvas :: proc(ui: ^doui.Context, rect: doui.Rect, s: ^State) {
 			doui.draw_rect(ui, outline, {}, radius + 3, theme.ring, 2)
 		}
 
-		if TITLE_SIZE * zoom < 4 {
-			continue
-		}
+		if TITLE_SIZE * zoom < 4 do continue
+
 		text_pos := doui.Vec2{box.x + 20 * zoom, box.y + 16 * zoom}
 		doui.draw_text(ui, text_pos, card.title, ui.fonts.bold, TITLE_SIZE * zoom, theme.fg)
 		doui.draw_text(ui, text_pos + {0, 26 * zoom}, card.body, ui.fonts.regular, BODY_SIZE * zoom, theme.muted_fg)

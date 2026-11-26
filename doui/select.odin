@@ -172,9 +172,7 @@ sel_over_text :: proc(ui: ^Context, items: []i32, pos: Vec2) -> bool {
 	for node_idx in items {
 		node := &ui.nodes[node_idx]
 		previous := ui.previous[node.id] or_continue
-		if !rect_contains(previous.rect, pos) {
-			continue
-		}
+		if !rect_contains(previous.rect, pos) do continue
 
 		text_w := sel_text_w(node, previous.rect)
 		local := pos - Vec2{previous.rect.x + node.box.padding.left, previous.rect.y + node.box.padding.top}
@@ -235,9 +233,7 @@ sel_word :: proc(ui: ^Context, items: []i32, point: Sel_Pt, mode: int) -> (Sel_P
 sel_autoscroll :: proc(ui: ^Context) -> bool {
 	for stack_idx := len(ui.stack) - 1; stack_idx >= 0; stack_idx -= 1 {
 		node := &ui.nodes[ui.stack[stack_idx]]
-		if .Scroll_Y not_in node.flags {
-			continue
-		}
+		if .Scroll_Y not_in node.flags do continue
 
 		previous, ok := ui.previous[node.id]
 		scroll := scroll_state(ui, node.id)
@@ -458,9 +454,7 @@ item_bounds :: proc(item_idx, start_idx, end_idx: int, start, end: Sel_Pt, text_
 @(private)
 sel_mark :: proc(ui: ^Context, items: []i32, region: ^Region_Sel) {
 	start_idx, end_idx, start, end := region_range(ui, items, region)
-	if start_idx < 0 || end_idx < 0 {
-		return
-	}
+	if start_idx < 0 || end_idx < 0 do return
 
 	for item_idx in start_idx ..= end_idx {
 		node := &ui.nodes[items[item_idx]]
@@ -474,9 +468,7 @@ sel_mark :: proc(ui: ^Context, items: []i32, region: ^Region_Sel) {
 @(private)
 sel_copy_region :: proc(ui: ^Context, items: []i32, region: ^Region_Sel) {
 	start_idx, end_idx, start, end := region_range(ui, items, region)
-	if start_idx < 0 || end_idx < 0 || ui.host.clipboard_set == nil {
-		return
-	}
+	if start_idx < 0 || end_idx < 0 || ui.host.clipboard_set == nil do return
 
 	copied := strings.builder_make(ui.temp)
 	for item_idx in start_idx ..= end_idx {
@@ -563,9 +555,8 @@ sel_caret :: proc(ui: ^Context, items: []i32, point: Sel_Pt) -> (Vec2, f32, bool
 					if pass == 1 {
 						inside = point.off >= start && point.off <= end
 					}
-					if !inside {
-						continue
-					}
+					if !inside do continue
+
 					x := rich_line_x(rich_layout, line, text_w, node.text_align) + frag.x
 					x += rich_frag_x(ui, rich_layout, frag, i32(point.off - span_base))
 					return origin + {x, line.y}, line.h, true
@@ -671,9 +662,8 @@ region_keys :: proc(ui: ^Context, items: []i32, region: ^Region_Sel) {
 	case key_pressed(ui, .Up, {.Shift}), key_peek(ui, .Down, {.Shift}):
 		down := key_pressed(ui, .Down, {.Shift})
 		caret, line_h, ok := sel_caret(ui, items, head)
-		if !ok {
-			return
-		}
+		if !ok do return
+
 		if !region.has_goal {
 			region.goal_x = caret.x
 		}
@@ -761,9 +751,7 @@ rich_offset_at :: proc(ui: ^Context, rich_layout: ^Rich_Layout, pos: Vec2, w: f3
 	}
 
 	for frag in frags {
-		if x >= frag.x + frag.w {
-			continue
-		}
+		if x >= frag.x + frag.w do continue
 
 		rtl := frag.level & 1 == 1
 		run := rich_layout.runs[frag.span]
@@ -798,9 +786,7 @@ draw_rich_selection :: proc(
 			span_base := rich_layout.base[frag.span]
 			sel_start := max(lo, span_base + frag.start)
 			sel_end := min(hi, span_base + frag.end)
-			if sel_start >= sel_end {
-				continue
-			}
+			if sel_start >= sel_end do continue
 
 			start_x := rich_frag_x(ui, rich_layout, frag, sel_start - span_base)
 			end_x := rich_frag_x(ui, rich_layout, frag, sel_end - span_base)

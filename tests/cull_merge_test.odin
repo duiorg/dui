@@ -113,14 +113,12 @@ cull_merge_matches_full_layout :: proc(t: ^testing.T) {
 		)
 
 		for node in full_harness.out.a11y {
-			if node.role != .Group {
-				continue
-			}
+			if node.role != .Group do continue
+
 			culled_node, found := doui.a11y_find(culled_harness.out.a11y, .Group, node.label)
 			both_visible := found && culled_node.rect.h > 0 && node.rect.h > 0
-			if !both_visible {
-				continue
-			}
+			if !both_visible do continue
+
 			testing.expectf(
 				t,
 				culled_node.rect == node.rect,

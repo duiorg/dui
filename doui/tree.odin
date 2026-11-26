@@ -392,9 +392,7 @@ Draw_Proc :: proc(ui: ^Context, rect: Rect, data: rawptr)
 @(private)
 custom_trampoline :: proc(ui: ^Context, node: ^Node) {
 	draw := (^Draw_Proc)(node.draw_data)
-	if draw == nil {
-		return
-	}
+	if draw == nil do return
 
 	data := (^rawptr)(uintptr(node.draw_data) + size_of(Draw_Proc))^
 	draw^(ui, {node.x, node.y, node.w, node.h}, data)

@@ -36,9 +36,7 @@ Trace :: struct {
 
 trace_open :: proc(host: ^Sdl_Host) {
 	path := os.get_env("DOUI_TRACE", context.temp_allocator)
-	if len(path) == 0 {
-		return
-	}
+	if len(path) == 0 do return
 
 	file, err := os.create(path)
 	if err != nil {
@@ -60,9 +58,8 @@ trace_open :: proc(host: ^Sdl_Host) {
 }
 
 trace_work_start :: proc(host: ^Sdl_Host) {
-	if host.trace.file == nil {
-		return
-	}
+	if host.trace.file == nil do return
+
 	host.trace.work_start = sdl.GetTicksNS()
 	host.trace.cpu_start = thread_cpu_ns()
 	profile.zone_ns = {}
@@ -71,9 +68,7 @@ trace_work_start :: proc(host: ^Sdl_Host) {
 
 trace_work_end :: proc(host: ^Sdl_Host) {
 	trace := &host.trace
-	if trace.file == nil {
-		return
-	}
+	if trace.file == nil do return
 
 	total_ns := f64(sdl.GetTicksNS() - trace.work_start)
 	wait_ns := f64(profile.zone_ns[.Present])
@@ -116,9 +111,8 @@ trace_work_end :: proc(host: ^Sdl_Host) {
 
 trace_close :: proc(host: ^Sdl_Host) {
 	trace := &host.trace
-	if trace.file == nil {
-		return
-	}
+	if trace.file == nil do return
+
 	defer delete(trace.records)
 	defer os.close(trace.file)
 
@@ -128,9 +122,7 @@ trace_close :: proc(host: ^Sdl_Host) {
 			append(&painted, record)
 		}
 	}
-	if len(painted) == 0 {
-		return
-	}
+	if len(painted) == 0 do return
 
 	work_times := make([]f64, len(painted), context.temp_allocator)
 	cpu_times := make([]f64, len(painted), context.temp_allocator)
@@ -143,9 +135,8 @@ trace_close :: proc(host: ^Sdl_Host) {
 			over_budget += 1
 		}
 
-		if record_idx == 0 {
-			continue
-		}
+		if record_idx == 0 do continue
+
 		gap := record.time_ms - painted[record_idx - 1].time_ms
 		if gap > MISSED_FRAME_MS && gap < MOTION_GAP_MS {
 			missed += 1
@@ -188,9 +179,8 @@ trace_close :: proc(host: ^Sdl_Host) {
 			record.commands,
 		)
 		for zone in Zone {
-			if zone == .Present {
-				continue
-			}
+			if zone == .Present do continue
+
 			if record.zone_ms[zone] >= ZONE_REPORT_MIN_MS {
 				fmt.printf(" %v %.2f", zone, record.zone_ms[zone])
 			}

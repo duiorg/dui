@@ -469,9 +469,8 @@ handle :: proc(host: ^Sdl_Host, event: ^sdl.Event) {
 		key := key_of(event.key.key)
 		mods := mods_of(event.key.mod)
 		ui.mods = mods
-		if key == .None {
-			return
-		}
+		if key == .None do return
+
 		input_key(ui, key, mods, event.type == .KEY_DOWN, event.key.repeat)
 
 	case .TEXT_INPUT:
@@ -530,9 +529,7 @@ frame :: proc(host: ^Sdl_Host) {
 			append(&host.announce, strings.clone(message, context.temp_allocator))
 		}
 
-		if !host.out.rerun {
-			break
-		}
+		if !host.out.rerun do break
 	}
 
 	out := host.out

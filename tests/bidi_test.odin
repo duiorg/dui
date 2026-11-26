@@ -95,9 +95,8 @@ rtl_text_node_draws_right_aligned :: proc(t: ^testing.T) {
 
 	found := 0
 	for command in h.out.commands {
-		if command.kind != .Text {
-			continue
-		}
+		if command.kind != .Text do continue
+
 		switch command.text {
 		case "אבג":
 			testing.expect(t, command.rtl)
@@ -122,9 +121,7 @@ mixed_text_runs_are_reordered :: proc(t: ^testing.T) {
 	line := text_layout.lines[0]
 	testing.expect(t, !line.rtl)
 	testing.expect_value(t, len(line.runs), 3)
-	if len(line.runs) != 3 {
-		return
-	}
+	if len(line.runs) != 3 do return
 
 	want := [3]struct {
 		text:  string,
@@ -186,16 +183,12 @@ bidi_hit_test_round_trips :: proc(t: ^testing.T) {
 					if abs(doui.caret_pos(text_layout, other).x - x) < 0.01 {
 						shared += 1
 					}
-					if other == len(text) {
-						break
-					}
+					if other == len(text) do break
 				}
 				if shared == 1 {
 					testing.expectf(t, back == offset, "%q %v: %v -> %v", text, dir, offset, back)
 				}
-				if offset == len(text) {
-					break
-				}
+				if offset == len(text) do break
 			}
 		}
 	}
@@ -380,9 +373,7 @@ bidi_wrapping_keeps_logical_breaks :: proc(t: ^testing.T) {
 	bidi := bidi_layout(&h, mixed, max_w)
 	plain := bidi_layout(&h, latin, max_w)
 	testing.expect_value(t, len(bidi.lines), len(plain.lines))
-	if len(bidi.lines) != len(plain.lines) {
-		return
-	}
+	if len(bidi.lines) != len(plain.lines) do return
 
 	for line, line_idx in bidi.lines {
 		other := plain.lines[line_idx]
@@ -403,9 +394,8 @@ bidi_wrapping_keeps_logical_breaks :: proc(t: ^testing.T) {
 
 		for word in ([]string{"אבג", "דהו", "זחט", "חטי"}) {
 			at := strings.index(mixed[line.start:line.end], word)
-			if at < 0 {
-				continue
-			}
+			if at < 0 do continue
+
 			first := line.start + at
 			last := first + len(word)
 			head := doui.range_spans(bidi, line_idx, first, first + 2)
@@ -433,9 +423,8 @@ rich_text_reorders_frags :: proc(t: ^testing.T) {
 	}{{"abc ", 0, 0}, {"123", 2, 24}, {" ", 1, 42}, {"אבג", 1, 48}}
 	frags := rich.frags[line.first:line.first + line.count]
 	testing.expect_value(t, len(frags), len(want))
-	if len(frags) != len(want) {
-		return
-	}
+	if len(frags) != len(want) do return
+
 	for frag, frag_idx in frags {
 		testing.expect_value(t, spans[frag.span].text[frag.start:frag.end], want[frag_idx].text)
 		testing.expect_value(t, frag.level, want[frag_idx].level)

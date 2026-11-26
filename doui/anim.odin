@@ -99,9 +99,8 @@ cubic_bezier :: proc(curve: Cubic_Bezier, progress: f32) -> f32 {
 			return ((ay * s + by) * s + cy) * s
 		}
 		slope := (3 * ax * s + 2 * bx) * s + cx
-		if abs(slope) < 1e-6 {
-			break
-		}
+		if abs(slope) < 1e-6 do break
+
 		s -= error / slope
 	}
 
@@ -110,9 +109,8 @@ cubic_bezier :: proc(curve: Cubic_Bezier, progress: f32) -> f32 {
 	s = progress
 	for _ in 0 ..< 20 {
 		x := ((ax * s + bx) * s + cx) * s
-		if abs(x - progress) < 1e-5 {
-			break
-		}
+		if abs(x - progress) < 1e-5 do break
+
 		if x < progress {
 			low = s
 		} else {
@@ -417,9 +415,8 @@ Presence :: struct {
 
 @(private)
 presence_end :: proc(ui: ^Context, open: bool, options: Presence, loc: runtime.Source_Code_Location, ok: bool) {
-	if !ok {
-		return
-	}
+	if !ok do return
+
 	if !open {
 		ui.inert -= 1
 	}

@@ -138,9 +138,8 @@ collect_text :: proc(ui: ^Context, node_idx: i32, builder: ^strings.Builder) {
 
 	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
 		child := &ui.nodes[child_idx]
-		if .Layer in child.flags || interactive_node(child) {
-			continue
-		}
+		if .Layer in child.flags || interactive_node(child) do continue
+
 		collect_text(ui, child_idx, builder)
 	}
 }
@@ -148,9 +147,7 @@ collect_text :: proc(ui: ^Context, node_idx: i32, builder: ^strings.Builder) {
 @(private)
 a11y_walk :: proc(ui: ^Context, node_idx: i32, parent: i32, folded: bool) {
 	node := &ui.nodes[node_idx]
-	if .Hidden_A11y in node.flags {
-		return
-	}
+	if .Hidden_A11y in node.flags do return
 
 	child_parent := parent
 	fold_children := folded
@@ -309,9 +306,8 @@ a11y_dump :: proc(nodes: []A11y_Node, allocator := context.temp_allocator) -> st
 		}
 
 		for state in A11y_State {
-			if state == .Focusable {
-				continue
-			}
+			if state == .Focusable do continue
+
 			if state in node.states {
 				strings.write_byte(&builder, ' ')
 				strings.write_string(&builder, state_name(state))

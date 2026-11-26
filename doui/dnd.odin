@@ -42,9 +42,7 @@ drag_frame_end :: proc(ui: ^Context) {
 paint_drag_preview :: proc(ui: ^Context) {
 	drag := &ui.drag
 	has_commands := ui.drag_command_start >= 0 && ui.drag_command_end > ui.drag_command_start
-	if !drag.active || drag.custom || !has_commands {
-		return
-	}
+	if !drag.active || drag.custom || !has_commands do return
 
 	preview := drag_preview_rect(ui)
 	offset := Vec2{preview.x - drag.painted.x, preview.y - drag.painted.y}
@@ -59,9 +57,7 @@ paint_drag_preview :: proc(ui: ^Context) {
 		} else {
 			command = ui.commands[ui.drag_command_start + k]
 		}
-		if command.kind == .Clip || command.kind == .Host {
-			continue
-		}
+		if command.kind == .Clip || command.kind == .Host do continue
 
 		command.rect.x += offset.x
 		command.rect.y += offset.y
@@ -85,9 +81,8 @@ drag_preview_rect :: proc(ui: ^Context) -> Rect {
 	rect := drag.rect
 	delta := ui.pointer.pos - ui.pointer.press_pos
 	for axis in 0 ..< 2 {
-		if drag.lock[axis] {
-			continue
-		}
+		if drag.lock[axis] do continue
+
 		rect_pos(&rect)[axis] += delta[axis]
 	}
 
@@ -115,9 +110,8 @@ Drag_Preview :: struct {
 
 @(private)
 drag_preview_end :: proc(ui: ^Context, options: Drag_Preview, loc: runtime.Source_Code_Location, ok: bool) {
-	if !ok {
-		return
-	}
+	if !ok do return
+
 	leave(ui)
 	layer_end(ui)
 }
@@ -289,17 +283,14 @@ reorder_end :: proc(
 	loc: runtime.Source_Code_Location,
 	ok: bool,
 ) {
-	if !ok {
-		return
-	}
+	if !ok do return
+
 	state := ui.reorder
 	ui.reorder = state.outer
 	leave(ui)
 
 	payload, dragging := dragging(ui, Reorder_Drag)
-	if !dragging || payload.list != state.id {
-		return
-	}
+	if !dragging || payload.list != state.id do return
 
 	dragged := -1
 	for item, k in state.items {
@@ -307,14 +298,10 @@ reorder_end :: proc(
 			dragged = k
 		}
 	}
-	if dragged < 0 {
-		return
-	}
+	if dragged < 0 do return
 
 	list_rect, has_rect := ui.previous[state.id]
-	if !has_rect {
-		return
-	}
+	if !has_rect do return
 
 	list := &ui.nodes[state.node]
 	drag := &ui.drag
@@ -336,9 +323,8 @@ reorder_end :: proc(
 		edge := axis == 0 ? list_rect.rect.x + padding.left : list_rect.rect.y + padding.top
 		preview_edge := axis == 0 ? preview.x : preview.y
 		for item, k in state.items {
-			if k == dragged {
-				continue
-			}
+			if k == dragged do continue
+
 			size: f32
 			if previous, found := ui.previous[item.id]; found {
 				size = axis == 0 ? previous.rect.w : previous.rect.h
@@ -389,9 +375,8 @@ reorder_insert_2d :: proc(ui: ^Context, state: ^Reorder_State, dragged, index: i
 	}
 	slot := 0
 	for k in 0 ..< count {
-		if k == dragged {
-			continue
-		}
+		if k == dragged do continue
+
 		if slot == shown {
 			reorder_slot_pick(ui, &pick, state.items[dragged].id, shown)
 			slot += 1
@@ -417,9 +402,8 @@ Reorder_Pick :: struct {
 @(private)
 reorder_slot_pick :: proc(ui: ^Context, pick: ^Reorder_Pick, id: Id, slot: int) {
 	previous, found := ui.previous[id]
-	if !found {
-		return
-	}
+	if !found do return
+
 	rect := previous.rect
 	if motion := peek_state(ui, sub_id(id, POSITION_TAG), Layout_Motion); motion != nil {
 		rect.x = pick.list.x + motion.to[0]
@@ -441,15 +425,12 @@ reorder_slot_pick :: proc(ui: ^Context, pick: ^Reorder_Pick, id: Id, slot: int) 
 reorder_relink :: proc(ui: ^Context, state: ^Reorder_State, dragged, insert: int) {
 	list := &ui.nodes[state.node]
 	moving := state.items[dragged].node
-	if ui.nodes[moving].parent != state.node {
-		return
-	}
+	if ui.nodes[moving].parent != state.node do return
 
 	previous: i32 = -1
 	for child := list.first; child >= 0; child = ui.nodes[child].next {
-		if child == moving {
-			break
-		}
+		if child == moving do break
+
 		previous = child
 	}
 	next := ui.nodes[moving].next
@@ -465,9 +446,8 @@ reorder_relink :: proc(ui: ^Context, state: ^Reorder_State, dragged, insert: int
 	before: i32 = -1
 	slot := 0
 	for item, k in state.items {
-		if k == dragged {
-			continue
-		}
+		if k == dragged do continue
+
 		if slot == insert {
 			before = item.node
 			break
@@ -488,9 +468,8 @@ reorder_relink :: proc(ui: ^Context, state: ^Reorder_State, dragged, insert: int
 
 	after: i32 = -1
 	for child := list.first; child >= 0; child = ui.nodes[child].next {
-		if child == before {
-			break
-		}
+		if child == before do break
+
 		after = child
 	}
 	ui.nodes[moving].next = before
@@ -526,14 +505,12 @@ reorder :: proc(
 
 @(private)
 reorder_item_end :: proc(ui: ^Context, index: int, box: Box, loc: runtime.Source_Code_Location, ok: bool) {
-	if !ok {
-		return
-	}
+	if !ok do return
+
 	leave(ui)
 	state := ui.reorder
-	if state == nil {
-		return
-	}
+	if state == nil do return
+
 	threshold := state.options.threshold
 	if threshold <= 0 {
 		threshold = 4

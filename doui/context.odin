@@ -510,9 +510,7 @@ tclone :: proc(ui: ^Context, text: string) -> string {
 }
 
 wake :: proc(ui: ^Context, at: f64) {
-	if at <= ui.time {
-		return
-	}
+	if at <= ui.time do return
 
 	if ui.wake_at == 0 || at < ui.wake_at {
 		ui.wake_at = at

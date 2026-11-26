@@ -115,17 +115,14 @@ load :: proc(doc: ^Doc, path: string) -> bool {
 	fields: [24]string
 	text := string(data)
 	for line in strings.split_lines_iterator(&text) {
-		if len(line) == 0 {
-			continue
-		}
+		if len(line) == 0 do continue
 
 		field_count := 0
 		rest := line
 		for field_count < len(fields) - 1 {
 			tab_idx := strings.index_byte(rest, '\t')
-			if tab_idx < 0 {
-				break
-			}
+			if tab_idx < 0 do break
+
 			fields[field_count] = rest[:tab_idx]
 			rest = rest[tab_idx + 1:]
 			field_count += 1
@@ -358,15 +355,11 @@ update_stats :: proc(ui: ^doui.Context, state: ^State) {
 auto_scroll :: proc(ui: ^doui.Context, state: ^State) {
 	elapsed := f32(ui.time - state.last_t)
 	state.last_t = ui.time
-	if !state.auto || state.scroll_id == 0 {
-		return
-	}
+	if !state.auto || state.scroll_id == 0 do return
 
 	doui.wake(ui, ui.time + 0.001)
 	scroll_state := doui.scroll_state(ui, state.scroll_id)
-	if scroll_state == nil {
-		return
-	}
+	if scroll_state == nil do return
 
 	limit := max(0, scroll_state.content.y - scroll_state.view.y)
 	scroll_state.offset.y += state.speed * min(elapsed, 0.1)
@@ -494,15 +487,12 @@ app :: proc(ui: ^doui.Context, state: ^State) {
 }
 
 bench :: proc(ui: ^doui.Context, state: ^State) {
-	if state.bench <= 0 {
-		return
-	}
+	if state.bench <= 0 do return
 
 	stats := doui.stats(ui)
 	if state.bench_t0 == 0 {
-		if stats.paints < 3 {
-			return
-		}
+		if stats.paints < 3 do return
+
 		state.bench_t0 = ui.time
 		state.auto = true
 		state.builds0 = stats.builds
@@ -516,9 +506,7 @@ bench :: proc(ui: ^doui.Context, state: ^State) {
 	}
 
 	elapsed := ui.time - state.bench_t0
-	if elapsed < state.bench {
-		return
-	}
+	if elapsed < state.bench do return
 
 	samples := state.samples[:]
 	slice.sort(samples)

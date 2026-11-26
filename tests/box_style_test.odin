@@ -54,9 +54,8 @@ box_gradient_command :: proc(t: ^testing.T) {
 	testing.expect_value(t, command.rect, doui.Rect{20, 20, 100, 60})
 	testing.expect_value(t, command.radius, 8)
 	testing.expect(t, command.gradient != nil, "gradient attached")
-	if command.gradient == nil {
-		return
-	}
+	if command.gradient == nil do return
+
 	gradient := command.gradient^
 	testing.expect_value(t, gradient.angle, 135)
 	testing.expect_value(t, gradient.count, 2)
@@ -130,9 +129,8 @@ box_border_above_children :: proc(t: ^testing.T) {
 
 	fill_idx, child_idx, border_idx := -1, -1, -1
 	for command, command_idx in harness.out.commands {
-		if command.kind != .Rect {
-			continue
-		}
+		if command.kind != .Rect do continue
+
 		switch {
 		case command.color == BS_RED:
 			fill_idx = command_idx

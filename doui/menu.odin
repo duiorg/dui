@@ -70,9 +70,7 @@ Native_Build :: struct {
 
 @(private)
 native_add :: proc(ui: ^Context, item: Native_Item) {
-	if !ui.native.request {
-		return
-	}
+	if !ui.native.request do return
 
 	allocator := arena_allocator(&ui.native_arena)
 	stored := item
@@ -205,9 +203,8 @@ menu_layer_end :: proc(ui: ^Context, menu_state: ^Menu_State) -> Menu_Exit {
 	if ui.focus == layer_id {
 		first, last: Id
 		for entry in ui.focus_order {
-			if entry.group != layer_id {
-				continue
-			}
+			if entry.group != layer_id do continue
+
 			if first == 0 {
 				first = entry.id
 			}
@@ -254,14 +251,10 @@ menu_typeahead :: proc(ui: ^Context, layer_id: Id) {
 		}
 	}
 
-	if len(members) == 0 {
-		return
-	}
+	if len(members) == 0 do return
 
 	for &event in ui.events {
-		if event.handled || event.kind != .Text {
-			continue
-		}
+		if event.handled || event.kind != .Text do continue
 
 		event.handled = true
 		match := typeahead_match(ui, members[:], len(members) - 1, event.text)
@@ -473,9 +466,8 @@ menu_tick :: proc(ui: ^Context, parent: Id, tag: u64, style: ^Menu_Style, color:
 
 @(private)
 menu_item_label :: proc(ui: ^Context, item: ^Menu_Item_Open) {
-	if item.placed {
-		return
-	}
+	if item.placed do return
+
 	item.placed = true
 	label_idx := add_node(ui, sub_id(item.id, 2), .Text, {width = grow()})
 	set_text(ui, label_idx, item.label)
@@ -684,9 +676,7 @@ menu_label :: proc(ui: ^Context, label: string, loc := #caller_location) {
 
 @(private)
 submenu_end :: proc(ui: ^Context, label: string, options: Menu_Item, loc: runtime.Source_Code_Location, ok: bool) {
-	if !ok {
-		return
-	}
+	if !ok do return
 
 	if ui.native.menu != 0 {
 		native_add(ui, {kind = .Submenu_End})
@@ -812,9 +802,8 @@ root_menu_end :: proc(ui: ^Context, menu_state: ^Menu_State) {
 
 @(private)
 menu_end :: proc(ui: ^Context, trigger: Result, options: Menu, loc: runtime.Source_Code_Location, ok: bool) {
-	if !ok {
-		return
-	}
+	if !ok do return
+
 	root_menu_end(ui, top_menu(ui))
 }
 
@@ -961,9 +950,7 @@ menu_button :: proc(ui: ^Context, label: string, options: Button = {}, loc := #c
 
 @(private)
 context_menu_end :: proc(ui: ^Context, options: Menu, loc: runtime.Source_Code_Location, ok: bool) {
-	if !ok {
-		return
-	}
+	if !ok do return
 
 	if ui.native.menu != 0 {
 		if ui.native.request {
@@ -1135,9 +1122,7 @@ menubar :: proc(ui: ^Context, box: Box = {}, style: ^Menubar_Style = nil, loc :=
 
 @(private)
 menubar_menu_end :: proc(ui: ^Context, label: string, options: Menu, loc: runtime.Source_Code_Location, ok: bool) {
-	if !ok {
-		return
-	}
+	if !ok do return
 
 	bar := ui.menubar
 	menu_state := top_menu(ui)

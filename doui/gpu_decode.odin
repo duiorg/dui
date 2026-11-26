@@ -57,9 +57,7 @@ decode_submit :: proc(decoder: ^Decoder, job: Decode_Job) {
 }
 
 decode_stop :: proc(decoder: ^Decoder) {
-	if !decoder.started {
-		return
-	}
+	if !decoder.started do return
 
 	sync.mutex_lock(&decoder.mutex)
 	decoder.quit = true
