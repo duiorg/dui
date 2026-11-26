@@ -6,7 +6,7 @@ MAX_RERUNS :: 4
 MAX_UNCULL_RERUNS :: 16
 MAX_EVENT_CARRIES :: 2
 
-begin :: proc(ui: ^Context, size: Vec2, time: f64) {
+frame_begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 	assert(!ui.in_frame, "doui: begin called twice")
 	ui.frame += 1
 	ui.previous_time = ui.time
@@ -101,7 +101,7 @@ begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 	evict_shapes(ui)
 }
 
-end :: proc(ui: ^Context) -> ^Output {
+frame_end :: proc(ui: ^Context) -> ^Output {
 	if len(ui.stack) != 1 {
 		open_count := len(ui.stack) - 1
 		innermost := &ui.nodes[ui.stack[open_count]]

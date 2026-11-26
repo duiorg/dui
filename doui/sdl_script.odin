@@ -595,7 +595,7 @@ script_step :: proc(host: ^Sdl_Host) {
 		} else if arg == "plain" {
 			theme = theme_plain()
 		}
-		set_theme(&host.ui, theme)
+		host.ui.theme = theme
 		wake_frame(host)
 
 	case "size":

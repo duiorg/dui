@@ -117,8 +117,8 @@ draw_canvas :: proc(ui: ^doui.Context, rect: doui.Rect, s: ^State) {
 			continue
 		}
 		text_pos := doui.Vec2{box.x + 20 * zoom, box.y + 16 * zoom}
-		doui.draw_text(ui, text_pos, card.title, theme.font_bold, TITLE_SIZE * zoom, theme.fg)
-		doui.draw_text(ui, text_pos + {0, 26 * zoom}, card.body, theme.font, BODY_SIZE * zoom, theme.muted_fg)
+		doui.draw_text(ui, text_pos, card.title, ui.fonts.bold, TITLE_SIZE * zoom, theme.fg)
+		doui.draw_text(ui, text_pos + {0, 26 * zoom}, card.body, ui.fonts.regular, BODY_SIZE * zoom, theme.muted_fg)
 	}
 }
 

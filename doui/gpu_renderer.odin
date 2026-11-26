@@ -51,12 +51,12 @@ refresh_rate :: proc(renderer: ^Renderer) {
 	sched_set_rate(&renderer.sched, f64(hz))
 }
 
-frame_begin :: proc(renderer: ^Renderer) -> (arrived: bool) {
+renderer_frame_begin :: proc(renderer: ^Renderer) -> (arrived: bool) {
 	sched_begin(&renderer.sched, false)
 	return images_poll(renderer)
 }
 
-frame_end :: proc(renderer: ^Renderer) -> (more: bool) {
+renderer_frame_end :: proc(renderer: ^Renderer) -> (more: bool) {
 	refused := sched_end(&renderer.sched)
 	return refused || renderer.partial || images_waiting(renderer)
 }

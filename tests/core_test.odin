@@ -272,9 +272,9 @@ perf_big_ui :: proc(t: ^testing.T) {
 	time.stopwatch_start(&stopwatch)
 	for _ in 0 ..< FRAME_COUNT {
 		harness.time += 0.016
-		doui.begin(&harness.ui, harness.size, harness.time)
+		doui.frame_begin(&harness.ui, harness.size, harness.time)
 		idle_app(&harness.ui, &state)
-		_ = doui.end(&harness.ui)
+		_ = doui.frame_end(&harness.ui)
 	}
 	time.stopwatch_stop(&stopwatch)
 

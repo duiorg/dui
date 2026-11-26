@@ -61,10 +61,10 @@ run_raw :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 
 	host.app = app
 	host.data = data
-	if !open(host, config) {
+	if !host_open(host, config) {
 		return 1
 	}
-	defer close(host)
+	defer host_close(host)
 
 	trace_work_start(host)
 	frame(host)

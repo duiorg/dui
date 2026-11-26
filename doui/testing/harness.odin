@@ -97,24 +97,24 @@ start :: proc(
 		clipboard_set = fake_clip_set,
 		image         = fake_image,
 	}
-	doui.init(&harness.ui, host)
-	doui.set_theme(&harness.ui, doui.theme_light())
+	doui.context_init(&harness.ui, host)
+	harness.ui.theme = doui.theme_light()
 	harness.ui.theme.motion = 0
 
 	frame(harness)
 }
 
 stop :: proc(harness: ^Harness) {
-	doui.destroy(&harness.ui)
+	doui.context_destroy(&harness.ui)
 	delete(harness.clip)
 	delete(harness.images)
 }
 
 frame :: proc(harness: ^Harness) {
 	for _ in 0 ..< MAX_RERUNS {
-		doui.begin(&harness.ui, harness.size, harness.time)
+		doui.frame_begin(&harness.ui, harness.size, harness.time)
 		harness.app(&harness.ui, harness.data)
-		harness.out = doui.end(&harness.ui)
+		harness.out = doui.frame_end(&harness.ui)
 		harness.runs += 1
 
 		if !harness.out.rerun {

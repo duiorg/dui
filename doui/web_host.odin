@@ -227,10 +227,10 @@ doui_frame :: proc "c" () -> f64 {
 	build_ms, end_ms: f64
 	for _ in 0 ..< WEB_MAX_RERUNS {
 		start := web_now()
-		begin(&host.ui, host.size, start / 1000)
+		frame_begin(&host.ui, host.size, start / 1000)
 		host.app(&host.ui, host.data)
 		built := web_now()
-		host.out = end(&host.ui)
+		host.out = frame_end(&host.ui)
 		build_ms += built - start
 		end_ms += web_now() - built
 		host.stats.builds += 1

@@ -1,70 +1,73 @@
 package doui
 
 Theme :: struct {
-	dark:             bool,
-	bg:               Color,
-	fg:               Color,
-	muted:            Color,
-	muted_fg:         Color,
-	border:           Color,
-	input:            Color,
-	ring:             Color,
-	primary:          Color,
-	primary_fg:       Color,
-	primary_hover:    Color,
-	secondary:        Color,
-	secondary_hover:  Color,
-	hover:            Color,
-	danger:           Color,
-	danger_hover:     Color,
-	danger_fg:        Color,
-	popover_bg:       Color,
-	selection:        Color,
-	overlay:          Color,
-	shadow:           Color,
-	thumb:            Color,
-	scrollbar_thumb:  Color,
-	radius:           f32,
-	radius_sm:        f32,
-	radius_lg:        f32,
-	control_h:        f32,
-	motion:           f32,
-	transition:       Transition,
-	text_size:        f32,
-	small_size:       f32,
-	font:             Font,
-	font_medium:      Font,
-	font_bold:        Font,
-	font_mono:        Font,
-	font_italic:      Font,
-	font_bold_italic: Font,
-	focus_ring:       Focus_Ring,
-	button:           Button_Style,
-	checkbox:         Check_Style,
-	toggle:           Switch_Style,
-	radio:            Radio_Style,
-	slider:           Slider_Style,
-	progress:         Progress_Style,
-	badge:            Badge_Style,
-	kbd:              Kbd_Style,
-	card:             Card_Style,
-	link:             Link_Style,
-	disclosure:       Disclosure_Style,
-	menu:             Menu_Style,
-	menubar:          Menubar_Style,
-	popover:          Popover_Style,
-	dialog:           Dialog_Style,
-	tooltip:          Tooltip_Style,
-	listbox:          Listbox_Style,
-	select:           Select_Style,
-	combobox:         Combobox_Style,
-	tabs:             Tabs_Style,
-	field:            Field_Style,
-	scrollbar:        Scrollbar_Style,
-	texts:            Text_Styles,
-	divider:          Divider_Style,
-	icon_size:        f32,
-	drag:             Drag_Style,
+	dark:            bool,
+	bg:              Color,
+	fg:              Color,
+	muted:           Color,
+	muted_fg:        Color,
+	border:          Color,
+	input:           Color,
+	ring:            Color,
+	primary:         Color,
+	primary_fg:      Color,
+	primary_hover:   Color,
+	secondary:       Color,
+	secondary_hover: Color,
+	hover:           Color,
+	danger:          Color,
+	danger_hover:    Color,
+	danger_fg:       Color,
+	popover_bg:      Color,
+	selection:       Color,
+	overlay:         Color,
+	shadow:          Color,
+	thumb:           Color,
+	scrollbar_thumb: Color,
+	radius:          f32,
+	radius_sm:       f32,
+	radius_lg:       f32,
+	control_h:       f32,
+	motion:          f32,
+	transition:      Transition,
+	text_size:       f32,
+	small_size:      f32,
+	focus_ring:      Focus_Ring,
+	button:          Button_Style,
+	checkbox:        Check_Style,
+	toggle:          Switch_Style,
+	radio:           Radio_Style,
+	slider:          Slider_Style,
+	progress:        Progress_Style,
+	badge:           Badge_Style,
+	kbd:             Kbd_Style,
+	card:            Card_Style,
+	link:            Link_Style,
+	disclosure:      Disclosure_Style,
+	menu:            Menu_Style,
+	menubar:         Menubar_Style,
+	popover:         Popover_Style,
+	dialog:          Dialog_Style,
+	tooltip:         Tooltip_Style,
+	listbox:         Listbox_Style,
+	select:          Select_Style,
+	combobox:        Combobox_Style,
+	tabs:            Tabs_Style,
+	field:           Field_Style,
+	scrollbar:       Scrollbar_Style,
+	texts:           Text_Styles,
+	divider:         Divider_Style,
+	icon_size:       f32,
+	drag:            Drag_Style,
+}
+
+Font_Set :: struct {
+	regular:     Font,
+	medium:      Font,
+	bold:        Font,
+	mono:        Font,
+	italic:      Font,
+	bold_italic: Font,
 }
 
 Text_Styles :: struct {
@@ -994,63 +997,39 @@ theme_styles :: proc(theme: ^Theme) {
 	}
 }
 
-set_theme :: proc(ui: ^Context, theme: Theme) {
-	old_fonts := ui.theme
-	ui.theme = theme
-
-	if ui.theme.font == 0 {
-		ui.theme.font = old_fonts.font
-	}
-	if ui.theme.font_medium == 0 {
-		ui.theme.font_medium = old_fonts.font_medium
-	}
-	if ui.theme.font_bold == 0 {
-		ui.theme.font_bold = old_fonts.font_bold
-	}
-	if ui.theme.font_mono == 0 {
-		ui.theme.font_mono = old_fonts.font_mono
-	}
-	if ui.theme.font_italic == 0 {
-		ui.theme.font_italic = old_fonts.font_italic
-	}
-	if ui.theme.font_bold_italic == 0 {
-		ui.theme.font_bold_italic = old_fonts.font_bold_italic
-	}
-}
-
 resolve_font :: proc(ui: ^Context, style: Text_Style) -> Font {
 	if style.font != 0 {
 		return style.font
 	}
 
-	theme := &ui.theme
-	if style.mono && theme.font_mono != 0 {
-		return theme.font_mono
+	fonts := &ui.fonts
+	if style.mono && fonts.mono != 0 {
+		return fonts.mono
 	}
 
 	if style.italic {
-		if style.weight == .Bold && theme.font_bold_italic != 0 {
-			return theme.font_bold_italic
+		if style.weight == .Bold && fonts.bold_italic != 0 {
+			return fonts.bold_italic
 		}
-		if style.weight != .Bold && theme.font_italic != 0 {
-			return theme.font_italic
+		if style.weight != .Bold && fonts.italic != 0 {
+			return fonts.italic
 		}
 	}
 
 	#partial switch style.weight {
 	case .Medium:
-		if theme.font_medium != 0 {
-			return theme.font_medium
+		if fonts.medium != 0 {
+			return fonts.medium
 		}
 	case .Bold:
-		if theme.font_bold != 0 {
-			return theme.font_bold
+		if fonts.bold != 0 {
+			return fonts.bold
 		}
-		if theme.font_medium != 0 {
-			return theme.font_medium
+		if fonts.medium != 0 {
+			return fonts.medium
 		}
 	}
-	return theme.font
+	return fonts.regular
 }
 
 line_height_of :: proc(style: Text_Style) -> f32 {

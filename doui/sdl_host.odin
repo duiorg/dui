@@ -96,7 +96,7 @@ wake_tramp :: proc(user: rawptr) {
 	wake_frame((^Sdl_Host)(user))
 }
 
-open :: proc(host: ^Sdl_Host, config: Config) -> bool {
+host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 	_ = sdl.SetHint(sdl.HINT_MAC_SCROLL_MOMENTUM, "1")
 	if !sdl.Init({.VIDEO}) {
 		fmt.eprintln("SDL_Init:", sdl.GetError())
@@ -200,18 +200,19 @@ open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 		wake          = wake_tramp,
 		native_menus  = !host.script.active,
 	}
-	init(&host.ui, doui_host)
+	context_init(&host.ui, doui_host)
 	if theme, ok := config.theme.?; ok {
-		set_theme(&host.ui, theme)
+		host.ui.theme = theme
 	}
 
-	theme := &host.ui.theme
-	theme.font = regular_font
-	theme.font_medium = medium_font
-	theme.font_bold = bold_font
-	theme.font_mono = mono_font
-	theme.font_italic = italic_font
-	theme.font_bold_italic = bold_italic_font
+	host.ui.fonts = {
+		regular     = regular_font,
+		medium      = medium_font,
+		bold        = bold_font,
+		mono        = mono_font,
+		italic      = italic_font,
+		bold_italic = bold_italic_font,
+	}
 
 	for cursor in Cursor {
 		host.cursors[cursor] = sdl.CreateSystemCursor(sdl_cursor(cursor))
@@ -267,10 +268,10 @@ first_font :: proc(paths: []cstring) -> cstring {
 	return paths[0]
 }
 
-close :: proc(host: ^Sdl_Host) {
+host_close :: proc(host: ^Sdl_Host) {
 	trace_close(host)
 	a11y_detach(host)
-	destroy(&host.ui)
+	context_destroy(&host.ui)
 	renderer_destroy(&host.gpu)
 
 	for cursor in host.cursors {
@@ -500,7 +501,7 @@ sdl_present :: proc(host: ^Sdl_Host) {
 }
 
 frame :: proc(host: ^Sdl_Host) {
-	if frame_begin(&host.gpu) {
+	if renderer_frame_begin(&host.gpu) {
 		host.painted = false
 	}
 
@@ -513,12 +514,12 @@ frame :: proc(host: ^Sdl_Host) {
 
 	build_ns, end_ns: u64
 	for _ in 0 ..< SDL_MAX_RERUNS {
-		begin(&host.ui, window_size, now(host))
+		frame_begin(&host.ui, window_size, now(host))
 
 		build_start := sdl.GetTicksNS()
 		run_app(host)
 		build_end := sdl.GetTicksNS()
-		host.out = end(&host.ui)
+		host.out = frame_end(&host.ui)
 		end_ns += sdl.GetTicksNS() - build_end
 		build_ns += build_end - build_start
 
@@ -564,7 +565,7 @@ frame :: proc(host: ^Sdl_Host) {
 		host.paints += 1
 	}
 
-	host.more_frames = frame_end(&host.gpu)
+	host.more_frames = renderer_frame_end(&host.gpu)
 	if host.more_frames {
 		host.painted = false
 	}

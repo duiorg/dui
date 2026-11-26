@@ -1158,7 +1158,7 @@ app :: proc(ui: ^doui.Context, state: ^State) {
 					if state.dark {
 						theme = doui.theme_dark()
 					}
-					doui.set_theme(ui, theme)
+					ui.theme = theme
 				}
 			}
 

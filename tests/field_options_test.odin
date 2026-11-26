@@ -339,7 +339,7 @@ field_text_style :: proc(t: ^testing.T) {
 	options_run(&harness, &state, "big")
 	defer options_stop(&harness, &state)
 
-	harness.ui.theme.font_bold = 7
+	harness.ui.fonts.bold = 7
 	state.style = harness.ui.theme.field
 	state.style.text = {
 		size   = 20,

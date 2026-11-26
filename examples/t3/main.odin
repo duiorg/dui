@@ -88,7 +88,7 @@ apply_theme :: proc(ui: ^doui.Context) {
 		hover      = C_HOVER,
 		hover_text = C_TEXT,
 	}
-	doui.set_theme(ui, theme)
+	ui.theme = theme
 }
 
 button_box :: proc(label: string, active := false, ghost := false, key: u64 = 0) -> doui.Box {

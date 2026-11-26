@@ -280,6 +280,7 @@ Drag :: struct {
 Context :: struct {
 	host:               Host,
 	theme:              Theme,
+	fonts:              Font_Set,
 	allocator:          mem.Allocator,
 	arena:              Arena,
 	temp:               mem.Allocator,
@@ -397,7 +398,7 @@ Context :: struct {
 	prev_main_scroll:   Id,
 }
 
-init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
+context_init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
 	ui.host = host
 	ui.allocator = allocator
 	ui.theme = theme_plain()
@@ -445,7 +446,7 @@ init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
 	ui.sel_pins = make([dynamic]Id, 0, 4, allocator)
 }
 
-destroy :: proc(ui: ^Context) {
+context_destroy :: proc(ui: ^Context) {
 	for _, &entry in ui.states {
 		state_free(ui, &entry)
 	}
