@@ -221,7 +221,7 @@ open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 	_ = sdl.StartTextInput(host.window)
 	host.ime_on = true
 
-	host.ui.reduce_motion = system_reduce_motion()
+	host.ui.reduce_motion = system_prefers_reduced_motion()
 	host.ui.density = host.gpu.density
 	a11y_attach(host)
 	trace_open(host)
@@ -443,7 +443,7 @@ handle :: proc(host: ^Sdl_Host, event: ^sdl.Event) {
 		ui.pointer.moved = true
 
 	case .WINDOW_FOCUS_GAINED:
-		ui.reduce_motion = system_reduce_motion()
+		ui.reduce_motion = system_prefers_reduced_motion()
 		input_window_focus(ui, true)
 		a11y_window_focus(host, true)
 
