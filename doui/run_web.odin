@@ -13,7 +13,7 @@ Config :: struct {
 	font_italic:      cstring,
 	font_bold_italic: cstring,
 	fallbacks:        []cstring,
-	theme:            Maybe(Theme),
+	styles:           Maybe(Styles),
 }
 
 Stats :: struct {
@@ -72,8 +72,8 @@ run_raw :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 			wake = wake_tramp,
 		},
 	)
-	if theme, ok := config.theme.?; ok {
-		host.ui.theme = theme
+	if styles, ok := config.styles.?; ok {
+		host.ui.styles = styles
 	}
 
 	{ 	// set fonts

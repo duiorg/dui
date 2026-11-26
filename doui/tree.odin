@@ -318,7 +318,7 @@ text :: proc(ui: ^Context, content: string, options: Text_Options = {}, loc := #
 }
 
 heading :: proc(ui: ^Context, content: string, size: f32 = 0, loc := #caller_location) -> Result {
-	style := ui.theme.texts.heading
+	style := ui.styles.heading
 	if size > 0 {
 		style.size = size
 	}
@@ -372,7 +372,7 @@ pixels :: proc(ui: ^Context, count: f32) -> f32 {
 divider :: proc(ui: ^Context, loc := #caller_location) {
 	parent := current_node(ui)
 
-	style := ui.theme.divider
+	style := ui.styles.divider
 	divider_box := Box {
 		fill = style.color,
 		role = .Separator,

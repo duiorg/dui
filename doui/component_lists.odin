@@ -49,7 +49,7 @@ listbox_end :: proc(ui: ^Context, selected: ^int, options: Listbox, loc: runtime
 listbox :: proc(ui: ^Context, selected: ^int, options: Listbox = {}, loc := #caller_location) -> bool {
 	style := options.style
 	if style == nil {
-		style = &ui.theme.listbox
+		style = &ui.styles.listbox
 	}
 	id := make_id(ui, loc, options.key)
 
@@ -194,7 +194,7 @@ select :: proc(
 ) -> Result {
 	style := select_options.style
 	if style == nil {
-		style = &ui.theme.select
+		style = &ui.styles.select
 	}
 	id := make_id(ui, loc, select_options.key)
 	select_state, _ := get_state(ui, sub_id(id, 0x5e1ec7), Select_State)
@@ -381,7 +381,7 @@ combobox :: proc(
 ) -> Result {
 	style := options.style
 	if style == nil {
-		style = &ui.theme.combobox
+		style = &ui.styles.combobox
 	}
 	id := make_id(ui, loc, options.key)
 	combobox_state, _ := get_state(ui, sub_id(id, 0xc0b0), Combobox_State)
@@ -608,7 +608,7 @@ tabs_end :: proc(ui: ^Context, selected: ^int, labels: []string, options: Tabs, 
 tabs :: proc(ui: ^Context, selected: ^int, labels: []string, options: Tabs = {}, loc := #caller_location) -> bool {
 	style := options.style
 	if style == nil {
-		style = &ui.theme.tabs
+		style = &ui.styles.tabs
 	}
 	id := make_id(ui, loc, options.key)
 

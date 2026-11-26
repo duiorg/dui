@@ -62,7 +62,7 @@ button_style :: proc(ui: ^Context, options: Button) -> ^Button_Style {
 	if options.style != nil {
 		return options.style
 	}
-	return &ui.theme.button
+	return &ui.styles.button
 }
 
 @(private)
@@ -197,7 +197,7 @@ check_draw :: proc(ui: ^Context, node: ^Node) {
 checkbox :: proc(ui: ^Context, label: string, value: ^bool, options: Check = {}, loc := #caller_location) -> Result {
 	style := options.style
 	if style == nil {
-		style = &ui.theme.checkbox
+		style = &ui.styles.checkbox
 	}
 	id := make_id(ui, loc, options.key)
 	interactive := !options.indicator
@@ -339,7 +339,7 @@ toggle_switch :: proc(
 ) -> Result {
 	style := options.style
 	if style == nil {
-		style = &ui.theme.toggle
+		style = &ui.styles.toggle
 	}
 	id := make_id(ui, loc, options.key)
 	result := interact(ui, id)
@@ -435,7 +435,7 @@ radio_group :: proc(
 ) -> Result {
 	style := group.style
 	if style == nil {
-		style = &ui.theme.radio
+		style = &ui.styles.radio
 	}
 	id := make_id(ui, loc, group.key)
 
@@ -580,7 +580,7 @@ slider :: proc(
 ) -> Result {
 	style := options.style
 	if style == nil {
-		style = &ui.theme.slider
+		style = &ui.styles.slider
 	}
 	id := make_id(ui, loc, options.key)
 	result := interact(ui, id)
@@ -691,7 +691,7 @@ progress :: proc(
 ) {
 	style := style
 	if style == nil {
-		style = &ui.theme.progress
+		style = &ui.styles.progress
 	}
 	id := make_id(ui, loc)
 
@@ -725,7 +725,7 @@ badge :: proc(
 ) {
 	style := style
 	if style == nil {
-		style = &ui.theme.badge
+		style = &ui.styles.badge
 	}
 	box := variant_box(style.variants[variant])
 	box.hover = {}
@@ -745,7 +745,7 @@ badge :: proc(
 kbd :: proc(ui: ^Context, content: string, style: ^Kbd_Style = nil, loc := #caller_location) {
 	style := style
 	if style == nil {
-		style = &ui.theme.kbd
+		style = &ui.styles.kbd
 	}
 	id := make_id(ui, loc)
 
@@ -761,11 +761,11 @@ kbd :: proc(ui: ^Context, content: string, style: ^Kbd_Style = nil, loc := #call
 }
 
 label :: proc(ui: ^Context, content: string, loc := #caller_location) -> Result {
-	return text(ui, content, style_options(ui.theme.texts.label), loc)
+	return text(ui, content, style_options(ui.styles.label), loc)
 }
 
 muted :: proc(ui: ^Context, content: string, loc := #caller_location) -> Result {
-	return text(ui, content, style_options(ui.theme.texts.muted), loc)
+	return text(ui, content, style_options(ui.styles.muted), loc)
 }
 
 @(private)
@@ -777,7 +777,7 @@ card_end :: proc(ui: ^Context, box: Box, style: ^Card_Style, loc: runtime.Source
 card :: proc(ui: ^Context, box: Box = {}, style: ^Card_Style = nil, loc := #caller_location) -> bool {
 	style := style
 	if style == nil {
-		style = &ui.theme.card
+		style = &ui.styles.card
 	}
 	surface := style.surface
 	card_box := box
@@ -816,7 +816,7 @@ link :: proc(
 ) -> Result {
 	style := style
 	if style == nil {
-		style = &ui.theme.link
+		style = &ui.styles.link
 	}
 	id := make_id(ui, loc, key)
 	result := interact(ui, id)
@@ -887,7 +887,7 @@ disclosure :: proc(
 ) -> bool {
 	style := options.style
 	if style == nil {
-		style = &ui.theme.disclosure
+		style = &ui.styles.disclosure
 	}
 	id := make_id(ui, loc, options.key)
 	enter_node(ui, sub_id(id, 0xd15), {width = grow()})

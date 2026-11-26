@@ -98,8 +98,7 @@ start :: proc(
 		image         = fake_image,
 	}
 	doui.context_init(&harness.ui, host)
-	harness.ui.theme = doui.theme_light()
-	harness.ui.theme.motion = 0
+	harness.ui.styles.motion = 0
 
 	frame(harness)
 }

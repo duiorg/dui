@@ -569,7 +569,6 @@ main :: proc() {
 	config := doui.Config {
 		title = "HTML Standard - doui",
 		size  = {1400, 900},
-		theme = doui.theme_light(),
 	}
 	when ODIN_OS == .Darwin {
 		config.font = "/System/Library/Fonts/Supplemental/Arial.ttf"

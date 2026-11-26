@@ -349,7 +349,7 @@ paint_node :: proc(ui: ^Context, node_idx: i32, clip: Rect, parent: Id) {
 					content_y,
 					int(node.sel_lo),
 					int(node.sel_hi),
-					ui.theme.texts.selection,
+					ui.styles.selection,
 				)
 			}
 			draw_layout(ui, node.layout, content_x, content_y, content_w, node.text_align, node.style.color)
@@ -366,7 +366,7 @@ paint_node :: proc(ui: ^Context, node_idx: i32, clip: Rect, parent: Id) {
 					node.text_align,
 					node.sel_lo,
 					node.sel_hi,
-					ui.theme.texts.selection,
+					ui.styles.selection,
 				)
 			}
 			draw_rich(ui, node.rich, content_x, content_y, content_w, node.text_align, clip)
@@ -410,7 +410,7 @@ paint_node :: proc(ui: ^Context, node_idx: i32, clip: Rect, parent: Id) {
 	shows_ring := ui.focus_visible && .Focusable in node.flags && node.box.focus == {}
 	draws_own_focus := .Text_Input in node.flags || .Selectable in node.flags
 	if node.id == ui.focus && shows_ring && !draws_own_focus {
-		ring := ui.theme.focus_ring
+		ring := ui.styles.focus_ring
 		ring_rect := Rect {
 			rect.x - ring.offset,
 			rect.y - ring.offset,

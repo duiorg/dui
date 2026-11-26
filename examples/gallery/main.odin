@@ -949,9 +949,9 @@ page_motion :: proc(ui: ^doui.Context, state: ^State) {
 	section(ui, "Motion", "Transitions, enter and exit, layout animation and easing curves.")
 
 	if doui.toggle_switch(ui, "Slow motion (5×)", &demo.slow).changed {
-		ui.theme.motion = 1
+		ui.styles.motion = 1
 		if demo.slow {
-			ui.theme.motion = 5
+			ui.styles.motion = 5
 		}
 	}
 
@@ -1134,9 +1134,9 @@ follow_dark :: proc(ui: ^doui.Context, state: ^State) {
 
 	state.styled = dark
 	C = dark ? DARK : LIGHT
-	motion := ui.theme.motion
-	ui.theme = colored_styles(C)
-	ui.theme.motion = motion
+	motion := ui.styles.motion
+	ui.styles = colored_styles(C)
+	ui.styles.motion = motion
 }
 
 app :: proc(ui: ^doui.Context, state: ^State) {
@@ -1233,7 +1233,6 @@ main :: proc() {
 		font        = "examples/gallery/assets/Inter-Regular.ttf",
 		font_medium = "examples/gallery/assets/Inter-Medium.ttf",
 		font_bold   = "examples/gallery/assets/Inter-SemiBold.ttf",
-		theme       = doui.theme_light(),
 	}
 
 	exit_code := doui.run(config, app, &state)

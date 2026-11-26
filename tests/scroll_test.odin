@@ -133,8 +133,8 @@ scrollbar_overlay_style :: proc(t: ^testing.T) {
 	dt.start(&harness, sk_app, &state)
 	defer dt.stop(&harness)
 
-	harness.ui.theme.motion = 1
-	bar := &harness.ui.theme.scrollbar
+	harness.ui.styles.motion = 1
+	bar := &harness.ui.styles.scrollbar
 	bar.thumb = SK_THUMB
 	bar.thumb_hover = SK_THUMB
 	bar.on_hover = false
@@ -178,13 +178,13 @@ scroll_smooth_time_constant :: proc(t: ^testing.T) {
 	dt.start(&harness, sk_app, &state)
 	defer dt.stop(&harness)
 
-	harness.ui.theme.motion = 1
-	harness.ui.theme.scrollbar.smooth = 0
+	harness.ui.styles.motion = 1
+	harness.ui.styles.scrollbar.smooth = 0
 	area := dt.find(&harness, .Scroll_Area, "Layers")
 	dt.wheel(&harness, dt.center(area), {0, -60})
 	testing.expect_value(t, sk_offset(&harness), 60)
 
-	harness.ui.theme.scrollbar.smooth = 0.2
+	harness.ui.styles.scrollbar.smooth = 0.2
 	dt.wheel(&harness, dt.center(area), {0, -60})
 	first := sk_offset(&harness)
 	testing.expect(t, first > 60 && first < 100, "eases")

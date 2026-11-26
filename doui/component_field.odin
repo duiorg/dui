@@ -1133,10 +1133,10 @@ field_core :: proc(
 	Result,
 	^Field_Open,
 ) {
-	theme := &ui.theme
+	styles := &ui.styles
 	field_style := options.style
 	if field_style == nil {
-		field_style = &theme.field
+		field_style = &styles.field
 	}
 	id := options.id
 	if id == 0 {
@@ -1696,7 +1696,7 @@ field_core :: proc(
 		after       = after,
 		align       = align,
 		style       = new_clone(field_style^, ui.temp),
-		scrollbar   = theme.scrollbar,
+		scrollbar   = styles.scrollbar,
 		bar_active  = edit_state.drag_mode ==
 			4 || (is_hovered(ui, id) && has_previous && ui.pointer.pos.x >= previous.rect.x + previous.rect.w - 10),
 	}
@@ -1980,7 +1980,7 @@ paint_text_selection :: proc(ui: ^Context, node: ^Node, x, y: f32) {
 	selection := peek_state(ui, sub_id(node.id, SELECTION_STATE_TAG), Sel_State)
 	if selection == nil || selection.anchor == selection.head do return
 
-	draw_selection(ui, node.layout, x, y, selection.anchor, selection.head, ui.theme.texts.selection)
+	draw_selection(ui, node.layout, x, y, selection.anchor, selection.head, ui.styles.selection)
 }
 
 text_selection :: proc(ui: ^Context, id: Id) -> (int, int) {

@@ -242,7 +242,7 @@ selection_rects_are_drawn_per_run :: proc(t: ^testing.T) {
 
 	rects := 0
 	for command in h.out.commands {
-		if command.kind == .Rect && command.color == h.ui.theme.texts.selection {
+		if command.kind == .Rect && command.color == h.ui.styles.selection {
 			rects += 1
 		}
 	}

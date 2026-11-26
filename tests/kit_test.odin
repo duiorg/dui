@@ -100,7 +100,7 @@ kit_svg_commands :: proc(harness: ^dt.Harness, markup: string) -> int {
 kit_menu_start :: proc(harness: ^dt.Harness, state: ^Kit_Menu) {
 	harness.images["photo.png"] = {16, 16}
 	dt.start(harness, kit_menu_app, state)
-	state.style = harness.ui.theme.menu
+	state.style = harness.ui.styles.menu
 }
 
 @(test)
@@ -195,7 +195,7 @@ menu_open_programmatic :: proc(t: ^testing.T) {
 	testing.expect(t, state.open, "open at point")
 	menu := dt.find(&harness, .Menu, "")
 	testing.expect_value(t, menu.rect.x, 300)
-	testing.expect_value(t, menu.rect.y, 200 + harness.ui.theme.menu.context_offset)
+	testing.expect_value(t, menu.rect.y, 200 + harness.ui.styles.menu.context_offset)
 
 	dt.key(&harness, .Escape)
 	testing.expect(t, !state.open, "escape closes")
@@ -205,7 +205,7 @@ menu_open_programmatic :: proc(t: ^testing.T) {
 	anchor := dt.find(&harness, .Button, "Anchor")
 	menu = dt.find(&harness, .Menu, "")
 	testing.expect_value(t, menu.rect.x, anchor.rect.x)
-	testing.expect_value(t, menu.rect.y, anchor.rect.y + anchor.rect.h + harness.ui.theme.menu.offset)
+	testing.expect_value(t, menu.rect.y, anchor.rect.y + anchor.rect.h + harness.ui.styles.menu.offset)
 	testing.expect(t, .Expanded in dt.find(&harness, .Button, "Anchor").states, "anchor expanded")
 	testing.expect(t, doui.menu_open(&harness.ui, state.anchor), "open by anchor")
 	testing.expect(t, doui.menu_open(&harness.ui), "any menu open")
@@ -225,7 +225,7 @@ menu_open_programmatic :: proc(t: ^testing.T) {
 	dt.frame(&harness)
 	menu = dt.find(&harness, .Menu, "")
 	testing.expect_value(t, menu.rect.x, 400)
-	testing.expect_value(t, menu.rect.y, 320 + harness.ui.theme.menu.offset)
+	testing.expect_value(t, menu.rect.y, 320 + harness.ui.styles.menu.offset)
 
 	dt.click(&harness, {700, 50})
 	testing.expect(t, !state.open, "outside click dismisses")
@@ -285,8 +285,8 @@ kit_controls_app :: proc(ui: ^doui.Context, data: rawptr) {
 
 kit_controls_start :: proc(harness: ^dt.Harness, state: ^Kit_Controls) {
 	dt.start(harness, kit_controls_app, state)
-	state.button = harness.ui.theme.button
-	state.check = harness.ui.theme.checkbox
+	state.button = harness.ui.styles.button
+	state.check = harness.ui.styles.checkbox
 	dt.frame(harness)
 }
 
@@ -394,7 +394,7 @@ field_hover_look :: proc(t: ^testing.T) {
 		dt.stop(&harness)
 		strings.builder_destroy(&state.text)
 	}
-	state.style = harness.ui.theme.field
+	state.style = harness.ui.styles.field
 	hover_fill := doui.rgb(0xf0f0f0)
 	hover_border := doui.rgb(0xc0c0c0)
 	focus_fill := doui.rgb(0xffffee)
@@ -405,8 +405,8 @@ field_hover_look :: proc(t: ^testing.T) {
 
 	dt.move(&harness, dt.center(dt.find(&harness, .Button, "Other")))
 	node, _ := kit_node(&harness, state.id)
-	testing.expect_value(t, node.box.fill, harness.ui.theme.field.fill)
-	testing.expect_value(t, node.box.border, harness.ui.theme.field.border)
+	testing.expect_value(t, node.box.fill, harness.ui.styles.field.fill)
+	testing.expect_value(t, node.box.border, harness.ui.styles.field.border)
 
 	field := dt.find(&harness, .Text_Field, "Name")
 	dt.move(&harness, dt.center(field))
@@ -419,7 +419,7 @@ field_hover_look :: proc(t: ^testing.T) {
 	dt.frame(&harness)
 	node, _ = kit_node(&harness, state.id)
 	testing.expect_value(t, node.box.fill, focus_fill)
-	testing.expect_value(t, node.box.border, harness.ui.theme.field.focus_border)
+	testing.expect_value(t, node.box.border, harness.ui.styles.field.focus_border)
 }
 
 Kit_Grid :: struct {
@@ -557,7 +557,7 @@ small_options :: proc(t: ^testing.T) {
 	testing.expect_value(t, gap.w, 12)
 	testing.expect_value(t, gap.h, 0)
 
-	harness.ui.theme.motion = 1
+	harness.ui.styles.motion = 1
 	list := dt.find(&harness, .Group, "List")
 	dt.wheel(&harness, dt.center(list), {0, -30})
 	smoothed := doui.scroll_state(&harness.ui, state.scroll).offset.y
@@ -570,7 +570,7 @@ small_options :: proc(t: ^testing.T) {
 	testing.expect_value(t, scroll.offset.y, target)
 	testing.expect_value(t, scroll.pending, doui.Vec2{})
 
-	harness.ui.theme.motion = 0
+	harness.ui.styles.motion = 0
 	state.open = true
 	dt.frame(&harness)
 	for node in harness.ui.nodes {

@@ -171,7 +171,7 @@ reorder_drop_settles :: proc(t: ^testing.T) {
 		delete(state.items)
 	}
 
-	harness.ui.theme.motion = 1
+	harness.ui.styles.motion = 1
 	one := dt.find(&harness, .Group, "one")
 	four := dt.find(&harness, .Group, "four")
 	harness.time += 1

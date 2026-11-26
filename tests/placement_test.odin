@@ -76,7 +76,7 @@ menu_placement_from_style :: proc(t: ^testing.T) {
 	testing.expect(t, menu.rect.y + menu.rect.h <= point.y, "flips above the pointer")
 	dt.key(&harness, .Escape)
 
-	harness.ui.theme.menu.placement = .Shift
+	harness.ui.styles.menu.placement = .Shift
 	harness.time += 1
 	dt.click(&harness, point, .Right)
 	menu = dt.find(&harness, .Menu, "")

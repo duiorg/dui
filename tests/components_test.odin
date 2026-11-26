@@ -106,7 +106,7 @@ checkbox_switch_radio :: proc(t: ^testing.T) {
 	dt.key(&harness, .Space)
 	testing.expect(t, !state.check, "space toggles")
 
-	harness.ui.theme.motion = 1
+	harness.ui.styles.motion = 1
 	dt.click_on(&harness, .Switch, "Wifi")
 	testing.expect(t, state.wifi, "switch on")
 	testing.expect(t, harness.out.wake_at > 0, "switch animates")
@@ -219,16 +219,16 @@ text_divider_icon_styles :: proc(t: ^testing.T) {
 	})
 	defer dt.stop(&harness)
 
-	theme := &harness.ui.theme
-	theme.texts.heading.size = 30
-	theme.texts.label.color = {1, 2, 3, 255}
-	theme.texts.muted.color = {4, 5, 6, 255}
-	theme.texts.selection = {7, 8, 9, 255}
-	theme.divider = {
+	styles := &harness.ui.styles
+	styles.heading.size = 30
+	styles.label.color = {1, 2, 3, 255}
+	styles.muted.color = {4, 5, 6, 255}
+	styles.selection = {7, 8, 9, 255}
+	styles.divider = {
 		color = {10, 11, 12, 255},
 		width = 3,
 	}
-	theme.icon_size = 24
+	styles.icon_size = 24
 	dt.frame(&harness)
 
 	testing.expect_value(t, dt.find(&harness, .Heading, "Title").rect.h, 43)

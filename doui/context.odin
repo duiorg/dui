@@ -279,7 +279,7 @@ Drag :: struct {
 
 Context :: struct {
 	host:                   Host,
-	theme:                  Theme,
+	styles:                 Styles,
 	fonts:                  Font_Set,
 	prefers_dark:           bool,
 	allocator:              mem.Allocator,
@@ -402,7 +402,7 @@ Context :: struct {
 context_init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
 	ui.host = host
 	ui.allocator = allocator
-	ui.theme = theme_plain()
+	ui.styles = default_styles()
 	ui.window_focused = true
 	ui.density = 1
 	arena_init(&ui.arena)

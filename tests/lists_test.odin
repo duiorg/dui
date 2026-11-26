@@ -242,7 +242,7 @@ scroll_wheel_smooth :: proc(t: ^testing.T) {
 		strings.builder_destroy(&state.query)
 	}
 
-	harness.ui.theme.motion = 1
+	harness.ui.styles.motion = 1
 	area := dt.find(&harness, .Scroll_Area, "Rows")
 	start_y := dt.find(&harness, .Button, "Row 9").rect.y
 

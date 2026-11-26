@@ -106,7 +106,7 @@ field_prefix_suffix :: proc(t: ^testing.T) {
 	testing.expect(t, near(prefix.rect.x, field_node.rect.x + 10), "prefix after the padding")
 	testing.expect(t, near(value.rect.x, prefix.rect.x + FAKE_CHAR_WIDTH + 6), "value after prefix and gap")
 	testing.expect(t, near(suffix.rect.x, field_node.rect.x + 200 - 10 - 2 * FAKE_CHAR_WIDTH), "suffix at the end")
-	testing.expect_value(t, prefix.color, harness.ui.theme.field.adornment)
+	testing.expect_value(t, prefix.color, harness.ui.styles.field.adornment)
 	testing.expect(t, near(value_clip.x, value.rect.x - 3), "clip leaves room for glyph edges")
 
 	dt.click(&harness, {prefix.rect.x + 2, field_node.rect.y + field_node.rect.h / 2})
@@ -179,7 +179,7 @@ field_text_align :: proc(t: ^testing.T) {
 	testing.expect(t, near(value.rect.x, right - 5 * FAKE_CHAR_WIDTH), "still right aligned")
 
 	state.styled = true
-	state.style = harness.ui.theme.field
+	state.style = harness.ui.styles.field
 	state.style.align = .Center
 	state.options.align = .Start
 	dt.frame(&harness)
@@ -340,7 +340,7 @@ field_text_style :: proc(t: ^testing.T) {
 	defer options_stop(&harness, &state)
 
 	harness.ui.fonts.bold = 7
-	state.style = harness.ui.theme.field
+	state.style = harness.ui.styles.field
 	state.style.text = {
 		size   = 20,
 		weight = .Bold,
@@ -353,10 +353,10 @@ field_text_style :: proc(t: ^testing.T) {
 	state.styled = false
 	dt.frame(&harness)
 	plain, _, _ := text_command(&harness, "big")
-	testing.expect_value(t, plain.size, harness.ui.theme.field.text.size)
+	testing.expect_value(t, plain.size, harness.ui.styles.field.text.size)
 	testing.expect(t, plain.font != 7, "regular weight by default")
 
-	harness.ui.theme.field.text.size = 18
+	harness.ui.styles.field.text.size = 18
 	dt.frame(&harness)
 	plain, _, _ = text_command(&harness, "big")
 	testing.expect_value(t, plain.size, 18)

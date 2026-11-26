@@ -46,7 +46,7 @@ paint_drag_preview :: proc(ui: ^Context) {
 
 	preview := drag_preview_rect(ui)
 	offset := Vec2{preview.x - drag.painted.x, preview.y - drag.painted.y}
-	fade := ui.theme.drag.fade
+	fade := ui.styles.drag.fade
 	set_clip(ui, {}, false)
 
 	command_count := ui.drag_command_end - ui.drag_command_start
@@ -129,7 +129,7 @@ drag_preview :: proc(ui: ^Context, options: Drag_Preview = {}, loc := #caller_lo
 
 	lift := options.lift
 	if lift == {} {
-		lift = ui.theme.drag.lift
+		lift = ui.styles.drag.lift
 	}
 	amount := presence_value(ui, sub_id(id, DRAG_LIFT_TAG), true, options.timing)
 

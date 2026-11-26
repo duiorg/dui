@@ -30,6 +30,7 @@ A container closes when its `if` ends, so `if !doui.column(ui, {}) { return }` c
 - **Regions:** `doui.region(ui, box, draw, &state)` is a box you draw and handle input for yourself, like a canvas.
 - **Absolute boxes:** `position = .Absolute` puts a box over its parent at `offset`. `anchor` is a point on the parent and `pivot` the point on the box set there, both as fractions: `{anchor = {1, 0}, pivot = {1, 0}, offset = {-8, 8}}` sits 8 px in from the top-right corner, `{0.5, 1}` for both centres it on the bottom edge.
 - **Pointer:** `block_pointer = true` makes a box catch the pointer and wheel, so nothing below it gets them, without making it clickable or focusable.
+- **Styles:** every component takes a `style` pointer. `ui.styles` holds the defaults for every component and the implicit parts: focus ring, text selection, scrollbars, tooltips, menus. `default_styles()` is a shadcn-like light look; set your own with `Config.styles` or by assigning `ui.styles`. doui has no themes: keep your colors in your app and build components (procs) for shared looks. `ui.prefers_dark` and `ui.prefers_reduced_motion` come from the system; the app decides what to do with them.
 - **Motion:** give a box a `transition` and it eases to new values. `presence` fades boxes in and out; `tween` animates your own values.
 
 **Components:**
@@ -59,7 +60,7 @@ A container closes when its `if` ends, so `if !doui.column(ui, {}) { return }` c
 
 - `doui/`: the package. The core makes no draw calls; `sdl_*` is the native host (macOS for now, screen readers through [AccessKit](https://accesskit.dev)), `gpu_*` its renderer, `web_host.odin` the wasm host. `vendor/` holds the C bindings, `testing/` a headless harness.
 - `deps/`: builds SDL3, HarfBuzz, FreeType, SheenBidi, libunibreak and resvg from pinned sources and merges them with AccessKit into `doui/libdoui.a`.
-- `examples/`: `todo` (the smallest app), `gallery` (every component), `t3` (a chat app), `7guis`, `spec` (the HTML Standard), `canvas` (an infinite canvas). They import `libs:doui` from `build/dist`, like an app.
+- `examples/`: `todo` (the smallest app), `gallery` (every component), `t3` (a chat app), `7guis`, `spec` (the HTML Standard), `canvas` (an infinite canvas). One small app per feature: `styles`, `boxes`, `buttons`, `fields`, `menus`, `reorder`, `layers`, `focus`, `a11y`; run one with `mise run example styles`. They import `libs:doui` from `build/dist`, like an app.
 
 Needs macOS, [mise](https://mise.jdx.dev), cmake and Rust. `mise tasks` lists everything.
 

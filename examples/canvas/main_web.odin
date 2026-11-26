@@ -13,7 +13,6 @@ main :: proc() {
 		font        = "fonts/Inter-Regular.ttf",
 		font_medium = "fonts/Inter-Medium.ttf",
 		font_bold   = "fonts/Inter-SemiBold.ttf",
-		theme       = doui.theme_light(),
 	}
 
 	doui.run(config, app, &state)

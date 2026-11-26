@@ -47,6 +47,12 @@ description = "Run the todo example"
 depends = ["dist"]
 run = 'mkdir -p build && odin run examples/todo -o:none -out:build/todo-dev "$DOUI"'
 
+[tasks.example]
+description = "Run a feature example: mise run example styles"
+depends = ["dist"]
+usage = 'arg "<name>" help="styles, boxes, buttons, fields, menus, reorder, layers, focus or a11y"'
+run = 'mkdir -p build && odin run examples/${usage_name} -o:none -out:build/${usage_name}-dev "$DOUI"'
+
 [tasks.build]
 description = "Build the gallery into build/gallery"
 depends = ["dist"]

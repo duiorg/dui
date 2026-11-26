@@ -85,7 +85,7 @@ icon_button_builtin :: proc(
 	key: u64 = 0,
 	loc := #caller_location,
 ) -> bool {
-	style := ui.theme.button
+	style := ui.styles.button
 	style.sizes[.Icon] = {size, 0}
 	style.icon_size = size * 0.5
 	style.radius = 5

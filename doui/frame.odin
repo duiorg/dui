@@ -92,7 +92,7 @@ frame_begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 		{
 			width = fixed(size.x),
 			height = fixed(size.y),
-			text = ui.theme.text,
+			text = ui.styles.text,
 		},
 	)
 	evict_shapes(ui)
@@ -159,7 +159,7 @@ frame_end :: proc(ui: ^Context) -> ^Output {
 	out.a11y_changed = a11y_changed || ui.carry_a11y
 	out.a11y_focus = ui.focus
 	out.announce = ui.announce[:]
-	out.clear_color = ui.theme.background
+	out.clear_color = ui.styles.background
 	out.menu = nil
 	if ui.native_request.menu != 0 {
 		out.menu = &ui.native_request

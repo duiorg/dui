@@ -113,7 +113,7 @@ scroll_step :: proc(ui: ^Context, scroll_state: ^Scroll_State) {
 		return
 	}
 
-	smooth_time := motion_speed(ui) * (scroll_state.smooth.? or_else ui.theme.scrollbar.smooth)
+	smooth_time := motion_speed(ui) * (scroll_state.smooth.? or_else ui.styles.scrollbar.smooth)
 	if smooth_time <= 0 {
 		scroll_state.offset += scroll_state.pending
 		scroll_state.pending = {}
@@ -192,7 +192,7 @@ drag_thumb :: proc(ui: ^Context, id: Id, scroll_state: ^Scroll_State) {
 	if !ok do return
 
 	axis := scroll_state.drag_axis
-	geometry := scrollbar_geometry(&ui.theme.scrollbar, previous.rect, scroll_state, axis)
+	geometry := scrollbar_geometry(&ui.styles.scrollbar, previous.rect, scroll_state, axis)
 	max_scroll := max_offset(scroll_state)
 
 	track_start := [2]f32{previous.rect.x + geometry.track.x, previous.rect.y + geometry.track.y}
@@ -233,7 +233,7 @@ scroll_finish :: proc(ui: ^Context) {
 			scroll_state.drag = false
 		}
 
-		bar_style := &ui.theme.scrollbar
+		bar_style := &ui.styles.scrollbar
 		visible_until := scroll_state.last_active + f64(bar_style.visible_for)
 		recent := ui.time < visible_until
 		if recent {

@@ -106,7 +106,7 @@ icon_button :: proc(
 	key: u64 = 0,
 	loc := #caller_location,
 ) -> bool {
-	style := ui.theme.button
+	style := ui.styles.button
 	style.sizes[.Icon] = {size, 0}
 	if doui.button_box_begin(ui, {variant = .Ghost, size = .Icon, label = label, key = key, style = &style}, loc) {
 		glyph(ui, g, 14, doui.here(ui).hovered ? C_TEXT : C_MUTED)

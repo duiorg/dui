@@ -98,7 +98,7 @@ a_node :: proc(harness: ^dt.Harness, label: string) -> ^doui.Node {
 
 a_start :: proc(harness: ^dt.Harness, state: ^A_App) {
 	dt.start(harness, a_app, state)
-	harness.ui.theme.motion = 1
+	harness.ui.styles.motion = 1
 	dt.frame(harness)
 }
 
@@ -145,12 +145,12 @@ motion_off_snaps :: proc(t: ^testing.T) {
 	a_start(&harness, &state)
 	defer dt.stop(&harness)
 
-	harness.ui.theme.motion = 0
+	harness.ui.styles.motion = 0
 	state.on = true
 	dt.frame(&harness)
 	testing.expect_value(t, a_node(&harness, "Card").look.fill, BLUE)
 
-	harness.ui.theme.motion = 1
+	harness.ui.styles.motion = 1
 	harness.ui.prefers_reduced_motion = true
 	state.on = false
 	dt.frame(&harness)

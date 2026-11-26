@@ -16,7 +16,7 @@ Config :: struct {
 	font_italic:      cstring,
 	font_bold_italic: cstring,
 	fallbacks:        []cstring,
-	theme:            Maybe(Theme),
+	styles:           Maybe(Styles),
 	image_source:     proc(src: string, allocator: mem.Allocator) -> ([]u8, bool),
 	draw_host:        Draw_Host,
 }

@@ -216,7 +216,7 @@ icon :: proc(ui: ^Context, icon: Icon, size: f32 = 0, color: Color = {}, loc := 
 	id := make_id(ui, loc)
 	size := size
 	if size <= 0 {
-		size = ui.theme.icon_size
+		size = ui.styles.icon_size
 	}
 	icon_box := Box {
 		width  = fixed(size),

@@ -201,10 +201,9 @@ host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 		native_menus  = !host.script.active,
 	}
 	context_init(&host.ui, doui_host)
-	if theme, ok := config.theme.?; ok {
-		host.ui.theme = theme
+	if styles, ok := config.styles.?; ok {
+		host.ui.styles = styles
 	}
-
 	host.ui.fonts = {
 		regular     = regular_font,
 		medium      = medium_font,

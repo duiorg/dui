@@ -139,7 +139,7 @@ transition_timing :: proc(ui: ^Context, transition: Transition, property: Transi
 	case .Position:
 		specific = transition.position
 	}
-	return merge_timing(merge_timing(specific, transition.timing), ui.theme.transition.timing)
+	return merge_timing(merge_timing(specific, transition.timing), ui.styles.transition.timing)
 }
 
 transition_properties :: proc(transition: Transition) -> Transition_Properties {
@@ -156,7 +156,7 @@ motion_speed :: proc(ui: ^Context) -> f32 {
 	if ui.prefers_reduced_motion {
 		return 0
 	}
-	return max(ui.theme.motion, 0)
+	return max(ui.styles.motion, 0)
 }
 
 @(private)
@@ -342,7 +342,7 @@ tween_slice :: proc(ui: ^Context, id: Id, target: []f32, timing: Timing) -> []f3
 		snap_values(&tween_state.motion, from, to, shown, target)
 		return shown
 	}
-	tween_values(ui, &tween_state.motion, from, to, shown, target, merge_timing(timing, ui.theme.transition.timing))
+	tween_values(ui, &tween_state.motion, from, to, shown, target, merge_timing(timing, ui.styles.transition.timing))
 	return shown
 }
 
@@ -402,7 +402,7 @@ presence_value :: proc(ui: ^Context, id: Id, open: bool, timing: Timing = {}) ->
 		presence_state.to[:],
 		presence_state.shown[:],
 		target[:],
-		merge_timing(timing, ui.theme.transition.timing),
+		merge_timing(timing, ui.styles.transition.timing),
 	)
 	return presence_state.shown[0]
 }

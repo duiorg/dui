@@ -142,7 +142,7 @@ menu_layer_begin :: proc(
 ) {
 	style := style
 	if style == nil {
-		style = &ui.theme.menu
+		style = &ui.styles.menu
 	}
 	menu_state.style = style
 	menu_state.placement = placement
@@ -774,7 +774,7 @@ menu_style :: proc(ui: ^Context, options: Menu) -> ^Menu_Style {
 	if options.style != nil {
 		return options.style
 	}
-	return &ui.theme.menu
+	return &ui.styles.menu
 }
 
 @(private)
@@ -1079,7 +1079,7 @@ menubar_end_proc :: proc(ui: ^Context, box: Box, style: ^Menubar_Style, loc: run
 menubar :: proc(ui: ^Context, box: Box = {}, style: ^Menubar_Style = nil, loc := #caller_location) -> bool {
 	style := style
 	if style == nil {
-		style = &ui.theme.menubar
+		style = &ui.styles.menubar
 	}
 	id := make_id(ui, loc, box.key)
 	bar, _ := get_state(ui, sub_id(id, 0xba2), Menubar_State, menubar_destroy)

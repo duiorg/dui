@@ -247,7 +247,7 @@ popover :: proc(ui: ^Context, open: ^bool, options: Popover = {}, loc := #caller
 
 	style := options.style
 	if style == nil {
-		style = &ui.theme.popover
+		style = &ui.styles.popover
 	}
 
 	popover := surface_layer_box(style.surface, width, .Popover, options.label)
@@ -305,7 +305,7 @@ dialog_end :: proc(ui: ^Context, open: ^bool, options: Dialog, loc: runtime.Sour
 dialog :: proc(ui: ^Context, open: ^bool, options: Dialog = {}, loc := #caller_location) -> bool {
 	style := options.style
 	if style == nil {
-		style = &ui.theme.dialog
+		style = &ui.styles.dialog
 	}
 	id := make_id(ui, loc)
 	if open^ && !options.alert && ui.pointer.pressed[.Left] && ui.hot == id {
@@ -433,7 +433,7 @@ tooltip :: proc(ui: ^Context, content: string, options: Tooltip = {}, loc := #ca
 	tooltip_state := &ui.tooltip
 	style := options.style
 	if style == nil {
-		style = &ui.theme.tooltip
+		style = &ui.styles.tooltip
 	}
 
 	delay := style.delay

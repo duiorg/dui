@@ -55,13 +55,13 @@ SMALL :: 12
 
 C := LIGHT
 
-colored_styles :: proc(c: Colors) -> doui.Theme {
-	s := doui.theme_light()
+colored_styles :: proc(c: Colors) -> doui.Styles {
+	s := doui.default_styles()
 	s.background = c.bg
 	s.text.color = c.fg
-	s.texts.selection = c.selection
+	s.selection = c.selection
 	s.focus_ring.color = c.ring
-	s.texts.muted.color = c.muted_fg
+	s.muted.color = c.muted_fg
 	s.divider.color = c.border
 	s.drag.lift.shadow.color = c.shadow
 
