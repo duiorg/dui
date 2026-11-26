@@ -492,7 +492,7 @@ sel_separator :: proc(ui: ^Context, before_idx, after_idx: i32) -> string {
 	after_node := &ui.nodes[after_idx]
 	size := before_node.style.size
 	if size <= 0 {
-		size = ui.theme.text_size
+		size = ui.theme.text.size
 	}
 
 	if before_node.parent >= 0 && before_node.parent == after_node.parent {

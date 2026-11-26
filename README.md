@@ -32,7 +32,7 @@ A container closes when its `if` ends, so `if !doui.column(ui, {}) { return }` c
 - **Pointer:** `block_pointer = true` makes a box catch the pointer and wheel, so nothing below it gets them, without making it clickable or focusable.
 - **Motion:** give a box a `transition` and it eases to new values. `presence` fades boxes in and out; `tween` animates your own values.
 
-**Widgets:**
+**Components:**
 - Basics: `button`, `icon_button`, `link`, `text`, `rich_text`, `heading`, `label`, `muted`, `badge`, `kbd`, `card`, `divider`.
   - Buttons take `icon`, `icon_svg` or `icon_image`. `focusable = false` keeps one out of Tab order. `Button_Style.disabled` replaces the 50% fade, and a variant's `selected`/`selected_text` style `selected = true`.
 - Inputs: `field`, `text_area`, `selectable_text`, `checkbox`, `toggle_switch`, `radio_group`, `slider`, `progress`.
@@ -59,7 +59,7 @@ A container closes when its `if` ends, so `if !doui.column(ui, {}) { return }` c
 
 - `doui/`: the package. The core makes no draw calls; `sdl_*` is the native host (macOS for now, screen readers through [AccessKit](https://accesskit.dev)), `gpu_*` its renderer, `web_host.odin` the wasm host. `vendor/` holds the C bindings, `testing/` a headless harness.
 - `deps/`: builds SDL3, HarfBuzz, FreeType, SheenBidi, libunibreak and resvg from pinned sources and merges them with AccessKit into `doui/libdoui.a`.
-- `examples/`: `todo` (the smallest app), `gallery` (every widget), `t3` (a chat app), `7guis`, `spec` (the HTML Standard), `canvas` (an infinite canvas). They import `libs:doui` from `build/dist`, like an app.
+- `examples/`: `todo` (the smallest app), `gallery` (every component), `t3` (a chat app), `7guis`, `spec` (the HTML Standard), `canvas` (an infinite canvas). They import `libs:doui` from `build/dist`, like an app.
 
 Needs macOS, [mise](https://mise.jdx.dev), cmake and Rust. `mise tasks` lists everything.
 

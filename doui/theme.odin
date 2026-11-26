@@ -32,6 +32,8 @@ Theme :: struct {
 	transition:      Transition,
 	text_size:       f32,
 	small_size:      f32,
+	background:      Color,
+	text:            Text_Style,
 	focus_ring:      Focus_Ring,
 	button:          Button_Style,
 	checkbox:        Check_Style,
@@ -661,6 +663,8 @@ plain_surfaces :: proc(theme: ^Theme) {
 theme_styles :: proc(theme: ^Theme) {
 	t := theme
 
+	t.background = t.bg
+	t.text = {size = t.text_size, color = t.fg, weight = .Regular}
 	t.focus_ring = {
 		color  = t.ring,
 		width  = 2,

@@ -86,14 +86,13 @@ frame_begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 	pick_key_scroll(ui)
 	drag_frame_begin(ui)
 
-	theme := ui.theme
 	enter_node(
 		ui,
 		Id(0x600d),
 		{
 			width = fixed(size.x),
 			height = fixed(size.y),
-			text = {size = theme.text_size, color = theme.fg, weight = .Regular},
+			text = ui.theme.text,
 		},
 	)
 	evict_shapes(ui)
@@ -160,7 +159,7 @@ frame_end :: proc(ui: ^Context) -> ^Output {
 	out.a11y_changed = a11y_changed || ui.carry_a11y
 	out.a11y_focus = ui.focus
 	out.announce = ui.announce[:]
-	out.clear_color = ui.theme.bg
+	out.clear_color = ui.theme.background
 	out.menu = nil
 	if ui.native_request.menu != 0 {
 		out.menu = &ui.native_request
