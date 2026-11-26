@@ -95,27 +95,26 @@ fit :: proc(s: ^State) {
 
 draw_canvas :: proc(ui: ^doui.Context, rect: doui.Rect, s: ^State) {
 	zoom := s.camera.zoom
-	theme := &ui.theme
 
 	for card, card_idx in s.cards {
 		pos := to_screen(s, rect, card.pos)
 		box := doui.Rect{pos.x, pos.y, card.size.x * zoom, card.size.y * zoom}
 		radius := CARD_RADIUS * zoom
 
-		doui.draw_shadow(ui, box, radius, {color = theme.shadow, offset = {0, 2 * zoom}, blur = 12 * zoom})
-		doui.draw_rect(ui, box, theme.popover_bg, radius, theme.border, 1)
+		doui.draw_shadow(ui, box, radius, {color = SHADOW, offset = {0, 2 * zoom}, blur = 12 * zoom})
+		doui.draw_rect(ui, box, POPOVER_BG, radius, BORDER, 1)
 		doui.draw_rect(ui, {box.x, box.y, 6 * zoom, box.h}, card.color, radius)
 
 		if card_idx == s.selected {
 			outline := doui.Rect{box.x - 3, box.y - 3, box.w + 6, box.h + 6}
-			doui.draw_rect(ui, outline, {}, radius + 3, theme.ring, 2)
+			doui.draw_rect(ui, outline, {}, radius + 3, RING, 2)
 		}
 
 		if TITLE_SIZE * zoom < 4 do continue
 
 		text_pos := doui.Vec2{box.x + 20 * zoom, box.y + 16 * zoom}
-		doui.draw_text(ui, text_pos, card.title, ui.fonts.bold, TITLE_SIZE * zoom, theme.fg)
-		doui.draw_text(ui, text_pos + {0, 26 * zoom}, card.body, ui.fonts.regular, BODY_SIZE * zoom, theme.muted_fg)
+		doui.draw_text(ui, text_pos, card.title, ui.fonts.bold, TITLE_SIZE * zoom, FG)
+		doui.draw_text(ui, text_pos + {0, 26 * zoom}, card.body, ui.fonts.regular, BODY_SIZE * zoom, MUTED_FG)
 	}
 }
 
@@ -129,7 +128,7 @@ canvas :: proc(ui: ^doui.Context, s: ^State) {
 
 	r := doui.region(
 		ui,
-		{width = doui.grow(), height = doui.grow(), fill = ui.theme.muted, cursor = cursor, label = "Canvas"},
+		{width = doui.grow(), height = doui.grow(), fill = MUTED, cursor = cursor, label = "Canvas"},
 		draw_canvas,
 		s,
 	)
@@ -193,11 +192,11 @@ toolbar :: proc(ui: ^doui.Context, s: ^State) {
 			align = .Center,
 			gap = 4,
 			padding = doui.all(6),
-			radius = ui.theme.radius_lg,
-			fill = ui.theme.popover_bg,
-			border = ui.theme.border,
+			radius = RADIUS_LG,
+			fill = POPOVER_BG,
+			border = BORDER,
 			border_width = 1,
-			shadow = {color = ui.theme.shadow, offset = {0, 4}, blur = 16},
+			shadow = {color = SHADOW, offset = {0, 4}, blur = 16},
 			clickable = true,
 			label = "Toolbar",
 		}
@@ -229,3 +228,12 @@ app :: proc(ui: ^doui.Context, s: ^State) {
 		ui.repaint = true
 	}
 }
+
+BORDER :: doui.Color{0xe4, 0xe4, 0xe7, 255}
+MUTED :: doui.Color{0xf4, 0xf4, 0xf5, 255}
+POPOVER_BG :: doui.Color{0xff, 0xff, 0xff, 255}
+RADIUS_LG :: 10
+SHADOW :: doui.Color{0, 0, 0, 40}
+RING :: doui.Color{0x3b, 0x82, 0xf6, 255}
+FG :: doui.Color{0x09, 0x09, 0x0b, 255}
+MUTED_FG :: doui.Color{0x71, 0x71, 0x7a, 255}

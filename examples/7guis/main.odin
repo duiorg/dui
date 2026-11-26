@@ -30,7 +30,7 @@ app :: proc(ui: ^doui.Context, s: ^State) {
 	if doui.row(ui, {width = doui.grow(), height = doui.grow()}) {
 		if doui.column(
 			ui,
-			{width = doui.fixed(220), height = doui.grow(), padding = doui.all(12), gap = 12, fill = ui.theme.muted},
+			{width = doui.fixed(220), height = doui.grow(), padding = doui.all(12), gap = 12, fill = MUTED},
 		) {
 			doui.text(ui, "7GUIs", {size = 18, weight = .Bold})
 			if doui.listbox(ui, &s.task, {label = "Tasks", height = doui.grow()}) {
@@ -58,3 +58,10 @@ app :: proc(ui: ^doui.Context, s: ^State) {
 		}
 	}
 }
+
+BG :: doui.Color{0xff, 0xff, 0xff, 255}
+BORDER :: doui.Color{0xe4, 0xe4, 0xe7, 255}
+FG :: doui.Color{0x09, 0x09, 0x0b, 255}
+MUTED :: doui.Color{0xf4, 0xf4, 0xf5, 255}
+MUTED_FG :: doui.Color{0x71, 0x71, 0x7a, 255}
+RING :: doui.Color{0x3b, 0x82, 0xf6, 255}

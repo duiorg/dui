@@ -370,7 +370,7 @@ auto_scroll :: proc(ui: ^doui.Context, state: ^State) {
 
 stat :: proc(ui: ^doui.Context, name, value: string) {
 	if doui.row(ui, {gap = 4, align = .Center}) {
-		doui.text(ui, name, {color = ui.theme.muted_fg, size = 12})
+		doui.text(ui, name, {color = MUTED_FG, size = 12})
 		doui.text(ui, value, {mono = true, size = 12})
 	}
 }
@@ -380,7 +380,7 @@ toolbar :: proc(ui: ^doui.Context, state: ^State) {
 	stats := doui.stats(ui)
 	if doui.column(
 		ui,
-		{width = doui.grow(), padding = doui.pad(12, 8), gap = 8, fill = ui.theme.muted, text = {size = 13}},
+		{width = doui.grow(), padding = doui.pad(12, 8), gap = 8, fill = MUTED, text = {size = 13}},
 	) {
 		if doui.row(ui, {gap = 16, align = .Center, width = doui.grow()}) {
 			doui.text(ui, "HTML Standard in doui", {weight = .Bold})
@@ -593,3 +593,6 @@ main :: proc() {
 		os.exit(exit_code)
 	}
 }
+
+MUTED :: doui.Color{0xf4, 0xf4, 0xf5, 255}
+MUTED_FG :: doui.Color{0x71, 0x71, 0x7a, 255}

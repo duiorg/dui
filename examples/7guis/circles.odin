@@ -30,8 +30,8 @@ circles :: proc(ui: ^doui.Context, s: ^Circles) {
 		canvas_box := doui.Box {
 			width        = doui.grow(),
 			height       = doui.fixed(380),
-			fill         = ui.theme.bg,
-			border       = ui.theme.border,
+			fill         = BG,
+			border       = BORDER,
 			border_width = 1,
 			clip         = true,
 			clickable    = true,
@@ -94,13 +94,13 @@ swap_history :: proc(s: ^Circles, from, to: ^[dynamic][dynamic]Circle) {
 draw_circles :: proc(ui: ^doui.Context, rect: doui.Rect, s: ^Circles) {
 	for c, i in s.circles {
 		r := c.diameter / 2
-		fill := i == s.hover ? ui.theme.muted_fg : doui.Color{}
+		fill := i == s.hover ? MUTED_FG : doui.Color{}
 		doui.draw_rect(
 			ui,
 			{rect.x + c.center.x - r, rect.y + c.center.y - r, c.diameter, c.diameter},
 			fill,
 			r,
-			ui.theme.fg,
+			FG,
 			1,
 		)
 	}

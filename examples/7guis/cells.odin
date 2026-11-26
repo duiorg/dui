@@ -33,7 +33,7 @@ cells :: proc(ui: ^doui.Context, s: ^Cells) {
 	scroll_box := doui.Box {
 		width        = doui.grow(),
 		height       = doui.grow(),
-		border       = ui.theme.border,
+		border       = BORDER,
 		border_width = 1,
 		focusable    = true,
 		role         = .Group,
@@ -42,7 +42,7 @@ cells :: proc(ui: ^doui.Context, s: ^Cells) {
 	if doui.scroll(ui, scroll_box, horizontal = true) {
 		sheet := doui.here(ui)
 		if sheet.focused && !s.editing do sheet_keys(ui, s)
-		if doui.column(ui, {gap = 1, fill = ui.theme.border}) {
+		if doui.column(ui, {gap = 1, fill = BORDER}) {
 			if doui.row(ui, {gap = 1}) {
 				header(ui, "", 40, COLS)
 				for c in 0 ..< COLS do header(ui, fmt.tprintf("%c", 'A' + c), 90, u64(c))
@@ -61,12 +61,12 @@ header :: proc(ui: ^doui.Context, label: string, width: f32, key: u64 = 0) {
 	box := doui.Box {
 		width   = doui.fixed(width),
 		height  = doui.fixed(30),
-		fill    = ui.theme.muted,
+		fill    = MUTED,
 		align   = .Center,
 		justify = .Center,
 		key     = key,
 	}
-	if doui.box(ui, box) do doui.text(ui, label, {color = ui.theme.muted_fg, key = key})
+	if doui.box(ui, box) do doui.text(ui, label, {color = MUTED_FG, key = key})
 }
 
 cell :: proc(ui: ^doui.Context, s: ^Cells, sheet: doui.Id, r, c: int) {
@@ -74,8 +74,8 @@ cell :: proc(ui: ^doui.Context, s: ^Cells, sheet: doui.Id, r, c: int) {
 	box := doui.Box {
 		width        = doui.fixed(90),
 		height       = doui.fixed(30),
-		fill         = ui.theme.bg,
-		border       = selected ? ui.theme.ring : {},
+		fill         = BG,
+		border       = selected ? RING : {},
 		border_width = selected ? 2 : 0,
 		padding      = {6, 0, 6, 0},
 		align        = .Center,
