@@ -201,7 +201,7 @@ page_forms :: proc(ui: ^doui.Context, state: ^State) {
 				doui.announce(ui, state.status)
 			}
 			if len(state.status) > 0 {
-				doui.text(ui, state.status, {color = ui.theme.muted_fg})
+				doui.text(ui, state.status, {color = C.muted_fg})
 			}
 		}
 	}
@@ -354,7 +354,7 @@ page_menus :: proc(ui: ^doui.Context, state: ^State) {
 		if len(state.last) > 0 {
 			last_action = fmt.tprintf("Last action: %s", state.last)
 		}
-		doui.text(ui, last_action, {color = ui.theme.muted_fg})
+		doui.text(ui, last_action, {color = C.muted_fg})
 	}
 
 	if doui.box(
@@ -362,14 +362,14 @@ page_menus :: proc(ui: ^doui.Context, state: ^State) {
 		{
 			width = doui.fixed(420),
 			height = doui.fixed(160),
-			border = ui.theme.input,
+			border = C.input,
 			border_width = 1,
 			radius = 8,
 			align = .Center,
 			justify = .Center,
 			role = .Group,
 			label = "Right click area",
-			text = {color = ui.theme.muted_fg},
+			text = {color = C.muted_fg},
 		},
 	) {
 		doui.text(ui, "Right click here")
@@ -496,7 +496,7 @@ page_document :: proc(ui: ^doui.Context, state: ^State) {
 		{
 			width = doui.fixed(560),
 			padding = doui.all(12),
-			border = ui.theme.border,
+			border = C.border,
 			border_width = 1,
 			radius = 8,
 			select_text = true,
@@ -592,8 +592,8 @@ page_images :: proc(ui: ^doui.Context, state: ^State) {
 					width = doui.fixed(200),
 					height = doui.fixed(140),
 					radius = 12,
-					fill = ui.theme.muted,
-					border = ui.theme.border,
+					fill = C.muted,
+					border = C.border,
 					border_width = 1,
 					align = .Center,
 					justify = .Center,
@@ -636,8 +636,8 @@ page_icons :: proc(ui: ^doui.Context, state: ^State) {
 
 	if doui.row(ui, {gap = 16, align = .Center}) {
 		doui.svg(ui, LUCIDE_STAR, {width = doui.fixed(24), color = {234, 179, 8, 255}, alt = "Star"})
-		doui.svg(ui, LUCIDE_TRASH, {width = doui.fixed(24), color = ui.theme.danger, alt = "Trash"})
-		doui.svg(ui, LUCIDE_FOLDER, {width = doui.fixed(24), color = ui.theme.primary, alt = "Folder"})
+		doui.svg(ui, LUCIDE_TRASH, {width = doui.fixed(24), color = C.danger, alt = "Trash"})
+		doui.svg(ui, LUCIDE_FOLDER, {width = doui.fixed(24), color = C.primary, alt = "Folder"})
 		doui.muted(ui, "Own colors")
 	}
 
@@ -649,10 +649,10 @@ page_icons :: proc(ui: ^doui.Context, state: ^State) {
 				gap = 8,
 				align = .Center,
 				padding = {14, 8, 14, 8},
-				radius = ui.theme.radius,
-				border = ui.theme.border,
+				radius = RADIUS,
+				border = C.border,
 				border_width = 1,
-				text = {color = ui.theme.muted_fg},
+				text = {color = C.muted_fg},
 				hover = {text = {225, 29, 72, 255}, fill = {225, 29, 72, 24}},
 				transition = {duration = 0.4},
 				clickable = true,
@@ -700,7 +700,7 @@ page_layout :: proc(ui: ^doui.Context, state: ^State) {
 		{
 			width = doui.fixed(360),
 			height = doui.fixed(200),
-			border = ui.theme.border,
+			border = C.border,
 			border_width = 1,
 			radius = 8,
 			padding = doui.all(8),
@@ -719,7 +719,6 @@ page_layout :: proc(ui: ^doui.Context, state: ^State) {
 }
 
 page_boxes :: proc(ui: ^doui.Context) {
-	theme := ui.theme
 	tile := doui.Box {
 		width   = doui.fixed(150),
 		height  = doui.fixed(96),
@@ -750,14 +749,14 @@ page_boxes :: proc(ui: ^doui.Context) {
 			{0.3, doui.rgb(0x06b6d4)},
 			{1, doui.with_alpha(doui.rgb(0x06b6d4), 0)},
 		)
-		stops.border = theme.border
+		stops.border = C.border
 		stops.border_width = 1
 		if doui.box(ui, stops) {
 			doui.text(ui, "Stops, fade out")
 		}
 
 		dashed := tile
-		dashed.border = theme.muted_fg
+		dashed.border = C.muted_fg
 		dashed.border_width = 2
 		dashed.border_style = .Dashed
 		if doui.box(ui, dashed) {
@@ -765,7 +764,7 @@ page_boxes :: proc(ui: ^doui.Context) {
 		}
 
 		dotted := tile
-		dotted.border = theme.muted_fg
+		dotted.border = C.muted_fg
 		dotted.border_width = 3
 		dotted.border_style = .Dotted
 		if doui.box(ui, dotted) {
@@ -774,8 +773,8 @@ page_boxes :: proc(ui: ^doui.Context) {
 
 		underline := tile
 		underline.radius = 0
-		underline.fill = theme.muted
-		underline.border = theme.primary
+		underline.fill = C.muted
+		underline.border = C.primary
 		underline.border_sides = {
 			bottom = 3,
 		}
@@ -798,7 +797,7 @@ page_boxes :: proc(ui: ^doui.Context) {
 		above := tile
 		above.padding = {}
 		above.clip = true
-		above.border = doui.with_alpha(theme.fg, 60)
+		above.border = doui.with_alpha(C.fg, 60)
 		above.border_width = 4
 		above.border_above = true
 		if doui.box(ui, above) {
@@ -860,7 +859,7 @@ page_todo :: proc(ui: ^doui.Context, state: ^State) {
 						label = todo.text,
 					},
 				) {
-					doui.icon(ui, .Grip, 14, ui.theme.muted_fg)
+					doui.icon(ui, .Grip, 14, C.muted_fg)
 					doui.checkbox(ui, todo.text, &todo.done)
 					doui.spacer(ui)
 
@@ -886,13 +885,13 @@ page_todo :: proc(ui: ^doui.Context, state: ^State) {
 				align = .Center,
 				padding = {6, 4, 6, 4},
 				radius = 6,
-				fill = ui.theme.bg,
-				border = ui.theme.border,
+				fill = C.bg,
+				border = C.border,
 				border_width = 1,
 			},
 		) {
 			if drag, ok := doui.dragging(ui, doui.Reorder_Drag); ok && drag.index < len(state.todos) {
-				doui.icon(ui, .Grip, 14, ui.theme.muted_fg)
+				doui.icon(ui, .Grip, 14, C.muted_fg)
 				doui.text(ui, state.todos[drag.index].text)
 			}
 		}
@@ -945,14 +944,13 @@ curve_ease :: proc(curve_idx: int) -> doui.Ease {
 }
 
 page_motion :: proc(ui: ^doui.Context, state: ^State) {
-	theme := &ui.theme
 	demo := &state.motion
 	section(ui, "Motion", "Transitions, enter and exit, layout animation and easing curves.")
 
 	if doui.toggle_switch(ui, "Slow motion (5×)", &demo.slow).changed {
-		theme.motion = 1
+		ui.theme.motion = 1
 		if demo.slow {
-			theme.motion = 5
+			ui.theme.motion = 5
 		}
 	}
 
@@ -962,12 +960,12 @@ page_motion :: proc(ui: ^doui.Context, state: ^State) {
 		for plan, plan_idx in PLANS {
 			selected := demo.plan == plan_idx
 
-			fill := theme.bg
-			border := theme.border
+			fill := C.bg
+			border := C.border
 			border_width: f32 = 1
 			if selected {
-				fill = theme.muted
-				border = theme.primary
+				fill = C.muted
+				border = C.primary
 				border_width = 2
 			}
 
@@ -978,7 +976,7 @@ page_motion :: proc(ui: ^doui.Context, state: ^State) {
 					width = doui.fixed(180),
 					padding = doui.all(16),
 					gap = 4,
-					radius = theme.radius_lg,
+					radius = RADIUS_LG,
 					fill = fill,
 					border = border,
 					border_width = border_width,
@@ -986,8 +984,8 @@ page_motion :: proc(ui: ^doui.Context, state: ^State) {
 					cursor = .Pointer,
 					role = .Radio,
 					label = plan[0],
-					hover = {translate = {0, -3}, shadow = {color = theme.shadow, offset = {0, 8}, blur = 18}},
-					pressed = {translate = {0, -1}, shadow = {color = theme.shadow, offset = {0, 2}, blur = 4}},
+					hover = {translate = {0, -3}, shadow = {color = C.shadow, offset = {0, 8}, blur = 18}},
+					pressed = {translate = {0, -1}, shadow = {color = C.shadow, offset = {0, 2}, blur = 4}},
 					transition = {
 						duration = 0.18,
 						properties = {.Colors, .Shadow, .Shape, .Translate},
@@ -1025,8 +1023,8 @@ page_motion :: proc(ui: ^doui.Context, state: ^State) {
 				gap = 6,
 				align = .Center,
 				padding = {10, 6, 10, 6},
-				radius = theme.radius,
-				fill = theme.muted,
+				radius = RADIUS,
+				fill = C.muted,
 			},
 		) {
 			doui.icon(ui, .Check, 14)
@@ -1058,8 +1056,8 @@ page_motion :: proc(ui: ^doui.Context, state: ^State) {
 		{
 			width = doui.fixed(panel_width),
 			padding = doui.all(12),
-			radius = theme.radius,
-			fill = theme.muted,
+			radius = RADIUS,
+			fill = C.muted,
 			clip = true,
 			transition = {properties = {.Size}, size = {duration = 0.35, ease = doui.EASE_IN_OUT}},
 		},
@@ -1075,7 +1073,7 @@ page_motion :: proc(ui: ^doui.Context, state: ^State) {
 					key = u64(chip_idx),
 					width = doui.fixed(48),
 					height = doui.fixed(48),
-					radius = theme.radius,
+					radius = RADIUS,
 					fill = doui.rgb(CHIP_COLORS[chip_idx]),
 					align = .Center,
 					justify = .Center,
@@ -1104,8 +1102,8 @@ page_motion :: proc(ui: ^doui.Context, state: ^State) {
 	for curve, curve_idx in CURVES {
 		doui.scope(ui, curve_idx)
 		if doui.row(ui, {gap = 12, align = .Center}) {
-			doui.text(ui, curve, {width = doui.fixed(140), size = theme.small_size})
-			if doui.box(ui, {width = doui.fixed(320), height = doui.fixed(24), radius = 12, fill = theme.muted}) {
+			doui.text(ui, curve, {width = doui.fixed(140), size = SMALL})
+			if doui.box(ui, {width = doui.fixed(320), height = doui.fixed(24), radius = 12, fill = C.muted}) {
 				distance: f32 = 0
 				if demo.moved {
 					distance = 296
@@ -1116,7 +1114,7 @@ page_motion :: proc(ui: ^doui.Context, state: ^State) {
 						width = doui.fixed(24),
 						height = doui.fixed(24),
 						radius = 12,
-						fill = theme.primary,
+						fill = C.primary,
 						translate = {distance, 0},
 						transition = {
 							properties = {.Translate},
@@ -1137,24 +1135,18 @@ app :: proc(ui: ^doui.Context, state: ^State) {
 	if doui.row(ui, {width = doui.grow(), height = doui.grow()}) {
 		if doui.column(
 			ui,
-			{width = doui.fixed(220), height = doui.grow(), padding = doui.all(12), gap = 12, fill = ui.theme.muted},
+			{width = doui.fixed(220), height = doui.grow(), padding = doui.all(12), gap = 12, fill = C.muted},
 		) {
 			if doui.row(ui, {gap = 8, align = .Center, width = doui.grow(), padding = {4, 4, 0, 4}}) {
 				doui.text(ui, "doui", {size = 18, weight = .Bold})
 				doui.spacer(ui)
 
-				theme_icon := doui.Icon.Moon
-				if state.dark {
-					theme_icon = .Sun
-				}
-				if doui.icon_button(ui, theme_icon, "Toggle theme").clicked {
+				if doui.icon_button(ui, state.dark ? .Sun : .Moon, state.dark ? "Light mode" : "Dark mode").clicked {
 					state.dark = !state.dark
-
-					theme := doui.theme_light()
-					if state.dark {
-						theme = doui.theme_dark()
-					}
-					ui.theme = theme
+					C = state.dark ? DARK : LIGHT
+					motion := ui.theme.motion
+					ui.theme = colored_styles(C)
+					ui.theme.motion = motion
 				}
 			}
 
