@@ -4,7 +4,7 @@ Immediate-mode UI library for Odin that behaves like the web: focus, Tab order, 
 
 ## Install
 
-Unzip `dui-macos-arm64.zip` (from `mise run dist`) into your project as `libs/dui`, then `import "libs/dui"`. No flags or system libraries: SDL3 and the rest are inside `libdui.a`. Raw SDL is `import sdl "libs/dui/vendor/sdl3"`.
+Unzip `dui-macos-arm64.zip` (from `mise run dist`) into your project as `libs/dui`, then `import "libs/dui"`. No flags or system libraries: SDL3 and the rest are inside `libdui.a`. Raw SDL is `import sdl "libs/dui/libs/sdl3"`.
 
 ## Use
 
@@ -80,7 +80,7 @@ if dui.window_apply(&win, out) do run_again() // a native menu closed
 
 ## Develop
 
-- `dui/`: the package. The core makes no draw calls; `sdl_window.odin` is the public `Window` (input, focus, IME, screen readers through [AccessKit](https://accesskit.dev), menus), `sdl_*` the rest of the native host behind `dui.run` (macOS for now), `gpu_*` its renderer, `web_host.odin` the wasm host. `vendor/` holds the C bindings, `testing/` a headless harness.
+- `dui/`: the package. The core makes no draw calls; `sdl_window.odin` is the public `Window` (input, focus, IME, screen readers through [AccessKit](https://accesskit.dev), menus), `sdl_*` the rest of the native host behind `dui.run` (macOS for now), `gpu_*` its renderer, `web_host.odin` the wasm host. `libs/` holds the C bindings, `testing/` a headless harness.
 - `deps/`: builds SDL3, HarfBuzz, FreeType, SheenBidi, libunibreak and resvg from pinned sources and merges them with AccessKit into `dui/libdui.a`.
 - `examples/`: `todo` (the smallest app), `gallery` (every component), `t3` (a chat app), `7guis`, `spec` (the HTML Standard), `canvas` (an infinite canvas). One small app per feature: `styles`, `boxes`, `buttons`, `fields`, `menus`, `reorder`, `layers`, `focus`, `a11y`; run one with `mise run example styles`. They import `libs:dui` from `build/dist`, like an app.
 
