@@ -167,8 +167,11 @@ canvas :: proc(ui: ^dui.Context, s: ^State) {
 		if s.panning && r.went_up[.Left] {
 			s.hand = false
 		}
-		s.panning = r.held[.Middle] || (s.hand && r.held[.Left])
-		s.dragging = s.dragging && r.held[.Left]
+		// held stays true on the release frame, so leave out the button that just went up.
+		middle := r.held[.Middle] && !r.went_up[.Middle]
+		left := r.held[.Left] && !r.went_up[.Left]
+		s.panning = middle || (s.hand && left)
+		s.dragging = s.dragging && left
 	}
 
 	if r.wheel != {} {
