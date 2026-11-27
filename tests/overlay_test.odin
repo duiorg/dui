@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:strings"
 import "core:testing"
 
@@ -13,30 +13,30 @@ O_App :: struct {
 	name:         strings.Builder,
 }
 
-o_app :: proc(ui: ^doui.Context, data: rawptr) {
+o_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^O_App)(data)
-	if doui.column(ui, {padding = doui.all(20), gap = 10}) {
-		if doui.button(ui, "Options").clicked {
+	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
+		if dui.button(ui, "Options").clicked {
 			state.popover_open = !state.popover_open
 		}
-		if doui.popover(ui, &state.popover_open, {label = "Options panel"}) {
-			doui.text(ui, "Popover body")
-			doui.button(ui, "Inner")
+		if dui.popover(ui, &state.popover_open, {label = "Options panel"}) {
+			dui.text(ui, "Popover body")
+			dui.button(ui, "Inner")
 		}
-		if doui.button(ui, "Open dialog").clicked {
+		if dui.button(ui, "Open dialog").clicked {
 			state.dialog_open = true
 		}
-		doui.tooltip(ui, "Opens a dialog")
-		if doui.button(ui, "Outside").clicked {
+		dui.tooltip(ui, "Opens a dialog")
+		if dui.button(ui, "Outside").clicked {
 			state.outside += 1
 		}
-		if doui.dialog(ui, &state.dialog_open, {title = "Edit profile", description = "Make changes"}) {
-			doui.field(ui, &state.name, {label = "Display name"})
-			if doui.row(ui, {gap = 8}) {
-				if doui.button(ui, "Cancel").clicked {
+		if dui.dialog(ui, &state.dialog_open, {title = "Edit profile", description = "Make changes"}) {
+			dui.field(ui, &state.name, {label = "Display name"})
+			if dui.row(ui, {gap = 8}) {
+				if dui.button(ui, "Cancel").clicked {
 					state.dialog_open = false
 				}
-				if doui.button(ui, "Save", {variant = .Primary}).clicked {
+				if dui.button(ui, "Save", {variant = .Primary}).clicked {
 					state.saved += 1
 					state.dialog_open = false
 				}
@@ -208,17 +208,17 @@ Palette_App :: struct {
 	direct: bool,
 }
 
-palette_app :: proc(ui: ^doui.Context, data: rawptr) {
+palette_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Palette_App)(data)
-	if doui.column(ui, {padding = doui.all(20), gap = 10}) {
-		doui.button(ui, "Background")
-		if !state.direct && doui.shortcut(ui, {.Cmd}, .K) {
+	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
+		dui.button(ui, "Background")
+		if !state.direct && dui.shortcut(ui, {.Cmd}, .K) {
 			state.open = true
 		}
-		if doui.dialog(ui, &state.open, {title = "Palette"}) {
-			doui.field(ui, &state.query, {label = "Search", autofocus = true})
+		if dui.dialog(ui, &state.open, {title = "Palette"}) {
+			dui.field(ui, &state.query, {label = "Search", autofocus = true})
 		}
-		if state.direct && doui.shortcut(ui, {.Cmd}, .K) {
+		if state.direct && dui.shortcut(ui, {.Cmd}, .K) {
 			state.open = true
 		}
 	}
@@ -236,8 +236,8 @@ typing_right_after_focus_change_reaches_field :: proc(t: ^testing.T) {
 		defer dt.stop(&harness)
 
 		dt.tick(&harness)
-		doui.input_key(&harness.ui, .K, {.Cmd})
-		doui.input_text(&harness.ui, "fid")
+		dui.input_key(&harness.ui, .K, {.Cmd})
+		dui.input_text(&harness.ui, "fid")
 		dt.frame(&harness)
 		dt.frame(&harness)
 		dt.frame(&harness)
@@ -263,10 +263,10 @@ consumed_shortcut_is_not_redelivered :: proc(t: ^testing.T) {
 	defer dt.stop(&harness)
 
 	dt.tick(&harness)
-	doui.input_key(&harness.ui, .K, {.Cmd})
-	doui.input_text(&harness.ui, "a")
-	doui.input_key(&harness.ui, .Backspace, {})
-	doui.input_text(&harness.ui, "b")
+	dui.input_key(&harness.ui, .K, {.Cmd})
+	dui.input_text(&harness.ui, "a")
+	dui.input_key(&harness.ui, .Backspace, {})
+	dui.input_text(&harness.ui, "b")
 	dt.frame(&harness)
 	dt.frame(&harness)
 
@@ -292,8 +292,8 @@ typing_after_a11y_focus_reaches_field :: proc(t: ^testing.T) {
 	field := dt.find(&harness, .Text_Field, "Display name")
 
 	dt.tick(&harness)
-	doui.input_a11y(&harness.ui, field.id, .Focus)
-	doui.input_text(&harness.ui, "ada")
+	dui.input_a11y(&harness.ui, field.id, .Focus)
+	dui.input_text(&harness.ui, "ada")
 	dt.frame(&harness)
 
 	testing.expect_value(t, strings.to_string(state.name), "ada")
@@ -302,48 +302,48 @@ typing_after_a11y_focus_reaches_field :: proc(t: ^testing.T) {
 Float_App :: struct {
 	open:         bool,
 	popover:      bool,
-	canvas:       doui.Id,
+	canvas:       dui.Id,
 	canvas_downs: int,
 	escapes:      int,
 	undos:        int,
 	inside:       int,
 }
 
-float_app :: proc(ui: ^doui.Context, data: rawptr) {
+float_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Float_App)(data)
-	if doui.row(ui, {padding = doui.all(10), gap = 10}) {
-		canvas := doui.region(
+	if dui.row(ui, {padding = dui.all(10), gap = 10}) {
+		canvas := dui.region(
 			ui,
-			{width = doui.fixed(300), height = doui.fixed(300), focusable = true, label = "Canvas"},
+			{width = dui.fixed(300), height = dui.fixed(300), focusable = true, label = "Canvas"},
 		)
 		state.canvas = canvas.id
 		if canvas.went_down[.Left] {
 			state.canvas_downs += 1
 		}
 		if state.open {
-			panel := doui.Box {
-				width   = doui.fixed(120),
-				height  = doui.fixed(100),
-				padding = doui.all(8),
-				fill    = doui.rgb(0xffffff),
+			panel := dui.Box {
+				width   = dui.fixed(120),
+				height  = dui.fixed(100),
+				padding = dui.all(8),
+				fill    = dui.rgb(0xffffff),
 				label   = "Picker",
 			}
-			if doui.layer(ui, {anchor = {mode = .Point, rect = {50, 50, 0, 0}}, keep_focus = true, box = panel}) {
-				if doui.button(ui, "Inside").clicked {
+			if dui.layer(ui, {anchor = {mode = .Point, rect = {50, 50, 0, 0}}, keep_focus = true, box = panel}) {
+				if dui.button(ui, "Inside").clicked {
 					state.inside += 1
 				}
 			}
 		}
-		_ = doui.button(ui, "After")
-		_ = doui.button(ui, "Pick")
-		if doui.popover(ui, &state.popover, {label = "Swatches", side = .Left, keep_focus = true}) {
-			doui.text(ui, "Swatch grid")
+		_ = dui.button(ui, "After")
+		_ = dui.button(ui, "Pick")
+		if dui.popover(ui, &state.popover, {label = "Swatches", side = .Left, keep_focus = true}) {
+			dui.text(ui, "Swatch grid")
 		}
 	}
-	if doui.key_pressed(ui, .Escape) {
+	if dui.key_pressed(ui, .Escape) {
 		state.escapes += 1
 	}
-	if doui.key_pressed(ui, .Z, {.Cmd}) {
+	if dui.key_pressed(ui, .Z, {.Cmd}) {
 		state.undos += 1
 	}
 }
@@ -403,32 +403,32 @@ keep_focus_popover_leaves_escape_to_app :: proc(t: ^testing.T) {
 Takes_App :: struct {
 	kept:   bool,
 	modal:  bool,
-	kept_x: doui.Id,
+	kept_x: dui.Id,
 }
 
-takes_app :: proc(ui: ^doui.Context, data: rawptr) {
+takes_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Takes_App)(data)
-	if doui.column(ui, {padding = doui.all(10), width = doui.fixed(120)}) {
-		_ = doui.button(ui, "Plain")
+	if dui.column(ui, {padding = dui.all(10), width = dui.fixed(120)}) {
+		_ = dui.button(ui, "Plain")
 	}
 	if state.kept {
-		panel := doui.Box {
-			width  = doui.fixed(100),
-			height = doui.fixed(80),
-			fill   = doui.rgb(0xffffff),
+		panel := dui.Box {
+			width  = dui.fixed(100),
+			height = dui.fixed(80),
+			fill   = dui.rgb(0xffffff),
 		}
-		if doui.layer(ui, {anchor = {mode = .Point, rect = {300, 100, 0, 0}}, keep_focus = true, box = panel}) {
-			_ = doui.button(ui, "Kept")
+		if dui.layer(ui, {anchor = {mode = .Point, rect = {300, 100, 0, 0}}, keep_focus = true, box = panel}) {
+			_ = dui.button(ui, "Kept")
 		}
 	}
 	if state.modal {
-		panel := doui.Box {
-			width  = doui.fixed(100),
-			height = doui.fixed(80),
-			fill   = doui.rgb(0xffffff),
+		panel := dui.Box {
+			width  = dui.fixed(100),
+			height = dui.fixed(80),
+			fill   = dui.rgb(0xffffff),
 		}
-		if doui.layer(ui, {anchor = {mode = .Point, rect = {500, 100, 0, 0}}, box = panel}) {
-			doui.text(ui, "Plain layer")
+		if dui.layer(ui, {anchor = {mode = .Point, rect = {500, 100, 0, 0}}, box = panel}) {
+			dui.text(ui, "Plain layer")
 		}
 	}
 }
@@ -441,30 +441,30 @@ layer_takes_keys_and_pointer :: proc(t: ^testing.T) {
 	defer dt.stop(&h)
 
 	dt.move(&h, {700, 500})
-	testing.expect(t, !doui.layer_takes_keys(&h.ui), "nothing open")
-	testing.expect(t, !doui.layer_takes_pointer(&h.ui), "pointer over nothing")
+	testing.expect(t, !dui.layer_takes_keys(&h.ui), "nothing open")
+	testing.expect(t, !dui.layer_takes_pointer(&h.ui), "pointer over nothing")
 
 	state.kept = true
 	dt.frame(&h)
 	dt.frame(&h)
 	testing.expect_value(t, len(h.ui.open_layers), 1)
 	testing.expect(t, h.ui.open_layers[0].keep_focus, "open layer records keep_focus")
-	testing.expect(t, !doui.layer_takes_keys(&h.ui), "keep_focus layer leaves keys")
-	testing.expect(t, !doui.layer_takes_pointer(&h.ui), "keep_focus layer leaves the pointer outside it")
+	testing.expect(t, !dui.layer_takes_keys(&h.ui), "keep_focus layer leaves keys")
+	testing.expect(t, !dui.layer_takes_pointer(&h.ui), "keep_focus layer leaves the pointer outside it")
 
 	dt.move(&h, {320, 120})
-	testing.expect(t, doui.layer_takes_pointer(&h.ui), "pointer over the layer")
+	testing.expect(t, dui.layer_takes_pointer(&h.ui), "pointer over the layer")
 
 	dt.click_on(&h, .Button, "Plain")
-	testing.expect(t, doui.layer_takes_keys(&h.ui), "focused node takes keys")
+	testing.expect(t, dui.layer_takes_keys(&h.ui), "focused node takes keys")
 	dt.click(&h, {700, 500})
-	testing.expect(t, !doui.layer_takes_keys(&h.ui), "blurred")
+	testing.expect(t, !dui.layer_takes_keys(&h.ui), "blurred")
 
 	state.modal = true
 	dt.frame(&h)
 	dt.frame(&h)
-	testing.expect(t, doui.layer_takes_keys(&h.ui), "plain layer takes keys")
-	testing.expect(t, doui.layer_takes_pointer(&h.ui), "plain layer takes the pointer")
+	testing.expect(t, dui.layer_takes_keys(&h.ui), "plain layer takes keys")
+	testing.expect(t, dui.layer_takes_pointer(&h.ui), "plain layer takes the pointer")
 }
 
 @(test)
@@ -479,9 +479,9 @@ keep_focus_layer_does_not_restore_focus :: proc(t: ^testing.T) {
 	dt.frame(&h)
 	dt.frame(&h)
 	dt.click(&h, {700, 500})
-	testing.expect_value(t, h.ui.focus, doui.Id(0))
+	testing.expect_value(t, h.ui.focus, dui.Id(0))
 	state.kept = false
 	dt.frame(&h)
 	dt.frame(&h)
-	testing.expect_value(t, h.ui.focus, doui.Id(0))
+	testing.expect_value(t, h.ui.focus, dui.Id(0))
 }

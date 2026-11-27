@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:testing"
 
 A_App :: struct {
@@ -10,32 +10,32 @@ A_App :: struct {
 	wide:       bool,
 	swapped:    bool,
 	clicks:     int,
-	properties: doui.Transition_Properties,
+	properties: dui.Transition_Properties,
 	tweened:    f32,
 	target:     f32,
-	ease:       doui.Ease,
+	ease:       dui.Ease,
 }
 
-GREY :: doui.Color{200, 200, 200, 255}
-BLUE :: doui.Color{0, 0, 255, 255}
+GREY :: dui.Color{200, 200, 200, 255}
+BLUE :: dui.Color{0, 0, 255, 255}
 
-a_app :: proc(ui: ^doui.Context, data: rawptr) {
+a_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^A_App)(data)
-	if doui.column(ui, {padding = doui.all(20), gap = 10}) {
+	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 		fill := GREY
 		if state.on {
 			fill = BLUE
 		}
-		if doui.box(
+		if dui.box(
 			ui,
 			{
-				width = doui.fixed(100),
-				height = doui.fixed(40),
+				width = dui.fixed(100),
+				height = dui.fixed(40),
 				fill = fill,
 				label = "Card",
 				role = .Group,
 				hover = {translate = {0, -10}},
-				transition = {duration = 0.2, ease = doui.LINEAR, properties = state.properties},
+				transition = {duration = 0.2, ease = dui.LINEAR, properties = state.properties},
 			},
 		) {
 		}
@@ -44,50 +44,50 @@ a_app :: proc(ui: ^doui.Context, data: rawptr) {
 		if state.wide {
 			width = 300
 		}
-		if doui.box(
+		if dui.box(
 			ui,
 			{
-				width = doui.fixed(width),
-				height = doui.fixed(20),
+				width = dui.fixed(width),
+				height = dui.fixed(20),
 				label = "Panel",
 				role = .Group,
-				transition = {properties = {.Size}, size = {duration = 0.2, ease = doui.LINEAR}},
+				transition = {properties = {.Size}, size = {duration = 0.2, ease = dui.LINEAR}},
 			},
 		) {
 		}
 
-		if doui.row(ui, {gap = 10}) {
+		if dui.row(ui, {gap = 10}) {
 			names := [2]string{"First", "Second"}
 			if state.swapped {
 				names = {"Second", "First"}
 			}
 			for name in names {
-				if doui.box(
+				if dui.box(
 					ui,
 					{
 						key = u64(len(name)),
-						width = doui.fixed(50),
-						height = doui.fixed(20),
+						width = dui.fixed(50),
+						height = dui.fixed(20),
 						label = name,
 						role = .Group,
-						transition = {properties = {.Position}, position = {duration = 0.2, ease = doui.LINEAR}},
+						transition = {properties = {.Position}, position = {duration = 0.2, ease = dui.LINEAR}},
 					},
 				) {
 				}
 			}
 		}
 
-		if doui.presence(ui, state.open, {timing = {duration = 0.2}}) {
-			if doui.button(ui, "Inside").clicked {
+		if dui.presence(ui, state.open, {timing = {duration = 0.2}}) {
+			if dui.button(ui, "Inside").clicked {
 				state.clicks += 1
 			}
 		}
 
-		state.tweened = doui.tween(ui, state.target, {duration = 0.2, ease = state.ease})
+		state.tweened = dui.tween(ui, state.target, {duration = 0.2, ease = state.ease})
 	}
 }
 
-a_node :: proc(harness: ^dt.Harness, label: string) -> ^doui.Node {
+a_node :: proc(harness: ^dt.Harness, label: string) -> ^dui.Node {
 	for &node in harness.ui.nodes {
 		if node.a11y.label == label {
 			return &node
@@ -104,12 +104,12 @@ a_start :: proc(harness: ^dt.Harness, state: ^A_App) {
 
 @(test)
 cubic_bezier_curves :: proc(t: ^testing.T) {
-	testing.expect_value(t, doui.cubic_bezier(doui.EASE_OUT, 0), 0)
-	testing.expect_value(t, doui.cubic_bezier(doui.EASE_OUT, 1), 1)
-	testing.expect(t, abs(doui.cubic_bezier(doui.LINEAR, 0.3) - 0.3) < 0.001, "linear")
-	testing.expect(t, doui.cubic_bezier(doui.EASE_OUT, 0.5) > 0.6, "ease out is ahead halfway")
-	testing.expect(t, doui.cubic_bezier(doui.EASE_IN, 0.5) < 0.4, "ease in is behind halfway")
-	testing.expect(t, doui.cubic_bezier({0.34, 1.56, 0.64, 1}, 0.6) > 1, "y outside 0..1 overshoots")
+	testing.expect_value(t, dui.cubic_bezier(dui.EASE_OUT, 0), 0)
+	testing.expect_value(t, dui.cubic_bezier(dui.EASE_OUT, 1), 1)
+	testing.expect(t, abs(dui.cubic_bezier(dui.LINEAR, 0.3) - 0.3) < 0.001, "linear")
+	testing.expect(t, dui.cubic_bezier(dui.EASE_OUT, 0.5) > 0.6, "ease out is ahead halfway")
+	testing.expect(t, dui.cubic_bezier(dui.EASE_IN, 0.5) < 0.4, "ease in is behind halfway")
+	testing.expect(t, dui.cubic_bezier({0.34, 1.56, 0.64, 1}, 0.6) > 1, "y outside 0..1 overshoots")
 }
 
 @(test)
@@ -266,7 +266,7 @@ tween_uses_custom_ease_and_springs :: proc(t: ^testing.T) {
 	dt.advance(&harness, 0.2)
 	testing.expect_value(t, state.tweened, 100)
 
-	state.ease = doui.Spring {
+	state.ease = dui.Spring {
 		stiffness = 300,
 		damping   = 8,
 	}
@@ -291,7 +291,7 @@ moving_target_keeps_moving :: proc(t: ^testing.T) {
 	a_start(&harness, &state)
 	defer dt.stop(&harness)
 
-	state.ease = doui.EASE_OUT
+	state.ease = dui.EASE_OUT
 	for step in 1 ..= 30 {
 		state.target = f32(step) * 10
 		dt.advance(&harness, 1.0 / 60)

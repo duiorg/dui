@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:testing"
 
 M_App :: struct {
@@ -10,76 +10,76 @@ M_App :: struct {
 	outside: int,
 }
 
-m_app :: proc(ui: ^doui.Context, data: rawptr) {
+m_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^M_App)(data)
-	if doui.column(ui, {padding = doui.all(20), gap = 10, width = doui.grow()}) {
-		if doui.menubar(ui) {
-			if doui.menubar_menu(ui, "File") {
-				if doui.menu_item(ui, "New", {shortcut = "⌘N"}) {
+	if dui.column(ui, {padding = dui.all(20), gap = 10, width = dui.grow()}) {
+		if dui.menubar(ui) {
+			if dui.menubar_menu(ui, "File") {
+				if dui.menu_item(ui, "New", {shortcut = "⌘N"}) {
 					state.last = "file.new"
 				}
-				if doui.menu_item(ui, "Open") {
+				if dui.menu_item(ui, "Open") {
 					state.last = "file.open"
 				}
 			}
-			if doui.menubar_menu(ui, "Edit") {
-				if doui.menu_item(ui, "Undo") {
+			if dui.menubar_menu(ui, "Edit") {
+				if dui.menu_item(ui, "Undo") {
 					state.last = "edit.undo"
 				}
-				if doui.menu_item(ui, "Redo") {
+				if dui.menu_item(ui, "Redo") {
 					state.last = "edit.redo"
 				}
 			}
-			if doui.menubar_menu(ui, "View") {
-				if doui.menu_check(ui, "Grid", &state.grid) {
+			if dui.menubar_menu(ui, "View") {
+				if dui.menu_check(ui, "Grid", &state.grid) {
 					state.last = "view.grid"
 				}
 			}
 		}
-		actions := doui.menu_button(ui, "Actions")
-		if doui.menu(ui, actions) {
-			if doui.menu_item(ui, "Copy") {
+		actions := dui.menu_button(ui, "Actions")
+		if dui.menu(ui, actions) {
+			if dui.menu_item(ui, "Copy") {
 				state.last = "copy"
 			}
-			if doui.menu_item(ui, "Cut") {
+			if dui.menu_item(ui, "Cut") {
 				state.last = "cut"
 			}
-			if doui.menu_item(ui, "Delete", {disabled = true}) {
+			if dui.menu_item(ui, "Delete", {disabled = true}) {
 				state.last = "delete"
 			}
-			doui.menu_separator(ui)
-			if doui.submenu(ui, "Share") {
-				if doui.menu_item(ui, "Email") {
+			dui.menu_separator(ui)
+			if dui.submenu(ui, "Share") {
+				if dui.menu_item(ui, "Email") {
 					state.last = "email"
 				}
-				if doui.menu_item(ui, "Messages") {
+				if dui.menu_item(ui, "Messages") {
 					state.last = "messages"
 				}
 			}
-			if doui.menu_item(ui, "Paste") {
+			if dui.menu_item(ui, "Paste") {
 				state.last = "paste"
 			}
 		}
-		if doui.box(
+		if dui.box(
 			ui,
 			{
-				width = doui.fixed(300),
-				height = doui.fixed(300),
+				width = dui.fixed(300),
+				height = dui.fixed(300),
 				fill = LIGHT_MUTED,
 				role = .Group,
 				label = "Canvas",
 			},
 		) {
 		}
-		if doui.context_menu(ui) {
-			if doui.menu_item(ui, "Inspect") {
+		if dui.context_menu(ui) {
+			if dui.menu_item(ui, "Inspect") {
 				state.last = "inspect"
 			}
-			if doui.menu_item(ui, "Reload") {
+			if dui.menu_item(ui, "Reload") {
 				state.last = "reload"
 			}
 		}
-		if doui.button(ui, "Outside").clicked {
+		if dui.button(ui, "Outside").clicked {
 			state.outside += 1
 		}
 	}
@@ -167,7 +167,7 @@ submenu_safe_triangle :: proc(t: ^testing.T) {
 	dt.hover_on(&harness, .Menu_Item, "Share")
 	share := dt.find(&harness, .Menu_Item, "Share")
 	paste := dt.find(&harness, .Menu_Item, "Paste")
-	start := doui.Vec2{share.rect.x + share.rect.w - 30, share.rect.y + share.rect.h / 2}
+	start := dui.Vec2{share.rect.x + share.rect.w - 30, share.rect.y + share.rect.h / 2}
 	dt.move(&harness, start)
 	dt.move(&harness, {share.rect.x + share.rect.w - 6, paste.rect.y + 4})
 	testing.expect(t, dt.has(&harness, .Menu_Item, "Email"), "submenu stays open inside triangle")
@@ -205,7 +205,7 @@ context_menu_right_click :: proc(t: ^testing.T) {
 	defer dt.stop(&harness)
 
 	canvas := dt.find(&harness, .Group, "Canvas")
-	click_pos := doui.Vec2{canvas.rect.x + 40, canvas.rect.y + 30}
+	click_pos := dui.Vec2{canvas.rect.x + 40, canvas.rect.y + 30}
 	dt.click(&harness, click_pos, .Right)
 	testing.expect(t, dt.has(&harness, .Menu_Item, "Inspect"), "context menu open")
 
@@ -283,11 +283,11 @@ click_handler_change_is_rerun :: proc(t: ^testing.T) {
 	App :: struct {
 		items: [dynamic]string,
 	}
-	app :: proc(ui: ^doui.Context, data: rawptr) {
+	app :: proc(ui: ^dui.Context, data: rawptr) {
 		state := (^App)(data)
-		if doui.column(ui, {}) {
+		if dui.column(ui, {}) {
 			for item, item_idx in state.items {
-				if doui.button(ui, item, {key = u64(item_idx)}).clicked {
+				if dui.button(ui, item, {key = u64(item_idx)}).clicked {
 					ordered_remove(&state.items, item_idx)
 				}
 			}

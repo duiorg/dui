@@ -2,7 +2,7 @@ package sevenguis
 
 import "core:fmt"
 import "core:strings"
-import "libs:doui"
+import "libs:dui"
 
 Person :: struct {
 	name, surname: string,
@@ -14,7 +14,7 @@ Crud :: struct {
 	selected, picked:      int,
 }
 
-crud :: proc(ui: ^doui.Context, s: ^Crud) {
+crud :: proc(ui: ^dui.Context, s: ^Crud) {
 	visible := make([dynamic]int, context.temp_allocator)
 	s.picked = -1
 	for person, i in s.people {
@@ -24,15 +24,15 @@ crud :: proc(ui: ^doui.Context, s: ^Crud) {
 	}
 	if s.picked < 0 do s.selected = -1
 
-	if doui.column(ui, {gap = 12, width = doui.fixed(480)}) {
-		if doui.row(ui, {gap = 8, align = .Center}) {
-			doui.text(ui, "Filter prefix:")
-			doui.field(ui, &s.filter, {label = "Filter prefix", width = doui.fixed(140)})
+	if dui.column(ui, {gap = 12, width = dui.fixed(480)}) {
+		if dui.row(ui, {gap = 8, align = .Center}) {
+			dui.text(ui, "Filter prefix:")
+			dui.field(ui, &s.filter, {label = "Filter prefix", width = dui.fixed(140)})
 		}
-		if doui.row(ui, {gap = 12, width = doui.grow()}) {
+		if dui.row(ui, {gap = 12, width = dui.grow()}) {
 			was := s.picked
-			if doui.listbox(ui, &s.picked, {label = "People", width = doui.grow(), height = doui.fixed(180)}) {
-				for i in visible do doui.option(ui, fmt.tprintf("%s, %s", s.people[i].surname, s.people[i].name), {key = u64(i)})
+			if dui.listbox(ui, &s.picked, {label = "People", width = dui.grow(), height = dui.fixed(180)}) {
+				for i in visible do dui.option(ui, fmt.tprintf("%s, %s", s.people[i].surname, s.people[i].name), {key = u64(i)})
 			}
 			if s.picked != was && s.picked >= 0 {
 				s.selected = visible[s.picked]
@@ -41,21 +41,21 @@ crud :: proc(ui: ^doui.Context, s: ^Crud) {
 				strings.write_string(&s.name, s.people[s.selected].name)
 				strings.write_string(&s.surname, s.people[s.selected].surname)
 			}
-			if doui.column(ui, {gap = 4, width = doui.fixed(180)}) {
-				doui.label(ui, "Name")
-				doui.field(ui, &s.name, {label = "Name", width = doui.grow()})
-				doui.label(ui, "Surname")
-				doui.field(ui, &s.surname, {label = "Surname", width = doui.grow()})
+			if dui.column(ui, {gap = 4, width = dui.fixed(180)}) {
+				dui.label(ui, "Name")
+				dui.field(ui, &s.name, {label = "Name", width = dui.grow()})
+				dui.label(ui, "Surname")
+				dui.field(ui, &s.surname, {label = "Surname", width = dui.grow()})
 			}
 		}
-		if doui.row(ui, {gap = 8}) {
+		if dui.row(ui, {gap = 8}) {
 			entered := Person{strings.to_string(s.name), strings.to_string(s.surname)}
-			if doui.button(ui, "Create").clicked do append(&s.people, clone_person(entered))
-			if doui.button(ui, "Update", {disabled = s.selected < 0}).clicked {
+			if dui.button(ui, "Create").clicked do append(&s.people, clone_person(entered))
+			if dui.button(ui, "Update", {disabled = s.selected < 0}).clicked {
 				delete_person(s.people[s.selected])
 				s.people[s.selected] = clone_person(entered)
 			}
-			if doui.button(ui, "Delete", {disabled = s.selected < 0}).clicked {
+			if dui.button(ui, "Delete", {disabled = s.selected < 0}).clicked {
 				delete_person(s.people[s.selected])
 				ordered_remove(&s.people, s.selected)
 				s.selected = -1

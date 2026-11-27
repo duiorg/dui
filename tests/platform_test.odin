@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:strings"
 import "core:testing"
 
@@ -11,18 +11,18 @@ Pl_App :: struct {
 	shortcut_hits: int,
 }
 
-pl_app :: proc(ui: ^doui.Context, data: rawptr) {
+pl_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Pl_App)(data)
-	if doui.column(ui, {padding = doui.all(20), gap = 10}) {
-		doui.field(ui, &state.name, {label = "Name", width = doui.fixed(300)})
-		doui.text(ui, state.body, {selectable = true, width = doui.fixed(300)})
-		if doui.shortcut(ui, {doui.primary_mod(ui)}, .K) {
+	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
+		dui.field(ui, &state.name, {label = "Name", width = dui.fixed(300)})
+		dui.text(ui, state.body, {selectable = true, width = dui.fixed(300)})
+		if dui.shortcut(ui, {dui.primary_mod(ui)}, .K) {
 			state.shortcut_hits += 1
 		}
 	}
 }
 
-pl_setup :: proc(harness: ^dt.Harness, state: ^Pl_App, platform: doui.Platform) {
+pl_setup :: proc(harness: ^dt.Harness, state: ^Pl_App, platform: dui.Platform) {
 	state.name = strings.builder_make()
 	state.body = "alpha beta gamma delta"
 	dt.start(harness, pl_app, state, platform = platform)
@@ -33,7 +33,7 @@ pl_teardown :: proc(harness: ^dt.Harness, state: ^Pl_App) {
 	strings.builder_destroy(&state.name)
 }
 
-prim_of :: proc(platform: doui.Platform) -> doui.Mod {
+prim_of :: proc(platform: dui.Platform) -> dui.Mod {
 	if platform == .Mac {
 		return .Cmd
 	}
@@ -145,7 +145,7 @@ mac_edit_shortcuts_unchanged :: proc(t: ^testing.T) {
 
 @(test)
 emacs_keys_only_on_mac :: proc(t: ^testing.T) {
-	for platform in ([?]doui.Platform{.Mac, .Windows}) {
+	for platform in ([?]dui.Platform{.Mac, .Windows}) {
 		state: Pl_App
 		harness: dt.Harness
 		pl_setup(&harness, &state, platform)
@@ -167,7 +167,7 @@ emacs_keys_only_on_mac :: proc(t: ^testing.T) {
 
 @(test)
 windows_ctrl_k_reaches_app_shortcut :: proc(t: ^testing.T) {
-	for platform in ([?]doui.Platform{.Mac, .Windows}) {
+	for platform in ([?]dui.Platform{.Mac, .Windows}) {
 		state: Pl_App
 		harness: dt.Harness
 		pl_setup(&harness, &state, platform)
@@ -183,7 +183,7 @@ windows_ctrl_k_reaches_app_shortcut :: proc(t: ^testing.T) {
 
 @(test)
 selectable_copy_follows_platform :: proc(t: ^testing.T) {
-	for platform in ([?]doui.Platform{.Mac, .Windows}) {
+	for platform in ([?]dui.Platform{.Mac, .Windows}) {
 		state: Pl_App
 		harness: dt.Harness
 		pl_setup(&harness, &state, platform)
@@ -197,7 +197,7 @@ selectable_copy_follows_platform :: proc(t: ^testing.T) {
 		testing.expect_value(t, sel_end, len(state.body))
 
 		dt.set_clipboard(&harness, "keep")
-		other_mod := doui.Mod.Cmd
+		other_mod := dui.Mod.Cmd
 		if primary == .Cmd {
 			other_mod = .Ctrl
 		}

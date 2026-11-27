@@ -1,7 +1,7 @@
 package styles
 
 import "core:strings"
-import "libs:doui"
+import "libs:dui"
 
 LOOKS :: [?]string{"System", "Light", "Dark", "Violet"}
 
@@ -16,11 +16,11 @@ State :: struct {
 	volume:  f32,
 	fruit:   int,
 	name:    strings.Builder,
-	pink:    doui.Button_Style,
-	pill:    doui.Button_Style,
+	pink:    dui.Button_Style,
+	pill:    dui.Button_Style,
 }
 
-violet_styles :: proc() -> doui.Styles {
+violet_styles :: proc() -> dui.Styles {
 	s := colored_styles(VIOLET)
 	s.button.radius = 999
 	s.button.variants[.Ghost].text = VIOLET.muted_fg
@@ -36,7 +36,7 @@ violet_styles :: proc() -> doui.Styles {
 	return s
 }
 
-follow_look :: proc(ui: ^doui.Context, s: ^State) -> Colors {
+follow_look :: proc(ui: ^dui.Context, s: ^State) -> Colors {
 	look := s.look
 	if look == 0 {
 		look = ui.prefers_dark ? 2 : 1
@@ -50,9 +50,9 @@ follow_look :: proc(ui: ^doui.Context, s: ^State) -> Colors {
 
 	s.pink = ui.styles.button
 	s.pink.variants[.Primary] = {
-		fill  = doui.rgb(0xec4899),
-		hover = doui.rgb(0xdb2777),
-		text  = doui.rgb(0xffffff),
+		fill  = dui.rgb(0xec4899),
+		hover = dui.rgb(0xdb2777),
+		text  = dui.rgb(0xffffff),
 	}
 	s.pill = ui.styles.button
 	s.pill.radius = 999
@@ -60,66 +60,66 @@ follow_look :: proc(ui: ^doui.Context, s: ^State) -> Colors {
 	return colors[look]
 }
 
-tag :: proc(ui: ^doui.Context, s: ^State, label: string) -> bool {
-	return doui.button(ui, label, {variant = .Secondary, size = .Small, style = &s.pill}).clicked
+tag :: proc(ui: ^dui.Context, s: ^State, label: string) -> bool {
+	return dui.button(ui, label, {variant = .Secondary, size = .Small, style = &s.pill}).clicked
 }
 
-app :: proc(ui: ^doui.Context, s: ^State) {
+app :: proc(ui: ^dui.Context, s: ^State) {
 	colors := follow_look(ui, s)
-	if doui.column(ui, {padding = doui.all(24), gap = 16, width = doui.grow(), height = doui.grow()}) {
-		doui.heading(ui, "Styles")
-		doui.muted(
+	if dui.column(ui, {padding = dui.all(24), gap = 16, width = dui.grow(), height = dui.grow()}) {
+		dui.heading(ui, "Styles")
+		dui.muted(
 			ui,
-			"doui has no themes. ui.styles holds the default look of every component, shadcn-like out of the box. This app keeps its own colors, builds Styles from them and follows ui.prefers_dark when set to System.",
+			"dui has no themes. ui.styles holds the default look of every component, shadcn-like out of the box. This app keeps its own colors, builds Styles from them and follows ui.prefers_dark when set to System.",
 		)
 		names := LOOKS
-		doui.radio_group(ui, &s.look, names[:], {horizontal = true, label = "Look"})
-		doui.text(ui, ui.prefers_dark ? "The system prefers dark." : "The system prefers light.", {color = colors.muted_fg})
+		dui.radio_group(ui, &s.look, names[:], {horizontal = true, label = "Look"})
+		dui.text(ui, ui.prefers_dark ? "The system prefers dark." : "The system prefers light.", {color = colors.muted_fg})
 
-		if doui.row(ui, {gap = 16, width = doui.grow(), align = .Start}) {
-			if doui.card(ui, {width = doui.grow()}) {
-				doui.label(ui, "Buttons")
-				if doui.row(ui, {gap = 8, wrap = true, row_gap = 8, width = doui.grow()}) {
-					doui.button(ui, "Primary", {variant = .Primary})
-					doui.button(ui, "Secondary", {variant = .Secondary})
-					doui.button(ui, "Outline", {variant = .Outline})
-					doui.button(ui, "Ghost", {variant = .Ghost})
-					doui.button(ui, "Danger", {variant = .Danger})
-					doui.button(ui, "Link", {variant = .Link})
+		if dui.row(ui, {gap = 16, width = dui.grow(), align = .Start}) {
+			if dui.card(ui, {width = dui.grow()}) {
+				dui.label(ui, "Buttons")
+				if dui.row(ui, {gap = 8, wrap = true, row_gap = 8, width = dui.grow()}) {
+					dui.button(ui, "Primary", {variant = .Primary})
+					dui.button(ui, "Secondary", {variant = .Secondary})
+					dui.button(ui, "Outline", {variant = .Outline})
+					dui.button(ui, "Ghost", {variant = .Ghost})
+					dui.button(ui, "Danger", {variant = .Danger})
+					dui.button(ui, "Link", {variant = .Link})
 				}
-				doui.muted(ui, "One button with its own style, passed in the call:")
-				doui.button(ui, "Pink primary", {variant = .Primary, style = &s.pink})
-				doui.muted(ui, "A tag component: a proc that wraps a button with a pill style.")
-				if doui.row(ui, {gap = 6}) {
+				dui.muted(ui, "One button with its own style, passed in the call:")
+				dui.button(ui, "Pink primary", {variant = .Primary, style = &s.pink})
+				dui.muted(ui, "A tag component: a proc that wraps a button with a pill style.")
+				if dui.row(ui, {gap = 6}) {
 					tag(ui, s, "design")
 					tag(ui, s, "ui")
 					tag(ui, s, "odin")
 				}
 
-				doui.label(ui, "Text")
-				if doui.row(ui, {gap = 8, align = .Center}) {
-					doui.badge(ui, "Badge")
-					doui.badge(ui, "Primary", .Primary)
-					doui.badge(ui, "Danger", .Danger)
-					doui.kbd(ui, "⌘K")
-					doui.link(ui, "A link")
+				dui.label(ui, "Text")
+				if dui.row(ui, {gap = 8, align = .Center}) {
+					dui.badge(ui, "Badge")
+					dui.badge(ui, "Primary", .Primary)
+					dui.badge(ui, "Danger", .Danger)
+					dui.kbd(ui, "⌘K")
+					dui.link(ui, "A link")
 				}
 			}
 
-			if doui.card(ui, {width = doui.grow()}) {
-				doui.label(ui, "Inputs")
-				doui.field(ui, &s.name, {label = "Name", placeholder = "Ada Lovelace", width = doui.grow()})
-				doui.select(ui, &s.fruit, {"Apple", "Banana", "Cherry"}, {label = "Fruit", width = doui.grow()})
-				doui.checkbox(ui, "Remember me", &s.check)
-				doui.toggle_switch(ui, "Notifications", &s.on)
-				doui.radio_group(ui, &s.choice, {"Small", "Medium", "Large"}, {horizontal = true, label = "Size"})
-				doui.slider(ui, &s.volume, {min = 0, max = 100, step = 1, width = doui.grow(), label = "Volume"})
-				doui.progress(ui, s.volume / 100, "Progress")
-				if doui.menu(ui, doui.menu_button(ui, "Menu")) {
-					doui.menu_check(ui, "Show grid", &s.check)
-					doui.menu_check(ui, "Notifications", &s.on)
-					doui.menu_separator(ui)
-					_ = doui.menu_item(ui, "Delete", {danger = true})
+			if dui.card(ui, {width = dui.grow()}) {
+				dui.label(ui, "Inputs")
+				dui.field(ui, &s.name, {label = "Name", placeholder = "Ada Lovelace", width = dui.grow()})
+				dui.select(ui, &s.fruit, {"Apple", "Banana", "Cherry"}, {label = "Fruit", width = dui.grow()})
+				dui.checkbox(ui, "Remember me", &s.check)
+				dui.toggle_switch(ui, "Notifications", &s.on)
+				dui.radio_group(ui, &s.choice, {"Small", "Medium", "Large"}, {horizontal = true, label = "Size"})
+				dui.slider(ui, &s.volume, {min = 0, max = 100, step = 1, width = dui.grow(), label = "Volume"})
+				dui.progress(ui, s.volume / 100, "Progress")
+				if dui.menu(ui, dui.menu_button(ui, "Menu")) {
+					dui.menu_check(ui, "Show grid", &s.check)
+					dui.menu_check(ui, "Notifications", &s.on)
+					dui.menu_separator(ui)
+					_ = dui.menu_item(ui, "Delete", {danger = true})
 				}
 			}
 		}
@@ -131,5 +131,5 @@ main :: proc() {
 		volume = 40,
 		check  = true,
 	}
-	doui.run({title = "Styles", size = {900, 680}}, app, &state)
+	dui.run({title = "Styles", size = {900, 680}}, app, &state)
 }

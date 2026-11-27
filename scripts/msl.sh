@@ -7,7 +7,7 @@
 #   ./msl.sh          write it
 #   ./msl.sh --check  fail when the committed file is stale
 set -euo pipefail
-cd "$(dirname "$0")/../doui"
+cd "$(dirname "$0")/../dui"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -31,7 +31,7 @@ perl -i -ne '
 
 if [ "${1:-}" = "--check" ]; then
 	cmp -s "$tmp/out.metal" gpu.metal || {
-		echo "doui/gpu.metal is stale: run scripts/msl.sh" >&2
+		echo "dui/gpu.metal is stale: run scripts/msl.sh" >&2
 		exit 1
 	}
 else

@@ -1,7 +1,7 @@
 package sevenguis
 
 import "core:strings"
-import "libs:doui"
+import "libs:dui"
 
 TASKS := [?]string{"Counter", "Temperature Converter", "Flight Booker", "Timer", "CRUD", "Circle Drawer", "Cells"}
 
@@ -26,19 +26,19 @@ state_init :: proc(s: ^State) {
 	}
 }
 
-app :: proc(ui: ^doui.Context, s: ^State) {
-	if doui.row(ui, {width = doui.grow(), height = doui.grow()}) {
-		if doui.column(
+app :: proc(ui: ^dui.Context, s: ^State) {
+	if dui.row(ui, {width = dui.grow(), height = dui.grow()}) {
+		if dui.column(
 			ui,
-			{width = doui.fixed(220), height = doui.grow(), padding = doui.all(12), gap = 12, fill = MUTED},
+			{width = dui.fixed(220), height = dui.grow(), padding = dui.all(12), gap = 12, fill = MUTED},
 		) {
-			doui.text(ui, "7GUIs", {size = 18, weight = .Bold})
-			if doui.listbox(ui, &s.task, {label = "Tasks", height = doui.grow()}) {
-				for task in TASKS do doui.option(ui, task)
+			dui.text(ui, "7GUIs", {size = 18, weight = .Bold})
+			if dui.listbox(ui, &s.task, {label = "Tasks", height = dui.grow()}) {
+				for task in TASKS do dui.option(ui, task)
 			}
 		}
-		if doui.column(ui, {width = doui.grow(), height = doui.grow(), padding = doui.all(28), gap = 20}) {
-			doui.heading(ui, TASKS[s.task], 22)
+		if dui.column(ui, {width = dui.grow(), height = dui.grow(), padding = dui.all(28), gap = 20}) {
+			dui.heading(ui, TASKS[s.task], 22)
 			switch s.task {
 			case 0:
 				counter(ui, &s.counter)
@@ -59,9 +59,9 @@ app :: proc(ui: ^doui.Context, s: ^State) {
 	}
 }
 
-BG :: doui.Color{0xff, 0xff, 0xff, 255}
-BORDER :: doui.Color{0xe4, 0xe4, 0xe7, 255}
-FG :: doui.Color{0x09, 0x09, 0x0b, 255}
-MUTED :: doui.Color{0xf4, 0xf4, 0xf5, 255}
-MUTED_FG :: doui.Color{0x71, 0x71, 0x7a, 255}
-RING :: doui.Color{0x3b, 0x82, 0xf6, 255}
+BG :: dui.Color{0xff, 0xff, 0xff, 255}
+BORDER :: dui.Color{0xe4, 0xe4, 0xe7, 255}
+FG :: dui.Color{0x09, 0x09, 0x0b, 255}
+MUTED :: dui.Color{0xf4, 0xf4, 0xf5, 255}
+MUTED_FG :: dui.Color{0x71, 0x71, 0x7a, 255}
+RING :: dui.Color{0x3b, 0x82, 0xf6, 255}

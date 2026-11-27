@@ -1,36 +1,36 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:testing"
 
-BS_RED :: doui.Color{255, 0, 0, 255}
-BS_GREEN :: doui.Color{0, 255, 0, 255}
-BS_BLUE :: doui.Color{0, 0, 255, 255}
-BS_INK :: doui.Color{9, 9, 9, 255}
-BS_CHILD :: doui.Color{1, 2, 3, 255}
+BS_RED :: dui.Color{255, 0, 0, 255}
+BS_GREEN :: dui.Color{0, 255, 0, 255}
+BS_BLUE :: dui.Color{0, 0, 255, 255}
+BS_INK :: dui.Color{9, 9, 9, 255}
+BS_CHILD :: dui.Color{1, 2, 3, 255}
 
 Bs_App :: struct {
-	box: doui.Box,
+	box: dui.Box,
 }
 
-bs_app :: proc(ui: ^doui.Context, data: rawptr) {
+bs_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Bs_App)(data)
-	if doui.column(ui, {padding = doui.all(20)}) {
+	if dui.column(ui, {padding = dui.all(20)}) {
 		box := state.box
-		box.width = doui.fixed(100)
-		box.height = doui.fixed(60)
+		box.width = dui.fixed(100)
+		box.height = dui.fixed(60)
 		box.label = "Styled"
 		box.role = .Group
-		if doui.box(ui, box) {
-			_ = doui.leaf(ui, {width = doui.fixed(20), height = doui.fixed(20), fill = BS_CHILD})
+		if dui.box(ui, box) {
+			_ = dui.leaf(ui, {width = dui.fixed(20), height = dui.fixed(20), fill = BS_CHILD})
 		}
 	}
 }
 
 @(private)
-bs_rects :: proc(harness: ^dt.Harness) -> [dynamic]doui.Command {
-	found := make([dynamic]doui.Command, context.temp_allocator)
+bs_rects :: proc(harness: ^dt.Harness) -> [dynamic]dui.Command {
+	found := make([dynamic]dui.Command, context.temp_allocator)
 	for command in harness.out.commands {
 		if command.kind == .Rect {
 			append(&found, command)
@@ -42,7 +42,7 @@ bs_rects :: proc(harness: ^dt.Harness) -> [dynamic]doui.Command {
 @(test)
 box_gradient_command :: proc(t: ^testing.T) {
 	state := Bs_App {
-		box = {gradient = doui.linear_gradient(135, BS_RED, BS_BLUE), radius = 8},
+		box = {gradient = dui.linear_gradient(135, BS_RED, BS_BLUE), radius = 8},
 	}
 	harness: dt.Harness
 	dt.start(&harness, bs_app, &state)
@@ -51,7 +51,7 @@ box_gradient_command :: proc(t: ^testing.T) {
 	rects := bs_rects(&harness)
 	testing.expect_value(t, len(rects), 2)
 	command := rects[0]
-	testing.expect_value(t, command.rect, doui.Rect{20, 20, 100, 60})
+	testing.expect_value(t, command.rect, dui.Rect{20, 20, 100, 60})
 	testing.expect_value(t, command.radius, 8)
 	testing.expect(t, command.gradient != nil, "gradient attached")
 	if command.gradient == nil do return
@@ -59,18 +59,18 @@ box_gradient_command :: proc(t: ^testing.T) {
 	gradient := command.gradient^
 	testing.expect_value(t, gradient.angle, 135)
 	testing.expect_value(t, gradient.count, 2)
-	testing.expect_value(t, gradient.stops[0], doui.Gradient_Stop{0, BS_RED})
-	testing.expect_value(t, gradient.stops[1], doui.Gradient_Stop{1, BS_BLUE})
+	testing.expect_value(t, gradient.stops[0], dui.Gradient_Stop{0, BS_RED})
+	testing.expect_value(t, gradient.stops[1], dui.Gradient_Stop{1, BS_BLUE})
 	testing.expect(t, rects[1].gradient == nil, "plain child has no gradient")
 }
 
 @(test)
 box_gradient_stops :: proc(t: ^testing.T) {
-	gradient := doui.gradient_stops(90, {0, BS_RED}, {0.25, BS_GREEN}, {1, BS_BLUE})
+	gradient := dui.gradient_stops(90, {0, BS_RED}, {0.25, BS_GREEN}, {1, BS_BLUE})
 	testing.expect_value(t, gradient.count, 3)
-	testing.expect_value(t, gradient.stops[1], doui.Gradient_Stop{0.25, BS_GREEN})
+	testing.expect_value(t, gradient.stops[1], dui.Gradient_Stop{0.25, BS_GREEN})
 
-	even := doui.linear_gradient(0, BS_RED, BS_GREEN, BS_BLUE)
+	even := dui.linear_gradient(0, BS_RED, BS_GREEN, BS_BLUE)
 	testing.expect_value(t, even.stops[1].pos, 0.5)
 }
 
@@ -78,8 +78,8 @@ box_gradient_stops :: proc(t: ^testing.T) {
 box_gradient_on_hover :: proc(t: ^testing.T) {
 	state := Bs_App {
 		box = {
-			gradient = doui.linear_gradient(90, BS_RED, BS_BLUE),
-			hover = {gradient = doui.linear_gradient(90, BS_GREEN, BS_BLUE)},
+			gradient = dui.linear_gradient(90, BS_RED, BS_BLUE),
+			hover = {gradient = dui.linear_gradient(90, BS_GREEN, BS_BLUE)},
 			pressed = {fill = BS_INK},
 			clickable = true,
 		},
@@ -88,7 +88,7 @@ box_gradient_on_hover :: proc(t: ^testing.T) {
 	dt.start(&harness, bs_app, &state)
 	defer dt.stop(&harness)
 
-	first :: proc(harness: ^dt.Harness) -> doui.Command {
+	first :: proc(harness: ^dt.Harness) -> dui.Command {
 		return bs_rects(harness)[0]
 	}
 	testing.expect_value(t, first(&harness).gradient.stops[0].color, BS_RED)
@@ -114,8 +114,8 @@ box_border_sides_and_style :: proc(t: ^testing.T) {
 	rects := bs_rects(&harness)
 	testing.expect_value(t, len(rects), 2)
 	testing.expect_value(t, rects[0].border, BS_INK)
-	testing.expect_value(t, rects[0].border_sides, doui.Pad{bottom = 2})
-	testing.expect_value(t, rects[0].border_style, doui.Border_Style.Dashed)
+	testing.expect_value(t, rects[0].border_sides, dui.Pad{bottom = 2})
+	testing.expect_value(t, rects[0].border_style, dui.Border_Style.Dashed)
 }
 
 @(test)

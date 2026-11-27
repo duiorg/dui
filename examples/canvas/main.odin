@@ -2,7 +2,7 @@ package canvas
 
 import "core:fmt"
 import "core:math"
-import "libs:doui"
+import "libs:dui"
 
 MIN_ZOOM :: 0.1
 MAX_ZOOM :: 8
@@ -18,11 +18,11 @@ Camera :: struct {
 }
 
 Card :: struct {
-	pos:   doui.Vec2,
-	size:  doui.Vec2,
+	pos:   dui.Vec2,
+	size:  dui.Vec2,
 	title: string,
 	body:  string,
-	color: doui.Color,
+	color: dui.Color,
 }
 
 State :: struct {
@@ -32,7 +32,7 @@ State :: struct {
 	dragging: bool,
 	panning:  bool,
 	hand:     bool,
-	view:     doui.Rect,
+	view:     dui.Rect,
 }
 
 state_init :: proc(s: ^State) {
@@ -40,30 +40,30 @@ state_init :: proc(s: ^State) {
 	s.selected = -1
 	append(
 		&s.cards,
-		Card{{0, 0}, {220, 130}, "Research", "Interview five users", doui.rgb(0x6366f1)},
-		Card{{280, 40}, {200, 150}, "Wireframes", "Sketch the main flows", doui.rgb(0x0ea5e9)},
-		Card{{80, 220}, {240, 120}, "Prototype", "Clickable in Figma", doui.rgb(0x10b981)},
-		Card{{540, -20}, {200, 120}, "Review", "Share with the team", doui.rgb(0xf59e0b)},
-		Card{{380, 260}, {220, 140}, "Ship", "Release on Friday", doui.rgb(0xef4444)},
+		Card{{0, 0}, {220, 130}, "Research", "Interview five users", dui.rgb(0x6366f1)},
+		Card{{280, 40}, {200, 150}, "Wireframes", "Sketch the main flows", dui.rgb(0x0ea5e9)},
+		Card{{80, 220}, {240, 120}, "Prototype", "Clickable in Figma", dui.rgb(0x10b981)},
+		Card{{540, -20}, {200, 120}, "Review", "Share with the team", dui.rgb(0xf59e0b)},
+		Card{{380, 260}, {220, 140}, "Ship", "Release on Friday", dui.rgb(0xef4444)},
 	)
 }
 
-to_world :: proc(s: ^State, local: doui.Vec2) -> doui.Vec2 {
+to_world :: proc(s: ^State, local: dui.Vec2) -> dui.Vec2 {
 	return {s.camera.x, s.camera.y} + local / s.camera.zoom
 }
 
-to_screen :: proc(s: ^State, rect: doui.Rect, world: doui.Vec2) -> doui.Vec2 {
+to_screen :: proc(s: ^State, rect: dui.Rect, world: dui.Vec2) -> dui.Vec2 {
 	return {rect.x, rect.y} + (world - {s.camera.x, s.camera.y}) * s.camera.zoom
 }
 
-zoom_at :: proc(s: ^State, factor: f32, local: doui.Vec2) {
+zoom_at :: proc(s: ^State, factor: f32, local: dui.Vec2) {
 	anchor := to_world(s, local)
 	s.camera.zoom = clamp(s.camera.zoom * factor, MIN_ZOOM, MAX_ZOOM)
 	s.camera.x = anchor.x - local.x / s.camera.zoom
 	s.camera.y = anchor.y - local.y / s.camera.zoom
 }
 
-card_at :: proc(s: ^State, world: doui.Vec2) -> int {
+card_at :: proc(s: ^State, world: dui.Vec2) -> int {
 	for card_idx := len(s.cards) - 1; card_idx >= 0; card_idx -= 1 {
 		card := s.cards[card_idx]
 		if world.x >= card.pos.x &&
@@ -93,51 +93,51 @@ fit :: proc(s: ^State) {
 	s.camera.y = center.y - s.view.h / 2 / s.camera.zoom
 }
 
-draw_canvas :: proc(ui: ^doui.Context, rect: doui.Rect, s: ^State) {
+draw_canvas :: proc(ui: ^dui.Context, rect: dui.Rect, s: ^State) {
 	zoom := s.camera.zoom
 
 	for card, card_idx in s.cards {
 		pos := to_screen(s, rect, card.pos)
-		box := doui.Rect{pos.x, pos.y, card.size.x * zoom, card.size.y * zoom}
+		box := dui.Rect{pos.x, pos.y, card.size.x * zoom, card.size.y * zoom}
 		radius := CARD_RADIUS * zoom
 
-		doui.draw_shadow(ui, box, radius, {color = SHADOW, offset = {0, 2 * zoom}, blur = 12 * zoom})
-		doui.draw_rect(ui, box, POPOVER_BG, radius, BORDER, 1)
-		doui.draw_rect(ui, {box.x, box.y, 6 * zoom, box.h}, card.color, radius)
+		dui.draw_shadow(ui, box, radius, {color = SHADOW, offset = {0, 2 * zoom}, blur = 12 * zoom})
+		dui.draw_rect(ui, box, POPOVER_BG, radius, BORDER, 1)
+		dui.draw_rect(ui, {box.x, box.y, 6 * zoom, box.h}, card.color, radius)
 
 		if card_idx == s.selected {
-			outline := doui.Rect{box.x - 3, box.y - 3, box.w + 6, box.h + 6}
-			doui.draw_rect(ui, outline, {}, radius + 3, RING, 2)
+			outline := dui.Rect{box.x - 3, box.y - 3, box.w + 6, box.h + 6}
+			dui.draw_rect(ui, outline, {}, radius + 3, RING, 2)
 		}
 
 		if TITLE_SIZE * zoom < 4 do continue
 
-		text_pos := doui.Vec2{box.x + 20 * zoom, box.y + 16 * zoom}
-		doui.draw_text(ui, text_pos, card.title, ui.fonts.bold, TITLE_SIZE * zoom, FG)
-		doui.draw_text(ui, text_pos + {0, 26 * zoom}, card.body, ui.fonts.regular, BODY_SIZE * zoom, MUTED_FG)
+		text_pos := dui.Vec2{box.x + 20 * zoom, box.y + 16 * zoom}
+		dui.draw_text(ui, text_pos, card.title, ui.fonts.bold, TITLE_SIZE * zoom, FG)
+		dui.draw_text(ui, text_pos + {0, 26 * zoom}, card.body, ui.fonts.regular, BODY_SIZE * zoom, MUTED_FG)
 	}
 }
 
-canvas :: proc(ui: ^doui.Context, s: ^State) {
-	cursor := doui.Cursor.Default
+canvas :: proc(ui: ^dui.Context, s: ^State) {
+	cursor := dui.Cursor.Default
 	if s.panning {
 		cursor = .Grabbing
 	} else if s.hand {
 		cursor = .Grab
 	}
 
-	r := doui.region(
+	r := dui.region(
 		ui,
-		{width = doui.grow(), height = doui.grow(), fill = MUTED, cursor = cursor, label = "Canvas"},
+		{width = dui.grow(), height = dui.grow(), fill = MUTED, cursor = cursor, label = "Canvas"},
 		draw_canvas,
 		s,
 	)
 	s.view = r.rect
 
-	if r.hovered && doui.key_pressed(ui, .Space) {
+	if r.hovered && dui.key_pressed(ui, .Space) {
 		s.hand = true
 	}
-	if doui.key_pressed(ui, .Escape) {
+	if dui.key_pressed(ui, .Escape) {
 		s.hand = false
 		s.selected = -1
 	}
@@ -184,14 +184,14 @@ canvas :: proc(ui: ^doui.Context, s: ^State) {
 	}
 }
 
-toolbar :: proc(ui: ^doui.Context, s: ^State) {
-	center := doui.Vec2{s.view.w / 2, s.view.h / 2}
-	if doui.box(ui, {position = .Absolute, offset = {0, 16}, width = doui.grow(), dir = .Row, justify = .Center}) {
-		panel := doui.Box {
+toolbar :: proc(ui: ^dui.Context, s: ^State) {
+	center := dui.Vec2{s.view.w / 2, s.view.h / 2}
+	if dui.box(ui, {position = .Absolute, offset = {0, 16}, width = dui.grow(), dir = .Row, justify = .Center}) {
+		panel := dui.Box {
 			dir = .Row,
 			align = .Center,
 			gap = 4,
-			padding = doui.all(6),
+			padding = dui.all(6),
 			radius = RADIUS_LG,
 			fill = POPOVER_BG,
 			border = BORDER,
@@ -200,27 +200,27 @@ toolbar :: proc(ui: ^doui.Context, s: ^State) {
 			clickable = true,
 			label = "Toolbar",
 		}
-		if doui.box(ui, panel) {
-			if doui.icon_button(ui, .Minus, "Zoom out", {variant = .Ghost}).clicked {
+		if dui.box(ui, panel) {
+			if dui.icon_button(ui, .Minus, "Zoom out", {variant = .Ghost}).clicked {
 				zoom_at(s, 1 / BUTTON_ZOOM, center)
 			}
 			percent := fmt.tprintf("%d%%", int(math.round(s.camera.zoom * 100)))
-			if doui.button(ui, percent, {variant = .Ghost, width = doui.fixed(64), label = "Reset zoom"}).clicked {
+			if dui.button(ui, percent, {variant = .Ghost, width = dui.fixed(64), label = "Reset zoom"}).clicked {
 				zoom_at(s, 1 / s.camera.zoom, center)
 			}
-			if doui.icon_button(ui, .Plus, "Zoom in", {variant = .Ghost}).clicked {
+			if dui.icon_button(ui, .Plus, "Zoom in", {variant = .Ghost}).clicked {
 				zoom_at(s, BUTTON_ZOOM, center)
 			}
-			if doui.button(ui, "Fit", {variant = .Ghost}).clicked {
+			if dui.button(ui, "Fit", {variant = .Ghost}).clicked {
 				fit(s)
 			}
 		}
 	}
 }
 
-app :: proc(ui: ^doui.Context, s: ^State) {
+app :: proc(ui: ^dui.Context, s: ^State) {
 	camera := s.camera
-	if doui.box(ui, {width = doui.grow(), height = doui.grow()}) {
+	if dui.box(ui, {width = dui.grow(), height = dui.grow()}) {
 		canvas(ui, s)
 		toolbar(ui, s)
 	}
@@ -229,11 +229,11 @@ app :: proc(ui: ^doui.Context, s: ^State) {
 	}
 }
 
-BORDER :: doui.Color{0xe4, 0xe4, 0xe7, 255}
-MUTED :: doui.Color{0xf4, 0xf4, 0xf5, 255}
-POPOVER_BG :: doui.Color{0xff, 0xff, 0xff, 255}
+BORDER :: dui.Color{0xe4, 0xe4, 0xe7, 255}
+MUTED :: dui.Color{0xf4, 0xf4, 0xf5, 255}
+POPOVER_BG :: dui.Color{0xff, 0xff, 0xff, 255}
 RADIUS_LG :: 10
-SHADOW :: doui.Color{0, 0, 0, 40}
-RING :: doui.Color{0x3b, 0x82, 0xf6, 255}
-FG :: doui.Color{0x09, 0x09, 0x0b, 255}
-MUTED_FG :: doui.Color{0x71, 0x71, 0x7a, 255}
+SHADOW :: dui.Color{0, 0, 0, 40}
+RING :: dui.Color{0x3b, 0x82, 0xf6, 255}
+FG :: dui.Color{0x09, 0x09, 0x0b, 255}
+MUTED_FG :: dui.Color{0x71, 0x71, 0x7a, 255}

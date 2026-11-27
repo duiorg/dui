@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:strings"
 import "core:testing"
 import "core:unicode/utf8"
@@ -14,16 +14,16 @@ Ed_App :: struct {
 	read_only: bool,
 }
 
-ed_app :: proc(ui: ^doui.Context, data: rawptr) {
+ed_app :: proc(ui: ^dui.Context, data: rawptr) {
 	s := (^Ed_App)(data)
-	if doui.column(ui, {padding = doui.all(20), gap = 10}) {
-		doui.field(ui, &s.line, {label = "Line", max_len = s.max, width = doui.fixed(300), read_only = s.read_only})
-		doui.text_area(ui, &s.area, {label = "Area", rows = 4, width = doui.fixed(300), read_only = s.read_only})
-		doui.field(ui, &s.secret, {label = "Secret", password = true, width = doui.fixed(300)})
+	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
+		dui.field(ui, &s.line, {label = "Line", max_len = s.max, width = dui.fixed(300), read_only = s.read_only})
+		dui.text_area(ui, &s.area, {label = "Area", rows = 4, width = dui.fixed(300), read_only = s.read_only})
+		dui.field(ui, &s.secret, {label = "Secret", password = true, width = dui.fixed(300)})
 	}
 }
 
-ed_start :: proc(h: ^dt.Harness, s: ^Ed_App, platform := doui.Platform.Mac) {
+ed_start :: proc(h: ^dt.Harness, s: ^Ed_App, platform := dui.Platform.Mac) {
 	s.line = strings.builder_make()
 	s.area = strings.builder_make()
 	s.secret = strings.builder_make()
@@ -37,7 +37,7 @@ ed_stop :: proc(h: ^dt.Harness, s: ^Ed_App) {
 	strings.builder_destroy(&s.secret)
 }
 
-ed_sel :: proc(h: ^dt.Harness, role: doui.Role, label: string) -> (int, int) {
+ed_sel :: proc(h: ^dt.Harness, role: dui.Role, label: string) -> (int, int) {
 	node := dt.find(h, role, label)
 	return int(node.sel_start), int(node.sel_end)
 }
@@ -170,7 +170,7 @@ drag_past_text_selects_to_edges :: proc(t: ^testing.T) {
 
 @(test)
 ctrl_right_follows_platform :: proc(t: ^testing.T) {
-	for platform in ([]doui.Platform{.Windows, .Linux}) {
+	for platform in ([]dui.Platform{.Windows, .Linux}) {
 		s: Ed_App
 		h: dt.Harness
 		ed_start(&h, &s, platform)

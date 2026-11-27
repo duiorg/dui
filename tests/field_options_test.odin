@@ -1,30 +1,30 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:strings"
 import "core:testing"
 
 Options_App :: struct {
 	text:      strings.Builder,
 	other:     strings.Builder,
-	options:   doui.Field,
+	options:   dui.Field,
 	adorned:   bool,
 	jump:      bool,
-	style:     doui.Field_Style,
+	style:     dui.Field_Style,
 	styled:    bool,
-	result:    doui.Result,
+	result:    dui.Result,
 	committed: int,
 	cancelled: int,
 	submitted: int,
 }
 
-options_app :: proc(ui: ^doui.Context, data: rawptr) {
+options_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Options_App)(data)
-	if doui.column(ui, {padding = doui.all(20), gap = 10}) {
-		target := doui.id(ui, "target")
-		if state.jump && doui.button(ui, "Edit").clicked {
-			doui.focus(ui, target)
+	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
+		target := dui.id(ui, "target")
+		if state.jump && dui.button(ui, "Edit").clicked {
+			dui.focus(ui, target)
 		}
 
 		options := state.options
@@ -36,22 +36,22 @@ options_app :: proc(ui: ^doui.Context, data: rawptr) {
 			options.style = &state.style
 		}
 
-		result: doui.Result
+		result: dui.Result
 		if state.adorned {
-			result = doui.field_begin(ui, &state.text, options)
-			doui.icon(ui, .Search)
-			doui.field_text(ui)
-			doui.text(ui, "px")
-			doui.field_end(ui)
+			result = dui.field_begin(ui, &state.text, options)
+			dui.icon(ui, .Search)
+			dui.field_text(ui)
+			dui.text(ui, "px")
+			dui.field_end(ui)
 		} else {
-			result = doui.field(ui, &state.text, options)
+			result = dui.field(ui, &state.text, options)
 		}
 
 		state.result = result
 		state.committed += int(result.committed)
 		state.cancelled += int(result.cancelled)
 		state.submitted += int(result.submitted)
-		doui.field(ui, &state.other, {label = "Other", width = doui.fixed(200)})
+		dui.field(ui, &state.other, {label = "Other", width = dui.fixed(200)})
 	}
 }
 
@@ -71,8 +71,8 @@ options_stop :: proc(harness: ^dt.Harness, state: ^Options_App) {
 }
 
 @(private)
-text_command :: proc(harness: ^dt.Harness, content: string) -> (doui.Command, doui.Rect, bool) {
-	clip := doui.Rect{0, 0, -1, -1}
+text_command :: proc(harness: ^dt.Harness, content: string) -> (dui.Command, dui.Rect, bool) {
+	clip := dui.Rect{0, 0, -1, -1}
 	for command in harness.out.commands {
 		if command.kind == .Clip {
 			clip = command.rect
@@ -92,7 +92,7 @@ near :: proc(a, b: f32) -> bool {
 @(test)
 field_prefix_suffix :: proc(t: ^testing.T) {
 	state := Options_App {
-		options = {prefix = "W", suffix = "px", width = doui.fixed(200)},
+		options = {prefix = "W", suffix = "px", width = dui.fixed(200)},
 	}
 	harness: dt.Harness
 	options_run(&harness, &state, "12")
@@ -130,7 +130,7 @@ field_prefix_suffix :: proc(t: ^testing.T) {
 field_begin_end_adornments :: proc(t: ^testing.T) {
 	state := Options_App {
 		adorned = true,
-		options = {width = doui.fixed(200), align = .End},
+		options = {width = dui.fixed(200), align = .End},
 	}
 	harness: dt.Harness
 	options_run(&harness, &state, "40")
@@ -156,7 +156,7 @@ field_begin_end_adornments :: proc(t: ^testing.T) {
 @(test)
 field_text_align :: proc(t: ^testing.T) {
 	state := Options_App {
-		options = {width = doui.fixed(200), align = .End},
+		options = {width = dui.fixed(200), align = .End},
 	}
 	harness: dt.Harness
 	options_run(&harness, &state, "ab")
@@ -202,7 +202,7 @@ field_text_align :: proc(t: ^testing.T) {
 @(test)
 field_fits_exactly :: proc(t: ^testing.T) {
 	state := Options_App {
-		options = {width = doui.fixed(20 + 10 * FAKE_CHAR_WIDTH)},
+		options = {width = dui.fixed(20 + 10 * FAKE_CHAR_WIDTH)},
 	}
 	harness: dt.Harness
 	options_run(&harness, &state, "")

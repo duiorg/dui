@@ -1,7 +1,7 @@
 package layers
 
 import "core:fmt"
-import "libs:doui"
+import "libs:dui"
 
 Tool :: enum {
 	Dot,
@@ -10,9 +10,9 @@ Tool :: enum {
 }
 
 Mark :: struct {
-	at:    doui.Vec2,
+	at:    dui.Vec2,
 	tool:  Tool,
-	color: doui.Color,
+	color: dui.Color,
 }
 
 State :: struct {
@@ -25,10 +25,10 @@ State :: struct {
 	dialog:    bool,
 	escapes:   int,
 	undos:     int,
-	canvas_id: doui.Id,
+	canvas_id: dui.Id,
 }
 
-COLORS := [?]doui.Color {
+COLORS := [?]dui.Color {
 	{0x18, 0x18, 0x1b, 255},
 	{0xef, 0x44, 0x44, 255},
 	{0xf5, 0x9e, 0x0b, 255},
@@ -37,25 +37,25 @@ COLORS := [?]doui.Color {
 	{0xa8, 0x55, 0xf7, 255},
 }
 
-canvas_draw :: proc(ui: ^doui.Context, rect: doui.Rect, s: ^State) {
+canvas_draw :: proc(ui: ^dui.Context, rect: dui.Rect, s: ^State) {
 	for mark in s.marks {
-		r := doui.Rect{rect.x + mark.at.x - 12, rect.y + mark.at.y - 12, 24, 24}
+		r := dui.Rect{rect.x + mark.at.x - 12, rect.y + mark.at.y - 12, 24, 24}
 		switch mark.tool {
 		case .Dot:
-			doui.draw_rect(ui, r, mark.color, 12)
+			dui.draw_rect(ui, r, mark.color, 12)
 		case .Square:
-			doui.draw_rect(ui, r, mark.color, 3)
+			dui.draw_rect(ui, r, mark.color, 3)
 		case .Ring:
-			doui.draw_rect(ui, r, {}, 12, mark.color, 3)
+			dui.draw_rect(ui, r, {}, 12, mark.color, 3)
 		}
 	}
 }
 
-palette :: proc(ui: ^doui.Context, s: ^State, canvas: doui.Rect) {
-	panel := doui.Box {
+palette :: proc(ui: ^dui.Context, s: ^State, canvas: dui.Rect) {
+	panel := dui.Box {
 		dir = .Column,
 		gap = 4,
-		padding = doui.all(6),
+		padding = dui.all(6),
 		radius = 10,
 		fill = POPOVER_BG,
 		border = BORDER,
@@ -64,36 +64,36 @@ palette :: proc(ui: ^doui.Context, s: ^State, canvas: doui.Rect) {
 		role = .Toolbar,
 		label = "Tools",
 	}
-	anchor := doui.Anchor {
+	anchor := dui.Anchor {
 		mode = .Point,
 		rect = {canvas.x + 12, canvas.y + 12, 0, 0},
 	}
-	if doui.layer(ui, {anchor = anchor, keep_focus = s.keep, box = panel}) {
-		icons := [Tool]doui.Icon {
+	if dui.layer(ui, {anchor = anchor, keep_focus = s.keep, box = panel}) {
+		icons := [Tool]dui.Icon {
 			.Dot    = .Dot,
 			.Square = .Plus,
 			.Ring   = .Search,
 		}
 		for tool in Tool {
-			doui.scope(ui, int(tool))
-			if doui.icon_button(ui, icons[tool], fmt.tprint(tool), {selected = s.tool == tool, focusable = !s.keep}).clicked {
+			dui.scope(ui, int(tool))
+			if dui.icon_button(ui, icons[tool], fmt.tprint(tool), {selected = s.tool == tool, focusable = !s.keep}).clicked {
 				s.tool = tool
 			}
 		}
-		doui.divider(ui)
-		if doui.button_box_begin(ui, {variant = .Ghost, size = .Icon, label = "Color", focusable = !s.keep}) {
-			if doui.box(ui, {width = doui.fixed(16), height = doui.fixed(16), radius = 8, fill = COLORS[s.color]}) {}
+		dui.divider(ui)
+		if dui.button_box_begin(ui, {variant = .Ghost, size = .Icon, label = "Color", focusable = !s.keep}) {
+			if dui.box(ui, {width = dui.fixed(16), height = dui.fixed(16), radius = 8, fill = COLORS[s.color]}) {}
 		}
-		if doui.interact(ui, ui.last_id).clicked {
+		if dui.interact(ui, ui.last_id).clicked {
 			s.swatches = !s.swatches
 		}
-		if doui.popover(ui, &s.swatches, {label = "Colors", side = .Right, keep_focus = s.keep}) {
-			if doui.row(ui, {wrap = true, gap = 6, row_gap = 6, width = doui.fixed(96)}) {
+		if dui.popover(ui, &s.swatches, {label = "Colors", side = .Right, keep_focus = s.keep}) {
+			if dui.row(ui, {wrap = true, gap = 6, row_gap = 6, width = dui.fixed(96)}) {
 				for color, i in COLORS {
-					doui.scope(ui, i)
-					chip := doui.Box {
-						width        = doui.fixed(28),
-						height       = doui.fixed(28),
+					dui.scope(ui, i)
+					chip := dui.Box {
+						width        = dui.fixed(28),
+						height       = dui.fixed(28),
 						radius       = 14,
 						fill         = color,
 						border       = s.color == i ? RING : {},
@@ -103,8 +103,8 @@ palette :: proc(ui: ^doui.Context, s: ^State, canvas: doui.Rect) {
 						role         = .Button,
 						label        = fmt.tprintf("Color %d", i + 1),
 					}
-					if doui.box(ui, chip) {}
-					if doui.interact(ui, ui.last_id).clicked {
+					if dui.box(ui, chip) {}
+					if dui.interact(ui, ui.last_id).clicked {
 						s.color = i
 						s.swatches = false
 					}
@@ -114,55 +114,55 @@ palette :: proc(ui: ^doui.Context, s: ^State, canvas: doui.Rect) {
 	}
 }
 
-status :: proc(ui: ^doui.Context, s: ^State) {
+status :: proc(ui: ^dui.Context, s: ^State) {
 	lines := [?]string {
 		fmt.tprintf("Canvas focused: %v", ui.focus == s.canvas_id),
-		fmt.tprintf("layer_takes_keys: %v", doui.layer_takes_keys(ui)),
-		fmt.tprintf("layer_takes_pointer: %v", doui.layer_takes_pointer(ui)),
+		fmt.tprintf("layer_takes_keys: %v", dui.layer_takes_keys(ui)),
+		fmt.tprintf("layer_takes_pointer: %v", dui.layer_takes_pointer(ui)),
 		fmt.tprintf("ui.open_layers: %d", len(ui.open_layers)),
 		fmt.tprintf("Escape seen by the app: %d", s.escapes),
 		fmt.tprintf("⌘Z seen by the app: %d", s.undos),
 	}
-	if doui.column(ui, {gap = 4, padding = doui.all(12), radius = 8, fill = MUTED, width = doui.fixed(260)}) {
+	if dui.column(ui, {gap = 4, padding = dui.all(12), radius = 8, fill = MUTED, width = dui.fixed(260)}) {
 		for line, i in lines {
-			doui.scope(ui, i)
-			doui.text(ui, line, {mono = true, size = 12})
+			dui.scope(ui, i)
+			dui.text(ui, line, {mono = true, size = 12})
 		}
 	}
 }
 
-app :: proc(ui: ^doui.Context, s: ^State) {
-	if doui.key_pressed(ui, .Escape) {
+app :: proc(ui: ^dui.Context, s: ^State) {
+	if dui.key_pressed(ui, .Escape) {
 		s.escapes += 1
 		s.swatches = false
 	}
-	if doui.key_pressed(ui, .Z, {.Cmd}) {
+	if dui.key_pressed(ui, .Z, {.Cmd}) {
 		s.undos += 1
 		if len(s.marks) > 0 {
 			pop(&s.marks)
 		}
 	}
 
-	if doui.column(ui, {padding = doui.all(24), gap = 12, width = doui.grow(), height = doui.grow()}) {
-		doui.heading(ui, "Layers")
-		doui.muted(
+	if dui.column(ui, {padding = dui.all(24), gap = 12, width = dui.grow(), height = dui.grow()}) {
+		dui.heading(ui, "Layers")
+		dui.muted(
 			ui,
 			"layer puts any panel above everything. With keep_focus the tool palette and its color popover leave focus, Escape and shortcuts to the app, and their buttons use focusable = false. Click the canvas, pick a tool or color, then press ⌘Z or Escape. Turn keep_focus off to compare.",
 		)
-		if doui.row(ui, {gap = 16, align = .Center}) {
-			doui.toggle_switch(ui, "keep_focus", &s.keep)
-			doui.toggle_switch(ui, "Show palette", &s.palette)
-			if doui.button(ui, "Open dialog", {variant = .Secondary}).clicked {
+		if dui.row(ui, {gap = 16, align = .Center}) {
+			dui.toggle_switch(ui, "keep_focus", &s.keep)
+			dui.toggle_switch(ui, "Show palette", &s.palette)
+			if dui.button(ui, "Open dialog", {variant = .Secondary}).clicked {
 				s.dialog = true
 			}
 		}
 
-		if doui.row(ui, {gap = 16, width = doui.grow(), height = doui.grow()}) {
-			canvas := doui.region(
+		if dui.row(ui, {gap = 16, width = dui.grow(), height = dui.grow()}) {
+			canvas := dui.region(
 				ui,
 				{
-					width = doui.grow(),
-					height = doui.grow(),
+					width = dui.grow(),
+					height = dui.grow(),
 					radius = 8,
 					fill = BG,
 					border = BORDER,
@@ -185,7 +185,7 @@ app :: proc(ui: ^doui.Context, s: ^State) {
 		}
 	}
 
-	if doui.dialog(
+	if dui.dialog(
 		ui,
 		&s.dialog,
 		{
@@ -194,15 +194,15 @@ app :: proc(ui: ^doui.Context, s: ^State) {
 			clip = true,
 		},
 	) {
-		header := doui.Box {
-			width    = doui.fixed(640),
-			height   = doui.fixed(80),
+		header := dui.Box {
+			width    = dui.fixed(640),
+			height   = dui.fixed(80),
 			radius   = 8,
-			gradient = doui.linear_gradient(120, doui.rgb(0x6366f1), doui.rgb(0xec4899), doui.rgb(0xf59e0b)),
+			gradient = dui.linear_gradient(120, dui.rgb(0x6366f1), dui.rgb(0xec4899), dui.rgb(0xf59e0b)),
 		}
-		if doui.box(ui, header) {}
-		doui.text(ui, fmt.tprintf("%d marks on the canvas.", len(s.marks)))
-		if doui.button(ui, "Done", {variant = .Primary}).clicked {
+		if dui.box(ui, header) {}
+		dui.text(ui, fmt.tprintf("%d marks on the canvas.", len(s.marks)))
+		if dui.button(ui, "Done", {variant = .Primary}).clicked {
 			s.dialog = false
 		}
 	}
@@ -214,12 +214,12 @@ main :: proc() {
 		palette = true,
 	}
 	defer delete(state.marks)
-	doui.run({title = "Layers", size = {900, 640}}, app, &state)
+	dui.run({title = "Layers", size = {900, 640}}, app, &state)
 }
 
-BG :: doui.Color{0xff, 0xff, 0xff, 255}
-BORDER :: doui.Color{0xe4, 0xe4, 0xe7, 255}
-MUTED :: doui.Color{0xf4, 0xf4, 0xf5, 255}
-POPOVER_BG :: doui.Color{0xff, 0xff, 0xff, 255}
-RING :: doui.Color{0x3b, 0x82, 0xf6, 255}
-SHADOW :: doui.Color{0, 0, 0, 40}
+BG :: dui.Color{0xff, 0xff, 0xff, 255}
+BORDER :: dui.Color{0xe4, 0xe4, 0xe7, 255}
+MUTED :: dui.Color{0xf4, 0xf4, 0xf5, 255}
+POPOVER_BG :: dui.Color{0xff, 0xff, 0xff, 255}
+RING :: dui.Color{0x3b, 0x82, 0xf6, 255}
+SHADOW :: dui.Color{0, 0, 0, 40}

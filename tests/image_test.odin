@@ -1,25 +1,25 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:testing"
 
 Img_App :: struct {
-	options:  doui.Image_Options,
+	options:  dui.Image_Options,
 	src:      string,
 	boxed:    bool,
 	disabled: bool,
 }
 
-img_app :: proc(ui: ^doui.Context, data: rawptr) {
+img_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Img_App)(data)
-	if doui.column(ui, {padding = doui.all(20), gap = 10, disabled = state.disabled}) {
+	if dui.column(ui, {padding = dui.all(20), gap = 10, disabled = state.disabled}) {
 		if state.boxed {
-			_ = doui.leaf(
+			_ = dui.leaf(
 				ui,
 				{
-					width = doui.fixed(100),
-					height = doui.fixed(100),
+					width = dui.fixed(100),
+					height = dui.fixed(100),
 					fill = {10, 20, 30, 255},
 					image = state.src,
 					border = {200, 0, 0, 255},
@@ -27,7 +27,7 @@ img_app :: proc(ui: ^doui.Context, data: rawptr) {
 				},
 			)
 		} else {
-			doui.image(ui, state.src, state.options)
+			dui.image(ui, state.src, state.options)
 		}
 	}
 }
@@ -42,8 +42,8 @@ img_setup :: proc(harness: ^dt.Harness, state: ^Img_App) {
 }
 
 @(private)
-img_commands :: proc(harness: ^dt.Harness) -> [dynamic]doui.Command {
-	found := make([dynamic]doui.Command, context.temp_allocator)
+img_commands :: proc(harness: ^dt.Harness) -> [dynamic]dui.Command {
+	found := make([dynamic]dui.Command, context.temp_allocator)
 	for command in harness.out.commands {
 		if command.kind == .Image {
 			append(&found, command)
@@ -53,7 +53,7 @@ img_commands :: proc(harness: ^dt.Harness) -> [dynamic]doui.Command {
 }
 
 @(private)
-img_one :: proc(t: ^testing.T, harness: ^dt.Harness, loc := #caller_location) -> doui.Command {
+img_one :: proc(t: ^testing.T, harness: ^dt.Harness, loc := #caller_location) -> dui.Command {
 	found := img_commands(harness)
 	testing.expect_value(t, len(found), 1, loc)
 	if len(found) == 0 {
@@ -70,8 +70,8 @@ image_intrinsic_size :: proc(t: ^testing.T) {
 	defer dt.stop(&harness)
 
 	command := img_one(t, &harness)
-	testing.expect_value(t, command.rect, doui.Rect{20, 20, 200, 100})
-	testing.expect_value(t, command.uv, doui.Rect{0, 0, 1, 1})
+	testing.expect_value(t, command.rect, dui.Rect{20, 20, 200, 100})
+	testing.expect_value(t, command.uv, dui.Rect{0, 0, 1, 1})
 	testing.expect_value(t, command.image, "cat.png")
 	testing.expect_value(t, command.opacity, 1)
 }
@@ -79,70 +79,70 @@ image_intrinsic_size :: proc(t: ^testing.T) {
 @(test)
 image_aspect_height_from_width :: proc(t: ^testing.T) {
 	state := Img_App {
-		options = {width = doui.fixed(100)},
+		options = {width = dui.fixed(100)},
 	}
 	harness: dt.Harness
 	img_setup(&harness, &state)
 	defer dt.stop(&harness)
 
 	command := img_one(t, &harness)
-	testing.expect_value(t, command.rect, doui.Rect{20, 20, 100, 50})
+	testing.expect_value(t, command.rect, dui.Rect{20, 20, 100, 50})
 }
 
 @(test)
 image_aspect_width_from_height :: proc(t: ^testing.T) {
 	state := Img_App {
-		options = {height = doui.fixed(50)},
+		options = {height = dui.fixed(50)},
 	}
 	harness: dt.Harness
 	img_setup(&harness, &state)
 	defer dt.stop(&harness)
 
 	command := img_one(t, &harness)
-	testing.expect_value(t, command.rect, doui.Rect{20, 20, 100, 50})
+	testing.expect_value(t, command.rect, dui.Rect{20, 20, 100, 50})
 }
 
 @(test)
 image_cover_crops_uv :: proc(t: ^testing.T) {
 	state := Img_App {
-		options = {width = doui.fixed(100), height = doui.fixed(100), fit = .Cover, radius = 8},
+		options = {width = dui.fixed(100), height = dui.fixed(100), fit = .Cover, radius = 8},
 	}
 	harness: dt.Harness
 	img_setup(&harness, &state)
 	defer dt.stop(&harness)
 
 	command := img_one(t, &harness)
-	testing.expect_value(t, command.rect, doui.Rect{20, 20, 100, 100})
-	testing.expect_value(t, command.uv, doui.Rect{0.25, 0, 0.5, 1})
+	testing.expect_value(t, command.rect, dui.Rect{20, 20, 100, 100})
+	testing.expect_value(t, command.uv, dui.Rect{0.25, 0, 0.5, 1})
 	testing.expect_value(t, command.radius, 8)
 }
 
 @(test)
 image_contain_letterboxes :: proc(t: ^testing.T) {
 	state := Img_App {
-		options = {width = doui.fixed(100), height = doui.fixed(100), fit = .Contain},
+		options = {width = dui.fixed(100), height = dui.fixed(100), fit = .Contain},
 	}
 	harness: dt.Harness
 	img_setup(&harness, &state)
 	defer dt.stop(&harness)
 
 	command := img_one(t, &harness)
-	testing.expect_value(t, command.rect, doui.Rect{20, 45, 100, 50})
-	testing.expect_value(t, command.uv, doui.Rect{0, 0, 1, 1})
+	testing.expect_value(t, command.rect, dui.Rect{20, 45, 100, 50})
+	testing.expect_value(t, command.uv, dui.Rect{0, 0, 1, 1})
 }
 
 @(test)
 image_fill_stretches :: proc(t: ^testing.T) {
 	state := Img_App {
-		options = {width = doui.fixed(100), height = doui.fixed(100), fit = .Fill},
+		options = {width = dui.fixed(100), height = dui.fixed(100), fit = .Fill},
 	}
 	harness: dt.Harness
 	img_setup(&harness, &state)
 	defer dt.stop(&harness)
 
 	command := img_one(t, &harness)
-	testing.expect_value(t, command.rect, doui.Rect{20, 20, 100, 100})
-	testing.expect_value(t, command.uv, doui.Rect{0, 0, 1, 1})
+	testing.expect_value(t, command.rect, dui.Rect{20, 20, 100, 100})
+	testing.expect_value(t, command.uv, dui.Rect{0, 0, 1, 1})
 }
 
 @(test)
@@ -160,7 +160,7 @@ image_loading_draws_nothing :: proc(t: ^testing.T) {
 	dt.frame(&harness)
 	testing.expect(t, harness.out.changed, "a loaded image repaints")
 	command := img_one(t, &harness)
-	testing.expect_value(t, command.rect, doui.Rect{20, 20, 40, 30})
+	testing.expect_value(t, command.rect, dui.Rect{20, 20, 40, 30})
 }
 
 @(test)
@@ -199,7 +199,7 @@ image_a11y_alt :: proc(t: ^testing.T) {
 	defer dt.stop(&harness)
 
 	node := dt.find(&harness, .Image, "A cat")
-	testing.expect_value(t, node.rect, doui.Rect{20, 20, 200, 100})
+	testing.expect_value(t, node.rect, dui.Rect{20, 20, 200, 100})
 
 	state.options.alt = ""
 	dt.frame(&harness)
@@ -221,9 +221,9 @@ image_fades_when_disabled :: proc(t: ^testing.T) {
 	testing.expect_value(t, command.opacity, 0.5)
 }
 
-img_narrow_app :: proc(ui: ^doui.Context, data: rawptr) {
-	if doui.column(ui, {width = doui.fixed(100)}) {
-		doui.image(ui, "wide.png", {alt = "Wide"})
+img_narrow_app :: proc(ui: ^dui.Context, data: rawptr) {
+	if dui.column(ui, {width = dui.fixed(100)}) {
+		dui.image(ui, "wide.png", {alt = "Wide"})
 	}
 }
 

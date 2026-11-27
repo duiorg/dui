@@ -1,14 +1,14 @@
 #+build js
 package t3
 
-import "libs:doui"
+import "libs:dui"
 
 state: State
 
 main :: proc() {
 	state_init(&state)
 
-	config := doui.Config {
+	config := dui.Config {
 		title       = "T3 Code",
 		styles      = t3_styles(),
 		font        = "fonts/Inter-Regular.ttf",
@@ -16,5 +16,5 @@ main :: proc() {
 		font_bold   = "fonts/Inter-SemiBold.ttf",
 	}
 
-	doui.run(config, app, &state)
+	dui.run(config, app, &state)
 }

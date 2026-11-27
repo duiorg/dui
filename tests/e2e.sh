@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the gallery hidden and drives it with real SDL events (DOUI_DO steps).
+# Runs the gallery hidden and drives it with real SDL events (DUI_DO steps).
 # Prints ok/FAIL per expect; shots land in build/e2e.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -7,12 +7,12 @@ out=build/e2e
 rm -rf "$out"
 mkdir -p "$out"
 gallery=./build/gallery
-odin build examples/gallery -out:build/gallery -o:speed "$DOUI"
+odin build examples/gallery -out:build/gallery -o:speed "$DUI"
 
 fails=0
 run() {
 	local name=$1 steps=$2
-	if DOUI_DO="$steps" $gallery >"$out/$name.log" 2>&1; then
+	if DUI_DO="$steps" $gallery >"$out/$name.log" 2>&1; then
 		echo "pass $name ($(grep -c '^ok' "$out/$name.log") checks)"
 	else
 		echo "FAIL $name"
@@ -135,7 +135,7 @@ run editing "idle;click:@option:Text;idle;
 	wait:50;shot:$out/textarea-bar.png;drag:@textarea:Bio~-2>@textarea:Bio^;expect-sel:@textarea:Bio|38,38;
 	wait:50;shot:$out/textarea-bar-top.png;click:@textarea:Bio^;expect-sel:@textarea:Bio|0,0"
 
-odin build examples/t3 -out:build/t3 -o:speed "$DOUI"
+odin build examples/t3 -out:build/t3 -o:speed "$DUI"
 gallery=./build/t3 run t3 "wait:300;expect:textarea \"Message\" focused;
 	click:@Investigate websocket;expect:textarea \"Message\" focused;
 	type:hi;compose:にほ;key:enter;expect-not:button \"Stop\";paste:日本;expect:value=\"hi日本\";key:mod+a;key:backspace;

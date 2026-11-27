@@ -2,7 +2,7 @@ package focus
 
 import "core:fmt"
 import "core:strings"
-import "libs:doui"
+import "libs:dui"
 
 State :: struct {
 	search:  strings.Builder,
@@ -13,14 +13,14 @@ State :: struct {
 	focused: string,
 }
 
-pane :: proc(ui: ^doui.Context, title, note: string, keys: doui.Scroll_Keys, smooth: Maybe(f32) = nil) {
-	if doui.column(ui, {gap = 6, width = doui.grow()}) {
-		doui.text(ui, title, {weight = .Bold})
-		doui.text(ui, note, {size = 12, color = MUTED_FG})
-		box := doui.Box {
-			width        = doui.grow(),
-			height       = doui.fixed(180),
-			padding      = doui.all(8),
+pane :: proc(ui: ^dui.Context, title, note: string, keys: dui.Scroll_Keys, smooth: Maybe(f32) = nil) {
+	if dui.column(ui, {gap = 6, width = dui.grow()}) {
+		dui.text(ui, title, {weight = .Bold})
+		dui.text(ui, note, {size = 12, color = MUTED_FG})
+		box := dui.Box {
+			width        = dui.grow(),
+			height       = dui.fixed(180),
+			padding      = dui.all(8),
 			gap          = 2,
 			radius       = 8,
 			border       = BORDER,
@@ -28,45 +28,45 @@ pane :: proc(ui: ^doui.Context, title, note: string, keys: doui.Scroll_Keys, smo
 			role         = .Scroll_Area,
 			label        = title,
 		}
-		if doui.scroll(ui, box, keys = keys, smooth = smooth) {
+		if dui.scroll(ui, box, keys = keys, smooth = smooth) {
 			if keys == .Focus {
-				doui.button(ui, "Focus me", {size = .Small})
+				dui.button(ui, "Focus me", {size = .Small})
 			}
 			for line in 0 ..< 40 {
-				doui.scope(ui, line)
-				doui.text(ui, fmt.tprintf("%s line %d", title, line + 1), {size = 13})
+				dui.scope(ui, line)
+				dui.text(ui, fmt.tprintf("%s line %d", title, line + 1), {size = 13})
 			}
 		}
 	}
 }
 
-form :: proc(ui: ^doui.Context, s: ^State) {
-	search_id := doui.id(ui, "search")
-	city_id := doui.id(ui, "city")
+form :: proc(ui: ^dui.Context, s: ^State) {
+	search_id := dui.id(ui, "search")
+	city_id := dui.id(ui, "city")
 
-	if doui.shortcut(ui, {}, .Slash) {
-		doui.focus(ui, search_id)
+	if dui.shortcut(ui, {}, .Slash) {
+		dui.focus(ui, search_id)
 	}
 
-	if doui.row(ui, {gap = 8, align = .Center, wrap = true, row_gap = 8}) {
-		if doui.button(ui, "Focus city").clicked {
-			doui.focus(ui, city_id)
+	if dui.row(ui, {gap = 8, align = .Center, wrap = true, row_gap = 8}) {
+		if dui.button(ui, "Focus city").clicked {
+			dui.focus(ui, city_id)
 		}
-		if doui.button(ui, "Blur").clicked {
-			doui.blur(ui)
+		if dui.button(ui, "Blur").clicked {
+			dui.blur(ui)
 		}
-		if doui.button(ui, fmt.tprintf("Mouse only (%d)", s.clicks), {focusable = false}).clicked {
+		if dui.button(ui, fmt.tprintf("Mouse only (%d)", s.clicks), {focusable = false}).clicked {
 			s.clicks += 1
 		}
-		doui.text(ui, fmt.tprintf("Focused: %s", s.focused), {color = MUTED_FG})
+		dui.text(ui, fmt.tprintf("Focused: %s", s.focused), {color = MUTED_FG})
 	}
 
 	s.focused = "nothing"
-	if doui.row(ui, {gap = 8, wrap = true, row_gap = 8, width = doui.grow()}) {
+	if dui.row(ui, {gap = 8, wrap = true, row_gap = 8, width = dui.grow()}) {
 		fields := [?]struct {
 			builder: ^strings.Builder,
 			label:   string,
-			id:      doui.Id,
+			id:      dui.Id,
 		} {
 			{&s.search, "Search (/)", search_id},
 			{&s.first, "First name", 0},
@@ -74,11 +74,11 @@ form :: proc(ui: ^doui.Context, s: ^State) {
 			{&s.city, "City", city_id},
 		}
 		for field, i in fields {
-			doui.scope(ui, i)
-			result := doui.field(
+			dui.scope(ui, i)
+			result := dui.field(
 				ui,
 				field.builder,
-				{id = field.id, label = field.label, placeholder = field.label, width = doui.fixed(180)},
+				{id = field.id, label = field.label, placeholder = field.label, width = dui.fixed(180)},
 			)
 			if result.focused {
 				s.focused = fmt.tprintf("%s%s", field.label, result.focus_visible ? ", by keyboard" : "")
@@ -87,27 +87,27 @@ form :: proc(ui: ^doui.Context, s: ^State) {
 	}
 }
 
-app :: proc(ui: ^doui.Context, s: ^State) {
-	if doui.column(ui, {padding = doui.all(24), gap = 12, width = doui.grow(), height = doui.grow()}) {
-		doui.heading(ui, "Focus and keyboard")
-		doui.muted(
+app :: proc(ui: ^dui.Context, s: ^State) {
+	if dui.column(ui, {padding = dui.all(24), gap = 12, width = dui.grow(), height = dui.grow()}) {
+		dui.heading(ui, "Focus and keyboard")
+		dui.muted(
 			ui,
-			"Press / to focus the search field and keep typing: keys sent in the same burst land in the field. doui.focus works on an id before its field is drawn. focusable = false keeps a button out of Tab order.",
+			"Press / to focus the search field and keep typing: keys sent in the same burst land in the field. dui.focus works on an id before its field is drawn. focusable = false keeps a button out of Tab order.",
 		)
 		form(ui, s)
 
-		doui.gap(ui, 8)
-		doui.muted(
+		dui.gap(ui, 8)
+		dui.muted(
 			ui,
 			"Arrow keys, Page Up/Down, Space and Home/End scroll. Each pane passes a different keys mode to scroll; the last two compare smooth scrolling.",
 		)
-		if doui.row(ui, {gap = 12, width = doui.grow()}) {
+		if dui.row(ui, {gap = 12, width = dui.grow()}) {
 			pane(ui, ".Click", "after a click inside", .Click)
 			pane(ui, ".Page", "when nothing else takes keys", .Page)
 			pane(ui, ".Focus", "while focus is inside", .Focus)
 			pane(ui, ".None", "wheel and scrollbar only", .None)
 		}
-		if doui.row(ui, {gap = 12, width = doui.grow()}) {
+		if dui.row(ui, {gap = 12, width = dui.grow()}) {
 			pane(ui, "Smooth", "Scrollbar_Style.smooth from ui.styles", .Click)
 			pane(ui, "Instant", "smooth = 0 for this scroll only", .Click, 0)
 		}
@@ -116,8 +116,8 @@ app :: proc(ui: ^doui.Context, s: ^State) {
 
 main :: proc() {
 	state: State
-	doui.run({title = "Focus", size = {1000, 820}}, app, &state)
+	dui.run({title = "Focus", size = {1000, 820}}, app, &state)
 }
 
-BORDER :: doui.Color{0xe4, 0xe4, 0xe7, 255}
-MUTED_FG :: doui.Color{0x71, 0x71, 0x7a, 255}
+BORDER :: dui.Color{0xe4, 0xe4, 0xe7, 255}
+MUTED_FG :: dui.Color{0x71, 0x71, 0x7a, 255}

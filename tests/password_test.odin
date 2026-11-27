@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:strings"
 import "core:testing"
 
@@ -9,19 +9,19 @@ Pw_App :: struct {
 	pass: strings.Builder,
 }
 
-pw_app :: proc(ui: ^doui.Context, data: rawptr) {
+pw_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Pw_App)(data)
-	if doui.column(ui, {padding = doui.all(20), gap = 10}) {
-		doui.field(
+	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
+		dui.field(
 			ui,
 			&state.pass,
-			{label = "Password", placeholder = "Secret", password = true, width = doui.fixed(300)},
+			{label = "Password", placeholder = "Secret", password = true, width = dui.fixed(300)},
 		)
 	}
 }
 
 @(private)
-pw_setup :: proc(harness: ^dt.Harness, state: ^Pw_App, platform: doui.Platform) {
+pw_setup :: proc(harness: ^dt.Harness, state: ^Pw_App, platform: dui.Platform) {
 	state.pass = strings.builder_make()
 	dt.start(harness, pw_app, state, platform = platform)
 }
@@ -130,12 +130,12 @@ password_a11y_secure_field :: proc(t: ^testing.T) {
 
 	password_node := dt.find(&harness, .Password_Field, "Password")
 	testing.expect_value(t, password_node.value, "")
-	testing.expect_value(t, dt.focused(&harness).role, doui.Role.Password_Field)
+	testing.expect_value(t, dt.focused(&harness).role, dui.Role.Password_Field)
 }
 
 @(test)
 password_copy_and_cut_blocked :: proc(t: ^testing.T) {
-	for platform in ([?]doui.Platform{.Mac, .Windows}) {
+	for platform in ([?]dui.Platform{.Mac, .Windows}) {
 		state: Pw_App
 		harness: dt.Harness
 		pw_setup(&harness, &state, platform)

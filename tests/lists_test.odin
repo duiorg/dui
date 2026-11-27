@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:fmt"
 import "core:strings"
 import "core:testing"
@@ -29,23 +29,23 @@ L_App :: struct {
 	rows:   int,
 }
 
-l_app :: proc(ui: ^doui.Context, data: rawptr) {
+l_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^L_App)(data)
-	if doui.row(ui, {padding = doui.all(20), gap = 20, width = doui.grow(), height = doui.grow()}) {
-		if doui.column(ui, {gap = 10, width = doui.fixed(220)}) {
-			if doui.listbox(ui, &state.list, {label = "Fruit list", height = doui.fixed(150)}) {
+	if dui.row(ui, {padding = dui.all(20), gap = 20, width = dui.grow(), height = dui.grow()}) {
+		if dui.column(ui, {gap = 10, width = dui.fixed(220)}) {
+			if dui.listbox(ui, &state.list, {label = "Fruit list", height = dui.fixed(150)}) {
 				for fruit in FRUITS {
-					doui.option(ui, fruit)
+					dui.option(ui, fruit)
 				}
 			}
-			doui.select(ui, &state.select, FRUITS[:], {label = "Fruit select", placeholder = "Pick one"})
-			doui.combobox(ui, &state.query, &state.combo, FRUITS[:], {label = "Fruit search", placeholder = "Search"})
+			dui.select(ui, &state.select, FRUITS[:], {label = "Fruit select", placeholder = "Pick one"})
+			dui.combobox(ui, &state.query, &state.combo, FRUITS[:], {label = "Fruit search", placeholder = "Search"})
 		}
-		if doui.scroll(
+		if dui.scroll(
 			ui,
 			{
-				width = doui.fixed(240),
-				height = doui.fixed(200),
+				width = dui.fixed(240),
+				height = dui.fixed(200),
 				role = .Scroll_Area,
 				label = "Rows",
 				border = LIGHT_BORDER,
@@ -53,8 +53,8 @@ l_app :: proc(ui: ^doui.Context, data: rawptr) {
 			},
 		) {
 			for row_idx in 0 ..< state.rows {
-				doui.scope(ui, row_idx)
-				doui.button(ui, fmt.tprintf("Row %d", row_idx), {width = doui.grow()})
+				dui.scope(ui, row_idx)
+				dui.button(ui, fmt.tprintf("Row %d", row_idx), {width = dui.grow()})
 			}
 		}
 	}

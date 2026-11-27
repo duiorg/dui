@@ -1,13 +1,13 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:fmt"
 import "core:testing"
 
 Merge_App :: struct {
 	off:       bool,
-	scroll_id: doui.Id,
+	scroll_id: dui.Id,
 }
 
 merge_height :: proc(item_idx: int) -> f32 {
@@ -18,47 +18,47 @@ merge_width :: proc(item_idx: int) -> f32 {
 	return f32(40 + (item_idx * 29) % 120)
 }
 
-merge_item :: proc(ui: ^doui.Context, section: string, item_idx: int, box: doui.Box) {
+merge_item :: proc(ui: ^dui.Context, section: string, item_idx: int, box: dui.Box) {
 	item_box := box
 	item_box.key = u64(item_idx)
 	item_box.role = .Group
 	item_box.label = fmt.tprintf("%s %d", section, item_idx)
-	if doui.column(ui, item_box) {
-		doui.leaf(
+	if dui.column(ui, item_box) {
+		dui.leaf(
 			ui,
 			{
 				key = u64(item_idx),
-				width = doui.fixed(merge_width(item_idx)),
-				height = doui.fixed(merge_height(item_idx)),
+				width = dui.fixed(merge_width(item_idx)),
+				height = dui.fixed(merge_height(item_idx)),
 			},
 		)
 	}
 }
 
-GRID_COLUMNS := [3]doui.Size{{kind = .Fit}, {kind = .Fit}, {kind = .Fit}}
+GRID_COLUMNS := [3]dui.Size{{kind = .Fit}, {kind = .Fit}, {kind = .Fit}}
 
-merge_app :: proc(ui: ^doui.Context, data: rawptr) {
+merge_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Merge_App)(data)
 	ui.cull_disabled = state.off
-	if doui.scroll(ui, {width = doui.grow(), height = doui.fixed(400), role = .Scroll_Area, label = "Doc"}) {
-		state.scroll_id = doui.current_id(ui)
-		if doui.column(ui, {width = doui.grow(), gap = 4}) {
+	if dui.scroll(ui, {width = dui.grow(), height = dui.fixed(400), role = .Scroll_Area, label = "Doc"}) {
+		state.scroll_id = dui.current_id(ui)
+		if dui.column(ui, {width = dui.grow(), gap = 4}) {
 			for item_idx in 0 ..< 300 {
 				if item_idx % 3 == 0 {
-					merge_item(ui, "Top", item_idx, {width = doui.grow()})
+					merge_item(ui, "Top", item_idx, {width = dui.grow()})
 				} else {
-					merge_item(ui, "Top", item_idx, {padding = doui.all(2)})
+					merge_item(ui, "Top", item_idx, {padding = dui.all(2)})
 				}
 			}
 
-			if doui.grid(ui, {columns = GRID_COLUMNS[:], gap = 3, row_gap = 1}) {
+			if dui.grid(ui, {columns = GRID_COLUMNS[:], gap = 3, row_gap = 1}) {
 				for cell_idx in 0 ..< 1500 {
 					merge_item(ui, "Cell", cell_idx, {align = .Stretch})
 				}
 			}
 
 			for item_idx in 0 ..< 300 {
-				merge_item(ui, "Bottom", item_idx, {width = doui.grow()})
+				merge_item(ui, "Bottom", item_idx, {width = dui.grow()})
 			}
 		}
 	}
@@ -88,14 +88,14 @@ cull_merge_matches_full_layout :: proc(t: ^testing.T) {
 			}
 
 			state := (^Merge_App)(harness.data)
-			scroll_state := doui.scroll_state(&harness.ui, state.scroll_id)
+			scroll_state := dui.scroll_state(&harness.ui, state.scroll_id)
 			scroll_state.offset.y = offset
 			dt.advance(harness, 0.05)
 			dt.advance(harness, 0.05)
 		}
 
-		culled_scroll := doui.scroll_state(&culled_harness.ui, culled_state.scroll_id)
-		full_scroll := doui.scroll_state(&full_harness.ui, full_state.scroll_id)
+		culled_scroll := dui.scroll_state(&culled_harness.ui, culled_state.scroll_id)
+		full_scroll := dui.scroll_state(&full_harness.ui, full_state.scroll_id)
 		testing.expectf(
 			t,
 			abs(culled_scroll.content.y - full_scroll.content.y) < 1,
@@ -115,7 +115,7 @@ cull_merge_matches_full_layout :: proc(t: ^testing.T) {
 		for node in full_harness.out.a11y {
 			if node.role != .Group do continue
 
-			culled_node, found := doui.a11y_find(culled_harness.out.a11y, .Group, node.label)
+			culled_node, found := dui.a11y_find(culled_harness.out.a11y, .Group, node.label)
 			both_visible := found && culled_node.rect.h > 0 && node.rect.h > 0
 			if !both_visible do continue
 

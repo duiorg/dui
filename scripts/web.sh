@@ -6,6 +6,6 @@ out=${2:-build/web/$example}
 mode=${3:--o:speed}
 mkdir -p "$out/fonts"
 odin build "examples/$example" -target:js_wasm32 -collection:libs=build/dist -vet "$mode" -out:"$out/app.wasm"
-cp "$(odin root)/core/sys/wasm/js/odin.js" build/dist/doui/web/doui.js build/dist/doui/web/index.html "$out/"
+cp "$(odin root)/core/sys/wasm/js/odin.js" build/dist/dui/web/dui.js build/dist/dui/web/index.html "$out/"
 cp examples/gallery/assets/*.ttf "$out/fonts/"
 echo "$out"

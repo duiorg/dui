@@ -1,38 +1,38 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:testing"
 
 Place_App :: struct {
 	open:      bool,
-	placement: doui.Placement,
+	placement: dui.Placement,
 	rows:      int,
 }
 
-place_app :: proc(ui: ^doui.Context, data: rawptr) {
+place_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Place_App)(data)
-	if doui.column(ui, {padding = {20, 230, 20, 0}}) {
-		if doui.button(ui, "Open").clicked {
+	if dui.column(ui, {padding = {20, 230, 20, 0}}) {
+		if dui.button(ui, "Open").clicked {
 			state.open = !state.open
 		}
-		if doui.popover(ui, &state.open, {label = "Panel", placement = state.placement}) {
+		if dui.popover(ui, &state.open, {label = "Panel", placement = state.placement}) {
 			for row_idx in 0 ..< state.rows {
-				doui.scope(ui, row_idx)
-				doui.text(ui, "Popover line")
+				dui.scope(ui, row_idx)
+				dui.text(ui, "Popover line")
 			}
 		}
-		if doui.box(ui, {width = doui.fixed(200), height = doui.fixed(40), role = .Group, label = "Area"}) {}
-		if doui.context_menu(ui) {
-			doui.menu_item(ui, "Cut")
-			doui.menu_item(ui, "Copy")
-			doui.menu_item(ui, "Paste")
-			doui.menu_item(ui, "Delete")
+		if dui.box(ui, {width = dui.fixed(200), height = dui.fixed(40), role = .Group, label = "Area"}) {}
+		if dui.context_menu(ui) {
+			dui.menu_item(ui, "Cut")
+			dui.menu_item(ui, "Copy")
+			dui.menu_item(ui, "Paste")
+			dui.menu_item(ui, "Delete")
 		}
 	}
 }
 
-place_popover :: proc(placement: doui.Placement, rows: int) -> (popover, trigger: doui.A11y_Node) {
+place_popover :: proc(placement: dui.Placement, rows: int) -> (popover, trigger: dui.A11y_Node) {
 	state := Place_App {
 		placement = placement,
 		rows      = rows,
@@ -70,7 +70,7 @@ menu_placement_from_style :: proc(t: ^testing.T) {
 	defer dt.stop(&harness)
 
 	area := dt.find(&harness, .Group, "Area")
-	point := doui.Vec2{area.rect.x + 20, area.rect.y + 10}
+	point := dui.Vec2{area.rect.x + 20, area.rect.y + 10}
 	dt.click(&harness, point, .Right)
 	menu := dt.find(&harness, .Menu, "")
 	testing.expect(t, menu.rect.y + menu.rect.h <= point.y, "flips above the pointer")

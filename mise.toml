@@ -4,59 +4,59 @@ odin = "dev-2026-11a"
 shfmt = "3.14.1"
 
 [env]
-DOUI = "-collection:libs=build/dist"
+DUI = "-collection:libs=build/dist"
 
 [tasks.deps]
-description = "Build SDL3, HarfBuzz, FreeType, SheenBidi, libunibreak and resvg, fetch AccessKit, and merge them into doui/libdoui.a"
+description = "Build SDL3, HarfBuzz, FreeType, SheenBidi, libunibreak and resvg, fetch AccessKit, and merge them into dui/libdui.a"
 sources = ["deps/build.sh", "deps/accesskit.sh", "deps/config/*", "deps/svgr/Cargo.*", "deps/svgr/src/*"]
-outputs = ["doui/libdoui.a"]
+outputs = ["dui/libdui.a"]
 run = "deps/build.sh"
 
 [tasks.dist]
-description = "Copy the doui package into build/dist/doui and zip it as build/doui-macos-arm64.zip"
+description = "Copy the dui package into build/dist/dui and zip it as build/dui-macos-arm64.zip"
 depends = ["deps"]
-sources = ["doui/**/*", "LICENSE"]
-outputs = ["build/doui-macos-arm64.zip", "build/dist/doui/libdoui.a"]
+sources = ["dui/**/*", "LICENSE"]
+outputs = ["build/dui-macos-arm64.zip", "build/dist/dui/libdui.a"]
 run = [
-  "mkdir -p build/dist/doui && rsync -a --delete --exclude gpu.wgsl doui/ LICENSE build/dist/doui/",
-  "rm -f build/doui-macos-arm64.zip && cd build/dist && zip -qr ../doui-macos-arm64.zip doui",
+  "mkdir -p build/dist/dui && rsync -a --delete --exclude gpu.wgsl dui/ LICENSE build/dist/dui/",
+  "rm -f build/dui-macos-arm64.zip && cd build/dist && zip -qr ../dui-macos-arm64.zip dui",
 ]
 
 [tasks."demo:gallery"]
 description = "Run the gallery"
 depends = ["dist"]
-run = 'mkdir -p build && odin run examples/gallery -o:none -out:build/gallery-dev "$DOUI"'
+run = 'mkdir -p build && odin run examples/gallery -o:none -out:build/gallery-dev "$DUI"'
 
 [tasks."demo:t3"]
 description = "Run the T3 Code example"
 depends = ["dist"]
-run = 'mkdir -p build && odin run examples/t3 -o:none -out:build/t3-dev "$DOUI"'
+run = 'mkdir -p build && odin run examples/t3 -o:none -out:build/t3-dev "$DUI"'
 
 [tasks."demo:7guis"]
 description = "Run the 7GUIs tasks"
 depends = ["dist"]
-run = 'mkdir -p build && odin run examples/7guis -o:none -out:build/7guis-dev "$DOUI"'
+run = 'mkdir -p build && odin run examples/7guis -o:none -out:build/7guis-dev "$DUI"'
 
 [tasks."demo:canvas"]
 description = "Run the infinite canvas example"
 depends = ["dist"]
-run = 'mkdir -p build && odin run examples/canvas -o:none -out:build/canvas-dev "$DOUI"'
+run = 'mkdir -p build && odin run examples/canvas -o:none -out:build/canvas-dev "$DUI"'
 
 [tasks."demo:todo"]
 description = "Run the todo example"
 depends = ["dist"]
-run = 'mkdir -p build && odin run examples/todo -o:none -out:build/todo-dev "$DOUI"'
+run = 'mkdir -p build && odin run examples/todo -o:none -out:build/todo-dev "$DUI"'
 
 [tasks.example]
 description = "Run a feature example: mise run example styles"
 depends = ["dist"]
 usage = 'arg "<name>" help="styles, boxes, buttons, fields, menus, reorder, layers, focus or a11y"'
-run = 'mkdir -p build && odin run examples/${usage_name} -o:none -out:build/${usage_name}-dev "$DOUI"'
+run = 'mkdir -p build && odin run examples/${usage_name} -o:none -out:build/${usage_name}-dev "$DUI"'
 
 [tasks.build]
 description = "Build the gallery into build/gallery"
 depends = ["dist"]
-run = 'mkdir -p build && odin build examples/gallery -vet -o:speed -out:build/gallery "$DOUI"'
+run = 'mkdir -p build && odin build examples/gallery -vet -o:speed -out:build/gallery "$DUI"'
 
 [tasks.test]
 description = "Headless tests of the whole library, and a check that the Metal shader is current"
@@ -67,9 +67,9 @@ run = [
 ]
 
 [tasks.shader]
-description = "Translate doui/gpu.wgsl into doui/gpu.metal"
-sources = ["doui/gpu.wgsl", "scripts/msl.sh"]
-outputs = ["doui/gpu.metal"]
+description = "Translate dui/gpu.wgsl into dui/gpu.metal"
+sources = ["dui/gpu.wgsl", "scripts/msl.sh"]
+outputs = ["dui/gpu.metal"]
 run = "scripts/msl.sh"
 
 [tasks.e2e]
@@ -89,7 +89,7 @@ run = '''
 mkdir -p build/spec
 [ -f build/spec/index.html ] || curl -sSL -o build/spec/index.html https://html.spec.whatwg.org/
 [ build/spec/spec.txt -nt examples/spec/convert.py ] || python3 -I examples/spec/convert.py build/spec/index.html build/spec/spec.txt
-odin build examples/spec -vet -o:speed -out:build/spec-demo "$DOUI" && ./build/spec-demo
+odin build examples/spec -vet -o:speed -out:build/spec-demo "$DUI" && ./build/spec-demo
 '''
 
 [tasks."web:t3"]
@@ -115,6 +115,6 @@ run = 'scripts/web.sh t3 && npx -y wrangler@latest deploy -c scripts/wrangler.js
 [tasks.format]
 description = "Format the Odin and shell sources"
 run = [
-  "for f in $(git ls-files '*.odin' | grep -v '^doui/vendor/sdl3/'); do odinfmt -w $f >/dev/null; done",
+  "for f in $(git ls-files '*.odin' | grep -v '^dui/vendor/sdl3/'); do odinfmt -w $f >/dev/null; done",
   "shfmt -w $(git ls-files '*.sh')",
 ]

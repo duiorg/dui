@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:fmt"
 import "core:strings"
 import "core:testing"
@@ -14,25 +14,25 @@ sel_line :: proc(para_idx: int) -> string {
 	return fmt.tprintf("Para %d has some words in it", para_idx)
 }
 
-sel_app :: proc(ui: ^doui.Context, data: rawptr) {
+sel_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Sel_App)(data)
-	if doui.scroll(ui, {width = doui.grow(), height = doui.fixed(300), role = .Scroll_Area, label = "Doc"}) {
-		if doui.column(ui, {width = doui.grow(), select_text = true}) {
+	if dui.scroll(ui, {width = dui.grow(), height = dui.fixed(300), role = .Scroll_Area, label = "Doc"}) {
+		if dui.column(ui, {width = dui.grow(), select_text = true}) {
 			for para_idx in 0 ..< state.count {
-				if doui.column(ui, {key = u64(para_idx), width = doui.grow(), padding = doui.all(4)}) {
-					spans := []doui.Span {
+				if dui.column(ui, {key = u64(para_idx), width = dui.grow(), padding = dui.all(4)}) {
+					spans := []dui.Span {
 						{text = fmt.tprintf("Para %d ", para_idx)},
 						{text = "has some words", style = {weight = .Bold}},
 						{text = " in it"},
 					}
-					doui.rich_text(ui, spans, {key = u64(para_idx), width = doui.grow()})
+					dui.rich_text(ui, spans, {key = u64(para_idx), width = dui.grow()})
 				}
 			}
 		}
 	}
 }
 
-sel_rect :: proc(harness: ^dt.Harness, para_idx: int) -> doui.Rect {
+sel_rect :: proc(harness: ^dt.Harness, para_idx: int) -> dui.Rect {
 	return dt.find(harness, .Static_Text, sel_line(para_idx)).rect
 }
 
@@ -84,7 +84,7 @@ select_copy_includes_skipped_rows :: proc(t: ^testing.T) {
 	area := dt.find(&harness, .Scroll_Area, "Doc")
 	dt.wheel(&harness, dt.center(area), {0, -20000})
 	dt.advance(&harness, 0.1)
-	testing.expect(t, doui.culled_count(&harness.ui) > 100, "rows skipped while scrolled")
+	testing.expect(t, dui.culled_count(&harness.ui) > 100, "rows skipped while scrolled")
 
 	visible_idx := 0
 	for para_idx in 0 ..< 600 {
@@ -98,9 +98,9 @@ select_copy_includes_skipped_rows :: proc(t: ^testing.T) {
 	testing.expect(t, visible_idx > 300, "scrolled far")
 
 	visible := sel_rect(&harness, visible_idx)
-	click_pos := doui.Vec2{visible.x + 20, visible.y + visible.h / 2}
+	click_pos := dui.Vec2{visible.x + 20, visible.y + visible.h / 2}
 	harness.time += 0.6
-	doui.input_pointer_move(&harness.ui, click_pos)
+	dui.input_pointer_move(&harness.ui, click_pos)
 	dt.frame(&harness)
 
 	harness.ui.mods = {.Shift}
@@ -112,7 +112,7 @@ select_copy_includes_skipped_rows :: proc(t: ^testing.T) {
 	copied := dt.clipboard(&harness)
 	testing.expect_value(t, strings.count(copied, "\n"), visible_idx)
 	testing.expect(t, strings.contains(copied, sel_line(150)), "middle row copied")
-	testing.expect(t, doui.culled_count(&harness.ui) > 100, "skipping resumes after copy")
+	testing.expect(t, dui.culled_count(&harness.ui) > 100, "skipping resumes after copy")
 }
 
 @(test)
@@ -146,19 +146,19 @@ select_cursor_only_over_text :: proc(t: ^testing.T) {
 
 	para := sel_rect(&harness, 1)
 	dt.move(&harness, {para.x + FAKE_CHAR_WIDTH * 2, para.y + para.h / 2})
-	testing.expect_value(t, harness.out.cursor, doui.Cursor.Text)
+	testing.expect_value(t, harness.out.cursor, dui.Cursor.Text)
 
 	dt.move(&harness, {para.x + para.w - 2, para.y + para.h / 2})
-	testing.expect_value(t, harness.out.cursor, doui.Cursor.Default)
+	testing.expect_value(t, harness.out.cursor, dui.Cursor.Default)
 
 	dt.press(&harness, {para.x + FAKE_CHAR_WIDTH * 2, para.y + para.h / 2})
-	testing.expect_value(t, harness.out.cursor, doui.Cursor.Text)
+	testing.expect_value(t, harness.out.cursor, dui.Cursor.Text)
 	dt.move(&harness, {para.x + para.w - 2, para.y + para.h / 2})
-	testing.expect_value(t, harness.out.cursor, doui.Cursor.Default)
+	testing.expect_value(t, harness.out.cursor, dui.Cursor.Default)
 	dt.release(&harness, {para.x + para.w - 2, para.y + para.h / 2})
 
 	dt.press(&harness, {para.x + para.w - 2, para.y + para.h / 2})
-	testing.expect_value(t, harness.out.cursor, doui.Cursor.Default)
+	testing.expect_value(t, harness.out.cursor, dui.Cursor.Default)
 	dt.release(&harness, {para.x + para.w - 2, para.y + para.h / 2})
-	testing.expect_value(t, harness.out.cursor, doui.Cursor.Default)
+	testing.expect_value(t, harness.out.cursor, dui.Cursor.Default)
 }

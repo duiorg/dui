@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:fmt"
 import "core:testing"
 
@@ -17,24 +17,24 @@ Cull_Mark :: struct {
 	v: int,
 }
 
-cull_app :: proc(ui: ^doui.Context, data: rawptr) {
+cull_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Cull_App)(data)
 	ui.cull_disabled = state.off
-	if doui.scroll(ui, {width = doui.grow(), height = doui.fixed(300), role = .Scroll_Area, label = "List"}) {
+	if dui.scroll(ui, {width = dui.grow(), height = dui.fixed(300), role = .Scroll_Area, label = "List"}) {
 		for row_idx in 0 ..< state.count {
-			if doui.column(ui, {key = u64(row_idx), width = doui.grow(), padding = doui.all(4)}) {
+			if dui.column(ui, {key = u64(row_idx), width = dui.grow(), padding = dui.all(4)}) {
 				if state.buttons {
-					doui.button(ui, fmt.tprintf("Btn %d", row_idx), {key = u64(row_idx)})
+					dui.button(ui, fmt.tprintf("Btn %d", row_idx), {key = u64(row_idx)})
 				} else {
-					doui.text(
+					dui.text(
 						ui,
 						fmt.tprintf("Item %d says something long enough to wrap when the window gets narrow", row_idx),
-						{key = u64(row_idx), width = doui.grow()},
+						{key = u64(row_idx), width = dui.grow()},
 					)
 				}
 
 				if row_idx == 3 {
-					mark := doui.state(ui, Cull_Mark)
+					mark := dui.state(ui, Cull_Mark)
 					if mark.v == 0 {
 						state.next += 1
 						mark.v = state.next
@@ -46,7 +46,7 @@ cull_app :: proc(ui: ^doui.Context, data: rawptr) {
 	}
 }
 
-cull_item :: proc(harness: ^dt.Harness, row_idx: int) -> doui.A11y_Node {
+cull_item :: proc(harness: ^dt.Harness, row_idx: int) -> dui.A11y_Node {
 	label := fmt.tprintf("Item %d says something long enough to wrap when the window gets narrow", row_idx)
 	return dt.find(harness, .Static_Text, label)
 }
@@ -61,7 +61,7 @@ cull_skips_offscreen :: proc(t: ^testing.T) {
 	defer dt.stop(&harness)
 
 	dt.advance(&harness, 0.1)
-	testing.expect(t, doui.culled_count(&harness.ui) > 300, "most rows skipped")
+	testing.expect(t, dui.culled_count(&harness.ui) > 300, "most rows skipped")
 	testing.expect(t, len(harness.ui.nodes) < state.count + 100, "skipped rows are single placeholder nodes")
 
 	area := dt.find(&harness, .Scroll_Area, "List")
@@ -70,7 +70,7 @@ cull_skips_offscreen :: proc(t: ^testing.T) {
 
 	state.off = true
 	dt.advance(&harness, 0.1)
-	testing.expect_value(t, doui.culled_count(&harness.ui), 0)
+	testing.expect_value(t, dui.culled_count(&harness.ui), 0)
 
 	full_item := cull_item(&harness, 230)
 	testing.expect_value(t, culled_item.rect, full_item.rect)
@@ -119,7 +119,7 @@ cull_resize_matches_full_layout :: proc(t: ^testing.T) {
 		harness.size = {260, 600}
 		dt.advance(harness, 0.1)
 	}
-	testing.expect(t, doui.culled_count(&culled_harness.ui) > 0, "still skipping after resize")
+	testing.expect(t, dui.culled_count(&culled_harness.ui) > 0, "still skipping after resize")
 
 	for row_idx in 0 ..< 300 {
 		label := fmt.tprintf("Item %d says something long enough to wrap when the window gets narrow", row_idx)
@@ -177,7 +177,7 @@ cull_thumb_drag_builds_visible_rows :: proc(t: ^testing.T) {
 		testing.expect_value(t, len(harness.ui.uncull), 0)
 	}
 
-	scroll := doui.scroll_state(&harness.ui, area.id)
+	scroll := dui.scroll_state(&harness.ui, area.id)
 	testing.expect(t, scroll.offset.y > 1000, "thumb drag scrolls")
 	dt.release(&harness, {bar_x, area.rect.y + 250})
 }

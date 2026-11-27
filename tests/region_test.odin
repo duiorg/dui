@@ -1,34 +1,34 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:testing"
 
-REGION_MARK :: doui.Color{1, 2, 3, 255}
+REGION_MARK :: dui.Color{1, 2, 3, 255}
 
 Rg_App :: struct {
 	in_scroll: bool,
 	overlay:   bool,
 	focusable: bool,
-	last:      doui.Region,
-	downs:     [doui.Mouse_Button]int,
-	ups:       [doui.Mouse_Button]int,
-	delta:     doui.Vec2,
-	dragged:   doui.Vec2,
-	wheel:     doui.Vec2,
+	last:      dui.Region,
+	downs:     [dui.Mouse_Button]int,
+	ups:       [dui.Mouse_Button]int,
+	delta:     dui.Vec2,
+	dragged:   dui.Vec2,
+	wheel:     dui.Vec2,
 	zoom:      f32,
-	scroll_id: doui.Id,
-	overlay_r: doui.Rect,
+	scroll_id: dui.Id,
+	overlay_r: dui.Rect,
 	data:      int,
 }
 
-rg_draw :: proc(ui: ^doui.Context, rect: doui.Rect, data: ^int) {
-	doui.draw_rect(ui, {rect.x, rect.y, 10, 10}, REGION_MARK)
+rg_draw :: proc(ui: ^dui.Context, rect: dui.Rect, data: ^int) {
+	dui.draw_rect(ui, {rect.x, rect.y, 10, 10}, REGION_MARK)
 }
 
-rg_record :: proc(state: ^Rg_App, region: doui.Region) {
+rg_record :: proc(state: ^Rg_App, region: dui.Region) {
 	state.last = region
-	for button in doui.Mouse_Button {
+	for button in dui.Mouse_Button {
 		if region.went_down[button] {
 			state.downs[button] += 1
 		}
@@ -53,32 +53,32 @@ rg_reset :: proc(state: ^Rg_App) {
 	state.zoom = 1
 }
 
-rg_app :: proc(ui: ^doui.Context, data: rawptr) {
+rg_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Rg_App)(data)
-	region_box := doui.Box {
-		width     = doui.fixed(200),
-		height    = doui.fixed(100),
+	region_box := dui.Box {
+		width     = dui.fixed(200),
+		height    = dui.fixed(100),
 		label     = "Canvas",
 		focusable = state.focusable,
 	}
-	if doui.column(ui, {padding = doui.all(20), gap = 10}) {
+	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 		if state.in_scroll {
-			if doui.scroll(ui, {height = doui.fixed(200), width = doui.fixed(300)}) {
-				rg_record(state, doui.region(ui, region_box, rg_draw, &state.data))
-				_ = doui.leaf(ui, {width = doui.fixed(200), height = doui.fixed(1000)})
+			if dui.scroll(ui, {height = dui.fixed(200), width = dui.fixed(300)}) {
+				rg_record(state, dui.region(ui, region_box, rg_draw, &state.data))
+				_ = dui.leaf(ui, {width = dui.fixed(200), height = dui.fixed(1000)})
 			}
 			state.scroll_id = ui.last_id
 		} else {
-			rg_record(state, doui.region(ui, region_box, rg_draw, &state.data))
+			rg_record(state, dui.region(ui, region_box, rg_draw, &state.data))
 		}
 		if state.overlay {
-			overlay := doui.leaf(
+			overlay := dui.leaf(
 				ui,
 				{
 					position = .Absolute,
 					offset = {20, 20},
-					width = doui.fixed(50),
-					height = doui.fixed(50),
+					width = dui.fixed(50),
+					height = dui.fixed(50),
 					clickable = true,
 				},
 			)
@@ -102,8 +102,8 @@ region_pointer_is_local :: proc(t: ^testing.T) {
 	defer dt.stop(&harness)
 
 	dt.move(&harness, {70, 50})
-	testing.expect_value(t, state.last.rect, doui.Rect{20, 20, 200, 100})
-	testing.expect_value(t, state.last.pointer, doui.Vec2{50, 30})
+	testing.expect_value(t, state.last.rect, dui.Rect{20, 20, 200, 100})
+	testing.expect_value(t, state.last.pointer, dui.Vec2{50, 30})
 	testing.expect(t, state.last.hovered)
 	testing.expect_value(t, state.last.zoom, 1)
 }
@@ -152,8 +152,8 @@ region_capture_outside :: proc(t: ^testing.T) {
 	dt.move(&harness, {400, 300})
 	testing.expect(t, !state.last.hovered)
 	testing.expect(t, state.last.held[.Left])
-	testing.expect_value(t, state.last.pointer, doui.Vec2{380, 280})
-	testing.expect_value(t, state.delta, doui.Vec2{330, 250})
+	testing.expect_value(t, state.last.pointer, dui.Vec2{380, 280})
+	testing.expect_value(t, state.delta, dui.Vec2{330, 250})
 
 	rg_reset(&state)
 	dt.release(&harness, {400, 300})
@@ -161,7 +161,7 @@ region_capture_outside :: proc(t: ^testing.T) {
 
 	rg_reset(&state)
 	dt.move(&harness, {410, 300})
-	testing.expect_value(t, state.delta, doui.Vec2{})
+	testing.expect_value(t, state.delta, dui.Vec2{})
 
 	dt.press(&harness, {410, 300})
 	testing.expect_value(t, state.downs[.Left], 0)
@@ -177,13 +177,13 @@ region_delta_while_dragging :: proc(t: ^testing.T) {
 	defer dt.stop(&harness)
 
 	dt.move(&harness, {30, 30})
-	testing.expect_value(t, state.delta, doui.Vec2{})
+	testing.expect_value(t, state.delta, dui.Vec2{})
 	dt.press(&harness, {30, 30})
 	rg_reset(&state)
 	dt.move(&harness, {40, 35})
-	testing.expect_value(t, state.delta, doui.Vec2{10, 5})
+	testing.expect_value(t, state.delta, dui.Vec2{10, 5})
 	dt.move(&harness, {60, 45})
-	testing.expect_value(t, state.delta, doui.Vec2{30, 15})
+	testing.expect_value(t, state.delta, dui.Vec2{30, 15})
 	dt.release(&harness, {60, 45})
 }
 
@@ -199,14 +199,14 @@ region_takes_wheel_inside_scroll :: proc(t: ^testing.T) {
 	dt.move(&harness, {70, 50})
 	rg_reset(&state)
 	dt.wheel(&harness, {70, 50}, {0, -40})
-	testing.expect_value(t, state.wheel, doui.Vec2{0, -40})
-	scroll_state := doui.scroll_state(&harness.ui, state.scroll_id)
+	testing.expect_value(t, state.wheel, dui.Vec2{0, -40})
+	scroll_state := dui.scroll_state(&harness.ui, state.scroll_id)
 	testing.expect(t, scroll_state != nil)
-	testing.expect_value(t, scroll_state.offset, doui.Vec2{})
+	testing.expect_value(t, scroll_state.offset, dui.Vec2{})
 
 	rg_reset(&state)
 	dt.wheel(&harness, {70, 180}, {0, -40})
-	testing.expect_value(t, state.wheel, doui.Vec2{})
+	testing.expect_value(t, state.wheel, dui.Vec2{})
 	testing.expect(t, scroll_state.offset.y > 0)
 }
 
@@ -240,7 +240,7 @@ region_overlay_blocks_input :: proc(t: ^testing.T) {
 	rg_setup(&harness, &state)
 	defer dt.stop(&harness)
 
-	testing.expect_value(t, state.overlay_r, doui.Rect{20, 20, 50, 50})
+	testing.expect_value(t, state.overlay_r, dui.Rect{20, 20, 50, 50})
 	dt.move(&harness, {40, 40})
 	testing.expect(t, !state.last.hovered)
 	rg_reset(&state)
@@ -281,7 +281,7 @@ region_emits_host_command :: proc(t: ^testing.T) {
 	for command, command_idx in harness.out.commands {
 		if command.kind == .Host && host_at < 0 {
 			host_at = command_idx
-			testing.expect_value(t, command.rect, doui.Rect{20, 20, 200, 100})
+			testing.expect_value(t, command.rect, dui.Rect{20, 20, 200, 100})
 			testing.expect_value(t, command.user, rawptr(&state.data))
 		}
 		if command.kind == .Rect && command.color == REGION_MARK {
@@ -304,6 +304,6 @@ region_drag_includes_release_movement :: proc(t: ^testing.T) {
 	rg_reset(&state)
 	dt.move(&harness, {90, 50})
 	dt.release(&harness, {120, 60})
-	testing.expect_value(t, state.dragged, doui.Vec2{50, 10})
+	testing.expect_value(t, state.dragged, dui.Vec2{50, 10})
 	testing.expect_value(t, state.ups[.Left], 1)
 }

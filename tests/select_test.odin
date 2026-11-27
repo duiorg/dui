@@ -1,14 +1,14 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:testing"
 
 FAKE_CHAR_WIDTH: f32 : 14 * 0.6
 
 @(test)
 selectable_shift_keys :: proc(t: ^testing.T) {
-	for platform in ([?]doui.Platform{.Mac, .Windows}) {
+	for platform in ([?]dui.Platform{.Mac, .Windows}) {
 		state: Pl_App
 		harness: dt.Harness
 		pl_setup(&harness, &state, platform)
@@ -23,7 +23,7 @@ selectable_shift_keys :: proc(t: ^testing.T) {
 		testing.expect_value(t, sel_start, 0)
 		testing.expect_value(t, sel_end, 3)
 
-		dt.key(&harness, .Right, {.Shift, doui.word_mod(&harness.ui)})
+		dt.key(&harness, .Right, {.Shift, dui.word_mod(&harness.ui)})
 		sel_start, sel_end = sel(&harness, .Static_Text, state.body)
 		testing.expect_value(t, sel_start, 0)
 		testing.expect_value(t, sel_end, 5)

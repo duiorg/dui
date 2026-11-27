@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:strings"
 import "core:testing"
 
@@ -12,18 +12,18 @@ Tm_App :: struct {
 	body:    string,
 }
 
-tm_app :: proc(ui: ^doui.Context, data: rawptr) {
+tm_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Tm_App)(data)
-	if doui.column(ui, {padding = doui.all(20), gap = 10}) {
-		doui.field(ui, &state.name, {label = "Name", width = doui.fixed(300)})
-		doui.field(ui, &state.locked, {label = "Locked", read_only = true, width = doui.fixed(300)})
-		doui.field(ui, &state.scratch, {label = "Scratch", no_context_menu = true, width = doui.fixed(300)})
-		doui.text(ui, state.body, {selectable = true, width = doui.fixed(300)})
+	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
+		dui.field(ui, &state.name, {label = "Name", width = dui.fixed(300)})
+		dui.field(ui, &state.locked, {label = "Locked", read_only = true, width = dui.fixed(300)})
+		dui.field(ui, &state.scratch, {label = "Scratch", no_context_menu = true, width = dui.fixed(300)})
+		dui.text(ui, state.body, {selectable = true, width = dui.fixed(300)})
 	}
 }
 
 @(private)
-tm_setup :: proc(harness: ^dt.Harness, state: ^Tm_App, platform: doui.Platform) {
+tm_setup :: proc(harness: ^dt.Harness, state: ^Tm_App, platform: dui.Platform) {
 	state.name = strings.builder_make()
 	state.locked = strings.builder_make()
 	strings.write_string(&state.locked, "locked")
@@ -47,7 +47,7 @@ enabled :: proc(harness: ^dt.Harness, label: string) -> bool {
 
 @(test)
 field_menu_actions :: proc(t: ^testing.T) {
-	for platform in ([?]doui.Platform{.Mac, .Windows}) {
+	for platform in ([?]dui.Platform{.Mac, .Windows}) {
 		state: Tm_App
 		harness: dt.Harness
 		tm_setup(&harness, &state, platform)
@@ -103,7 +103,7 @@ field_menu_actions :: proc(t: ^testing.T) {
 
 @(test)
 field_menu_right_click_selection :: proc(t: ^testing.T) {
-	for platform in ([?]doui.Platform{.Mac, .Windows}) {
+	for platform in ([?]dui.Platform{.Mac, .Windows}) {
 		state: Tm_App
 		harness: dt.Harness
 		tm_setup(&harness, &state, platform)
@@ -164,7 +164,7 @@ field_menu_read_only_and_off :: proc(t: ^testing.T) {
 
 @(test)
 selectable_menu_items :: proc(t: ^testing.T) {
-	for platform in ([?]doui.Platform{.Mac, .Windows}) {
+	for platform in ([?]dui.Platform{.Mac, .Windows}) {
 		state: Tm_App
 		harness: dt.Harness
 		tm_setup(&harness, &state, platform)
@@ -200,7 +200,7 @@ selectable_right_click_keeps_word_selection :: proc(t: ^testing.T) {
 	defer tm_teardown(&harness, &state)
 
 	text_node := dt.find(&harness, .Static_Text, state.body)
-	word_pos := doui.Vec2{text_node.rect.x + FAKE_CHAR_WIDTH * 7.2, text_node.rect.y + text_node.rect.h / 2}
+	word_pos := dui.Vec2{text_node.rect.x + FAKE_CHAR_WIDTH * 7.2, text_node.rect.y + text_node.rect.h / 2}
 	dt.double_click(&harness, word_pos)
 	sel_start, sel_end := sel(&harness, .Static_Text, state.body)
 	testing.expect_value(t, sel_start, 6)

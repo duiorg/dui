@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:fmt"
 import "core:testing"
 
@@ -10,14 +10,14 @@ Smoke :: struct {
 	on:     bool,
 }
 
-smoke_app :: proc(ui: ^doui.Context, data: rawptr) {
+smoke_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Smoke)(data)
-	if doui.column(ui, {padding = doui.all(20), gap = 10}) {
-		doui.heading(ui, "Hello")
-		if doui.button(ui, "Press me").clicked {
+	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
+		dui.heading(ui, "Hello")
+		if dui.button(ui, "Press me").clicked {
 			state.clicks += 1
 		}
-		doui.checkbox(ui, "Agree", &state.on)
+		dui.checkbox(ui, "Agree", &state.on)
 	}
 }
 

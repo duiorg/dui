@@ -2,13 +2,13 @@
 package t3
 
 import "core:os"
-import "libs:doui"
+import "libs:dui"
 
 main :: proc() {
 	state: State
 	state_init(&state)
 
-	config := doui.Config {
+	config := dui.Config {
 		title       = "T3 Code",
 		size        = {1400, 900},
 		styles      = t3_styles(),
@@ -17,7 +17,7 @@ main :: proc() {
 		font_bold   = "examples/gallery/assets/Inter-SemiBold.ttf",
 	}
 
-	exit_code := doui.run(config, app, &state)
+	exit_code := dui.run(config, app, &state)
 	if exit_code != 0 {
 		os.exit(exit_code)
 	}

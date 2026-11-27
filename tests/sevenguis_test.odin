@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:fmt"
 import "core:strings"
 import "core:testing"
@@ -12,34 +12,34 @@ Guis_App :: struct {
 	picked:    string,
 	reveal:    int,
 	revealed:  bool,
-	scroll_id: doui.Id,
+	scroll_id: dui.Id,
 }
 
-guis_app :: proc(ui: ^doui.Context, data: rawptr) {
+guis_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Guis_App)(data)
-	if doui.column(ui, {padding = doui.all(20), gap = 10, width = doui.grow(), height = doui.grow()}) {
-		doui.field(ui, &state.text, {label = "Number", invalid = strings.builder_len(state.text) > 3})
+	if dui.column(ui, {padding = dui.all(20), gap = 10, width = dui.grow(), height = dui.grow()}) {
+		dui.field(ui, &state.text, {label = "Number", invalid = strings.builder_len(state.text) > 3})
 
-		_ = doui.leaf(
+		_ = dui.leaf(
 			ui,
-			{width = doui.fixed(200), height = doui.fixed(100), clickable = true, role = .Group, label = "Canvas"},
+			{width = dui.fixed(200), height = dui.fixed(100), clickable = true, role = .Group, label = "Canvas"},
 		)
-		if doui.context_menu(ui, {disabled = !state.menu_on}) {
-			if doui.menu_item(ui, "Adjust") do state.picked = "adjust"
+		if dui.context_menu(ui, {disabled = !state.menu_on}) {
+			if dui.menu_item(ui, "Adjust") do state.picked = "adjust"
 		}
 
-		if doui.scroll(
+		if dui.scroll(
 			ui,
-			{width = doui.fixed(300), height = doui.fixed(100), dir = .Row, role = .Group, label = "Strip"},
+			{width = dui.fixed(300), height = dui.fixed(100), dir = .Row, role = .Group, label = "Strip"},
 			horizontal = true,
 		) {
-			state.scroll_id = doui.here(ui).id
+			state.scroll_id = dui.here(ui).id
 			for i in 0 ..< 20 {
-				doui.leaf(
+				dui.leaf(
 					ui,
 					{
-						width = doui.fixed(80),
-						height = doui.fixed(40),
+						width = dui.fixed(80),
+						height = dui.fixed(40),
 						role = .Group,
 						label = fmt.tprintf("Item %d", i),
 						key = u64(i),
@@ -104,9 +104,9 @@ reveal_scrolls_horizontally :: proc(t: ^testing.T) {
 }
 
 @(private)
-borderless_app :: proc(ui: ^doui.Context, data: rawptr) {
-	if doui.row(ui, {padding = doui.all(20)}) {
-		doui.field(ui, (^strings.Builder)(data), {label = "Cell", borderless = true})
+borderless_app :: proc(ui: ^dui.Context, data: rawptr) {
+	if dui.row(ui, {padding = dui.all(20)}) {
+		dui.field(ui, (^strings.Builder)(data), {label = "Cell", borderless = true})
 	}
 }
 
@@ -119,7 +119,7 @@ borderless_empty_caret_visible :: proc(t: ^testing.T) {
 	defer dt.stop(&harness)
 
 	dt.click_on(&harness, .Text_Field, "Cell")
-	clip: doui.Rect
+	clip: dui.Rect
 	visible := false
 	for command in harness.out.commands {
 		if command.kind == .Clip do clip = command.rect

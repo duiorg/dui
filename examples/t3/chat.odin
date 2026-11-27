@@ -2,7 +2,7 @@ package t3
 
 import "core:fmt"
 import "core:strings"
-import "libs:doui"
+import "libs:dui"
 
 BODY :: 14
 BODY_LH :: 22
@@ -39,21 +39,21 @@ work_summary :: proc(m: ^Message) -> string {
 	return strings.join(parts[:], ", ", context.temp_allocator)
 }
 
-inline_spans :: proc(text: string, size: f32, bold_all := false) -> []doui.Span {
-	spans := make([dynamic]doui.Span, 0, 8, context.temp_allocator)
+inline_spans :: proc(text: string, size: f32, bold_all := false) -> []dui.Span {
+	spans := make([dynamic]dui.Span, 0, 8, context.temp_allocator)
 	bold := false
 	start := 0
-	flush :: proc(spans: ^[dynamic]doui.Span, text: string, size: f32, bold: bool) {
+	flush :: proc(spans: ^[dynamic]dui.Span, text: string, size: f32, bold: bool) {
 		if len(text) == 0 do return
 
-		style := doui.Text_Style {
+		style := dui.Text_Style {
 			size  = size,
 			color = C_TEXT,
 		}
 		if bold {
 			style.weight = .Bold
 		}
-		append(spans, doui.Span{text = text, style = style})
+		append(spans, dui.Span{text = text, style = style})
 	}
 	i := 0
 	for i < len(text) {
@@ -70,7 +70,7 @@ inline_spans :: proc(text: string, size: f32, bold_all := false) -> []doui.Span 
 				code := text[i + 1:i + 1 + j]
 				append(
 					&spans,
-					doui.Span {
+					dui.Span {
 						text = code,
 						style = {size = size * 0.88, mono = true, color = C_CODE_TEXT},
 						fill = C_INLINE_CODE,
@@ -109,7 +109,7 @@ number_prefix :: proc(t: string) -> int {
 	return 0
 }
 
-markdown :: proc(ui: ^doui.Context, text: string) {
+markdown :: proc(ui: ^dui.Context, text: string) {
 	i := 0
 	n := len(text)
 	for i < n {
@@ -132,11 +132,11 @@ markdown :: proc(ui: ^doui.Context, text: string) {
 			} else if strings.has_suffix(text[body_start:], "```") {
 				body_end = n - 3
 			}
-			if doui.box(
+			if dui.box(
 				ui,
 				{
 					key = key,
-					width = doui.grow(),
+					width = dui.grow(),
 					padding = {14, 10, 14, 10},
 					radius = 8,
 					fill = C_CODE_BG,
@@ -145,7 +145,7 @@ markdown :: proc(ui: ^doui.Context, text: string) {
 				},
 			) {
 				code := strings.trim_right(text[body_start:max(body_start, body_end)], "\n")
-				doui.text(ui, code, {key = key, mono = true, size = 12.5, line_height = 19, color = C_CODE_TEXT})
+				dui.text(ui, code, {key = key, mono = true, size = 12.5, line_height = 19, color = C_CODE_TEXT})
 			}
 			i = next
 			continue
@@ -154,38 +154,38 @@ markdown :: proc(ui: ^doui.Context, text: string) {
 		if len(strings.trim_space(t)) == 0 {
 		} else if lvl := heading_level(t); lvl > 0 {
 			size: f32 = lvl == 1 ? 20 : lvl == 2 ? 16.5 : 15
-			doui.rich_text(
+			dui.rich_text(
 				ui,
 				inline_spans(t[lvl + 1:], size, true),
-				{key = key, line_height = size * 1.5, role = .Heading, width = doui.grow()},
+				{key = key, line_height = size * 1.5, role = .Heading, width = dui.grow()},
 			)
 		} else if strings.has_prefix(t, "- ") || strings.has_prefix(t, "* ") || strings.has_prefix(t, "• ") {
 			skip := strings.has_prefix(t, "• ") ? len("• ") : 2
-			if doui.row(ui, {key = key, width = doui.grow(), gap = 6, padding = {indent, 0, 0, 0}}) {
-				if doui.box(ui, {height = doui.fixed(BODY_LH), dir = .Row, align = .Center}) {
+			if dui.row(ui, {key = key, width = dui.grow(), gap = 6, padding = {indent, 0, 0, 0}}) {
+				if dui.box(ui, {height = dui.fixed(BODY_LH), dir = .Row, align = .Center}) {
 					glyph(ui, .Dot, 14, C_MUTED)
 				}
-				doui.rich_text(ui, inline_spans(t[skip:], BODY), {line_height = BODY_LH, width = doui.grow()})
+				dui.rich_text(ui, inline_spans(t[skip:], BODY), {line_height = BODY_LH, width = dui.grow()})
 			}
 		} else if k := number_prefix(t); k > 0 {
-			if doui.row(ui, {key = key, width = doui.grow(), gap = 6, padding = {indent + 2, 0, 0, 0}}) {
-				doui.text(ui, t[:k + 1], {size = BODY, line_height = BODY_LH, color = C_MUTED})
-				doui.rich_text(ui, inline_spans(t[k + 2:], BODY), {line_height = BODY_LH, width = doui.grow()})
+			if dui.row(ui, {key = key, width = dui.grow(), gap = 6, padding = {indent + 2, 0, 0, 0}}) {
+				dui.text(ui, t[:k + 1], {size = BODY, line_height = BODY_LH, color = C_MUTED})
+				dui.rich_text(ui, inline_spans(t[k + 2:], BODY), {line_height = BODY_LH, width = dui.grow()})
 			}
 		} else {
-			doui.rich_text(ui, inline_spans(t, BODY), {key = key, line_height = BODY_LH, width = doui.grow()})
+			dui.rich_text(ui, inline_spans(t, BODY), {key = key, line_height = BODY_LH, width = dui.grow()})
 		}
 		i = end + 1
 	}
 }
 
-draw_work :: proc(ui: ^doui.Context, m: ^Message) {
+draw_work :: proc(ui: ^dui.Context, m: ^Message) {
 	has_work := len(m.work) > 0
-	if doui.row(
+	if dui.row(
 		ui,
 		{
-			width = doui.grow(),
-			height = doui.fixed(28),
+			width = dui.grow(),
+			height = dui.fixed(28),
 			align = .Center,
 			gap = 8,
 			padding = {4, 0, 8, 0},
@@ -198,36 +198,36 @@ draw_work :: proc(ui: ^doui.Context, m: ^Message) {
 			hover = {fill = has_work ? C_HOVER : {}},
 		},
 	) {
-		hovered := doui.here(ui).hovered && has_work
+		hovered := dui.here(ui).hovered && has_work
 		if m.live {
 			glyph(ui, .Spinner, 12, C_ACCENT)
 		} else {
-			doui.icon(ui, m.expanded ? .Chevron_Down : .Chevron_Right, 12, hovered ? C_TEXT_DIM : C_MUTED)
+			dui.icon(ui, m.expanded ? .Chevron_Down : .Chevron_Right, 12, hovered ? C_TEXT_DIM : C_MUTED)
 		}
 		label :=
 			m.live ? fmt.tprintf("Working for %s", fmt_dur(ui.time - m.started)) : fmt.tprintf("Worked for %s", fmt_dur(m.duration))
 		if m.live {
-			doui.wake(ui, ui.time + 1)
+			dui.wake(ui, ui.time + 1)
 		}
-		doui.text(ui, label, {size = 13, color = hovered ? C_TEXT : C_TEXT_DIM, nowrap = true})
+		dui.text(ui, label, {size = 13, color = hovered ? C_TEXT : C_TEXT_DIM, nowrap = true})
 		if has_work {
-			doui.text(ui, "·", {size = 13, color = C_FAINT})
-			doui.text(
+			dui.text(ui, "·", {size = 13, color = C_FAINT})
+			dui.text(
 				ui,
 				work_summary(m),
-				{size = 13, color = C_MUTED, nowrap = true, ellipsis = true, width = doui.grow()},
+				{size = 13, color = C_MUTED, nowrap = true, ellipsis = true, width = dui.grow()},
 			)
 		}
 	}
-	if doui.interact(ui, ui.last_id).clicked {
+	if dui.interact(ui, ui.last_id).clicked {
 		m.expanded = !m.expanded
 	}
 	if !m.expanded || !has_work do return
 
-	if doui.column(
+	if dui.column(
 		ui,
 		{
-			width = doui.grow(),
+			width = dui.grow(),
 			padding = {14, 5, 14, 5},
 			radius = 10,
 			fill = C_SIDEBAR,
@@ -236,9 +236,9 @@ draw_work :: proc(ui: ^doui.Context, m: ^Message) {
 		},
 	) {
 		for e, idx in m.work {
-			if doui.row(
+			if dui.row(
 				ui,
-				{key = u64(idx) + 1, width = doui.grow(), height = doui.fixed(28), align = .Center, gap = 10},
+				{key = u64(idx) + 1, width = dui.grow(), height = dui.fixed(28), align = .Center, gap = 10},
 			) {
 				g: Glyph
 				switch e.kind {
@@ -250,26 +250,26 @@ draw_work :: proc(ui: ^doui.Context, m: ^Message) {
 					g = .File
 				}
 				glyph(ui, g, 12, C_MUTED)
-				doui.text(ui, WORK_LABELS[e.kind], {size = 13, color = C_TEXT_DIM, nowrap = true})
-				doui.text(
+				dui.text(ui, WORK_LABELS[e.kind], {size = 13, color = C_TEXT_DIM, nowrap = true})
+				dui.text(
 					ui,
 					e.detail,
-					{size = 12, mono = true, color = C_MUTED, nowrap = true, ellipsis = true, width = doui.grow()},
+					{size = 12, mono = true, color = C_MUTED, nowrap = true, ellipsis = true, width = dui.grow()},
 				)
 			}
 		}
 	}
 }
 
-draw_message :: proc(ui: ^doui.Context, m: ^Message, col_w: f32) {
+draw_message :: proc(ui: ^dui.Context, m: ^Message, col_w: f32) {
 	text := string(m.text[:])
 	switch m.kind {
 	case .User:
-		if doui.row(ui, {width = doui.grow(), justify = .End}) {
-			if doui.box(
+		if dui.row(ui, {width = dui.grow(), justify = .End}) {
+			if dui.box(
 				ui,
 				{
-					width = doui.fit(max = col_w * 0.78),
+					width = dui.fit(max = col_w * 0.78),
 					padding = {16, 10, 16, 10},
 					radius = 16,
 					fill = C_HOVER,
@@ -277,43 +277,43 @@ draw_message :: proc(ui: ^doui.Context, m: ^Message, col_w: f32) {
 					border_width = 1,
 				},
 			) {
-				doui.text(ui, text, {size = BODY, line_height = BODY_LH})
+				dui.text(ui, text, {size = BODY, line_height = BODY_LH})
 			}
 		}
 	case .Assistant:
-		if doui.column(ui, {width = doui.grow(), gap = 10}) {
+		if dui.column(ui, {width = dui.grow(), gap = 10}) {
 			markdown(ui, text)
 		}
 	case .Work:
-		if doui.column(ui, {width = doui.grow(), gap = 4}) {
+		if dui.column(ui, {width = dui.grow(), gap = 4}) {
 			draw_work(ui, m)
 		}
 	}
 }
 
-draw_empty :: proc(ui: ^doui.Context, t: ^Thread) {
-	if doui.column(ui, {width = doui.grow(), height = doui.grow(), align = .Center, justify = .Center, gap = 12}) {
-		doui.text(ui, fmt.tprintf("What should we build in %s?", t.project.name), {size = 22})
+draw_empty :: proc(ui: ^dui.Context, t: ^Thread) {
+	if dui.column(ui, {width = dui.grow(), height = dui.grow(), align = .Center, justify = .Center, gap = 12}) {
+		dui.text(ui, fmt.tprintf("What should we build in %s?", t.project.name), {size = 22})
 		hint := "Describe a task below. ⌘N starts another thread, ⌘B toggles the sidebar."
 		if ui.host.platform != .Mac {
 			hint = "Describe a task below. Ctrl+N starts another thread, Ctrl+B toggles the sidebar."
 		}
-		doui.text(ui, hint, {size = 13, color = C_MUTED})
+		dui.text(ui, hint, {size = 13, color = C_MUTED})
 	}
 }
 
-draw_timeline :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
+draw_timeline :: proc(ui: ^dui.Context, s: ^State, t: ^Thread) {
 	if len(t.messages) == 0 {
 		draw_empty(ui, t)
 		return
 	}
 
-	if doui.scroll(
+	if dui.scroll(
 		ui,
 		{
 			key = u64(uintptr(t)),
-			width = doui.grow(),
-			height = doui.grow(),
+			width = dui.grow(),
+			height = dui.grow(),
 			align = .Center,
 			padding = {side_pad(s), 28, side_pad(s), 16},
 			role = .Scroll_Area,
@@ -321,18 +321,18 @@ draw_timeline :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 		},
 		keys = .Page,
 	) {
-		scroll_id := doui.current_id(ui)
-		if doui.column(ui, {width = doui.grow(max = COL_MAX), gap = 20, select_text = true}) {
-			col_w := doui.width(ui)
+		scroll_id := dui.current_id(ui)
+		if dui.column(ui, {width = dui.grow(max = COL_MAX), gap = 20, select_text = true}) {
+			col_w := dui.width(ui)
 			for m in t.messages {
-				doui.scope(ui, doui.Id(uintptr(m)))
+				dui.scope(ui, dui.Id(uintptr(m)))
 				draw_message(ui, m, col_w)
 			}
 			if t.status == .Running && (t.sim.work == nil || !t.sim.work.live) {
-				if doui.row(ui, {height = doui.fixed(28), align = .Center, gap = 8, padding = {4, 0, 0, 0}}) {
+				if dui.row(ui, {height = dui.fixed(28), align = .Center, gap = 8, padding = {4, 0, 0, 0}}) {
 					glyph(ui, .Spinner, 12, C_ACCENT)
 					dots := int(ui.time * 3) % 4
-					doui.text(
+					dui.text(
 						ui,
 						fmt.tprintf(
 							"Working%s %s",
@@ -344,9 +344,9 @@ draw_timeline :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 				}
 			}
 		}
-		end := doui.leaf(ui, {width = doui.fixed(1), height = doui.fixed(1)})
+		end := dui.leaf(ui, {width = dui.fixed(1), height = dui.fixed(1)})
 
-		if st := doui.scroll_state(ui, scroll_id); st != nil {
+		if st := dui.scroll_state(ui, scroll_id); st != nil {
 			max_y := st.content.y - st.view.y
 			if st.pending.y < 0 || st.drag {
 				t.stick = false
@@ -361,12 +361,12 @@ draw_timeline :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 	}
 }
 
-draw_header :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
-	if doui.row(
+draw_header :: proc(ui: ^dui.Context, s: ^State, t: ^Thread) {
+	if dui.row(
 		ui,
 		{
-			width = doui.grow(),
-			height = doui.fixed(HEADER_H),
+			width = dui.grow(),
+			height = dui.fixed(HEADER_H),
 			align = .Center,
 			gap = 10,
 			padding = {s.narrow ? 10 : 18, 0, s.narrow ? 10 : 14, 0},
@@ -377,14 +377,14 @@ draw_header :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 				s.sidebar_open = true
 			}
 		}
-		doui.text(ui, t.title, {size = 14, weight = .Bold, nowrap = true, ellipsis = true, role = .Heading})
+		dui.text(ui, t.title, {size = 14, weight = .Bold, nowrap = true, ellipsis = true, role = .Heading})
 		if !s.narrow {
-			if doui.row(
+			if dui.row(
 				ui,
 				{
 					align = .Center,
 					gap = 6,
-					height = doui.fixed(22),
+					height = dui.fixed(22),
 					padding = {8, 0, 9, 0},
 					radius = 6,
 					border = C_BORDER,
@@ -392,47 +392,47 @@ draw_header :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 				},
 			) {
 				glyph(ui, .Folder, 11, C_MUTED)
-				doui.text(ui, t.project.name, {size = 12, color = C_MUTED, nowrap = true})
+				dui.text(ui, t.project.name, {size = 12, color = C_MUTED, nowrap = true})
 			}
 		}
-		doui.spacer(ui)
+		dui.spacer(ui)
 
 		if t.status == .Running && !s.narrow {
-			if doui.row(
+			if dui.row(
 				ui,
 				{
 					align = .Center,
 					gap = 6,
-					height = doui.fixed(22),
+					height = dui.fixed(22),
 					padding = {8, 0, 10, 0},
 					radius = 11,
-					fill = doui.with_alpha(C_ACCENT, 30),
+					fill = dui.with_alpha(C_ACCENT, 30),
 				},
 			) {
 				glyph(ui, .Pulse, 10, C_ACCENT)
-				doui.text(ui, "Working", {size = 12, color = C_ACCENT, nowrap = true})
+				dui.text(ui, "Working", {size = 12, color = C_ACCENT, nowrap = true})
 			}
 		}
 
 		adds, dels := diff_totals(t)
-		if doui.box(ui, button_box("Diff", s.diff_open)) {
-			doui.text(ui, "Diff", {size = 13, color = s.diff_open ? C_TEXT : C_TEXT_DIM, nowrap = true})
+		if dui.box(ui, button_box("Diff", s.diff_open)) {
+			dui.text(ui, "Diff", {size = 13, color = s.diff_open ? C_TEXT : C_TEXT_DIM, nowrap = true})
 			if len(t.diffs) > 0 {
-				doui.text(ui, fmt.tprintf("+%d", adds), {size = 12, mono = true, color = C_GREEN, nowrap = true})
-				doui.text(ui, fmt.tprintf("−%d", dels), {size = 12, mono = true, color = C_RED, nowrap = true})
+				dui.text(ui, fmt.tprintf("+%d", adds), {size = 12, mono = true, color = C_GREEN, nowrap = true})
+				dui.text(ui, fmt.tprintf("−%d", dels), {size = 12, mono = true, color = C_RED, nowrap = true})
 			}
 		}
-		if doui.interact(ui, ui.last_id).clicked {
+		if dui.interact(ui, ui.last_id).clicked {
 			s.diff_open = !s.diff_open
 		}
 
-		if doui.box(ui, button_box("Commit & push")) {
+		if dui.box(ui, button_box("Commit & push")) {
 			glyph(ui, .Branch, 13, C_TEXT_DIM)
 			if !s.narrow {
-				doui.text(ui, "Commit & push", {size = 13, nowrap = true})
+				dui.text(ui, "Commit & push", {size = 13, nowrap = true})
 			}
 		}
-		if doui.interact(ui, ui.last_id).clicked {
+		if dui.interact(ui, ui.last_id).clicked {
 			if len(t.diffs) == 0 {
 				toast(ui, s, "Nothing to commit")
 			} else {
@@ -441,5 +441,5 @@ draw_header :: proc(ui: ^doui.Context, s: ^State, t: ^Thread) {
 			}
 		}
 	}
-	doui.divider(ui)
+	dui.divider(ui)
 }

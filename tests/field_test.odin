@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:strings"
 import "core:testing"
 
@@ -12,18 +12,18 @@ Field_App :: struct {
 	max:       int,
 }
 
-field_app :: proc(ui: ^doui.Context, data: rawptr) {
+field_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Field_App)(data)
-	if doui.column(ui, {padding = doui.all(20), gap = 10}) {
-		name_field := doui.field(
+	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
+		name_field := dui.field(
 			ui,
 			&state.name,
-			{label = "Name", placeholder = "Your name", max_len = state.max, width = doui.fixed(300)},
+			{label = "Name", placeholder = "Your name", max_len = state.max, width = dui.fixed(300)},
 		)
 		if name_field.submitted {
 			state.submitted += 1
 		}
-		doui.text_area(ui, &state.notes, {label = "Notes", rows = 4, width = doui.fixed(300)})
+		dui.text_area(ui, &state.notes, {label = "Notes", rows = 4, width = dui.fixed(300)})
 	}
 }
 
@@ -41,7 +41,7 @@ field_teardown :: proc(harness: ^dt.Harness, state: ^Field_App) {
 	strings.builder_destroy(&state.notes)
 }
 
-sel :: proc(harness: ^dt.Harness, role: doui.Role, label: string) -> (int, int) {
+sel :: proc(harness: ^dt.Harness, role: dui.Role, label: string) -> (int, int) {
 	node := dt.find(harness, role, label)
 	return int(node.sel_start), int(node.sel_end)
 }

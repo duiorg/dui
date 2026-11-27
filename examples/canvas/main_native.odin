@@ -3,13 +3,13 @@ package canvas
 
 import "core:math"
 import "core:os"
-import "libs:doui"
+import "libs:dui"
 
 GRID_STEP :: 24
 GRID_MIN_PX :: 10
 MAX_DOTS :: 20000
 
-draw_grid :: proc(renderer: ^doui.Renderer, rect: doui.Rect, density: f32, user: rawptr) {
+draw_grid :: proc(renderer: ^dui.Renderer, rect: dui.Rect, density: f32, user: rawptr) {
 	s := (^State)(user)
 	step := GRID_STEP * s.camera.zoom * density
 	for step < GRID_MIN_PX * density {
@@ -26,7 +26,7 @@ draw_grid :: proc(renderer: ^doui.Renderer, rect: doui.Rect, density: f32, user:
 	dots := 0
 	for y := origin_y; y < rect.y + rect.h && dots < MAX_DOTS; y += step {
 		for x := origin_x; x < rect.x + rect.w; x += step {
-			doui.push_rect(
+			dui.push_rect(
 				renderer,
 				{math.round(x - dot / 2), math.round(y - dot / 2), dot, dot},
 				{115, 120, 133, 115},
@@ -40,7 +40,7 @@ main :: proc() {
 	state: State
 	state_init(&state)
 
-	config := doui.Config {
+	config := dui.Config {
 		title       = "Canvas",
 		size        = {1100, 720},
 		font        = "examples/gallery/assets/Inter-Regular.ttf",
@@ -49,7 +49,7 @@ main :: proc() {
 		draw_host   = draw_grid,
 	}
 
-	exit_code := doui.run(config, app, &state)
+	exit_code := dui.run(config, app, &state)
 	if exit_code != 0 {
 		os.exit(exit_code)
 	}

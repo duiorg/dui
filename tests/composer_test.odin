@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:strings"
 import "core:testing"
 
@@ -9,20 +9,20 @@ Composer_App :: struct {
 	text:  strings.Builder,
 	sent:  int,
 	value: string,
-	id:    doui.Id,
+	id:    dui.Id,
 }
 
-composer_app :: proc(ui: ^doui.Context, data: rawptr) {
+composer_app :: proc(ui: ^dui.Context, data: rawptr) {
 	s := (^Composer_App)(data)
-	if doui.column(ui, {padding = doui.all(20)}) {
+	if dui.column(ui, {padding = dui.all(20)}) {
 		focused := s.id != 0 && ui.focus == s.id
-		if focused && !doui.composing(ui) && doui.key_pressed(ui, .Enter) {
+		if focused && !dui.composing(ui) && dui.key_pressed(ui, .Enter) {
 			s.sent += 1
 			delete(s.value)
 			s.value = strings.clone(strings.to_string(s.text))
 			strings.builder_reset(&s.text)
 		}
-		s.id = doui.text_area(ui, &s.text, {label = "Message", rows = 2, max_rows = 4, width = doui.fixed(300)}).id
+		s.id = dui.text_area(ui, &s.text, {label = "Message", rows = 2, max_rows = 4, width = dui.fixed(300)}).id
 	}
 }
 

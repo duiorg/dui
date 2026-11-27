@@ -1,35 +1,35 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:testing"
 
 Ro_App :: struct {
 	items:   [dynamic]string,
-	result:  doui.Reorder,
+	result:  dui.Reorder,
 	custom:  bool,
 	moves:   int,
 	preview: string,
-	options: doui.Reorder_Options,
+	options: dui.Reorder_Options,
 }
 
-ro_app :: proc(ui: ^doui.Context, data: rawptr) {
+ro_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Ro_App)(data)
-	if doui.column(ui, {padding = doui.all(20), width = doui.fixed(300)}) {
-		if doui.reorder(
+	if dui.column(ui, {padding = dui.all(20), width = dui.fixed(300)}) {
+		if dui.reorder(
 			ui,
 			&state.result,
-			{gap = 4, width = doui.grow(), role = .Group, label = "Pages"},
+			{gap = 4, width = dui.grow(), role = .Group, label = "Pages"},
 			state.options,
 		) {
 			for item, item_idx in state.items {
-				doui.scope(ui, item)
-				if doui.reorder_item(
+				dui.scope(ui, item)
+				if dui.reorder_item(
 					ui,
 					item_idx,
-					{width = doui.grow(), height = doui.fixed(30), fill = LIGHT_MUTED, role = .Group, label = item},
+					{width = dui.grow(), height = dui.fixed(30), fill = LIGHT_MUTED, role = .Group, label = item},
 				) {
-					doui.text(ui, item)
+					dui.text(ui, item)
 				}
 			}
 		}
@@ -42,10 +42,10 @@ ro_app :: proc(ui: ^doui.Context, data: rawptr) {
 	}
 
 	if state.custom {
-		if doui.drag_preview(ui, {fill = LIGHT_BG, radius = 6, role = .Group, label = "Preview"}) {
-			if drag, ok := doui.dragging(ui, doui.Reorder_Drag); ok {
+		if dui.drag_preview(ui, {fill = LIGHT_BG, radius = 6, role = .Group, label = "Preview"}) {
+			if drag, ok := dui.dragging(ui, dui.Reorder_Drag); ok {
 				state.preview = state.items[drag.index]
-				doui.text(ui, state.items[drag.index])
+				dui.text(ui, state.items[drag.index])
 			}
 		}
 	}
@@ -93,14 +93,14 @@ reorder_opens_gap_and_moves :: proc(t: ^testing.T) {
 	testing.expect_value(t, dt.find(&harness, .Group, "four").rect.y, four.rect.y)
 	testing.expect_value(t, ro_text_count(&harness, "one"), 1)
 
-	preview := doui.drag_preview_rect(&harness.ui)
+	preview := dui.drag_preview_rect(&harness.ui)
 	testing.expect_value(t, preview.x, one.rect.x)
 	testing.expect_value(t, preview.y, three.rect.y)
 
 	dt.move(&harness, {dt.center(one).x, 2000})
 	testing.expect_value(t, state.result.insert, 3)
 	list := dt.find(&harness, .Group, "Pages")
-	clamped := doui.drag_preview_rect(&harness.ui)
+	clamped := dui.drag_preview_rect(&harness.ui)
 	testing.expect_value(t, clamped.y + clamped.h, list.rect.y + list.rect.h)
 
 	dt.move(&harness, dt.center(three))
@@ -233,7 +233,7 @@ reorder_free_preview :: proc(t: ^testing.T) {
 	dt.press(&harness, dt.center(one))
 	dt.move(&harness, dt.center(one) + {0, 20})
 	dt.move(&harness, dt.center(one) + {300, 400})
-	preview := doui.drag_preview_rect(&harness.ui)
+	preview := dui.drag_preview_rect(&harness.ui)
 	testing.expect_value(t, preview.x, one.rect.x + 300)
 	testing.expect_value(t, preview.y, one.rect.y + 400)
 	testing.expect(t, preview.y > list.rect.y + list.rect.h, "preview leaves the list")

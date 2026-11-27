@@ -3,7 +3,7 @@ package sevenguis
 import "core:fmt"
 import "core:strconv"
 import "core:strings"
-import "libs:doui"
+import "libs:dui"
 
 ROWS :: 100
 COLS :: 26
@@ -29,26 +29,26 @@ Cells :: struct {
 	draft:    strings.Builder,
 }
 
-cells :: proc(ui: ^doui.Context, s: ^Cells) {
-	scroll_box := doui.Box {
-		width        = doui.grow(),
-		height       = doui.grow(),
+cells :: proc(ui: ^dui.Context, s: ^Cells) {
+	scroll_box := dui.Box {
+		width        = dui.grow(),
+		height       = dui.grow(),
 		border       = BORDER,
 		border_width = 1,
 		focusable    = true,
 		role         = .Group,
 		label        = "Spreadsheet",
 	}
-	if doui.scroll(ui, scroll_box, horizontal = true) {
-		sheet := doui.here(ui)
+	if dui.scroll(ui, scroll_box, horizontal = true) {
+		sheet := dui.here(ui)
 		if sheet.focused && !s.editing do sheet_keys(ui, s)
-		if doui.column(ui, {gap = 1, fill = BORDER}) {
-			if doui.row(ui, {gap = 1}) {
+		if dui.column(ui, {gap = 1, fill = BORDER}) {
+			if dui.row(ui, {gap = 1}) {
 				header(ui, "", 40, COLS)
 				for c in 0 ..< COLS do header(ui, fmt.tprintf("%c", 'A' + c), 90, u64(c))
 			}
 			for r in 0 ..< ROWS {
-				if doui.row(ui, {gap = 1, key = u64(r)}) {
+				if dui.row(ui, {gap = 1, key = u64(r)}) {
 					header(ui, fmt.tprint(r), 40)
 					for c in 0 ..< COLS do cell(ui, s, sheet.id, r, c)
 				}
@@ -57,23 +57,23 @@ cells :: proc(ui: ^doui.Context, s: ^Cells) {
 	}
 }
 
-header :: proc(ui: ^doui.Context, label: string, width: f32, key: u64 = 0) {
-	box := doui.Box {
-		width   = doui.fixed(width),
-		height  = doui.fixed(30),
+header :: proc(ui: ^dui.Context, label: string, width: f32, key: u64 = 0) {
+	box := dui.Box {
+		width   = dui.fixed(width),
+		height  = dui.fixed(30),
 		fill    = MUTED,
 		align   = .Center,
 		justify = .Center,
 		key     = key,
 	}
-	if doui.box(ui, box) do doui.text(ui, label, {color = MUTED_FG, key = key})
+	if dui.box(ui, box) do dui.text(ui, label, {color = MUTED_FG, key = key})
 }
 
-cell :: proc(ui: ^doui.Context, s: ^Cells, sheet: doui.Id, r, c: int) {
+cell :: proc(ui: ^dui.Context, s: ^Cells, sheet: dui.Id, r, c: int) {
 	selected := s.selected == {r, c}
-	box := doui.Box {
-		width        = doui.fixed(90),
-		height       = doui.fixed(30),
+	box := dui.Box {
+		width        = dui.fixed(90),
+		height       = dui.fixed(30),
 		fill         = BG,
 		border       = selected ? RING : {},
 		border_width = selected ? 2 : 0,
@@ -85,13 +85,13 @@ cell :: proc(ui: ^doui.Context, s: ^Cells, sheet: doui.Id, r, c: int) {
 		label        = fmt.tprintf("%c%d", 'A' + c, r),
 		key          = u64(c),
 	}
-	if doui.row(ui, box) {
-		result := doui.here(ui)
+	if dui.row(ui, box) {
+		result := dui.here(ui)
 		if result.pressed && !selected {
 			if s.editing do commit(s)
 			s.selected = {r, c}
 		}
-		if result.pressed && !s.editing do doui.focus(ui, sheet)
+		if result.pressed && !s.editing do dui.focus(ui, sheet)
 		if result.double_clicked do start_edit(s)
 		if selected && s.reveal {
 			ui.reveal = result.id
@@ -99,31 +99,31 @@ cell :: proc(ui: ^doui.Context, s: ^Cells, sheet: doui.Id, r, c: int) {
 		}
 
 		if selected && s.editing {
-			cancel := doui.key_pressed(ui, .Escape)
-			field := doui.field(
+			cancel := dui.key_pressed(ui, .Escape)
+			field := dui.field(
 				ui,
 				&s.draft,
-				{label = box.label, width = doui.grow(), borderless = true, autofocus = true},
+				{label = box.label, width = dui.grow(), borderless = true, autofocus = true},
 			)
 			if field.focused do s.focused = true
 			if cancel || field.submitted || s.focused && !field.focused {
 				if !cancel do commit(s)
 				s.editing = false
-				doui.focus(ui, sheet)
+				dui.focus(ui, sheet)
 			}
 		} else {
-			doui.text(ui, s.grid[r][c].shown, {nowrap = true})
+			dui.text(ui, s.grid[r][c].shown, {nowrap = true})
 		}
 	}
 }
 
-sheet_keys :: proc(ui: ^doui.Context, s: ^Cells) {
+sheet_keys :: proc(ui: ^dui.Context, s: ^Cells) {
 	moves := [?]struct {
-		key:  doui.Key,
+		key:  dui.Key,
 		step: [2]int,
 	}{{.Up, {-1, 0}}, {.Down, {1, 0}}, {.Left, {0, -1}}, {.Right, {0, 1}}}
 	for move in moves {
-		if doui.key_pressed(ui, move.key) {
+		if dui.key_pressed(ui, move.key) {
 			s.selected = {
 				clamp(s.selected.x + move.step.x, 0, ROWS - 1),
 				clamp(s.selected.y + move.step.y, 0, COLS - 1),
@@ -131,8 +131,8 @@ sheet_keys :: proc(ui: ^doui.Context, s: ^Cells) {
 			s.reveal = true
 		}
 	}
-	if doui.key_pressed(ui, .Enter) do start_edit(s)
-	if doui.key_pressed(ui, .Backspace) || doui.key_pressed(ui, .Delete) {
+	if dui.key_pressed(ui, .Enter) do start_edit(s)
+	if dui.key_pressed(ui, .Backspace) || dui.key_pressed(ui, .Delete) {
 		strings.builder_reset(&s.draft)
 		commit(s)
 	}

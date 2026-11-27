@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:testing"
 
 W_App :: struct {
@@ -14,29 +14,29 @@ W_App :: struct {
 	open:   bool,
 }
 
-w_app :: proc(ui: ^doui.Context, data: rawptr) {
+w_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^W_App)(data)
-	if doui.column(ui, {padding = doui.all(20), gap = 10, width = doui.grow()}) {
-		if doui.button(ui, "Save", {variant = .Primary}).clicked {
+	if dui.column(ui, {padding = dui.all(20), gap = 10, width = dui.grow()}) {
+		if dui.button(ui, "Save", {variant = .Primary}).clicked {
 			state.clicks += 1
 		}
-		doui.button(ui, "Disabled", {disabled = true})
-		doui.checkbox(ui, "Check", &state.check)
-		doui.toggle_switch(ui, "Wifi", &state.wifi)
-		doui.radio_group(ui, &state.radio, {"Small", "Medium", "Large"}, {label = "Size"})
-		doui.slider(ui, &state.volume, {min = 0, max = 10, step = 1, label = "Volume", width = doui.fixed(200)})
-		if doui.tabs(ui, &state.tab, {"Account", "Password", "Team"}) {
+		dui.button(ui, "Disabled", {disabled = true})
+		dui.checkbox(ui, "Check", &state.check)
+		dui.toggle_switch(ui, "Wifi", &state.wifi)
+		dui.radio_group(ui, &state.radio, {"Small", "Medium", "Large"}, {label = "Size"})
+		dui.slider(ui, &state.volume, {min = 0, max = 10, step = 1, label = "Volume", width = dui.fixed(200)})
+		if dui.tabs(ui, &state.tab, {"Account", "Password", "Team"}) {
 			switch state.tab {
 			case 0:
-				doui.text(ui, "account panel")
+				dui.text(ui, "account panel")
 			case 1:
-				doui.text(ui, "password panel")
+				dui.text(ui, "password panel")
 			case 2:
-				doui.text(ui, "team panel")
+				dui.text(ui, "team panel")
 			}
 		}
-		if doui.disclosure(ui, "Advanced", &state.open) {
-			doui.text(ui, "hidden stuff")
+		if dui.disclosure(ui, "Advanced", &state.open) {
+			dui.text(ui, "hidden stuff")
 		}
 	}
 }
@@ -153,7 +153,7 @@ slider_keys_drag_a11y :: proc(t: ^testing.T) {
 	dt.key(&harness, .Page_Up)
 	testing.expect_value(t, state.volume, 1)
 
-	track_start := doui.Vec2{slider.rect.x + 8, slider.rect.y + 10}
+	track_start := dui.Vec2{slider.rect.x + 8, slider.rect.y + 10}
 	track_middle := track_start + {(slider.rect.w - 16) / 2, 0}
 	dt.drag(&harness, track_start, track_middle)
 	testing.expect_value(t, state.volume, 5)
@@ -205,16 +205,16 @@ disclosure_toggle :: proc(t: ^testing.T) {
 @(test)
 text_divider_icon_styles :: proc(t: ^testing.T) {
 	harness: dt.Harness
-	dt.start(&harness, proc(ui: ^doui.Context, data: rawptr) {
-		if doui.column(ui, {padding = doui.all(20), gap = 10, width = doui.fixed(300)}) {
-			doui.heading(ui, "Title")
-			doui.label(ui, "Name")
-			doui.muted(ui, "Hint")
-			doui.divider(ui)
-			if doui.row(ui, {role = .Group, label = "Icon"}) {
-				doui.icon(ui, .Check)
+	dt.start(&harness, proc(ui: ^dui.Context, data: rawptr) {
+		if dui.column(ui, {padding = dui.all(20), gap = 10, width = dui.fixed(300)}) {
+			dui.heading(ui, "Title")
+			dui.label(ui, "Name")
+			dui.muted(ui, "Hint")
+			dui.divider(ui)
+			if dui.row(ui, {role = .Group, label = "Icon"}) {
+				dui.icon(ui, .Check)
 			}
-			doui.text(ui, "Pick me", {selectable = true})
+			dui.text(ui, "Pick me", {selectable = true})
 		}
 	})
 	defer dt.stop(&harness)

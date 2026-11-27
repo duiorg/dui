@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:testing"
 
 @(private)
@@ -26,14 +26,14 @@ nm_labels :: proc(harness: ^dt.Harness) -> []string {
 
 @(private)
 nm_pick :: proc(harness: ^dt.Harness, label: string) {
-	picked_id: doui.Id
+	picked_id: dui.Id
 	for menu_item in harness.out.menu.items {
 		if menu_item.kind == .Item && menu_item.label == label {
 			picked_id = menu_item.id
 		}
 	}
 
-	doui.input_menu_result(&harness.ui, picked_id)
+	dui.input_menu_result(&harness.ui, picked_id)
 	dt.frame(harness)
 }
 
@@ -99,17 +99,17 @@ native_menu_by_key_and_a11y :: proc(t: ^testing.T) {
 	dt.key(&harness, .Menu)
 	testing.expect(t, harness.out.menu != nil, "menu key asks for a menu")
 
-	doui.input_menu_result(&harness.ui, 0)
+	dui.input_menu_result(&harness.ui, 0)
 	dt.frame(&harness)
 	testing.expect(t, harness.out.menu == nil, "cancel clears it")
 
 	locked_field := dt.find(&harness, .Text_Field, "Locked")
-	doui.input_a11y(&harness.ui, locked_field.id, .Show_Menu)
+	dui.input_a11y(&harness.ui, locked_field.id, .Show_Menu)
 	dt.frame(&harness)
 	testing.expect(t, nm_same(nm_labels(&harness), {"Cut", "Copy", "Paste", "-", "Select All"}), "show menu action")
 	testing.expect(t, harness.out.menu.items[2].disabled, "paste disabled when read-only")
 
-	doui.input_menu_result(&harness.ui, 0)
+	dui.input_menu_result(&harness.ui, 0)
 	dt.frame(&harness)
 
 	scratch := dt.find(&harness, .Text_Field, "Scratch")
@@ -124,21 +124,21 @@ Nm_App :: struct {
 	check: bool,
 }
 
-nm_app :: proc(ui: ^doui.Context, data: rawptr) {
+nm_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Nm_App)(data)
-	doui.button(ui, "Target")
-	if doui.context_menu(ui) {
-		doui.menu_label(ui, "View")
-		doui.menu_check(ui, "Wrap", &state.check)
-		if doui.submenu(ui, "Share") {
-			if doui.menu_item(ui, "Email") {
+	dui.button(ui, "Target")
+	if dui.context_menu(ui) {
+		dui.menu_label(ui, "View")
+		dui.menu_check(ui, "Wrap", &state.check)
+		if dui.submenu(ui, "Share") {
+			if dui.menu_item(ui, "Email") {
 				state.last = "email"
 			}
-			if doui.menu_item(ui, "Off", {disabled = true}) {
+			if dui.menu_item(ui, "Off", {disabled = true}) {
 				state.last = "off"
 			}
 		}
-		if doui.menu_item(ui, "Reload", {shortcut = "⌘R"}) {
+		if dui.menu_item(ui, "Reload", {shortcut = "⌘R"}) {
 			state.last = "reload"
 		}
 	}

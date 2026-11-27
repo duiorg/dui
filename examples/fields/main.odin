@@ -2,7 +2,7 @@ package fields
 
 import "core:fmt"
 import "core:strings"
-import "libs:doui"
+import "libs:dui"
 
 State :: struct {
 	search:   strings.Builder,
@@ -16,7 +16,7 @@ State :: struct {
 	notes:    strings.Builder,
 	saved:    string,
 	log:      [dynamic]string,
-	soft_st:  doui.Field_Style,
+	soft_st:  dui.Field_Style,
 	styled:   bool,
 }
 
@@ -27,70 +27,70 @@ log :: proc(s: ^State, line: string) {
 	}
 }
 
-section :: proc(ui: ^doui.Context, title, note: string) {
-	doui.gap(ui, 8)
-	doui.text(ui, title, {weight = .Bold, size = 16})
-	doui.muted(ui, note)
+section :: proc(ui: ^dui.Context, title, note: string) {
+	dui.gap(ui, 8)
+	dui.text(ui, title, {weight = .Bold, size = 16})
+	dui.muted(ui, note)
 }
 
-search :: proc(ui: ^doui.Context, s: ^State) {
+search :: proc(ui: ^dui.Context, s: ^State) {
 	section(
 		ui,
 		"Custom adornments",
-		"field_begin, field_text and field_end put any content around the text. Press ⌘K anywhere: doui.focus works on the field's id even before it is drawn.",
+		"field_begin, field_text and field_end put any content around the text. Press ⌘K anywhere: dui.focus works on the field's id even before it is drawn.",
 	)
-	search_id := doui.id(ui, "search")
-	if doui.shortcut(ui, {.Cmd}, .K) {
-		doui.focus(ui, search_id)
+	search_id := dui.id(ui, "search")
+	if dui.shortcut(ui, {.Cmd}, .K) {
+		dui.focus(ui, search_id)
 	}
-	doui.field_begin(
+	dui.field_begin(
 		ui,
 		&s.search,
-		{id = search_id, label = "Search", placeholder = "Search files", width = doui.fixed(360)},
+		{id = search_id, label = "Search", placeholder = "Search files", width = dui.fixed(360)},
 	)
-	doui.icon(ui, .Search, 14, MUTED_FG)
-	doui.field_text(ui)
+	dui.icon(ui, .Search, 14, MUTED_FG)
+	dui.field_text(ui)
 	if strings.builder_len(s.search) > 0 {
-		if doui.icon_button(ui, .Close, "Clear", {size = .Small}).clicked {
+		if dui.icon_button(ui, .Close, "Clear", {size = .Small}).clicked {
 			strings.builder_reset(&s.search)
-			doui.focus(ui, search_id)
+			dui.focus(ui, search_id)
 		}
 	} else {
-		doui.kbd(ui, "⌘K")
+		dui.kbd(ui, "⌘K")
 	}
-	doui.field_end(ui)
+	dui.field_end(ui)
 }
 
-adornments :: proc(ui: ^doui.Context, s: ^State) {
+adornments :: proc(ui: ^dui.Context, s: ^State) {
 	section(
 		ui,
 		"Prefix and suffix",
 		"prefix and suffix are plain text drawn in the field's adornment color. align moves the value.",
 	)
-	if doui.row(ui, {gap = 12, wrap = true, row_gap = 12}) {
-		doui.field(
+	if dui.row(ui, {gap = 12, wrap = true, row_gap = 12}) {
+		dui.field(
 			ui,
 			&s.price,
-			{label = "Price", prefix = "$", suffix = "USD", align = .End, width = doui.fixed(180)},
+			{label = "Price", prefix = "$", suffix = "USD", align = .End, width = dui.fixed(180)},
 		)
-		doui.field(ui, &s.width, {label = "Width", suffix = "px", align = .End, width = doui.fixed(120)})
-		doui.field(
+		dui.field(ui, &s.width, {label = "Width", suffix = "px", align = .End, width = dui.fixed(120)})
+		dui.field(
 			ui,
 			&s.site,
-			{label = "Website", prefix = "https://", placeholder = "example.com", width = doui.fixed(280)},
+			{label = "Website", prefix = "https://", placeholder = "example.com", width = dui.fixed(280)},
 		)
 	}
 }
 
-rename :: proc(ui: ^doui.Context, s: ^State) {
+rename :: proc(ui: ^dui.Context, s: ^State) {
 	section(
 		ui,
 		"Commit and cancel",
 		"result.committed fires on Enter or when focus leaves after an edit. revert_on_escape restores the text and sets cancelled. select_on_focus and blur_on_enter make it feel like an inline rename.",
 	)
-	title_id := doui.id(ui, "title")
-	if doui.row(ui, {gap = 8, align = .Center}) {
-		result := doui.field(
+	title_id := dui.id(ui, "title")
+	if dui.row(ui, {gap = 8, align = .Center}) {
+		result := dui.field(
 			ui,
 			&s.title,
 			{
@@ -99,7 +99,7 @@ rename :: proc(ui: ^doui.Context, s: ^State) {
 				select_on_focus = true,
 				revert_on_escape = true,
 				blur_on_enter = true,
-				width = doui.fixed(280),
+				width = dui.fixed(280),
 			},
 		)
 		if result.committed {
@@ -113,20 +113,20 @@ rename :: proc(ui: ^doui.Context, s: ^State) {
 		if result.submitted {
 			log(s, "submitted with Enter")
 		}
-		if doui.button(ui, "Rename", {variant = .Secondary}).clicked {
-			doui.focus(ui, title_id)
+		if dui.button(ui, "Rename", {variant = .Secondary}).clicked {
+			dui.focus(ui, title_id)
 		}
 	}
-	doui.text(ui, fmt.tprintf("Saved title: %s", s.saved), {color = MUTED_FG})
-	if doui.column(ui, {gap = 2}) {
+	dui.text(ui, fmt.tprintf("Saved title: %s", s.saved), {color = MUTED_FG})
+	if dui.column(ui, {gap = 2}) {
 		for line, i in s.log {
-			doui.scope(ui, i)
-			doui.text(ui, line, {mono = true, size = 12})
+			dui.scope(ui, i)
+			dui.text(ui, line, {mono = true, size = 12})
 		}
 	}
 }
 
-validation :: proc(ui: ^doui.Context, s: ^State) {
+validation :: proc(ui: ^dui.Context, s: ^State) {
 	section(
 		ui,
 		"Invalid and password",
@@ -134,26 +134,26 @@ validation :: proc(ui: ^doui.Context, s: ^State) {
 	)
 	email := strings.to_string(s.email)
 	bad := len(email) > 0 && !strings.contains(email, "@")
-	if doui.row(ui, {gap = 12, align = .Start}) {
-		if doui.column(ui, {gap = 4}) {
-			doui.field(
+	if dui.row(ui, {gap = 12, align = .Start}) {
+		if dui.column(ui, {gap = 4}) {
+			dui.field(
 				ui,
 				&s.email,
-				{label = "Email", placeholder = "you@example.com", invalid = bad, width = doui.fixed(260)},
+				{label = "Email", placeholder = "you@example.com", invalid = bad, width = dui.fixed(260)},
 			)
 			if bad {
-				doui.text(ui, "An email needs an @", {size = 12, color = DANGER})
+				dui.text(ui, "An email needs an @", {size = 12, color = DANGER})
 			}
 		}
-		doui.field(
+		dui.field(
 			ui,
 			&s.password,
-			{label = "Password", password = true, placeholder = "Password", width = doui.fixed(200)},
+			{label = "Password", password = true, placeholder = "Password", width = dui.fixed(200)},
 		)
 	}
 }
 
-styled :: proc(ui: ^doui.Context, s: ^State) {
+styled :: proc(ui: ^dui.Context, s: ^State) {
 	if !s.styled {
 		s.styled = true
 		s.soft_st = ui.styles.field
@@ -170,26 +170,26 @@ styled :: proc(ui: ^doui.Context, s: ^State) {
 		"Field_Style",
 		"hover_fill, hover_border and focus_fill change the field as the pointer and focus move. This one is filled, borderless and round.",
 	)
-	doui.field(
+	dui.field(
 		ui,
 		&s.soft,
-		{label = "Soft", placeholder = "Hover, then click", style = &s.soft_st, width = doui.fixed(320)},
+		{label = "Soft", placeholder = "Hover, then click", style = &s.soft_st, width = dui.fixed(320)},
 	)
 }
 
-area :: proc(ui: ^doui.Context, s: ^State) {
+area :: proc(ui: ^dui.Context, s: ^State) {
 	section(ui, "Text area", "rows sets the starting height and max_rows where it stops growing and scrolls.")
-	doui.text_area(
+	dui.text_area(
 		ui,
 		&s.notes,
-		{label = "Notes", placeholder = "Write a few lines…", rows = 3, max_rows = 6, width = doui.fixed(480)},
+		{label = "Notes", placeholder = "Write a few lines…", rows = 3, max_rows = 6, width = dui.fixed(480)},
 	)
 }
 
-app :: proc(ui: ^doui.Context, s: ^State) {
-	if doui.scroll(ui, {width = doui.grow(), height = doui.grow()}) {
-		if doui.column(ui, {padding = doui.all(24), gap = 10, width = doui.grow()}) {
-			doui.heading(ui, "Fields")
+app :: proc(ui: ^dui.Context, s: ^State) {
+	if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {
+		if dui.column(ui, {padding = dui.all(24), gap = 10, width = dui.grow()}) {
+			dui.heading(ui, "Fields")
 			search(ui, s)
 			adornments(ui, s)
 			rename(ui, s)
@@ -206,11 +206,11 @@ main :: proc() {
 	strings.write_string(&state.price, "120")
 	strings.write_string(&state.width, "640")
 	state.saved = strings.clone("Quarterly report")
-	doui.run({title = "Fields", size = {900, 760}}, app, &state)
+	dui.run({title = "Fields", size = {900, 760}}, app, &state)
 }
 
-BG :: doui.Color{0xff, 0xff, 0xff, 255}
-DANGER :: doui.Color{0xdc, 0x26, 0x26, 255}
-MUTED :: doui.Color{0xf4, 0xf4, 0xf5, 255}
-MUTED_FG :: doui.Color{0x71, 0x71, 0x7a, 255}
-SECONDARY_HOVER :: doui.Color{0xe4, 0xe4, 0xe7, 255}
+BG :: dui.Color{0xff, 0xff, 0xff, 255}
+DANGER :: dui.Color{0xdc, 0x26, 0x26, 255}
+MUTED :: dui.Color{0xf4, 0xf4, 0xf5, 255}
+MUTED_FG :: dui.Color{0x71, 0x71, 0x7a, 255}
+SECONDARY_HOVER :: dui.Color{0xe4, 0xe4, 0xe7, 255}

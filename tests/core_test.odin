@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:fmt"
 import "core:testing"
 import "core:time"
@@ -15,27 +15,27 @@ D_App :: struct {
 	drops: int,
 }
 
-d_app :: proc(ui: ^doui.Context, data: rawptr) {
+d_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^D_App)(data)
-	if doui.column(ui, {padding = doui.all(20), gap = 6, width = doui.fixed(300)}) {
+	if dui.column(ui, {padding = dui.all(20), gap = 6, width = dui.fixed(300)}) {
 		for item, item_idx in state.items {
-			doui.scope(ui, item)
-			over := doui.drag_over(ui, doui.id(ui, "row"), Item_Drag)
+			dui.scope(ui, item)
+			over := dui.drag_over(ui, dui.id(ui, "row"), Item_Drag)
 
 			row_fill := LIGHT_MUTED
 			if over {
 				row_fill = LIGHT_HOVER
 			}
 
-			if doui.box(
+			if dui.box(
 				ui,
-				{key = 1, width = doui.grow(), padding = doui.all(8), fill = row_fill, role = .Group, label = item},
+				{key = 1, width = dui.grow(), padding = dui.all(8), fill = row_fill, role = .Group, label = item},
 			) {
-				doui.text(ui, item)
+				dui.text(ui, item)
 			}
 
-			doui.drag_source(ui, Item_Drag{item_idx})
-			if dropped, ok := doui.drop_target(ui, Item_Drag); ok {
+			dui.drag_source(ui, Item_Drag{item_idx})
+			if dropped, ok := dui.drop_target(ui, Item_Drag); ok {
 				moved := state.items[dropped.from]
 				ordered_remove(&state.items, dropped.from)
 				inject_at(&state.items, item_idx, moved)
@@ -58,7 +58,7 @@ drag_and_drop_reorders :: proc(t: ^testing.T) {
 	one := dt.find(&harness, .Group, "one")
 	three := dt.find(&harness, .Group, "three")
 	dt.h_press_drag(&harness, dt.center(one), dt.center(three), proc(harness: ^dt.Harness) -> bool {
-		_, ok := doui.dragging(&harness.ui, Item_Drag)
+		_, ok := dui.dragging(&harness.ui, Item_Drag)
 		return ok
 	})
 	testing.expect(t, harness.ui.drag.active == false, "drag finished")
@@ -95,30 +95,30 @@ drag_and_drop_reorders :: proc(t: ^testing.T) {
 }
 
 Lay_App :: struct {
-	ids: [8]doui.Id,
+	ids: [8]dui.Id,
 }
 
-lay_app :: proc(ui: ^doui.Context, data: rawptr) {
+lay_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Lay_App)(data)
-	if doui.column(ui, {width = doui.grow(), height = doui.grow(), padding = doui.all(10), gap = 10}) {
-		if doui.row(ui, {width = doui.grow(), gap = 10, height = doui.fixed(40)}) {
-			_ = doui.leaf(ui, {width = doui.fixed(100), height = doui.grow()})
+	if dui.column(ui, {width = dui.grow(), height = dui.grow(), padding = dui.all(10), gap = 10}) {
+		if dui.row(ui, {width = dui.grow(), gap = 10, height = dui.fixed(40)}) {
+			_ = dui.leaf(ui, {width = dui.fixed(100), height = dui.grow()})
 			state.ids[0] = ui.last_id
-			_ = doui.leaf(ui, {width = doui.grow(1)})
+			_ = dui.leaf(ui, {width = dui.grow(1)})
 			state.ids[1] = ui.last_id
-			_ = doui.leaf(ui, {width = doui.grow(3)})
+			_ = dui.leaf(ui, {width = dui.grow(3)})
 			state.ids[2] = ui.last_id
 		}
 
-		if doui.grid(ui, {width = doui.fixed(640), gap = 10, row_gap = 10, fill_min = 150}) {
+		if dui.grid(ui, {width = dui.fixed(640), gap = 10, row_gap = 10, fill_min = 150}) {
 			for cell_idx in 0 ..< 6 {
-				doui.scope(ui, cell_idx)
+				dui.scope(ui, cell_idx)
 
 				span := 1
 				if cell_idx == 0 {
 					span = 2
 				}
-				_ = doui.leaf(ui, {height = doui.fixed(30), span = span})
+				_ = dui.leaf(ui, {height = dui.fixed(30), span = span})
 
 				if cell_idx < 2 {
 					state.ids[3 + cell_idx] = ui.last_id
@@ -126,13 +126,13 @@ lay_app :: proc(ui: ^doui.Context, data: rawptr) {
 			}
 		}
 
-		if doui.row(ui, {width = doui.fixed(200), justify = .Between, align = .Center, height = doui.fixed(50)}) {
-			_ = doui.leaf(ui, {width = doui.fixed(20), height = doui.fixed(20)})
-			_ = doui.leaf(ui, {width = doui.fixed(20), height = doui.fixed(10)})
+		if dui.row(ui, {width = dui.fixed(200), justify = .Between, align = .Center, height = dui.fixed(50)}) {
+			_ = dui.leaf(ui, {width = dui.fixed(20), height = dui.fixed(20)})
+			_ = dui.leaf(ui, {width = dui.fixed(20), height = dui.fixed(10)})
 			state.ids[5] = ui.last_id
 		}
 
-		doui.text(ui, "the quick brown fox jumps over the lazy dog", {width = doui.fixed(120)})
+		dui.text(ui, "the quick brown fox jumps over the lazy dog", {width = dui.fixed(120)})
 		state.ids[6] = ui.last_id
 	}
 }
@@ -144,12 +144,12 @@ layout_flex_grid_text :: proc(t: ^testing.T) {
 	dt.start(&harness, lay_app, &state)
 	defer dt.stop(&harness)
 
-	rect_of :: proc(harness: ^dt.Harness, id: doui.Id) -> doui.Rect {
-		return doui.rect_of(&harness.ui, id)
+	rect_of :: proc(harness: ^dt.Harness, id: dui.Id) -> dui.Rect {
+		return dui.rect_of(&harness.ui, id)
 	}
 
 	fixed_leaf := rect_of(&harness, state.ids[0])
-	testing.expect_value(t, fixed_leaf, doui.Rect{10, 10, 100, 40})
+	testing.expect_value(t, fixed_leaf, dui.Rect{10, 10, 100, 40})
 
 	free_width := f32(780 - 100 - 20)
 	grow_one := rect_of(&harness, state.ids[1])
@@ -181,16 +181,16 @@ Idle_App :: struct {
 	row_count: int,
 }
 
-idle_app :: proc(ui: ^doui.Context, data: rawptr) {
+idle_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Idle_App)(data)
 	state.frames += 1
-	if doui.column(ui, {padding = doui.all(10), gap = 4}) {
-		doui.checkbox(ui, "Toggle", &state.on)
+	if dui.column(ui, {padding = dui.all(10), gap = 4}) {
+		dui.checkbox(ui, "Toggle", &state.on)
 		for row_idx in 0 ..< state.row_count {
-			doui.scope(ui, row_idx)
-			if doui.row(ui, {gap = 8, padding = doui.all(4), fill = LIGHT_MUTED, radius = 4}) {
-				doui.text(ui, "Item label that is reasonably long")
-				doui.button(ui, "Edit", {size = .Small})
+			dui.scope(ui, row_idx)
+			if dui.row(ui, {gap = 8, padding = dui.all(4), fill = LIGHT_MUTED, radius = 4}) {
+				dui.text(ui, "Item label that is reasonably long")
+				dui.button(ui, "Edit", {size = .Small})
 			}
 		}
 	}
@@ -209,7 +209,7 @@ idle_is_quiet :: proc(t: ^testing.T) {
 
 	dt.advance(&harness, 0.1)
 	testing.expect(t, !harness.out.changed, "no repaint needed without input")
-	testing.expect(t, !doui.has_input(&harness.ui), "no pending input")
+	testing.expect(t, !dui.has_input(&harness.ui), "no pending input")
 
 	runs_before := harness.runs
 	dt.click_on(&harness, .Checkbox, "Toggle")
@@ -221,27 +221,27 @@ idle_is_quiet :: proc(t: ^testing.T) {
 @(test)
 ids_are_stable_and_unique :: proc(t: ^testing.T) {
 	harness: dt.Harness
-	dt.start(&harness, proc(ui: ^doui.Context, data: rawptr) {
-			ids := (^[dynamic]doui.Id)(data)
+	dt.start(&harness, proc(ui: ^dui.Context, data: rawptr) {
+			ids := (^[dynamic]dui.Id)(data)
 			clear(ids)
 			for _ in 0 ..< 3 {
-				doui.button(ui, "Same")
+				dui.button(ui, "Same")
 				append(ids, ui.last_id)
 			}
 			for key in 0 ..< 3 {
-				doui.scope(ui, key)
-				doui.button(ui, "Keyed")
+				dui.scope(ui, key)
+				dui.button(ui, "Keyed")
 				append(ids, ui.last_id)
 			}
 		}, nil)
 	defer dt.stop(&harness)
 
-	ids: [dynamic]doui.Id
+	ids: [dynamic]dui.Id
 	defer delete(ids)
 	harness.data = &ids
 	dt.frame(&harness)
 
-	first := make([]doui.Id, len(ids))
+	first := make([]dui.Id, len(ids))
 	defer delete(first)
 	copy(first, ids[:])
 
@@ -272,9 +272,9 @@ perf_big_ui :: proc(t: ^testing.T) {
 	time.stopwatch_start(&stopwatch)
 	for _ in 0 ..< FRAME_COUNT {
 		harness.time += 0.016
-		doui.frame_begin(&harness.ui, harness.size, harness.time)
+		dui.frame_begin(&harness.ui, harness.size, harness.time)
 		idle_app(&harness.ui, &state)
-		_ = doui.frame_end(&harness.ui)
+		_ = dui.frame_end(&harness.ui)
 	}
 	time.stopwatch_stop(&stopwatch)
 
@@ -288,13 +288,13 @@ Count_App :: struct {
 	clicks: int,
 }
 
-count_app :: proc(ui: ^doui.Context, data: rawptr) {
+count_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Count_App)(data)
-	if doui.column(ui, {padding = doui.all(20), gap = 8}) {
-		if doui.button(ui, "Add").clicked {
+	if dui.column(ui, {padding = dui.all(20), gap = 8}) {
+		if dui.button(ui, "Add").clicked {
 			state.clicks += 1
 		}
-		doui.text(ui, fmt.tprintf("Clicked %d times", state.clicks))
+		dui.text(ui, fmt.tprintf("Clicked %d times", state.clicks))
 	}
 }
 
@@ -319,7 +319,7 @@ click_without_move_reports_change :: proc(t: ^testing.T) {
 	testing.expect(t, !harness.out.changed)
 }
 
-LIGHT_BG :: doui.Color{0xff, 0xff, 0xff, 0xff}
-LIGHT_MUTED :: doui.Color{0xf4, 0xf4, 0xf5, 0xff}
-LIGHT_HOVER :: doui.Color{0, 0, 0, 12}
-LIGHT_BORDER :: doui.Color{0xe4, 0xe4, 0xe7, 0xff}
+LIGHT_BG :: dui.Color{0xff, 0xff, 0xff, 0xff}
+LIGHT_MUTED :: dui.Color{0xf4, 0xf4, 0xf5, 0xff}
+LIGHT_HOVER :: dui.Color{0, 0, 0, 12}
+LIGHT_BORDER :: dui.Color{0xe4, 0xe4, 0xe7, 0xff}

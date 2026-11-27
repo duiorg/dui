@@ -1,11 +1,11 @@
 package reorder
 
 import "core:fmt"
-import "libs:doui"
+import "libs:dui"
 
 Tile :: struct {
 	name:  string,
-	color: doui.Color,
+	color: dui.Color,
 }
 
 State :: struct {
@@ -16,10 +16,10 @@ State :: struct {
 	cancel:   bool,
 	status:   string,
 	buf:      [128]u8,
-	queue_id: doui.Id,
+	queue_id: dui.Id,
 }
 
-move :: proc(list: ^[dynamic]$T, result: doui.Reorder) {
+move :: proc(list: ^[dynamic]$T, result: dui.Reorder) {
 	if !result.moved do return
 
 	item := list[result.from]
@@ -27,13 +27,13 @@ move :: proc(list: ^[dynamic]$T, result: doui.Reorder) {
 	inject_at(list, result.to, item)
 }
 
-section :: proc(ui: ^doui.Context, title, note: string) {
-	doui.gap(ui, 8)
-	doui.text(ui, title, {weight = .Bold, size = 16})
-	doui.muted(ui, note)
+section :: proc(ui: ^dui.Context, title, note: string) {
+	dui.gap(ui, 8)
+	dui.text(ui, title, {weight = .Bold, size = 16})
+	dui.muted(ui, note)
 }
 
-status :: proc(s: ^State, name: string, result: doui.Reorder) {
+status :: proc(s: ^State, name: string, result: dui.Reorder) {
 	if result.dragging >= 0 {
 		s.status = fmt.bprintf(
 			s.buf[:],
@@ -48,31 +48,31 @@ status :: proc(s: ^State, name: string, result: doui.Reorder) {
 	}
 }
 
-tasks :: proc(ui: ^doui.Context, s: ^State) {
+tasks :: proc(ui: ^dui.Context, s: ^State) {
 	section(
 		ui,
 		"List",
 		"reorder wraps the list, reorder_item each row. The dragged row follows the pointer on one axis and the others slide out of the way. Escape cancels.",
 	)
-	result: doui.Reorder
-	list := doui.Box {
+	result: dui.Reorder
+	list := dui.Box {
 		gap          = 4,
-		width        = doui.fixed(360),
-		padding      = doui.all(4),
+		width        = dui.fixed(360),
+		padding      = dui.all(4),
 		radius       = 8,
 		border       = BORDER,
 		border_width = 1,
 		role         = .Group,
 		label        = "Tasks",
 	}
-	if doui.reorder(ui, &result, list) {
+	if dui.reorder(ui, &result, list) {
 		for task, i in s.tasks {
-			doui.scope(ui, task)
-			row := doui.Box {
+			dui.scope(ui, task)
+			row := dui.Box {
 				dir = .Row,
 				gap = 8,
 				align = .Center,
-				width = doui.grow(),
+				width = dui.grow(),
 				padding = {8, 8, 8, 8},
 				radius = 6,
 				fill = BG,
@@ -81,9 +81,9 @@ tasks :: proc(ui: ^doui.Context, s: ^State) {
 				role = .Group,
 				label = task,
 			}
-			if doui.reorder_item(ui, i, row) {
-				doui.icon(ui, .Grip, 14, MUTED_FG)
-				doui.text(ui, task)
+			if dui.reorder_item(ui, i, row) {
+				dui.icon(ui, .Grip, 14, MUTED_FG)
+				dui.text(ui, task)
 			}
 		}
 	}
@@ -91,35 +91,35 @@ tasks :: proc(ui: ^doui.Context, s: ^State) {
 	move(&s.tasks, result)
 }
 
-tiles :: proc(ui: ^doui.Context, s: ^State) {
+tiles :: proc(ui: ^dui.Context, s: ^State) {
 	section(ui, "Wrapping grid", "On a wrap row or a grid, reorder finds the slot under the pointer in 2D.")
-	result: doui.Reorder
-	grid := doui.Box {
+	result: dui.Reorder
+	grid := dui.Box {
 		dir     = .Row,
 		wrap    = true,
 		gap     = 10,
 		row_gap = 10,
-		width   = doui.fixed(460),
+		width   = dui.fixed(460),
 		role    = .Group,
 		label   = "Tiles",
 	}
-	if doui.reorder(ui, &result, grid) {
+	if dui.reorder(ui, &result, grid) {
 		for tile, i in s.tiles {
-			doui.scope(ui, tile.name)
-			card := doui.Box {
-				width = doui.fixed(80),
-				height = doui.fixed(80),
+			dui.scope(ui, tile.name)
+			card := dui.Box {
+				width = dui.fixed(80),
+				height = dui.fixed(80),
 				radius = 12,
 				fill = tile.color,
 				align = .Center,
 				justify = .Center,
 				cursor = .Grab,
-				text = {color = doui.rgb(0xffffff), weight = .Bold},
+				text = {color = dui.rgb(0xffffff), weight = .Bold},
 				role = .Group,
 				label = tile.name,
 			}
-			if doui.reorder_item(ui, i, card) {
-				doui.text(ui, tile.name)
+			if dui.reorder_item(ui, i, card) {
+				dui.text(ui, tile.name)
 			}
 		}
 	}
@@ -127,30 +127,30 @@ tiles :: proc(ui: ^doui.Context, s: ^State) {
 	move(&s.tiles, result)
 }
 
-queue :: proc(ui: ^doui.Context, s: ^State) {
+queue :: proc(ui: ^dui.Context, s: ^State) {
 	section(
 		ui,
 		"Options and a custom preview",
 		"threshold is how far the pointer moves before a drag starts. free lets the preview leave the list, cancel_outside makes a drop outside it cancel. drag_preview draws your own preview.",
 	)
-	if doui.row(ui, {gap = 16}) {
-		doui.checkbox(ui, "free", &s.free)
-		doui.checkbox(ui, "cancel_outside", &s.cancel)
+	if dui.row(ui, {gap = 16}) {
+		dui.checkbox(ui, "free", &s.free)
+		dui.checkbox(ui, "cancel_outside", &s.cancel)
 	}
-	result: doui.Reorder
-	list := doui.Box {
+	result: dui.Reorder
+	list := dui.Box {
 		dir     = .Row,
 		gap     = 8,
-		padding = doui.all(8),
+		padding = dui.all(8),
 		radius  = 8,
 		fill    = MUTED,
 		role    = .Group,
 		label   = "Queue",
 	}
-	if doui.reorder(ui, &result, list, {threshold = 8, free = s.free, cancel_outside = s.cancel}) {
+	if dui.reorder(ui, &result, list, {threshold = 8, free = s.free, cancel_outside = s.cancel}) {
 		for song, i in s.queue {
-			doui.scope(ui, song)
-			chip := doui.Box {
+			dui.scope(ui, song)
+			chip := dui.Box {
 				padding      = {12, 8, 12, 8},
 				radius       = 999,
 				fill         = BG,
@@ -160,15 +160,15 @@ queue :: proc(ui: ^doui.Context, s: ^State) {
 				role         = .Group,
 				label        = song,
 			}
-			if doui.reorder_item(ui, i, chip) {
-				doui.text(ui, song, {nowrap = true})
+			if dui.reorder_item(ui, i, chip) {
+				dui.text(ui, song, {nowrap = true})
 			}
 		}
 	}
 	s.queue_id = ui.last_id
 	status(s, "Queue", result)
 
-	preview := doui.Drag_Preview {
+	preview := dui.Drag_Preview {
 		box = {
 			dir = .Row,
 			gap = 8,
@@ -180,20 +180,20 @@ queue :: proc(ui: ^doui.Context, s: ^State) {
 		},
 		lift = {shadow = {color = SHADOW, offset = {0, 10}, blur = 28}, translate = {0, -4}},
 	}
-	if drag, ok := doui.dragging(ui, doui.Reorder_Drag); ok && drag.list == s.queue_id && drag.index < len(s.queue) {
-		if doui.drag_preview(ui, preview) {
-			doui.icon(ui, .Grip, 14, PRIMARY_FG)
-			doui.text(ui, s.queue[drag.index], {nowrap = true})
+	if drag, ok := dui.dragging(ui, dui.Reorder_Drag); ok && drag.list == s.queue_id && drag.index < len(s.queue) {
+		if dui.drag_preview(ui, preview) {
+			dui.icon(ui, .Grip, 14, PRIMARY_FG)
+			dui.text(ui, s.queue[drag.index], {nowrap = true})
 		}
 	}
 	move(&s.queue, result)
 }
 
-app :: proc(ui: ^doui.Context, s: ^State) {
-	if doui.scroll(ui, {width = doui.grow(), height = doui.grow()}) {
-		if doui.column(ui, {padding = doui.all(24), gap = 10, width = doui.grow()}) {
-			doui.heading(ui, "Reorder")
-			doui.text(ui, s.status == "" ? "Drag anything below." : s.status, {color = MUTED_FG})
+app :: proc(ui: ^dui.Context, s: ^State) {
+	if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {
+		if dui.column(ui, {padding = dui.all(24), gap = 10, width = dui.grow()}) {
+			dui.heading(ui, "Reorder")
+			dui.text(ui, s.status == "" ? "Drag anything below." : s.status, {color = MUTED_FG})
 			tasks(ui, s)
 			tiles(ui, s)
 			queue(ui, s)
@@ -225,16 +225,16 @@ main :: proc() {
 		0xec4899,
 	}
 	for color, i in colors {
-		append(&state.tiles, Tile{name = fmt.aprintf("%c", 'A' + i), color = doui.rgb(color)})
+		append(&state.tiles, Tile{name = fmt.aprintf("%c", 'A' + i), color = dui.rgb(color)})
 	}
 	append(&state.queue, "Intro", "Verse", "Chorus", "Bridge", "Outro")
-	doui.run({title = "Reorder", size = {760, 900}}, app, &state)
+	dui.run({title = "Reorder", size = {760, 900}}, app, &state)
 }
 
-BG :: doui.Color{0xff, 0xff, 0xff, 255}
-BORDER :: doui.Color{0xe4, 0xe4, 0xe7, 255}
-MUTED :: doui.Color{0xf4, 0xf4, 0xf5, 255}
-MUTED_FG :: doui.Color{0x71, 0x71, 0x7a, 255}
-PRIMARY :: doui.Color{0x18, 0x18, 0x1b, 255}
-PRIMARY_FG :: doui.Color{0xfa, 0xfa, 0xfa, 255}
-SHADOW :: doui.Color{0, 0, 0, 40}
+BG :: dui.Color{0xff, 0xff, 0xff, 255}
+BORDER :: dui.Color{0xe4, 0xe4, 0xe7, 255}
+MUTED :: dui.Color{0xf4, 0xf4, 0xf5, 255}
+MUTED_FG :: dui.Color{0x71, 0x71, 0x7a, 255}
+PRIMARY :: dui.Color{0x18, 0x18, 0x1b, 255}
+PRIMARY_FG :: dui.Color{0xfa, 0xfa, 0xfa, 255}
+SHADOW :: dui.Color{0, 0, 0, 40}

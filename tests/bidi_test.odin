@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:strings"
 import "core:testing"
 import "core:unicode/utf8"
@@ -9,40 +9,40 @@ import "core:unicode/utf8"
 BIDI_GLYPH :: 6
 MIXED :: "abc אבג 123"
 
-bidi_style :: proc() -> doui.Text_Style {
+bidi_style :: proc() -> dui.Text_Style {
 	return {size = 10}
 }
 
-bidi_layout :: proc(h: ^dt.Harness, text: string, max_w: f32 = 0, dir := doui.Text_Dir.Auto) -> ^doui.Text_Layout {
+bidi_layout :: proc(h: ^dt.Harness, text: string, max_w: f32 = 0, dir := dui.Text_Dir.Auto) -> ^dui.Text_Layout {
 	style := bidi_style()
 	style.dir = dir
-	return doui.layout_text(&h.ui, text, style, max_w, context.temp_allocator)
+	return dui.layout_text(&h.ui, text, style, max_w, context.temp_allocator)
 }
 
-bidi_empty_app :: proc(ui: ^doui.Context, data: rawptr) {}
+bidi_empty_app :: proc(ui: ^dui.Context, data: rawptr) {}
 
 @(test)
 bidi_levels_follow_uax9 :: proc(t: ^testing.T) {
 	levels := make([]u8, len(MIXED), context.temp_allocator)
-	base := doui.bidi_levels(MIXED, .Auto, levels)
+	base := dui.bidi_levels(MIXED, .Auto, levels)
 	testing.expect_value(t, base, 0)
 	want := []u8{0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2}
 	testing.expectf(t, slice_equal(levels, want), "levels %v, want %v", levels, want)
 
 	arabic := "عربي 12"
 	arabic_levels := make([]u8, len(arabic), context.temp_allocator)
-	testing.expect_value(t, doui.bidi_levels(arabic, .Auto, arabic_levels), 1)
+	testing.expect_value(t, dui.bidi_levels(arabic, .Auto, arabic_levels), 1)
 	testing.expect_value(t, arabic_levels[0], 1)
 	testing.expect_value(t, arabic_levels[len(arabic) - 1], 2)
 
 	forced := make([]u8, 3, context.temp_allocator)
-	testing.expect_value(t, doui.bidi_levels("abc", .RTL, forced), 1)
+	testing.expect_value(t, dui.bidi_levels("abc", .RTL, forced), 1)
 	testing.expect_value(t, forced[0], 2)
 
-	testing.expect(t, !doui.has_rtl("plain café 日本 ✓"))
-	testing.expect(t, doui.has_rtl("x אבג"))
-	testing.expect(t, doui.has_rtl("مرحبا"))
-	testing.expect(t, doui.has_rtl("a‏b"))
+	testing.expect(t, !dui.has_rtl("plain café 日本 ✓"))
+	testing.expect(t, dui.has_rtl("x אבג"))
+	testing.expect(t, dui.has_rtl("مرحبا"))
+	testing.expect(t, dui.has_rtl("a‏b"))
 }
 
 slice_equal :: proc(a, b: []u8) -> bool {
@@ -69,25 +69,25 @@ pure_rtl_is_reversed_and_right_aligned :: proc(t: ^testing.T) {
 	testing.expect_value(t, len(line.runs), 1)
 	testing.expect_value(t, text_layout.width, 3 * BIDI_GLYPH)
 
-	doui.align_text(text_layout, 100, .Start)
+	dui.align_text(text_layout, 100, .Start)
 	testing.expect_value(t, text_layout.lines[0].x, 100 - 3 * BIDI_GLYPH)
-	testing.expect_value(t, doui.caret_pos(text_layout, 0).x, 100)
-	testing.expect_value(t, doui.caret_pos(text_layout, 2).x, 100 - BIDI_GLYPH)
-	testing.expect_value(t, doui.caret_pos(text_layout, 6).x, 100 - 3 * BIDI_GLYPH)
+	testing.expect_value(t, dui.caret_pos(text_layout, 0).x, 100)
+	testing.expect_value(t, dui.caret_pos(text_layout, 2).x, 100 - BIDI_GLYPH)
+	testing.expect_value(t, dui.caret_pos(text_layout, 6).x, 100 - 3 * BIDI_GLYPH)
 
-	doui.align_text(text_layout, 100, .End)
-	testing.expect_value(t, doui.caret_pos(text_layout, 6).x, 0)
+	dui.align_text(text_layout, 100, .End)
+	testing.expect_value(t, dui.caret_pos(text_layout, 6).x, 0)
 }
 
 @(test)
 rtl_text_node_draws_right_aligned :: proc(t: ^testing.T) {
 	h: dt.Harness
-	dt.start(&h, proc(ui: ^doui.Context, data: rawptr) {
-		if doui.column(ui, {width = doui.fixed(200)}) {
-			doui.text(ui, "אבג", {width = doui.fixed(120), size = 10})
-			doui.text(ui, "abc", {width = doui.fixed(120), size = 10, dir = .RTL})
-			if doui.box(ui, {width = doui.fixed(120), text = {dir = .RTL}}) {
-				doui.text(ui, "xyz", {width = doui.fixed(120), size = 10})
+	dt.start(&h, proc(ui: ^dui.Context, data: rawptr) {
+		if dui.column(ui, {width = dui.fixed(200)}) {
+			dui.text(ui, "אבג", {width = dui.fixed(120), size = 10})
+			dui.text(ui, "abc", {width = dui.fixed(120), size = 10, dir = .RTL})
+			if dui.box(ui, {width = dui.fixed(120), text = {dir = .RTL}}) {
+				dui.text(ui, "xyz", {width = dui.fixed(120), size = 10})
 			}
 		}
 	})
@@ -139,10 +139,10 @@ mixed_text_runs_are_reordered :: proc(t: ^testing.T) {
 	for pair in caret {
 		testing.expectf(
 			t,
-			doui.caret_pos(text_layout, int(pair[0])).x == pair[1],
+			dui.caret_pos(text_layout, int(pair[0])).x == pair[1],
 			"caret at %v: %v, want %v",
 			pair[0],
-			doui.caret_pos(text_layout, int(pair[0])).x,
+			dui.caret_pos(text_layout, int(pair[0])).x,
 			pair[1],
 		)
 	}
@@ -159,13 +159,13 @@ bidi_hit_test_round_trips :: proc(t: ^testing.T) {
 
 	texts := []string{MIXED, "אבג abc", "שלום world 42!", "مرحبا بالعالم 2024"}
 	for text in texts {
-		for dir in ([]doui.Text_Dir{.Auto, .LTR, .RTL}) {
+		for dir in ([]dui.Text_Dir{.Auto, .LTR, .RTL}) {
 			text_layout := bidi_layout(&h, text, 0, dir)
-			doui.align_text(text_layout, 300, .Start)
+			dui.align_text(text_layout, 300, .Start)
 			for offset := 0; offset <= len(text); offset = next_rune(text, offset) {
-				x := doui.caret_pos(text_layout, offset).x
-				back := doui.offset_at(text_layout, {x, 1})
-				back_x := doui.caret_pos(text_layout, back).x
+				x := dui.caret_pos(text_layout, offset).x
+				back := dui.offset_at(text_layout, {x, 1})
+				back_x := dui.caret_pos(text_layout, back).x
 				testing.expectf(
 					t,
 					abs(back_x - x) < 0.01,
@@ -180,7 +180,7 @@ bidi_hit_test_round_trips :: proc(t: ^testing.T) {
 
 				shared := 0
 				for other := 0; other <= len(text); other = next_rune(text, other) {
-					if abs(doui.caret_pos(text_layout, other).x - x) < 0.01 {
+					if abs(dui.caret_pos(text_layout, other).x - x) < 0.01 {
 						shared += 1
 					}
 					if other == len(text) do break
@@ -209,14 +209,14 @@ selection_across_direction_boundary :: proc(t: ^testing.T) {
 	defer dt.stop(&h)
 
 	text_layout := bidi_layout(&h, MIXED)
-	spans := doui.range_spans(text_layout, 0, 2, 8)
+	spans := dui.range_spans(text_layout, 0, 2, 8)
 	testing.expect_value(t, len(spans), 2)
 	if len(spans) == 2 {
 		testing.expect_value(t, spans[0], [2]f32{12, 24})
 		testing.expect_value(t, spans[1], [2]f32{54, 66})
 	}
 
-	whole := doui.range_spans(text_layout, 0, 0, len(MIXED))
+	whole := dui.range_spans(text_layout, 0, 0, len(MIXED))
 	testing.expect_value(t, len(whole), 1)
 	if len(whole) == 1 {
 		testing.expect_value(t, whole[0], [2]f32{0, 66})
@@ -230,13 +230,13 @@ Bidi_Doc :: struct {
 @(test)
 selection_rects_are_drawn_per_run :: proc(t: ^testing.T) {
 	h: dt.Harness
-	dt.start(&h, proc(ui: ^doui.Context, data: rawptr) {
-		doui.text(ui, MIXED, {selectable = true, size = 10})
+	dt.start(&h, proc(ui: ^dui.Context, data: rawptr) {
+		dui.text(ui, MIXED, {selectable = true, size = 10})
 	})
 	defer dt.stop(&h)
 
 	node := dt.find(&h, .Static_Text, MIXED)
-	origin := doui.Vec2{node.rect.x, node.rect.y + 4}
+	origin := dui.Vec2{node.rect.x, node.rect.y + 4}
 	dt.drag(&h, origin + {13, 0}, origin + {55, 0})
 	dt.tick(&h)
 
@@ -256,9 +256,9 @@ arrow_keys_move_visually :: proc(t: ^testing.T) {
 	defer strings.builder_destroy(&s.field)
 
 	h: dt.Harness
-	dt.start(&h, proc(ui: ^doui.Context, data: rawptr) {
+	dt.start(&h, proc(ui: ^dui.Context, data: rawptr) {
 			s := (^Bidi_Doc)(data)
-			doui.field(ui, &s.field, {label = "Bidi", width = doui.fixed(300)})
+			dui.field(ui, &s.field, {label = "Bidi", width = dui.fixed(300)})
 		}, &s)
 	defer dt.stop(&h)
 
@@ -270,7 +270,7 @@ arrow_keys_move_visually :: proc(t: ^testing.T) {
 	testing.expect_value(t, head(&h), 10)
 
 	steps := []struct {
-		key:  doui.Key,
+		key:  dui.Key,
 		head: int,
 	} {
 		{.Right, 8},
@@ -309,7 +309,7 @@ arrow_keys_move_visually :: proc(t: ^testing.T) {
 	dt.type(&h, "אבג")
 	testing.expect_value(t, head(&h), 6)
 	rtl_steps := []struct {
-		key:  doui.Key,
+		key:  dui.Key,
 		head: int,
 	}{{.Left, 6}, {.Right, 4}, {.Right, 2}, {.Right, 0}, {.Right, 0}, {.Left, 2}, {.End, 6}, {.Home, 0}}
 	for step, step_idx in rtl_steps {
@@ -333,9 +333,9 @@ rtl_field_caret_starts_at_right :: proc(t: ^testing.T) {
 	defer strings.builder_destroy(&s.field)
 
 	h: dt.Harness
-	dt.start(&h, proc(ui: ^doui.Context, data: rawptr) {
+	dt.start(&h, proc(ui: ^dui.Context, data: rawptr) {
 			s := (^Bidi_Doc)(data)
-			doui.field(ui, &s.field, {label = "Rtl", width = doui.fixed(200), dir = .RTL})
+			dui.field(ui, &s.field, {label = "Rtl", width = dui.fixed(200), dir = .RTL})
 		}, &s)
 	defer dt.stop(&h)
 
@@ -398,8 +398,8 @@ bidi_wrapping_keeps_logical_breaks :: proc(t: ^testing.T) {
 
 			first := line.start + at
 			last := first + len(word)
-			head := doui.range_spans(bidi, line_idx, first, first + 2)
-			tail := doui.range_spans(bidi, line_idx, last - 2, last)
+			head := dui.range_spans(bidi, line_idx, first, first + 2)
+			tail := dui.range_spans(bidi, line_idx, last - 2, last)
 			testing.expectf(t, head[0][0] > tail[0][0], "%v reversed on line %v", word, line_idx)
 			testing.expect(t, tail[0][0] >= 0 && head[0][1] <= line.width)
 		}
@@ -412,8 +412,8 @@ rich_text_reorders_frags :: proc(t: ^testing.T) {
 	dt.start(&h, bidi_empty_app)
 	defer dt.stop(&h)
 
-	spans := []doui.Span{{text = "abc "}, {text = "אבג", style = {weight = .Bold}}, {text = " 123"}}
-	rich := doui.layout_rich(&h.ui, spans, bidi_style(), 0, context.temp_allocator)
+	spans := []dui.Span{{text = "abc "}, {text = "אבג", style = {weight = .Bold}}, {text = " 123"}}
+	rich := dui.layout_rich(&h.ui, spans, bidi_style(), 0, context.temp_allocator)
 	line := rich.lines[0]
 	testing.expect(t, !line.rtl)
 	want := []struct {
@@ -431,10 +431,10 @@ rich_text_reorders_frags :: proc(t: ^testing.T) {
 		testing.expect_value(t, frag.x, want[frag_idx].x)
 	}
 
-	testing.expect_value(t, doui.rich_offset_at(&h.ui, rich, {65, 1}, 200, .Start), 4)
-	testing.expect_value(t, doui.rich_offset_at(&h.ui, rich, {61, 1}, 200, .Start), 6)
+	testing.expect_value(t, dui.rich_offset_at(&h.ui, rich, {65, 1}, 200, .Start), 4)
+	testing.expect_value(t, dui.rich_offset_at(&h.ui, rich, {61, 1}, 200, .Start), 6)
 
-	rtl := doui.layout_rich(&h.ui, []doui.Span{{text = "שלום"}}, bidi_style(), 0, context.temp_allocator)
+	rtl := dui.layout_rich(&h.ui, []dui.Span{{text = "שלום"}}, bidi_style(), 0, context.temp_allocator)
 	testing.expect(t, rtl.lines[0].rtl)
 	testing.expect_value(t, rtl.frags[0].level, 1)
 }

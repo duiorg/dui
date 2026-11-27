@@ -6,7 +6,7 @@ import "core:slice"
 import "core:strconv"
 import "core:strings"
 import "core:time"
-import "libs:doui"
+import "libs:dui"
 
 Item_Kind :: enum u8 {
 	Box,
@@ -17,14 +17,14 @@ Item_Kind :: enum u8 {
 Item :: struct {
 	kind:      Item_Kind,
 	end:       int,
-	box:       doui.Box,
-	badge:     []doui.Span,
-	badge_off: doui.Vec2,
-	badge_bg:  doui.Color,
+	box:       dui.Box,
+	badge:     []dui.Span,
+	badge_off: dui.Vec2,
+	badge_bg:  dui.Color,
 	first:     int,
 	count:     int,
-	spans:     []doui.Span,
-	align:     doui.Align,
+	spans:     []dui.Span,
+	align:     dui.Align,
 	heading:   int,
 	height:    f32,
 }
@@ -32,7 +32,7 @@ Item :: struct {
 Doc :: struct {
 	data:     []u8,
 	items:    [dynamic]Item,
-	spans:    [dynamic]doui.Span,
+	spans:    [dynamic]dui.Span,
 	chapters: [dynamic]int,
 	titles:   [dynamic]string,
 	load_ms:  f64,
@@ -43,7 +43,7 @@ State :: struct {
 	chapter:    int,
 	auto:       bool,
 	speed:      f32,
-	scroll_id:  doui.Id,
+	scroll_id:  dui.Id,
 	last_t:     f64,
 	win_t:      f64,
 	win_paints: int,
@@ -58,7 +58,7 @@ State :: struct {
 	last_paint: int,
 }
 
-hex_color :: proc(hex: string) -> doui.Color {
+hex_color :: proc(hex: string) -> dui.Color {
 	if hex == "0" {
 		return {}
 	}
@@ -107,7 +107,7 @@ load :: proc(doc: ^Doc, path: string) -> bool {
 	}
 	doc.data = data
 
-	styles := make([dynamic]doui.Span)
+	styles := make([dynamic]dui.Span)
 	defer delete(styles)
 	stack := make([dynamic]int)
 	defer delete(stack)
@@ -134,12 +134,12 @@ load :: proc(doc: ^Doc, path: string) -> bool {
 		switch line[0] {
 		case 'Y':
 			flags := record[7]
-			weight := doui.Weight.Regular
+			weight := dui.Weight.Regular
 			if strings.contains_rune(flags, 'b') {
 				weight = .Bold
 			}
 
-			style_span := doui.Span {
+			style_span := dui.Span {
 				style = {
 					size = num(record[2]),
 					line_height = num(record[3]),
@@ -177,14 +177,14 @@ load :: proc(doc: ^Doc, path: string) -> bool {
 			append(&doc.items, Item{kind = .Space, height = num(record[1])})
 
 		case 'C':
-			box: doui.Box
+			box: dui.Box
 			switch record[1] {
 			case "r":
 				box.dir = .Row
 			case "g":
-				columns := make([]doui.Size, int(num(record[2])))
+				columns := make([]dui.Size, int(num(record[2])))
 				for &column in columns {
-					column = doui.fit()
+					column = dui.fit()
 				}
 				box.columns = columns
 			case:
@@ -216,11 +216,11 @@ load :: proc(doc: ^Doc, path: string) -> bool {
 
 			switch record[14] {
 			case "g":
-				box.width = doui.grow()
+				box.width = dui.grow()
 			case "f":
-				box.width = doui.fit()
+				box.width = dui.fit()
 			case:
-				box.width = doui.fixed(num(record[14]))
+				box.width = dui.fixed(num(record[14]))
 			}
 
 			box_item := Item {
@@ -228,7 +228,7 @@ load :: proc(doc: ^Doc, path: string) -> bool {
 				box  = box,
 			}
 			if len(record[19]) > 0 {
-				badge := make([]doui.Span, 1)
+				badge := make([]dui.Span, 1)
 				badge[0] = {
 					text = record[19],
 					style = {size = 13, line_height = 18, color = hex_color(record[15]), weight = .Bold},
@@ -287,23 +287,23 @@ load :: proc(doc: ^Doc, path: string) -> bool {
 	return len(doc.items) > 0
 }
 
-render :: proc(ui: ^doui.Context, doc: ^Doc, item_idx: int) -> int {
+render :: proc(ui: ^dui.Context, doc: ^Doc, item_idx: int) -> int {
 	item := &doc.items[item_idx]
 	switch item.kind {
 	case .Text:
-		doui.rich_text(ui, item.spans, {key = u64(item_idx), width = doui.grow(), align = item.align})
+		dui.rich_text(ui, item.spans, {key = u64(item_idx), width = dui.grow(), align = item.align})
 		return item_idx + 1
 
 	case .Space:
-		if doui.box(ui, {key = u64(item_idx), height = doui.fixed(item.height)}) {}
+		if dui.box(ui, {key = u64(item_idx), height = dui.fixed(item.height)}) {}
 		return item_idx + 1
 
 	case .Box:
 		box := item.box
 		box.key = u64(item_idx)
-		if doui.box(ui, box) {
+		if dui.box(ui, box) {
 			if item.badge != nil {
-				if doui.box(
+				if dui.box(
 					ui,
 					{
 						key = u64(item_idx),
@@ -313,7 +313,7 @@ render :: proc(ui: ^doui.Context, doc: ^Doc, item_idx: int) -> int {
 						padding = {4, 2, 4, 2},
 					},
 				) {
-					doui.rich_text(ui, item.badge, {key = u64(item_idx), nowrap = true})
+					dui.rich_text(ui, item.badge, {key = u64(item_idx), nowrap = true})
 				}
 			}
 
@@ -327,15 +327,15 @@ render :: proc(ui: ^doui.Context, doc: ^Doc, item_idx: int) -> int {
 	return item_idx + 1
 }
 
-render_range :: proc(ui: ^doui.Context, doc: ^Doc, from, to: int) {
+render_range :: proc(ui: ^dui.Context, doc: ^Doc, from, to: int) {
 	item_idx := from
 	for item_idx < to {
 		item_idx = render(ui, doc, item_idx)
 	}
 }
 
-update_stats :: proc(ui: ^doui.Context, state: ^State) {
-	stats := doui.stats(ui)
+update_stats :: proc(ui: ^dui.Context, state: ^State) {
+	stats := dui.stats(ui)
 	timings := [4]f64{stats.build_ms, stats.end_ms, stats.render_ms, stats.present_ms}
 
 	if state.avg == {} {
@@ -352,13 +352,13 @@ update_stats :: proc(ui: ^doui.Context, state: ^State) {
 	}
 }
 
-auto_scroll :: proc(ui: ^doui.Context, state: ^State) {
+auto_scroll :: proc(ui: ^dui.Context, state: ^State) {
 	elapsed := f32(ui.time - state.last_t)
 	state.last_t = ui.time
 	if !state.auto || state.scroll_id == 0 do return
 
-	doui.wake(ui, ui.time + 0.001)
-	scroll_state := doui.scroll_state(ui, state.scroll_id)
+	dui.wake(ui, ui.time + 0.001)
+	scroll_state := dui.scroll_state(ui, state.scroll_id)
 	if scroll_state == nil do return
 
 	limit := max(0, scroll_state.content.y - scroll_state.view.y)
@@ -368,22 +368,22 @@ auto_scroll :: proc(ui: ^doui.Context, state: ^State) {
 	}
 }
 
-stat :: proc(ui: ^doui.Context, name, value: string) {
-	if doui.row(ui, {gap = 4, align = .Center}) {
-		doui.text(ui, name, {color = MUTED_FG, size = 12})
-		doui.text(ui, value, {mono = true, size = 12})
+stat :: proc(ui: ^dui.Context, name, value: string) {
+	if dui.row(ui, {gap = 4, align = .Center}) {
+		dui.text(ui, name, {color = MUTED_FG, size = 12})
+		dui.text(ui, value, {mono = true, size = 12})
 	}
 }
 
-toolbar :: proc(ui: ^doui.Context, state: ^State) {
+toolbar :: proc(ui: ^dui.Context, state: ^State) {
 	doc := &state.doc
-	stats := doui.stats(ui)
-	if doui.column(
+	stats := dui.stats(ui)
+	if dui.column(
 		ui,
-		{width = doui.grow(), padding = doui.pad(12, 8), gap = 8, fill = MUTED, text = {size = 13}},
+		{width = dui.grow(), padding = dui.pad(12, 8), gap = 8, fill = MUTED, text = {size = 13}},
 	) {
-		if doui.row(ui, {gap = 16, align = .Center, width = doui.grow()}) {
-			doui.text(ui, "HTML Standard in doui", {weight = .Bold})
+		if dui.row(ui, {gap = 16, align = .Center, width = dui.grow()}) {
+			dui.text(ui, "HTML Standard in dui", {weight = .Bold})
 
 			options := make([]string, len(doc.titles) + 1, context.temp_allocator)
 			options[0] = "Whole spec"
@@ -392,23 +392,23 @@ toolbar :: proc(ui: ^doui.Context, state: ^State) {
 			}
 
 			chapter_before := state.chapter
-			doui.select(ui, &state.chapter, options, {label = "Chapter", width = doui.fixed(340)})
+			dui.select(ui, &state.chapter, options, {label = "Chapter", width = dui.fixed(340)})
 			if state.chapter != chapter_before {
 				state.worst = 0
-				if scroll_state := doui.scroll_state(ui, state.scroll_id); scroll_state != nil {
+				if scroll_state := dui.scroll_state(ui, state.scroll_id); scroll_state != nil {
 					scroll_state.offset = {}
 					scroll_state.pending = {}
 				}
 			}
 
 			virtualize := !ui.cull_disabled
-			if doui.toggle_switch(ui, "Virtualize", &virtualize).changed {
+			if dui.toggle_switch(ui, "Virtualize", &virtualize).changed {
 				ui.cull_disabled = !virtualize
 				state.worst = 0
 			}
 		}
 
-		if doui.row(ui, {gap = 16, align = .Center, wrap = true, width = doui.grow()}) {
+		if dui.row(ui, {gap = 16, align = .Center, wrap = true, width = dui.grow()}) {
 			stat(ui, "FPS", fmt.tprintf("%5.1f", state.fps))
 			stat(ui, "build", fmt.tprintf("%6.1f ms", state.avg[0]))
 			stat(ui, "layout+paint", fmt.tprintf("%6.1f ms", state.avg[1]))
@@ -429,7 +429,7 @@ cull_off := false
 NARROW_WINDOW :: 1600
 MAX_TEXT_WIDTH :: 1280
 
-app :: proc(ui: ^doui.Context, state: ^State) {
+app :: proc(ui: ^dui.Context, state: ^State) {
 	if cull_off {
 		ui.cull_disabled = true
 		cull_off = false
@@ -445,22 +445,22 @@ app :: proc(ui: ^doui.Context, state: ^State) {
 		right_padding = 160
 	}
 
-	if doui.column(ui, {width = doui.grow(), height = doui.grow()}) {
+	if dui.column(ui, {width = dui.grow(), height = dui.grow()}) {
 		toolbar(ui, state)
-		doui.divider(ui)
+		dui.divider(ui)
 
-		if doui.scroll(
+		if dui.scroll(
 			ui,
-			{width = doui.grow(), height = doui.grow(), align = .Center, role = .Scroll_Area, label = "HTML Standard"},
+			{width = dui.grow(), height = dui.grow(), align = .Center, role = .Scroll_Area, label = "HTML Standard"},
 			keys = .Page,
 		) {
-			state.scroll_id = doui.current_id(ui)
+			state.scroll_id = dui.current_id(ui)
 
 			max_width := MAX_TEXT_WIDTH + 40 + right_padding
-			if doui.column(
+			if dui.column(
 				ui,
 				{
-					width = doui.grow(max = max_width),
+					width = dui.grow(max = max_width),
 					padding = {40, 0, right_padding, 32},
 					text = {size = 16, color = {0, 0, 0, 255}},
 					select_text = true,
@@ -483,13 +483,13 @@ app :: proc(ui: ^doui.Context, state: ^State) {
 		}
 	}
 
-	state.skipped = doui.culled_count(ui)
+	state.skipped = dui.culled_count(ui)
 }
 
-bench :: proc(ui: ^doui.Context, state: ^State) {
+bench :: proc(ui: ^dui.Context, state: ^State) {
 	if state.bench <= 0 do return
 
-	stats := doui.stats(ui)
+	stats := dui.stats(ui)
 	if state.bench_t0 == 0 {
 		if stats.paints < 3 do return
 
@@ -519,7 +519,7 @@ bench :: proc(ui: ^doui.Context, state: ^State) {
 	sample_count := len(samples)
 	divisor := f64(max(sample_count, 1))
 	p95_idx := min(sample_count - 1, sample_count * 95 / 100)
-	scroll_offset := doui.scroll_state(ui, state.scroll_id).offset.y
+	scroll_offset := dui.scroll_state(ui, state.scroll_id).offset.y
 
 	fmt.printfln(
 		"bench offset=%.0f virtualize=%v frames=%d fps=%.1f cpu_ms mean=%.2f p50=%.2f p95=%.2f max=%.2f builds_per_paint=%.2f nodes=%d skipped=%d",
@@ -566,8 +566,8 @@ main :: proc() {
 	}
 	fmt.printfln("loaded %d items, %d spans in %.0f ms", len(state.doc.items), len(state.doc.spans), state.doc.load_ms)
 
-	config := doui.Config {
-		title = "HTML Standard - doui",
+	config := dui.Config {
+		title = "HTML Standard - dui",
 		size  = {1400, 900},
 	}
 	when ODIN_OS == .Darwin {
@@ -587,11 +587,11 @@ main :: proc() {
 		cull_off = true
 	}
 
-	exit_code := doui.run(config, app, &state)
+	exit_code := dui.run(config, app, &state)
 	if exit_code != 0 {
 		os.exit(exit_code)
 	}
 }
 
-MUTED :: doui.Color{0xf4, 0xf4, 0xf5, 255}
-MUTED_FG :: doui.Color{0x71, 0x71, 0x7a, 255}
+MUTED :: dui.Color{0xf4, 0xf4, 0xf5, 255}
+MUTED_FG :: dui.Color{0x71, 0x71, 0x7a, 255}

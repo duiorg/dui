@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:strings"
 import "core:testing"
 
@@ -10,32 +10,32 @@ Fold_App :: struct {
 	starred: int,
 }
 
-fold_app :: proc(ui: ^doui.Context, data: rawptr) {
+fold_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Fold_App)(data)
-	if doui.column(ui, {padding = doui.all(20), gap = 10}) {
-		card := doui.enter(
+	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
+		card := dui.enter(
 			ui,
 			{
 				dir = .Row,
 				gap = 8,
-				padding = doui.all(8),
+				padding = dui.all(8),
 				role = .Button,
 				role_name = "project",
 				clickable = true,
 				focusable = true,
 			},
 		)
-		doui.text(ui, "Alpha")
-		doui.text(ui, "Edited today")
-		if doui.icon_button(ui, .Plus, "Star").clicked {
+		dui.text(ui, "Alpha")
+		dui.text(ui, "Edited today")
+		if dui.icon_button(ui, .Plus, "Star").clicked {
 			state.starred += 1
 		}
-		doui.leave(ui)
-		if doui.interact(ui, card).clicked {
+		dui.leave(ui)
+		if dui.interact(ui, card).clicked {
 			state.opened += 1
 		}
 
-		doui.button(ui, "Plain", {role_name = "card"})
+		dui.button(ui, "Plain", {role_name = "card"})
 	}
 }
 
@@ -75,12 +75,12 @@ custom_role_names :: proc(t: ^testing.T) {
 	defer dt.stop(&harness)
 
 	card := dt.find(&harness, "project", "Alpha")
-	testing.expect_value(t, card.role, doui.Role.Button)
+	testing.expect_value(t, card.role, dui.Role.Button)
 	testing.expect_value(t, card.role_name, "project")
-	testing.expect_value(t, doui.role_name(card), "project")
+	testing.expect_value(t, dui.role_name(card), "project")
 
 	plain := dt.find(&harness, "card", "Plain")
-	testing.expect_value(t, plain.role, doui.Role.Button)
+	testing.expect_value(t, plain.role, dui.Role.Button)
 	testing.expect(t, dt.has(&harness, "button", "Star"), "enum name still matches")
 	testing.expect(t, !dt.has(&harness, "button", "Plain"), "custom name replaces enum name")
 

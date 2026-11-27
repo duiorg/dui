@@ -1,7 +1,7 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:strings"
 import "core:testing"
 
@@ -9,20 +9,20 @@ Doc_App :: struct {
 	line: strings.Builder,
 }
 
-doc_app :: proc(ui: ^doui.Context, data: rawptr) {
+doc_app :: proc(ui: ^dui.Context, data: rawptr) {
 	s := (^Doc_App)(data)
-	if doui.column(ui, {padding = doui.all(20), gap = 10}) {
-		doui.field(ui, &s.line, {label = "Line", width = doui.fixed(300)})
-		if doui.box(ui, {select_text = true, label = "A", role = .Group, width = doui.fixed(400)}) {
-			doui.text(ui, "Alpha first paragraph")
+	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
+		dui.field(ui, &s.line, {label = "Line", width = dui.fixed(300)})
+		if dui.box(ui, {select_text = true, label = "A", role = .Group, width = dui.fixed(400)}) {
+			dui.text(ui, "Alpha first paragraph")
 		}
-		if doui.column(ui, {select_text = true, label = "B", role = .Group, width = doui.fixed(400), gap = 16}) {
-			doui.text(ui, "Beta second paragraph")
-			if doui.row(ui, {gap = 8}) {
-				doui.text(ui, "Name")
-				doui.text(ui, "Ada")
+		if dui.column(ui, {select_text = true, label = "B", role = .Group, width = dui.fixed(400), gap = 16}) {
+			dui.text(ui, "Beta second paragraph")
+			if dui.row(ui, {gap = 8}) {
+				dui.text(ui, "Name")
+				dui.text(ui, "Ada")
 			}
-			doui.text(ui, "One line\nTwo line")
+			dui.text(ui, "One line\nTwo line")
 		}
 	}
 }
@@ -37,7 +37,7 @@ doc_stop :: proc(h: ^dt.Harness, s: ^Doc_App) {
 	strings.builder_destroy(&s.line)
 }
 
-doc_node :: proc(h: ^dt.Harness, text: string) -> ^doui.Node {
+doc_node :: proc(h: ^dt.Harness, text: string) -> ^dui.Node {
 	for &node in h.ui.nodes {
 		if node.kind == .Text && node.text == text {
 			return &node
@@ -147,26 +147,26 @@ document_triple_click_and_shift_click :: proc(t: ^testing.T) {
 @(test)
 line_breaks_follow_punctuation_rules :: proc(t: ^testing.T) {
 	h: dt.Harness
-	dt.start(&h, proc(ui: ^doui.Context, data: rawptr) {})
+	dt.start(&h, proc(ui: ^dui.Context, data: rawptr) {})
 	defer dt.stop(&h)
 
-	style := doui.Text_Style {
+	style := dui.Text_Style {
 		size = 10,
 	}
-	cjk := doui.layout_text(&h.ui, "你好你好。", style, 6 * 4 + 1, context.temp_allocator)
+	cjk := dui.layout_text(&h.ui, "你好你好。", style, 6 * 4 + 1, context.temp_allocator)
 	testing.expect(t, len(cjk.lines) == 2)
 	for line in cjk.lines[1:] {
 		testing.expectf(t, !strings.has_prefix(cjk.text[line.start:], "。"), "line starts with 。")
 	}
 
-	url := doui.layout_text(&h.ui, "example.com/docs/page", style, 6 * 14, context.temp_allocator)
+	url := dui.layout_text(&h.ui, "example.com/docs/page", style, 6 * 14, context.temp_allocator)
 	testing.expect_value(t, url.text[url.lines[0].start:url.lines[0].end], "example.com/")
 
-	dash := doui.layout_text(&h.ui, "wordword—nextword", style, 6 * 12, context.temp_allocator)
+	dash := dui.layout_text(&h.ui, "wordword—nextword", style, 6 * 12, context.temp_allocator)
 	testing.expect_value(t, dash.text[dash.lines[0].start:dash.lines[0].end], "wordword—")
 
-	spans := []doui.Span{{text = "你好你好"}, {text = "你好。"}}
-	rich := doui.layout_rich(&h.ui, spans, style, 6 * 4 + 1, context.temp_allocator)
+	spans := []dui.Span{{text = "你好你好"}, {text = "你好。"}}
+	rich := dui.layout_rich(&h.ui, spans, style, 6 * 4 + 1, context.temp_allocator)
 	testing.expectf(t, len(rich.lines) == 2, "rich CJK should wrap into 2 lines, got %v", len(rich.lines))
 	if len(rich.lines) == 2 {
 		first := rich.frags[rich.lines[1].first]
@@ -184,24 +184,24 @@ Doc_Scroll_App :: struct {
 	line: strings.Builder,
 }
 
-doc_scroll_app :: proc(ui: ^doui.Context, data: rawptr) {
+doc_scroll_app :: proc(ui: ^dui.Context, data: rawptr) {
 	s := (^Doc_Scroll_App)(data)
-	if doui.row(ui, {gap = 10}) {
-		if doui.column(ui, {}) {
-			doui.field(ui, &s.line, {label = "Line", width = doui.fixed(200)})
+	if dui.row(ui, {gap = 10}) {
+		if dui.column(ui, {}) {
+			dui.field(ui, &s.line, {label = "Line", width = dui.fixed(200)})
 		}
-		if doui.scroll(
+		if dui.scroll(
 			ui,
-			{width = doui.fixed(300), height = doui.fixed(200), label = "Doc", role = .Group},
+			{width = dui.fixed(300), height = dui.fixed(200), label = "Doc", role = .Group},
 			keys = .Page,
 		) {
 			for i in 0 ..< 200 {
-				doui.text(ui, "Line of the document", {key = u64(i)})
+				dui.text(ui, "Line of the document", {key = u64(i)})
 			}
 		}
-		if doui.scroll(ui, {width = doui.fixed(200), height = doui.fixed(200), label = "Side", role = .Group}) {
+		if dui.scroll(ui, {width = dui.fixed(200), height = dui.fixed(200), label = "Side", role = .Group}) {
 			for i in 0 ..< 50 {
-				doui.text(ui, "Side line", {key = u64(i)})
+				dui.text(ui, "Side line", {key = u64(i)})
 			}
 		}
 	}
@@ -209,7 +209,7 @@ doc_scroll_app :: proc(ui: ^doui.Context, data: rawptr) {
 
 doc_offset :: proc(h: ^dt.Harness, label: string) -> f32 {
 	node := dt.find(h, .Group, label)
-	return doui.scroll_state(&h.ui, node.id).offset.y
+	return dui.scroll_state(&h.ui, node.id).offset.y
 }
 
 @(test)
@@ -252,9 +252,9 @@ keys_scroll_document_without_focus :: proc(t: ^testing.T) {
 @(test)
 selectable_text_extends_by_line :: proc(t: ^testing.T) {
 	h: dt.Harness
-	dt.start(&h, proc(ui: ^doui.Context, data: rawptr) {
-		if doui.column(ui, {padding = doui.all(20), width = doui.fixed(200)}) {
-			doui.text(ui, "first line\nsecond line\nthird line", {selectable = true})
+	dt.start(&h, proc(ui: ^dui.Context, data: rawptr) {
+		if dui.column(ui, {padding = dui.all(20), width = dui.fixed(200)}) {
+			dui.text(ui, "first line\nsecond line\nthird line", {selectable = true})
 		}
 	})
 	defer dt.stop(&h)
@@ -278,13 +278,13 @@ selectable_text_extends_by_line :: proc(t: ^testing.T) {
 @(test)
 narrow_box_wraps_cjk_and_urls :: proc(t: ^testing.T) {
 	h: dt.Harness
-	dt.start(&h, proc(ui: ^doui.Context, data: rawptr) {
-		if doui.column(ui, {padding = doui.all(20), gap = 10}) {
-			if doui.box(ui, {width = doui.fixed(100)}) {
-				doui.text(ui, "日本語の文章は、句読点で行を始めません。")
+	dt.start(&h, proc(ui: ^dui.Context, data: rawptr) {
+		if dui.column(ui, {padding = dui.all(20), gap = 10}) {
+			if dui.box(ui, {width = dui.fixed(100)}) {
+				dui.text(ui, "日本語の文章は、句読点で行を始めません。")
 			}
-			if doui.box(ui, {width = doui.fixed(150)}) {
-				doui.text(ui, "example.com/docs/guides/page")
+			if dui.box(ui, {width = dui.fixed(150)}) {
+				dui.text(ui, "example.com/docs/guides/page")
 			}
 		}
 	})
@@ -300,11 +300,11 @@ narrow_box_wraps_cjk_and_urls :: proc(t: ^testing.T) {
 @(test)
 copy_keeps_spacing_of_skipped_paragraphs :: proc(t: ^testing.T) {
 	h: dt.Harness
-	dt.start(&h, proc(ui: ^doui.Context, data: rawptr) {
-		if doui.scroll(ui, {width = doui.fixed(400), height = doui.fixed(300)}) {
-			if doui.column(ui, {gap = 16, select_text = true, width = doui.grow()}) {
+	dt.start(&h, proc(ui: ^dui.Context, data: rawptr) {
+		if dui.scroll(ui, {width = dui.fixed(400), height = dui.fixed(300)}) {
+			if dui.column(ui, {gap = 16, select_text = true, width = dui.grow()}) {
 				for i in 0 ..< 300 {
-					doui.text(ui, "Paragraph", {key = u64(i)})
+					dui.text(ui, "Paragraph", {key = u64(i)})
 				}
 			}
 		}
@@ -323,13 +323,13 @@ copy_keeps_spacing_of_skipped_paragraphs :: proc(t: ^testing.T) {
 @(test)
 long_word_moves_to_next_line_before_breaking :: proc(t: ^testing.T) {
 	h: dt.Harness
-	dt.start(&h, proc(ui: ^doui.Context, data: rawptr) {})
+	dt.start(&h, proc(ui: ^dui.Context, data: rawptr) {})
 	defer dt.stop(&h)
 
-	style := doui.Text_Style {
+	style := dui.Text_Style {
 		size = 10,
 	}
-	plain := doui.layout_text(&h.ui, "hi abcdefghijkl mn", style, 6 * 8, context.temp_allocator)
+	plain := dui.layout_text(&h.ui, "hi abcdefghijkl mn", style, 6 * 8, context.temp_allocator)
 	want := []string{"hi ", "abcdefgh", "ijkl mn"}
 	testing.expect_value(t, len(plain.lines), len(want))
 	for line, line_idx in plain.lines {
@@ -338,8 +338,8 @@ long_word_moves_to_next_line_before_breaking :: proc(t: ^testing.T) {
 		}
 	}
 
-	spans := []doui.Span{{text = "hi "}, {text = "abcdefghijkl"}, {text = " mn"}}
-	rich := doui.layout_rich(&h.ui, spans, style, 6 * 8, context.temp_allocator)
+	spans := []dui.Span{{text = "hi "}, {text = "abcdefghijkl"}, {text = " mn"}}
+	rich := dui.layout_rich(&h.ui, spans, style, 6 * 8, context.temp_allocator)
 	testing.expect_value(t, len(rich.lines), 3)
 	if len(rich.lines) == 3 {
 		second := rich.frags[rich.lines[1].first]

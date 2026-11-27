@@ -7,7 +7,7 @@
 		{
 			"name": "default",
 			"checker_path": [
-        "doui", "tests",
+        "dui", "tests",
         "examples/7guis", "examples/canvas", "examples/gallery",
         "examples/spec", "examples/t3", "examples/todo"
       ]

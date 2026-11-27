@@ -1,18 +1,18 @@
 package boxes
 
 import "core:fmt"
-import "libs:doui"
+import "libs:dui"
 
 State :: struct {
 	clicks:  int,
 	blocked: bool,
 }
 
-tile :: proc(ui: ^doui.Context) -> doui.Box {
+tile :: proc(ui: ^dui.Context) -> dui.Box {
 	return {
-		width = doui.fixed(160),
-		height = doui.fixed(100),
-		padding = doui.all(12),
+		width = dui.fixed(160),
+		height = dui.fixed(100),
+		padding = dui.all(12),
 		radius = 12,
 		align = .Center,
 		justify = .Center,
@@ -20,89 +20,89 @@ tile :: proc(ui: ^doui.Context) -> doui.Box {
 	}
 }
 
-section :: proc(ui: ^doui.Context, title, note: string) {
-	doui.gap(ui, 8)
-	doui.text(ui, title, {weight = .Bold, size = 16})
-	doui.muted(ui, note)
+section :: proc(ui: ^dui.Context, title, note: string) {
+	dui.gap(ui, 8)
+	dui.text(ui, title, {weight = .Bold, size = 16})
+	dui.muted(ui, note)
 }
 
-fills :: proc(ui: ^doui.Context) {
+fills :: proc(ui: ^dui.Context) {
 	section(
 		ui,
 		"Gradients",
 		"linear_gradient spreads colors evenly; gradient_stops places up to four. hover takes a gradient too.",
 	)
-	if doui.row(ui, {gap = 12, wrap = true, row_gap = 12, width = doui.grow()}) {
+	if dui.row(ui, {gap = 12, wrap = true, row_gap = 12, width = dui.grow()}) {
 		box := tile(ui)
-		box.gradient = doui.linear_gradient(135, doui.rgb(0x6366f1), doui.rgb(0xec4899))
+		box.gradient = dui.linear_gradient(135, dui.rgb(0x6366f1), dui.rgb(0xec4899))
 		box.hover = {
-			gradient = doui.linear_gradient(135, doui.rgb(0x8b5cf6), doui.rgb(0xf97316)),
+			gradient = dui.linear_gradient(135, dui.rgb(0x8b5cf6), dui.rgb(0xf97316)),
 		}
 		box.text = {
-			color  = doui.rgb(0xffffff),
+			color  = dui.rgb(0xffffff),
 			weight = .Bold,
 		}
-		if doui.box(ui, box) {
-			doui.text(ui, "Hover me")
+		if dui.box(ui, box) {
+			dui.text(ui, "Hover me")
 		}
 
 		box = tile(ui)
-		box.gradient = doui.linear_gradient(90, doui.rgb(0xf43f5e), doui.rgb(0xfacc15), doui.rgb(0x22c55e))
+		box.gradient = dui.linear_gradient(90, dui.rgb(0xf43f5e), dui.rgb(0xfacc15), dui.rgb(0x22c55e))
 		box.text = {
-			color  = doui.rgb(0xffffff),
+			color  = dui.rgb(0xffffff),
 			weight = .Bold,
 		}
-		if doui.box(ui, box) {
-			doui.text(ui, "Three colors")
+		if dui.box(ui, box) {
+			dui.text(ui, "Three colors")
 		}
 
 		box = tile(ui)
-		box.gradient = doui.gradient_stops(
+		box.gradient = dui.gradient_stops(
 			90,
-			{0, doui.rgb(0x22c55e)},
-			{0.3, doui.rgb(0x06b6d4)},
-			{1, doui.with_alpha(doui.rgb(0x06b6d4), 0)},
+			{0, dui.rgb(0x22c55e)},
+			{0.3, dui.rgb(0x06b6d4)},
+			{1, dui.with_alpha(dui.rgb(0x06b6d4), 0)},
 		)
 		box.border = BORDER
 		box.border_width = 1
-		if doui.box(ui, box) {
-			doui.text(ui, "Stops, fade out")
+		if dui.box(ui, box) {
+			dui.text(ui, "Stops, fade out")
 		}
 
 		box = tile(ui)
-		box.gradient = doui.linear_gradient(180, doui.rgb(0x0ea5e9), doui.rgb(0x1e3a8a))
+		box.gradient = dui.linear_gradient(180, dui.rgb(0x0ea5e9), dui.rgb(0x1e3a8a))
 		box.radius = 50
-		box.width = doui.fixed(100)
+		box.width = dui.fixed(100)
 		box.text = {
-			color = doui.rgb(0xffffff),
+			color = dui.rgb(0xffffff),
 		}
-		if doui.box(ui, box) {
-			doui.text(ui, "Round")
+		if dui.box(ui, box) {
+			dui.text(ui, "Round")
 		}
 	}
 }
 
-borders :: proc(ui: ^doui.Context) {
+borders :: proc(ui: ^dui.Context) {
 	section(
 		ui,
 		"Borders",
 		"border_style, border_sides for one width per side, border_above to draw over the children.",
 	)
-	if doui.row(ui, {gap = 12, wrap = true, row_gap = 12, width = doui.grow()}) {
+	if dui.row(ui, {gap = 12, wrap = true, row_gap = 12, width = dui.grow()}) {
 		box := tile(ui)
 		box.border = MUTED_FG
 		box.border_width = 2
 		box.border_style = .Dashed
-		if doui.box(ui, box) {
-			doui.text(ui, "Dashed")
+		if dui.box(ui, box) {
+			dui.text(ui, "Dashed")
 		}
 
 		box = tile(ui)
 		box.border = MUTED_FG
 		box.border_width = 3
 		box.border_style = .Dotted
-		if doui.box(ui, box) {
-			doui.text(ui, "Dotted")
+		if dui.box(ui, box) {
+			dui.text(ui, "Dotted")
 		}
 
 		box = tile(ui)
@@ -112,46 +112,46 @@ borders :: proc(ui: ^doui.Context) {
 		box.border_sides = {
 			bottom = 3,
 		}
-		if doui.box(ui, box) {
-			doui.text(ui, "Bottom only")
+		if dui.box(ui, box) {
+			dui.text(ui, "Bottom only")
 		}
 
 		box = tile(ui)
-		box.border = doui.rgb(0xf59e0b)
+		box.border = dui.rgb(0xf59e0b)
 		box.border_sides = {
 			left   = 6,
 			top    = 1,
 			right  = 1,
 			bottom = 1,
 		}
-		if doui.box(ui, box) {
-			doui.text(ui, "Per side")
+		if dui.box(ui, box) {
+			dui.text(ui, "Per side")
 		}
 
 		box = tile(ui)
 		box.padding = {}
 		box.clip = true
-		box.border = doui.with_alpha(FG, 60)
+		box.border = dui.with_alpha(FG, 60)
 		box.border_width = 4
 		box.border_above = true
-		if doui.box(ui, box) {
-			cover := doui.Box {
-				width = doui.grow(),
-				height = doui.grow(),
-				gradient = doui.linear_gradient(180, doui.rgb(0xf97316), doui.rgb(0x7c2d12)),
+		if dui.box(ui, box) {
+			cover := dui.Box {
+				width = dui.grow(),
+				height = dui.grow(),
+				gradient = dui.linear_gradient(180, dui.rgb(0xf97316), dui.rgb(0x7c2d12)),
 				align = .Center,
 				justify = .Center,
-				text = {color = doui.rgb(0xffffff)},
+				text = {color = dui.rgb(0xffffff)},
 			}
-			if doui.box(ui, cover) {
-				doui.text(ui, "Border above")
+			if dui.box(ui, cover) {
+				dui.text(ui, "Border above")
 			}
 		}
 	}
 }
 
-pin :: proc(ui: ^doui.Context, label: string, at: doui.Vec2, offset: doui.Vec2 = {}) {
-	box := doui.Box {
+pin :: proc(ui: ^dui.Context, label: string, at: dui.Vec2, offset: dui.Vec2 = {}) {
+	box := dui.Box {
 		position = .Absolute,
 		anchor = at,
 		pivot = at,
@@ -161,26 +161,26 @@ pin :: proc(ui: ^doui.Context, label: string, at: doui.Vec2, offset: doui.Vec2 =
 		fill = PRIMARY,
 		text = {color = PRIMARY_FG, size = 12},
 	}
-	if doui.box(ui, box) {
-		doui.text(ui, label, {nowrap = true})
+	if dui.box(ui, box) {
+		dui.text(ui, label, {nowrap = true})
 	}
 }
 
-placement :: proc(ui: ^doui.Context) {
+placement :: proc(ui: ^dui.Context) {
 	section(
 		ui,
 		"Absolute boxes",
 		"anchor is a point on the parent, pivot the point on the box placed there, both as fractions. offset nudges it.",
 	)
-	stage := doui.Box {
-		width        = doui.grow(),
-		height       = doui.fixed(180),
+	stage := dui.Box {
+		width        = dui.grow(),
+		height       = dui.fixed(180),
 		radius       = 8,
 		border       = BORDER,
 		border_width = 1,
 		fill         = MUTED,
 	}
-	if doui.box(ui, stage) {
+	if dui.box(ui, stage) {
 		pin(ui, "{0, 0}", {0, 0}, {8, 8})
 		pin(ui, "{0.5, 0}", {0.5, 0}, {0, 8})
 		pin(ui, "{1, 0}", {1, 0}, {-8, 8})
@@ -192,13 +192,13 @@ placement :: proc(ui: ^doui.Context) {
 		pin(ui, "{1, 1}", {1, 1}, {-8, -8})
 	}
 
-	doui.text(ui, "A notification dot hangs off the corner of a button:")
-	if doui.row(ui, {gap = 24}) {
+	dui.text(ui, "A notification dot hangs off the corner of a button:")
+	if dui.row(ui, {gap = 24}) {
 		for count in ([?]int{3, 12, 99}) {
-			doui.scope(ui, count)
-			if doui.box(ui, {}) {
-				doui.button(ui, "Inbox")
-				dot := doui.Box {
+			dui.scope(ui, count)
+			if dui.box(ui, {}) {
+				dui.button(ui, "Inbox")
+				dot := dui.Box {
 					position = .Absolute,
 					anchor = {1, 0},
 					pivot = {0.5, 0.5},
@@ -207,79 +207,79 @@ placement :: proc(ui: ^doui.Context) {
 					fill = DANGER,
 					text = {color = DANGER_FG, size = 11, weight = .Bold},
 				}
-				if doui.box(ui, dot) {
-					doui.text(ui, fmt.tprint(count))
+				if dui.box(ui, dot) {
+					dui.text(ui, fmt.tprint(count))
 				}
 			}
 		}
 	}
 }
 
-blocking :: proc(ui: ^doui.Context, s: ^State) {
+blocking :: proc(ui: ^dui.Context, s: ^State) {
 	section(
 		ui,
 		"block_pointer",
 		"A box with block_pointer catches clicks and the wheel so nothing under it gets them, without becoming clickable or focusable.",
 	)
-	doui.checkbox(ui, "Cover the button with a blocking glass", &s.blocked)
-	area := doui.Box {
-		width   = doui.fixed(320),
-		height  = doui.fixed(90),
+	dui.checkbox(ui, "Cover the button with a blocking glass", &s.blocked)
+	area := dui.Box {
+		width   = dui.fixed(320),
+		height  = dui.fixed(90),
 		align   = .Center,
 		justify = .Center,
 	}
-	if doui.box(ui, area) {
-		if doui.button(ui, fmt.tprintf("Clicked %d times", s.clicks), {variant = .Primary}).clicked {
+	if dui.box(ui, area) {
+		if dui.button(ui, fmt.tprintf("Clicked %d times", s.clicks), {variant = .Primary}).clicked {
 			s.clicks += 1
 		}
-		glass := doui.Box {
+		glass := dui.Box {
 			position = .Absolute,
-			width = doui.grow(),
-			height = doui.grow(),
+			width = dui.grow(),
+			height = dui.grow(),
 			radius = 8,
-			fill = doui.with_alpha(FG, s.blocked ? 30 : 0),
+			fill = dui.with_alpha(FG, s.blocked ? 30 : 0),
 			border = MUTED_FG,
 			border_width = 1,
 			border_style = .Dashed,
 			block_pointer = s.blocked,
 			align = .End,
 			justify = .End,
-			padding = doui.all(6),
+			padding = dui.all(6),
 			text = {size = 12, color = MUTED_FG},
 		}
-		if doui.box(ui, glass) {
-			doui.text(ui, s.blocked ? "Blocked" : "Passes clicks through")
+		if dui.box(ui, glass) {
+			dui.text(ui, s.blocked ? "Blocked" : "Passes clicks through")
 		}
 	}
 }
 
-gaps :: proc(ui: ^doui.Context) {
+gaps :: proc(ui: ^dui.Context) {
 	section(
 		ui,
 		"gap and row_gap",
 		"gap(ui, size, cross) is a spacer: size along the parent, cross across it. Wrapping rows take gap and row_gap.",
 	)
-	if doui.row(ui, {align = .Center}) {
-		doui.badge(ui, "A")
-		doui.gap(ui, 4)
-		doui.badge(ui, "4 px")
-		doui.gap(ui, 32)
-		doui.badge(ui, "32 px")
-		doui.gap(ui, 64, 0)
-		doui.badge(ui, "64 px")
+	if dui.row(ui, {align = .Center}) {
+		dui.badge(ui, "A")
+		dui.gap(ui, 4)
+		dui.badge(ui, "4 px")
+		dui.gap(ui, 32)
+		dui.badge(ui, "32 px")
+		dui.gap(ui, 64, 0)
+		dui.badge(ui, "64 px")
 	}
-	if doui.row(ui, {gap = 6, row_gap = 18, wrap = true, width = doui.fixed(420)}) {
+	if dui.row(ui, {gap = 6, row_gap = 18, wrap = true, width = dui.fixed(420)}) {
 		for i in 0 ..< 14 {
-			doui.scope(ui, i)
-			doui.badge(ui, fmt.tprintf("tag %d", i + 1), .Outline)
+			dui.scope(ui, i)
+			dui.badge(ui, fmt.tprintf("tag %d", i + 1), .Outline)
 		}
 	}
 }
 
-app :: proc(ui: ^doui.Context, s: ^State) {
-	if doui.scroll(ui, {width = doui.grow(), height = doui.grow()}) {
-		if doui.column(ui, {padding = doui.all(24), gap = 10, width = doui.grow()}) {
-			doui.heading(ui, "Boxes")
+app :: proc(ui: ^dui.Context, s: ^State) {
+	if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {
+		if dui.column(ui, {padding = dui.all(24), gap = 10, width = dui.grow()}) {
+			dui.heading(ui, "Boxes")
 			fills(ui)
 			borders(ui)
 			placement(ui)
@@ -291,15 +291,15 @@ app :: proc(ui: ^doui.Context, s: ^State) {
 
 main :: proc() {
 	state: State
-	doui.run({title = "Boxes", size = {960, 760}}, app, &state)
+	dui.run({title = "Boxes", size = {960, 760}}, app, &state)
 }
 
-BORDER :: doui.Color{0xe4, 0xe4, 0xe7, 255}
-DANGER :: doui.Color{0xdc, 0x26, 0x26, 255}
-DANGER_FG :: doui.Color{0xff, 0xff, 0xff, 255}
-FG :: doui.Color{0x09, 0x09, 0x0b, 255}
-MUTED :: doui.Color{0xf4, 0xf4, 0xf5, 255}
-MUTED_FG :: doui.Color{0x71, 0x71, 0x7a, 255}
-PRIMARY :: doui.Color{0x18, 0x18, 0x1b, 255}
-PRIMARY_FG :: doui.Color{0xfa, 0xfa, 0xfa, 255}
-RING :: doui.Color{0x3b, 0x82, 0xf6, 255}
+BORDER :: dui.Color{0xe4, 0xe4, 0xe7, 255}
+DANGER :: dui.Color{0xdc, 0x26, 0x26, 255}
+DANGER_FG :: dui.Color{0xff, 0xff, 0xff, 255}
+FG :: dui.Color{0x09, 0x09, 0x0b, 255}
+MUTED :: dui.Color{0xf4, 0xf4, 0xf5, 255}
+MUTED_FG :: dui.Color{0x71, 0x71, 0x7a, 255}
+PRIMARY :: dui.Color{0x18, 0x18, 0x1b, 255}
+PRIMARY_FG :: dui.Color{0xfa, 0xfa, 0xfa, 255}
+RING :: dui.Color{0x3b, 0x82, 0xf6, 255}

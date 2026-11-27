@@ -1,10 +1,10 @@
 package t3
 
-import "libs:doui"
+import "libs:dui"
 
 Colors :: struct {
-	bg, fg, muted, muted_fg, border, input, ring, primary, primary_fg, primary_hover: doui.Color,
-	raised, hover, danger, popover, selection, overlay, shadow, scrollbar:            doui.Color,
+	bg, fg, muted, muted_fg, border, input, ring, primary, primary_fg, primary_hover: dui.Color,
+	raised, hover, danger, popover, selection, overlay, shadow, scrollbar:            dui.Color,
 }
 
 COLORS :: Colors {
@@ -28,7 +28,7 @@ COLORS :: Colors {
 	scrollbar     = {255, 255, 255, 80},
 }
 
-t3_styles :: proc() -> doui.Styles {
+t3_styles :: proc() -> dui.Styles {
 	s := colored_styles(COLORS)
 	s.button.variants[.Ghost] = {
 		text       = C_MUTED,
@@ -38,8 +38,8 @@ t3_styles :: proc() -> doui.Styles {
 	return s
 }
 
-colored_styles :: proc(c: Colors) -> doui.Styles {
-	s := doui.default_styles()
+colored_styles :: proc(c: Colors) -> dui.Styles {
+	s := dui.default_styles()
 	s.background = c.bg
 	s.text.color = c.fg
 	s.selection = c.selection
@@ -96,7 +96,7 @@ colored_styles :: proc(c: Colors) -> doui.Styles {
 	s.slider.fill = c.primary
 	s.slider.thumb = c.bg
 	s.slider.thumb_border = c.primary
-	s.slider.ring = doui.with_alpha(c.ring, 70)
+	s.slider.ring = dui.with_alpha(c.ring, 70)
 	s.slider.thumb_shadow.color = c.shadow
 	s.progress.track = c.raised
 	s.progress.fill = c.primary
@@ -106,7 +106,7 @@ colored_styles :: proc(c: Colors) -> doui.Styles {
 	s.kbd.text.color = c.muted_fg
 	s.card.surface.fill = c.bg
 	s.card.surface.border = c.border
-	s.card.surface.shadow.color = doui.with_alpha(c.shadow, c.shadow.a / 3)
+	s.card.surface.shadow.color = dui.with_alpha(c.shadow, c.shadow.a / 3)
 	s.link.color = c.ring
 	s.link.hover = c.primary_hover
 	s.disclosure.hover = c.hover
@@ -157,20 +157,20 @@ colored_styles :: proc(c: Colors) -> doui.Styles {
 	s.tabs.hover_text = c.fg
 	s.tabs.selected_text = c.fg
 	s.tabs.selected_fill = c.bg
-	s.tabs.selected_shadow.color = doui.with_alpha(c.shadow, c.shadow.a / 2)
+	s.tabs.selected_shadow.color = dui.with_alpha(c.shadow, c.shadow.a / 2)
 
 	s.field.fill = c.bg
 	s.field.border = c.input
 	s.field.focus_border = c.ring
-	s.field.ring = doui.with_alpha(c.ring, 60)
+	s.field.ring = dui.with_alpha(c.ring, 60)
 	s.field.adornment = c.muted_fg
 	s.field.placeholder = c.muted_fg
 	s.field.caret = c.fg
 	s.field.selection = c.selection
-	s.field.selection_unfocused = doui.with_alpha(c.selection, 120)
+	s.field.selection_unfocused = dui.with_alpha(c.selection, 120)
 
 	s.scrollbar.thumb = c.scrollbar
-	s.scrollbar.thumb_hover = doui.with_alpha(c.scrollbar, u8(min(255, int(c.scrollbar.a) * 2)))
-	s.scrollbar.band = doui.with_alpha(c.scrollbar, c.scrollbar.a / 4)
+	s.scrollbar.thumb_hover = dui.with_alpha(c.scrollbar, u8(min(255, int(c.scrollbar.a) * 2)))
+	s.scrollbar.band = dui.with_alpha(c.scrollbar, c.scrollbar.a / 4)
 	return s
 }

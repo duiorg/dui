@@ -4,22 +4,22 @@ import "core:fmt"
 import "core:math"
 import "core:strconv"
 import "core:strings"
-import "libs:doui"
+import "libs:dui"
 
 Temperature :: struct {
 	celsius, fahrenheit: strings.Builder,
 }
 
-temperature :: proc(ui: ^doui.Context, s: ^Temperature) {
-	if doui.row(ui, {gap = 8, align = .Center}) {
-		c := doui.field(ui, &s.celsius, {label = "Celsius", width = doui.fixed(100), invalid = !numeric(s.celsius)})
-		doui.text(ui, "Celsius =")
-		f := doui.field(
+temperature :: proc(ui: ^dui.Context, s: ^Temperature) {
+	if dui.row(ui, {gap = 8, align = .Center}) {
+		c := dui.field(ui, &s.celsius, {label = "Celsius", width = dui.fixed(100), invalid = !numeric(s.celsius)})
+		dui.text(ui, "Celsius =")
+		f := dui.field(
 			ui,
 			&s.fahrenheit,
-			{label = "Fahrenheit", width = doui.fixed(100), invalid = !numeric(s.fahrenheit)},
+			{label = "Fahrenheit", width = dui.fixed(100), invalid = !numeric(s.fahrenheit)},
 		)
-		doui.text(ui, "Fahrenheit")
+		dui.text(ui, "Fahrenheit")
 		if c.changed do convert(s.celsius, &s.fahrenheit, proc(c: f64) -> f64 {return c * 9 / 5 + 32})
 		if f.changed do convert(s.fahrenheit, &s.celsius, proc(f: f64) -> f64 {return (f - 32) * 5 / 9})
 	}

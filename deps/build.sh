@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds the libraries doui links and merges them into doui/libdoui.a: HarfBuzz (shaping), FreeType
+# Builds the libraries dui links and merges them into dui/libdui.a: HarfBuzz (shaping), FreeType
 # (fonts, outlines, rasteriser), SheenBidi (bidi, script runs), libunibreak (line and grapheme
 # breaks), resvg (svgr/, SVG), SDL3 (windows, input, GPU; needs cmake) and AccessKit (prebuilt,
 # accesskit.sh). Sources are pinned tarballs, downloaded once into deps/.cache and checked against
 # their SHA-256; resvg needs the Rust toolchain svgr/rust-toolchain.toml pins. Finished libraries
-# are kept by input hash in /tmp/doui/libs (LIBS_CACHE to change it).
+# are kept by input hash in /tmp/dui/libs (LIBS_CACHE to change it).
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -23,8 +23,8 @@ place() {
 	for l in "${libs[@]}"; do
 		merged+=("$out/lib$l.a")
 	done
-	libtool -static -no_warning_for_no_symbols -o ../doui/libdoui.a.$$ "${merged[@]}" .cache/accesskit/libaccesskit.a 2>/dev/null
-	mv -f ../doui/libdoui.a.$$ ../doui/libdoui.a
+	libtool -static -no_warning_for_no_symbols -o ../dui/libdui.a.$$ "${merged[@]}" .cache/accesskit/libaccesskit.a 2>/dev/null
+	mv -f ../dui/libdui.a.$$ ../dui/libdui.a
 }
 
 ./accesskit.sh
@@ -42,7 +42,7 @@ stamp="$( (
 	cat build.sh config/* $(find svgr -type f -not -path 'svgr/target/*' | sort)
 	cc --version | head -1
 ) | hash_cmd | cut -d' ' -f1)"
-shared="${LIBS_CACHE:-/tmp/doui/libs}/$stamp"
+shared="${LIBS_CACHE:-/tmp/dui/libs}/$stamp"
 
 publish() {
 	[ "$cached" = 1 ] && return

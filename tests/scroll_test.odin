@@ -1,49 +1,49 @@
-package doui_tests
+package dui_tests
 
-import doui "../doui"
-import dt "../doui/testing"
+import dui "../dui"
+import dt "../dui/testing"
 import "core:testing"
 
 Sk_App :: struct {
-	keys:   doui.Scroll_Keys,
+	keys:   dui.Scroll_Keys,
 	nudges: int,
 	rows:   int,
 }
 
-sk_app :: proc(ui: ^doui.Context, data: rawptr) {
+sk_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Sk_App)(data)
-	if doui.row(ui, {padding = doui.all(20), gap = 20}) {
-		if doui.scroll(
+	if dui.row(ui, {padding = dui.all(20), gap = 20}) {
+		if dui.scroll(
 			ui,
-			{width = doui.fixed(240), height = doui.fixed(200), role = .Scroll_Area, label = "Layers"},
+			{width = dui.fixed(240), height = dui.fixed(200), role = .Scroll_Area, label = "Layers"},
 			keys = state.keys,
 		) {
 			rows := state.rows > 0 ? state.rows : 40
 			for row_idx in 0 ..< rows {
-				doui.scope(ui, row_idx)
+				dui.scope(ui, row_idx)
 				if row_idx == 0 {
-					if doui.box(
+					if dui.box(
 						ui,
-						{width = doui.grow(), height = doui.fixed(30), clickable = true, role = .Group, label = "Row"},
+						{width = dui.grow(), height = dui.fixed(30), clickable = true, role = .Group, label = "Row"},
 					) {}
 					continue
 				}
-				doui.text(ui, "Layer line")
+				dui.text(ui, "Layer line")
 			}
 		}
-		if doui.box(
+		if dui.box(
 			ui,
-			{width = doui.fixed(300), height = doui.fixed(300), clickable = true, role = .Group, label = "Canvas"},
+			{width = dui.fixed(300), height = dui.fixed(300), clickable = true, role = .Group, label = "Canvas"},
 		) {}
 	}
-	if doui.key_pressed(ui, .Down) {
+	if dui.key_pressed(ui, .Down) {
 		state.nudges += 1
 	}
 }
 
 sk_offset :: proc(harness: ^dt.Harness) -> f32 {
 	area := dt.find(harness, .Scroll_Area, "Layers")
-	return doui.scroll_state(&harness.ui, area.id).offset.y
+	return dui.scroll_state(&harness.ui, area.id).offset.y
 }
 
 @(test)
@@ -115,9 +115,9 @@ scroll_keys_modes :: proc(t: ^testing.T) {
 	testing.expect_value(t, sk_offset(&harness), 80)
 }
 
-SK_THUMB :: doui.Color{1, 2, 3, 200}
+SK_THUMB :: dui.Color{1, 2, 3, 200}
 
-sk_thumb :: proc(harness: ^dt.Harness) -> (doui.Command, bool) {
+sk_thumb :: proc(harness: ^dt.Harness) -> (dui.Command, bool) {
 	for command in harness.out.commands {
 		if command.kind == .Rect && command.color.rgb == SK_THUMB.rgb {
 			return command, true

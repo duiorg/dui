@@ -5,7 +5,7 @@ import "core:strconv"
 import "core:strings"
 import "core:time"
 import "core:time/datetime"
-import "libs:doui"
+import "libs:dui"
 
 Flight :: struct {
 	kind:        int,
@@ -21,21 +21,21 @@ flight_init :: proc(s: ^Flight) {
 	fmt.sbprint(&s.back, strings.to_string(s.start))
 }
 
-flight :: proc(ui: ^doui.Context, s: ^Flight) {
+flight :: proc(ui: ^dui.Context, s: ^Flight) {
 	start, start_ok := parse_date(strings.to_string(s.start))
 	back, back_ok := parse_date(strings.to_string(s.back))
 	one_way := s.kind == 0
 
-	if doui.column(ui, {gap = 8, width = doui.fixed(240)}) {
-		doui.select(ui, &s.kind, FLIGHT_KINDS, {label = "Flight type", width = doui.grow()})
-		doui.field(ui, &s.start, {label = "Departure", width = doui.grow(), invalid = !start_ok})
-		doui.field(
+	if dui.column(ui, {gap = 8, width = dui.fixed(240)}) {
+		dui.select(ui, &s.kind, FLIGHT_KINDS, {label = "Flight type", width = dui.grow()})
+		dui.field(ui, &s.start, {label = "Departure", width = dui.grow(), invalid = !start_ok})
+		dui.field(
 			ui,
 			&s.back,
-			{label = "Return", width = doui.grow(), invalid = !one_way && !back_ok, disabled = one_way},
+			{label = "Return", width = dui.grow(), invalid = !one_way && !back_ok, disabled = one_way},
 		)
 		can_book := start_ok && (one_way || back_ok && back >= start)
-		if doui.button(ui, "Book", {variant = .Primary, width = doui.grow(), disabled = !can_book}).clicked {
+		if dui.button(ui, "Book", {variant = .Primary, width = dui.grow(), disabled = !can_book}).clicked {
 			s.booked = true
 		}
 	}
@@ -48,8 +48,8 @@ flight :: proc(ui: ^doui.Context, s: ^Flight) {
 			strings.to_string(s.back),
 		)
 	}
-	if doui.dialog(ui, &s.booked, {title = "Booked", description = message}) {
-		if doui.button(ui, "OK", {variant = .Primary}).clicked do s.booked = false
+	if dui.dialog(ui, &s.booked, {title = "Booked", description = message}) {
+		if dui.button(ui, "OK", {variant = .Primary}).clicked do s.booked = false
 	}
 }
 
