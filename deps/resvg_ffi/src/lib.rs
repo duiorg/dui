@@ -14,7 +14,7 @@ pub struct Doc {
 
 /// Parses UTF-8 svg markup; `color` (0xRRGGBBAA) is currentColor. Null when it is not an svg.
 #[no_mangle]
-pub unsafe extern "C" fn svgr_parse(data: *const u8, len: usize, color: u32) -> *mut Doc {
+pub unsafe extern "C" fn resvg_ffi_parse(data: *const u8, len: usize, color: u32) -> *mut Doc {
     let bytes = std::slice::from_raw_parts(data, len);
     let Ok(text) = std::str::from_utf8(bytes) else {
         return std::ptr::null_mut();
@@ -33,7 +33,7 @@ pub unsafe extern "C" fn svgr_parse(data: *const u8, len: usize, color: u32) -> 
 /// a large raster can be spread over several frames. False, with `out` cleared, when the svg can't
 /// be drawn: geometry too large for tiny-skia, or a panic.
 #[no_mangle]
-pub unsafe extern "C" fn svgr_render(
+pub unsafe extern "C" fn resvg_ffi_render(
     doc: *const Doc,
     w: u32,
     h: u32,
@@ -65,7 +65,7 @@ pub unsafe extern "C" fn svgr_render(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn svgr_free(doc: *mut Doc) {
+pub unsafe extern "C" fn resvg_ffi_free(doc: *mut Doc) {
     if !doc.is_null() {
         drop(Box::from_raw(doc));
     }

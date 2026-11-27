@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Builds the libraries dui links and merges them into dui/libdui.a: HarfBuzz (shaping), FreeType
 # (fonts, outlines, rasteriser), SheenBidi (bidi, script runs), libunibreak (line and grapheme
-# breaks), resvg (svgr/, SVG), SDL3 (windows, input, GPU; needs cmake) and AccessKit (prebuilt,
+# breaks), resvg (resvg_ffi/, SVG), SDL3 (windows, input, GPU; needs cmake) and AccessKit (prebuilt,
 # accesskit.sh). Sources are pinned tarballs, downloaded once into deps/.cache and checked against
-# their SHA-256; resvg needs the Rust toolchain svgr/rust-toolchain.toml pins. Finished libraries
+# their SHA-256; resvg needs the Rust toolchain resvg_ffi/rust-toolchain.toml pins. Finished libraries
 # are kept by input hash in /tmp/dui/libs (LIBS_CACHE to change it).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -15,7 +15,7 @@ sources=(
 	"libunibreak-8.0 https://github.com/adah1972/libunibreak/releases/download/libunibreak_8_0/libunibreak-8.0.tar.gz 9c4fad6e517338a098373acc9f35579ae2c325e6446666fb9ac2666ba15ceba4"
 	"SDL3-3.4.18 https://github.com/libsdl-org/SDL/releases/download/release-3.4.18/SDL3-3.4.18.tar.gz 9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3"
 )
-libs=(harfbuzz freetype sheenbidi unibreak svgr SDL3)
+libs=(harfbuzz freetype sheenbidi unibreak resvg_ffi SDL3)
 out="$PWD/../build/lib"
 
 place() {
@@ -39,7 +39,7 @@ command -v cmake >/dev/null || {
 	exit 1
 }
 stamp="$( (
-	cat build.sh config/* $(find svgr -type f -not -path 'svgr/target/*' | sort)
+	cat build.sh config/* $(find resvg_ffi -type f -not -path 'resvg_ffi/target/*' | sort)
 	cc --version | head -1
 ) | hash_cmd | cut -d' ' -f1)"
 shared="${LIBS_CACHE:-/tmp/dui/libs}/$stamp"
@@ -129,8 +129,8 @@ for f in unibreakbase unibreakdef linebreak linebreakdata linebreakdef eastasian
 	compile "ub_$f" "$src/libunibreak-8.0/src/$f.c"
 done
 
-svgr_target="$PWD/.cache/svgr"
-(cd svgr && MACOSX_DEPLOYMENT_TARGET=13.0 CARGO_TARGET_DIR="$svgr_target" cargo build --quiet --release --locked) &
+resvg_ffi_target="$PWD/.cache/resvg_ffi"
+(cd resvg_ffi && MACOSX_DEPLOYMENT_TARGET=13.0 CARGO_TARGET_DIR="$resvg_ffi_target" cargo build --quiet --release --locked) &
 pids+=($!)
 
 sdl_build="$PWD/.cache/sdl3"
@@ -156,15 +156,15 @@ archive sheenbidi "$obj"/sb_*.o
 archive unibreak "$obj"/ub_*.o
 cp "$sdl_build/libSDL3.a" "$out/libSDL3.a"
 if [ "$(uname)" = Darwin ]; then
-	svgr_objs="$svgr_target/objs"
-	rm -rf "$svgr_objs"
-	mkdir -p "$svgr_objs"
-	(cd "$svgr_objs" && ar x "$svgr_target/release/libsvgr.a")
-	ld -r -platform_version macos 13.0 13.0 -o "$svgr_target/svgr.o" -exported_symbol _svgr_parse \
-		-exported_symbol _svgr_render -exported_symbol _svgr_free "$svgr_objs"/*.o
-	archive svgr "$svgr_target/svgr.o"
+	resvg_ffi_objs="$resvg_ffi_target/objs"
+	rm -rf "$resvg_ffi_objs"
+	mkdir -p "$resvg_ffi_objs"
+	(cd "$resvg_ffi_objs" && ar x "$resvg_ffi_target/release/libresvg_ffi.a")
+	ld -r -platform_version macos 13.0 13.0 -o "$resvg_ffi_target/resvg_ffi.o" -exported_symbol _resvg_ffi_parse \
+		-exported_symbol _resvg_ffi_render -exported_symbol _resvg_ffi_free "$resvg_ffi_objs"/*.o
+	archive resvg_ffi "$resvg_ffi_target/resvg_ffi.o"
 else
-	cp "$svgr_target/release/libsvgr.a" "$out/libsvgr.a"
+	cp "$resvg_ffi_target/release/libresvg_ffi.a" "$out/libresvg_ffi.a"
 fi
 
 echo "$stamp" >"$out/stamp"

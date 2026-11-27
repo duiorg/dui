@@ -4,5 +4,5 @@ build/
 .DS_Store
 .wrangler/
 /deps/.cache/
-/deps/svgr/target/
+/deps/resvg_ffi/target/
 /dui/libdui.a

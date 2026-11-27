@@ -251,7 +251,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "svgr"
+name = "resvg_ffi"
 version = "0.1.0"
 dependencies = [
  "resvg",

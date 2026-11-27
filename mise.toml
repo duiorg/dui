@@ -8,7 +8,7 @@ DUI = "-collection:libs=build/dist"
 
 [tasks.deps]
 description = "Build SDL3, HarfBuzz, FreeType, SheenBidi, libunibreak and resvg, fetch AccessKit, and merge them into dui/libdui.a"
-sources = ["deps/build.sh", "deps/accesskit.sh", "deps/config/*", "deps/svgr/Cargo.*", "deps/svgr/src/*"]
+sources = ["deps/build.sh", "deps/accesskit.sh", "deps/config/*", "deps/resvg_ffi/Cargo.*", "deps/resvg_ffi/src/*"]
 outputs = ["dui/libdui.a"]
 run = "deps/build.sh"
 
