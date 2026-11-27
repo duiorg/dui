@@ -1,120 +1,135 @@
 [tools]
 "cargo:naga-cli" = "30.0.1"
 odin = "dev-2026-11a"
-shfmt = "3.14.1"
 
 [env]
 DUI = "-collection:libs=build/dist"
 
 [tasks.deps]
 description = "Build SDL3, HarfBuzz, FreeType, SheenBidi, libunibreak and resvg, fetch AccessKit, and merge them into dui/libdui.a"
-sources = ["deps/build.sh", "deps/accesskit.sh", "deps/config/*", "deps/resvg_ffi/Cargo.*", "deps/resvg_ffi/src/*"]
+sources = ["deps/build.nu", "deps/accesskit.nu", "deps/config/*", "deps/resvg_ffi/Cargo.*", "deps/resvg_ffi/src/*"]
 outputs = ["dui/libdui.a"]
-run = "deps/build.sh"
+run = "deps/build.nu"
 
 [tasks.dist]
 description = "Copy the dui package into build/dist/dui and zip it as build/dui-macos-arm64.zip"
 depends = ["deps"]
 sources = ["dui/**/*", "LICENSE"]
 outputs = ["build/dui-macos-arm64.zip", "build/dist/dui/libdui.a"]
+shell = "nu -c"
 run = [
-  "mkdir -p build/dist/dui && rsync -a --delete --exclude gpu.wgsl dui/ LICENSE build/dist/dui/",
-  "rm -f build/dui-macos-arm64.zip && cd build/dist && zip -qr ../dui-macos-arm64.zip dui",
+  "mkdir build/dist/dui; rsync -a --delete --exclude gpu.wgsl dui/ LICENSE build/dist/dui/",
+  "rm -f build/dui-macos-arm64.zip; cd build/dist; ^zip -qr ../dui-macos-arm64.zip dui",
 ]
 
 [tasks."demo:gallery"]
 description = "Run the gallery"
 depends = ["dist"]
-run = 'mkdir -p build && odin run examples/gallery -o:none -out:build/gallery-dev "$DUI"'
+shell = "nu -c"
+run = 'mkdir build; odin run examples/gallery -o:none -out:build/gallery-dev $env.DUI'
 
 [tasks."demo:t3"]
 description = "Run the T3 Code example"
 depends = ["dist"]
-run = 'mkdir -p build && odin run examples/t3 -o:none -out:build/t3-dev "$DUI"'
+shell = "nu -c"
+run = 'mkdir build; odin run examples/t3 -o:none -out:build/t3-dev $env.DUI'
 
 [tasks."demo:7guis"]
 description = "Run the 7GUIs tasks"
 depends = ["dist"]
-run = 'mkdir -p build && odin run examples/7guis -o:none -out:build/7guis-dev "$DUI"'
+shell = "nu -c"
+run = 'mkdir build; odin run examples/7guis -o:none -out:build/7guis-dev $env.DUI'
 
 [tasks."demo:canvas"]
 description = "Run the infinite canvas example"
 depends = ["dist"]
-run = 'mkdir -p build && odin run examples/canvas -o:none -out:build/canvas-dev "$DUI"'
+shell = "nu -c"
+run = 'mkdir build; odin run examples/canvas -o:none -out:build/canvas-dev $env.DUI'
 
 [tasks."demo:todo"]
 description = "Run the todo example"
 depends = ["dist"]
-run = 'mkdir -p build && odin run examples/todo -o:none -out:build/todo-dev "$DUI"'
+shell = "nu -c"
+run = 'mkdir build; odin run examples/todo -o:none -out:build/todo-dev $env.DUI'
 
 [tasks.example]
 description = "Run a feature example: mise run example styles"
 depends = ["dist"]
 usage = 'arg "<name>" help="styles, boxes, buttons, fields, menus, reorder, layers, focus or a11y"'
-run = 'mkdir -p build && odin run examples/${usage_name} -o:none -out:build/${usage_name}-dev "$DUI"'
+shell = "nu -c"
+run = 'mkdir build; odin run $"examples/($env.usage_name)" -o:none $"-out:build/($env.usage_name)-dev" $env.DUI'
 
 [tasks.build]
 description = "Build the gallery into build/gallery"
 depends = ["dist"]
-run = 'mkdir -p build && odin build examples/gallery -vet -o:speed -out:build/gallery "$DUI"'
+shell = "nu -c"
+run = 'mkdir build; odin build examples/gallery -vet -o:speed -out:build/gallery $env.DUI'
 
 [tasks.test]
 description = "Headless tests of the whole library, and a check that the Metal shader is current"
 depends = ["deps"]
+shell = "nu -c"
 run = [
-  "mkdir -p build && odin test tests -vet -out:build/tests",
-  "scripts/msl.sh --check",
+  "mkdir build; odin test tests -vet -out:build/tests",
+  "scripts/msl.nu --check",
 ]
 
 [tasks.shader]
 description = "Translate dui/gpu.wgsl into dui/gpu.metal"
-sources = ["dui/gpu.wgsl", "scripts/msl.sh"]
+sources = ["dui/gpu.wgsl", "scripts/msl.nu"]
 outputs = ["dui/gpu.metal"]
-run = "scripts/msl.sh"
+run = "scripts/msl.nu"
 
 [tasks.e2e]
 description = "Gallery driven with real SDL events, shots in build/e2e"
 depends = ["dist"]
-run = "tests/e2e.sh"
+run = "tests/e2e.nu"
 
 [tasks."e2e:a11y"]
 description = "Gallery driven through the macOS Accessibility API"
 depends = ["dist"]
-run = "tests/a11y_e2e.sh"
+run = "tests/a11y_e2e.nu"
 
 [tasks."demo:spec"]
 description = "Render the WHATWG HTML Standard (downloaded once, cached in build/spec)"
 depends = ["dist"]
+shell = "nu -c"
 run = '''
-mkdir -p build/spec
-[ -f build/spec/index.html ] || curl -sSL -o build/spec/index.html https://html.spec.whatwg.org/
-[ build/spec/spec.txt -nt examples/spec/convert.py ] || python3 -I examples/spec/convert.py build/spec/index.html build/spec/spec.txt
-odin build examples/spec -vet -o:speed -out:build/spec-demo "$DUI" && ./build/spec-demo
+mkdir build/spec
+if not ('build/spec/index.html' | path exists) { curl -sSL -o build/spec/index.html https://html.spec.whatwg.org/ }
+let txt = 'build/spec/spec.txt'
+if not (($txt | path exists) and (ls $txt).0.modified > (ls examples/spec/convert.py).0.modified) {
+  python3 -I examples/spec/convert.py build/spec/index.html $txt
+}
+odin build examples/spec -vet -o:speed -out:build/spec-demo $env.DUI
+./build/spec-demo
 '''
 
 [tasks."web:t3"]
 description = "Build the T3 Code example for the web into build/web/t3 and serve it"
 depends = ["dist"]
-run = 'scripts/web.sh t3 && python3 -m http.server -d build/web/t3 8080'
+shell = "nu -c"
+run = 'scripts/web.nu t3; python3 -m http.server -d build/web/t3 8080'
 
 [tasks."web:7guis"]
 description = "Build the 7GUIs tasks for the web into build/web/7guis and serve them"
 depends = ["dist"]
-run = 'scripts/web.sh 7guis && python3 -m http.server -d build/web/7guis 8080'
+shell = "nu -c"
+run = 'scripts/web.nu 7guis; python3 -m http.server -d build/web/7guis 8080'
 
 [tasks."web:canvas"]
 description = "Build the infinite canvas example for the web into build/web/canvas and serve it"
 depends = ["dist"]
-run = 'scripts/web.sh canvas && python3 -m http.server -d build/web/canvas 8080'
+shell = "nu -c"
+run = 'scripts/web.nu canvas; python3 -m http.server -d build/web/canvas 8080'
 
 [tasks."web:deploy"]
 description = "Build the T3 Code example for the web and deploy it to Cloudflare"
 depends = ["dist"]
-run = 'scripts/web.sh t3 && npx -y wrangler@latest deploy -c scripts/wrangler.jsonc'
+shell = "nu -c"
+run = 'scripts/web.nu t3; npx -y wrangler@latest deploy -c scripts/wrangler.jsonc'
 
 [tasks.format]
-description = "Format the Odin and shell sources"
-run = [
-  "for f in $(git ls-files '*.odin' | grep -v '^dui/libs/sdl3/'); do odinfmt -w $f >/dev/null; done",
-  "shfmt -w $(git ls-files '*.sh')",
-]
+description = "Format the Odin sources"
+shell = "nu -c"
+run = "for f in (git ls-files '*.odin' | lines | where not ($it | str starts-with 'dui/libs/sdl3/')) { odinfmt -w $f o> /dev/null }"
