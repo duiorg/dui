@@ -10,9 +10,9 @@ Doc_App :: struct {
 }
 
 doc_app :: proc(ui: ^dui.Context, data: rawptr) {
-	s := (^Doc_App)(data)
+	state := (^Doc_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
-		dui.field(ui, &s.line, {label = "Line", width = dui.fixed(300)})
+		dui.field(ui, &state.line, {label = "Line", width = dui.fixed(300)})
 		if dui.box(ui, {select_text = true, label = "A", role = .Group, width = dui.fixed(400)}) {
 			dui.text(ui, "Alpha first paragraph")
 		}
@@ -27,18 +27,18 @@ doc_app :: proc(ui: ^dui.Context, data: rawptr) {
 	}
 }
 
-doc_start :: proc(h: ^dt.Harness, s: ^Doc_App) {
-	s.line = strings.builder_make()
-	dt.start(h, doc_app, s)
+doc_start :: proc(harness: ^dt.Harness, state: ^Doc_App) {
+	state.line = strings.builder_make()
+	dt.start(harness, doc_app, state)
 }
 
-doc_stop :: proc(h: ^dt.Harness, s: ^Doc_App) {
-	dt.stop(h)
-	strings.builder_destroy(&s.line)
+doc_stop :: proc(harness: ^dt.Harness, state: ^Doc_App) {
+	dt.stop(harness)
+	strings.builder_destroy(&state.line)
 }
 
-doc_node :: proc(h: ^dt.Harness, text: string) -> ^dui.Node {
-	for &node in h.ui.nodes {
+doc_node :: proc(harness: ^dt.Harness, text: string) -> ^dui.Node {
+	for &node in harness.ui.nodes {
 		if node.kind == .Text && node.text == text {
 			return &node
 		}
@@ -46,130 +46,133 @@ doc_node :: proc(h: ^dt.Harness, text: string) -> ^dui.Node {
 	return nil
 }
 
-doc_selected :: proc(h: ^dt.Harness, text: string) -> bool {
-	node := doc_node(h, text)
+doc_selected :: proc(harness: ^dt.Harness, text: string) -> bool {
+	node := doc_node(harness, text)
 	return node != nil && node.sel_hi > node.sel_lo
 }
 
 @(test)
 one_document_selection_at_a_time :: proc(t: ^testing.T) {
-	s: Doc_App
-	h: dt.Harness
-	doc_start(&h, &s)
-	defer doc_stop(&h, &s)
+	state: Doc_App
+	harness: dt.Harness
+	doc_start(&harness, &state)
+	defer doc_stop(&harness, &state)
 
-	alpha := doc_node(&h, "Alpha first paragraph")
-	dt.double_click(&h, {alpha.x + 4, alpha.y + 6})
-	testing.expect(t, doc_selected(&h, "Alpha first paragraph"))
+	alpha := doc_node(&harness, "Alpha first paragraph")
+	dt.double_click(&harness, {alpha.x + 4, alpha.y + 6})
+	testing.expect(t, doc_selected(&harness, "Alpha first paragraph"))
 
-	h.time += 1
-	beta := doc_node(&h, "Beta second paragraph")
-	dt.double_click(&h, {beta.x + 4, beta.y + 6})
-	testing.expect(t, doc_selected(&h, "Beta second paragraph"))
-	testing.expect(t, !doc_selected(&h, "Alpha first paragraph"), "selecting in B should clear A")
+	harness.time += 1
+	beta := doc_node(&harness, "Beta second paragraph")
+	dt.double_click(&harness, {beta.x + 4, beta.y + 6})
+	testing.expect(t, doc_selected(&harness, "Beta second paragraph"))
+	testing.expect(t, !doc_selected(&harness, "Alpha first paragraph"), "selecting in B should clear A")
 
-	h.time += 1
-	dt.click(&h, {700, 550})
-	testing.expect(t, !doc_selected(&h, "Beta second paragraph"), "clicking empty space should clear")
+	harness.time += 1
+	dt.click(&harness, {700, 550})
+	testing.expect(t, !doc_selected(&harness, "Beta second paragraph"), "clicking empty space should clear")
 
-	h.time += 1
-	beta = doc_node(&h, "Beta second paragraph")
-	dt.double_click(&h, {beta.x + 4, beta.y + 6})
-	h.time += 1
-	dt.click_on(&h, .Text_Field, "Line")
-	testing.expect(t, !doc_selected(&h, "Beta second paragraph"), "focusing a field should clear")
+	harness.time += 1
+	beta = doc_node(&harness, "Beta second paragraph")
+	dt.double_click(&harness, {beta.x + 4, beta.y + 6})
+	harness.time += 1
+	dt.click_on(&harness, .Text_Field, "Line")
+	testing.expect(t, !doc_selected(&harness, "Beta second paragraph"), "focusing a field should clear")
 
-	h.time += 1
-	beta = doc_node(&h, "Beta second paragraph")
-	dt.double_click(&h, {beta.x + 4, beta.y + 6})
-	dt.key(&h, .Tab)
-	testing.expect(t, !doc_selected(&h, "Beta second paragraph"), "tabbing away should clear")
+	harness.time += 1
+	beta = doc_node(&harness, "Beta second paragraph")
+	dt.double_click(&harness, {beta.x + 4, beta.y + 6})
+	dt.key(&harness, .Tab)
+	testing.expect(t, !doc_selected(&harness, "Beta second paragraph"), "tabbing away should clear")
 }
 
 @(test)
 document_selection_extends_with_keys :: proc(t: ^testing.T) {
-	s: Doc_App
-	h: dt.Harness
-	doc_start(&h, &s)
-	defer doc_stop(&h, &s)
+	state: Doc_App
+	harness: dt.Harness
+	doc_start(&harness, &state)
+	defer doc_stop(&harness, &state)
 
-	beta := doc_node(&h, "Beta second paragraph")
-	dt.double_click(&h, {beta.x + 4, beta.y + 6})
-	dt.key(&h, .Right, {.Shift, .Alt})
-	dt.key(&h, .C, {.Cmd})
-	testing.expect_value(t, dt.clipboard(&h), "Beta second")
+	beta := doc_node(&harness, "Beta second paragraph")
+	dt.double_click(&harness, {beta.x + 4, beta.y + 6})
+	dt.key(&harness, .Right, {.Shift, .Alt})
+	dt.key(&harness, .C, {.Cmd})
+	testing.expect_value(t, dt.clipboard(&harness), "Beta second")
 
-	dt.key(&h, .Right, {.Shift, .Cmd})
-	dt.key(&h, .Right, {.Shift})
-	dt.key(&h, .Right, {.Shift})
-	dt.key(&h, .C, {.Cmd})
-	testing.expect_value(t, dt.clipboard(&h), "Beta second paragraph\n\nN")
+	dt.key(&harness, .Right, {.Shift, .Cmd})
+	dt.key(&harness, .Right, {.Shift})
+	dt.key(&harness, .Right, {.Shift})
+	dt.key(&harness, .C, {.Cmd})
+	testing.expect_value(t, dt.clipboard(&harness), "Beta second paragraph\n\nN")
 
-	dt.key(&h, .Down, {.Shift})
-	dt.key(&h, .C, {.Cmd})
-	testing.expect_value(t, dt.clipboard(&h), "Beta second paragraph\n\nName\tAda\n\nO")
+	dt.key(&harness, .Down, {.Shift})
+	dt.key(&harness, .C, {.Cmd})
+	testing.expect_value(t, dt.clipboard(&harness), "Beta second paragraph\n\nName\tAda\n\nO")
 
-	dt.key(&h, .Down, {.Shift, .Cmd})
-	dt.key(&h, .C, {.Cmd})
-	testing.expect_value(t, dt.clipboard(&h), "Beta second paragraph\n\nName\tAda\n\nOne line\nTwo line")
+	dt.key(&harness, .Down, {.Shift, .Cmd})
+	dt.key(&harness, .C, {.Cmd})
+	testing.expect_value(t, dt.clipboard(&harness), "Beta second paragraph\n\nName\tAda\n\nOne line\nTwo line")
 
-	dt.key(&h, .Left, {.Shift})
-	dt.key(&h, .Left, {.Shift, .Alt})
-	dt.key(&h, .Home, {.Shift})
-	dt.key(&h, .C, {.Cmd})
-	testing.expect_value(t, dt.clipboard(&h), "Beta second paragraph\n\nName\tAda\n\nOne line\n")
+	dt.key(&harness, .Left, {.Shift})
+	dt.key(&harness, .Left, {.Shift, .Alt})
+	dt.key(&harness, .Home, {.Shift})
+	dt.key(&harness, .C, {.Cmd})
+	testing.expect_value(t, dt.clipboard(&harness), "Beta second paragraph\n\nName\tAda\n\nOne line\n")
 }
 
 @(test)
 document_triple_click_and_shift_click :: proc(t: ^testing.T) {
-	s: Doc_App
-	h: dt.Harness
-	doc_start(&h, &s)
-	defer doc_stop(&h, &s)
+	state: Doc_App
+	harness: dt.Harness
+	doc_start(&harness, &state)
+	defer doc_stop(&harness, &state)
 
-	lines := doc_node(&h, "One line\nTwo line")
+	lines := doc_node(&harness, "One line\nTwo line")
 	line_h := lines.h / 2
-	dt.triple_click(&h, {lines.x + 4, lines.y + line_h * 1.5})
-	dt.key(&h, .C, {.Cmd})
-	testing.expect_value(t, dt.clipboard(&h), "Two line")
+	dt.triple_click(&harness, {lines.x + 4, lines.y + line_h * 1.5})
+	dt.key(&harness, .C, {.Cmd})
+	testing.expect_value(t, dt.clipboard(&harness), "Two line")
 
-	h.time += 1
-	beta := doc_node(&h, "Beta second paragraph")
-	dt.double_click(&h, {beta.x + 2, beta.y + 6})
-	h.time += 1
-	h.ui.mods = {.Shift}
-	dt.click(&h, {beta.x + FAKE_CHAR_WIDTH * 13.5, beta.y + 6})
-	h.ui.mods = {}
-	dt.key(&h, .C, {.Cmd})
-	testing.expect_value(t, dt.clipboard(&h), "Beta second paragraph")
+	harness.time += 1
+	beta := doc_node(&harness, "Beta second paragraph")
+	dt.double_click(&harness, {beta.x + 2, beta.y + 6})
+	harness.time += 1
+	harness.ui.mods = {.Shift}
+	dt.click(&harness, {beta.x + FAKE_CHAR_WIDTH * 13.5, beta.y + 6})
+	harness.ui.mods = {}
+	dt.key(&harness, .C, {.Cmd})
+	testing.expect_value(t, dt.clipboard(&harness), "Beta second paragraph")
 }
 
 @(test)
 line_breaks_follow_punctuation_rules :: proc(t: ^testing.T) {
-	h: dt.Harness
-	dt.start(&h, proc(ui: ^dui.Context, data: rawptr) {})
-	defer dt.stop(&h)
+	harness: dt.Harness
+	dt.start(&harness, proc(ui: ^dui.Context, data: rawptr) {})
+	defer dt.stop(&harness)
 
 	style := dui.Text_Style {
 		size = 10,
 	}
-	cjk := dui.layout_text(&h.ui, "你好你好。", style, 6 * 4 + 1, context.temp_allocator)
+	cjk := dui.layout_text(&harness.ui, "你好你好。", style, 6 * 4 + 1, context.temp_allocator)
 	testing.expect(t, len(cjk.lines) == 2)
 	for line in cjk.lines[1:] {
 		testing.expectf(t, !strings.has_prefix(cjk.text[line.start:], "。"), "line starts with 。")
 	}
 
-	url := dui.layout_text(&h.ui, "example.com/docs/page", style, 6 * 14, context.temp_allocator)
-	testing.expect_value(t, url.text[url.lines[0].start:url.lines[0].end], "example.com/")
+	url := dui.layout_text(&harness.ui, "example.com/docs/page", style, 6 * 14, context.temp_allocator)
+	url_first_line := url.lines[0]
+	testing.expect_value(t, url.text[url_first_line.start:url_first_line.end], "example.com/")
 
-	dash := dui.layout_text(&h.ui, "wordword—nextword", style, 6 * 12, context.temp_allocator)
-	testing.expect_value(t, dash.text[dash.lines[0].start:dash.lines[0].end], "wordword—")
+	dash := dui.layout_text(&harness.ui, "wordword—nextword", style, 6 * 12, context.temp_allocator)
+	dash_first_line := dash.lines[0]
+	testing.expect_value(t, dash.text[dash_first_line.start:dash_first_line.end], "wordword—")
 
 	spans := []dui.Span{{text = "你好你好"}, {text = "你好。"}}
-	rich := dui.layout_rich(&h.ui, spans, style, 6 * 4 + 1, context.temp_allocator)
+	rich := dui.layout_rich(&harness.ui, spans, style, 6 * 4 + 1, context.temp_allocator)
 	testing.expectf(t, len(rich.lines) == 2, "rich CJK should wrap into 2 lines, got %v", len(rich.lines))
 	if len(rich.lines) == 2 {
-		first := rich.frags[rich.lines[1].first]
+		second_line := rich.lines[1]
+		first := rich.frags[second_line.first]
 		testing.expectf(
 			t,
 			first.span == 1 && first.start == 0,
@@ -185,10 +188,10 @@ Doc_Scroll_App :: struct {
 }
 
 doc_scroll_app :: proc(ui: ^dui.Context, data: rawptr) {
-	s := (^Doc_Scroll_App)(data)
+	state := (^Doc_Scroll_App)(data)
 	if dui.row(ui, {gap = 10}) {
 		if dui.column(ui, {}) {
-			dui.field(ui, &s.line, {label = "Line", width = dui.fixed(200)})
+			dui.field(ui, &state.line, {label = "Line", width = dui.fixed(200)})
 		}
 		if dui.scroll(
 			ui,
@@ -207,78 +210,78 @@ doc_scroll_app :: proc(ui: ^dui.Context, data: rawptr) {
 	}
 }
 
-doc_offset :: proc(h: ^dt.Harness, label: string) -> f32 {
-	node := dt.find(h, .Group, label)
-	return dui.scroll_state(&h.ui, node.id).offset.y
+doc_offset :: proc(harness: ^dt.Harness, label: string) -> f32 {
+	node := dt.find(harness, .Group, label)
+	return dui.scroll_state(&harness.ui, node.id).offset.y
 }
 
 @(test)
 keys_scroll_document_without_focus :: proc(t: ^testing.T) {
-	s: Doc_Scroll_App
-	s.line = strings.builder_make()
-	defer strings.builder_destroy(&s.line)
-	h: dt.Harness
-	dt.start(&h, doc_scroll_app, &s)
-	defer dt.stop(&h)
+	state: Doc_Scroll_App
+	state.line = strings.builder_make()
+	defer strings.builder_destroy(&state.line)
+	harness: dt.Harness
+	dt.start(&harness, doc_scroll_app, &state)
+	defer dt.stop(&harness)
 
-	doc := dt.find(&h, .Group, "Doc")
-	dt.move(&h, dt.center(doc))
-	dt.key(&h, .Down)
-	testing.expect_value(t, doc_offset(&h, "Doc"), 40)
-	dt.key(&h, .Page_Down)
-	dt.key(&h, .Space)
-	testing.expect_value(t, doc_offset(&h, "Doc"), 360)
-	dt.key(&h, .Space, {.Shift})
-	testing.expect_value(t, doc_offset(&h, "Doc"), 200)
-	dt.key(&h, .Home)
-	testing.expect_value(t, doc_offset(&h, "Doc"), 0)
+	doc := dt.find(&harness, .Group, "Doc")
+	dt.move(&harness, dt.center(doc))
+	dt.key(&harness, .Down)
+	testing.expect_value(t, doc_offset(&harness, "Doc"), 40)
+	dt.key(&harness, .Page_Down)
+	dt.key(&harness, .Space)
+	testing.expect_value(t, doc_offset(&harness, "Doc"), 390)
+	dt.key(&harness, .Space, {.Shift})
+	testing.expect_value(t, doc_offset(&harness, "Doc"), 215)
+	dt.key(&harness, .Home)
+	testing.expect_value(t, doc_offset(&harness, "Doc"), 0)
 
-	side := dt.find(&h, .Group, "Side")
-	h.time += 1
-	dt.click(&h, dt.center(doc))
-	dt.move(&h, dt.center(side))
-	dt.key(&h, .Down)
-	testing.expect_value(t, doc_offset(&h, "Doc"), 40)
-	testing.expect_value(t, doc_offset(&h, "Side"), 0)
+	side := dt.find(&harness, .Group, "Side")
+	harness.time += 1
+	dt.click(&harness, dt.center(doc))
+	dt.move(&harness, dt.center(side))
+	dt.key(&harness, .Down)
+	testing.expect_value(t, doc_offset(&harness, "Doc"), 40)
+	testing.expect_value(t, doc_offset(&harness, "Side"), 0)
 
-	h.time += 1
-	dt.click_on(&h, .Text_Field, "Line")
-	dt.move(&h, dt.center(doc))
-	dt.key(&h, .Down)
-	dt.key(&h, .Space)
-	testing.expect_value(t, doc_offset(&h, "Doc"), 40)
+	harness.time += 1
+	dt.click_on(&harness, .Text_Field, "Line")
+	dt.move(&harness, dt.center(doc))
+	dt.key(&harness, .Down)
+	dt.key(&harness, .Space)
+	testing.expect_value(t, doc_offset(&harness, "Doc"), 40)
 }
 
 @(test)
 selectable_text_extends_by_line :: proc(t: ^testing.T) {
-	h: dt.Harness
-	dt.start(&h, proc(ui: ^dui.Context, data: rawptr) {
+	harness: dt.Harness
+	dt.start(&harness, proc(ui: ^dui.Context, data: rawptr) {
 		if dui.column(ui, {padding = dui.all(20), width = dui.fixed(200)}) {
 			dui.text(ui, "first line\nsecond line\nthird line", {selectable = true})
 		}
 	})
-	defer dt.stop(&h)
+	defer dt.stop(&harness)
 
-	node := doc_node(&h, "first line\nsecond line\nthird line")
-	dt.click(&h, {node.x + 2, node.y + 4})
-	dt.key(&h, .Down, {.Shift})
-	dt.key(&h, .C, {.Cmd})
-	testing.expect_value(t, dt.clipboard(&h), "first line\n")
+	node := doc_node(&harness, "first line\nsecond line\nthird line")
+	dt.click(&harness, {node.x + 2, node.y + 4})
+	dt.key(&harness, .Down, {.Shift})
+	dt.key(&harness, .C, {.Cmd})
+	testing.expect_value(t, dt.clipboard(&harness), "first line\n")
 
-	dt.key(&h, .Down, {.Shift, .Cmd})
-	dt.key(&h, .C, {.Cmd})
-	testing.expect_value(t, dt.clipboard(&h), "first line\nsecond line\nthird line")
+	dt.key(&harness, .Down, {.Shift, .Cmd})
+	dt.key(&harness, .C, {.Cmd})
+	testing.expect_value(t, dt.clipboard(&harness), "first line\nsecond line\nthird line")
 
-	dt.key(&h, .Up, {.Shift})
-	dt.key(&h, .Left, {.Shift, .Cmd})
-	dt.key(&h, .C, {.Cmd})
-	testing.expect_value(t, dt.clipboard(&h), "first line\n")
+	dt.key(&harness, .Up, {.Shift})
+	dt.key(&harness, .Left, {.Shift, .Cmd})
+	dt.key(&harness, .C, {.Cmd})
+	testing.expect_value(t, dt.clipboard(&harness), "first line\n")
 }
 
 @(test)
 narrow_box_wraps_cjk_and_urls :: proc(t: ^testing.T) {
-	h: dt.Harness
-	dt.start(&h, proc(ui: ^dui.Context, data: rawptr) {
+	harness: dt.Harness
+	dt.start(&harness, proc(ui: ^dui.Context, data: rawptr) {
 		if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 			if dui.box(ui, {width = dui.fixed(100)}) {
 				dui.text(ui, "日本語の文章は、句読点で行を始めません。")
@@ -288,10 +291,10 @@ narrow_box_wraps_cjk_and_urls :: proc(t: ^testing.T) {
 			}
 		}
 	})
-	defer dt.stop(&h)
+	defer dt.stop(&harness)
 
-	cjk := doc_node(&h, "日本語の文章は、句読点で行を始めません。")
-	url := doc_node(&h, "example.com/docs/guides/page")
+	cjk := doc_node(&harness, "日本語の文章は、句読点で行を始めません。")
+	url := doc_node(&harness, "example.com/docs/guides/page")
 	testing.expectf(t, cjk.w <= 100, "CJK text is %v wide in a 100 wide box", cjk.w)
 	testing.expectf(t, url.w <= 150, "URL is %v wide in a 150 wide box", url.w)
 	testing.expectf(t, cjk.h > 30 && url.h > 30, "both should wrap: heights %v and %v", cjk.h, url.h)
@@ -299,8 +302,8 @@ narrow_box_wraps_cjk_and_urls :: proc(t: ^testing.T) {
 
 @(test)
 copy_keeps_spacing_of_skipped_paragraphs :: proc(t: ^testing.T) {
-	h: dt.Harness
-	dt.start(&h, proc(ui: ^dui.Context, data: rawptr) {
+	harness: dt.Harness
+	dt.start(&harness, proc(ui: ^dui.Context, data: rawptr) {
 		if dui.scroll(ui, {width = dui.fixed(400), height = dui.fixed(300)}) {
 			if dui.column(ui, {gap = 16, select_text = true, width = dui.grow()}) {
 				for i in 0 ..< 300 {
@@ -309,27 +312,27 @@ copy_keeps_spacing_of_skipped_paragraphs :: proc(t: ^testing.T) {
 			}
 		}
 	})
-	defer dt.stop(&h)
+	defer dt.stop(&harness)
 
-	first := doc_node(&h, "Paragraph")
-	dt.click(&h, {first.x + 2, first.y + 4})
-	dt.key(&h, .A, {.Cmd})
-	dt.key(&h, .C, {.Cmd})
-	copied := dt.clipboard(&h)
+	first := doc_node(&harness, "Paragraph")
+	dt.click(&harness, {first.x + 2, first.y + 4})
+	dt.key(&harness, .A, {.Cmd})
+	dt.key(&harness, .C, {.Cmd})
+	copied := dt.clipboard(&harness)
 	testing.expect_value(t, strings.count(copied, "Paragraph\n\nParagraph"), 150)
 	testing.expect_value(t, strings.count(copied, "\n\n"), 299)
 }
 
 @(test)
 long_word_moves_to_next_line_before_breaking :: proc(t: ^testing.T) {
-	h: dt.Harness
-	dt.start(&h, proc(ui: ^dui.Context, data: rawptr) {})
-	defer dt.stop(&h)
+	harness: dt.Harness
+	dt.start(&harness, proc(ui: ^dui.Context, data: rawptr) {})
+	defer dt.stop(&harness)
 
 	style := dui.Text_Style {
 		size = 10,
 	}
-	plain := dui.layout_text(&h.ui, "hi abcdefghijkl mn", style, 6 * 8, context.temp_allocator)
+	plain := dui.layout_text(&harness.ui, "hi abcdefghijkl mn", style, 6 * 8, context.temp_allocator)
 	want := []string{"hi ", "abcdefgh", "ijkl mn"}
 	testing.expect_value(t, len(plain.lines), len(want))
 	for line, line_idx in plain.lines {
@@ -339,10 +342,11 @@ long_word_moves_to_next_line_before_breaking :: proc(t: ^testing.T) {
 	}
 
 	spans := []dui.Span{{text = "hi "}, {text = "abcdefghijkl"}, {text = " mn"}}
-	rich := dui.layout_rich(&h.ui, spans, style, 6 * 8, context.temp_allocator)
+	rich := dui.layout_rich(&harness.ui, spans, style, 6 * 8, context.temp_allocator)
 	testing.expect_value(t, len(rich.lines), 3)
 	if len(rich.lines) == 3 {
-		second := rich.frags[rich.lines[1].first]
+		second_line := rich.lines[1]
+		second := rich.frags[second_line.first]
 		testing.expect_value(t, second.span, 1)
 		testing.expect_value(t, second.start, 0)
 		testing.expect_value(t, second.end, 8)

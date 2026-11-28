@@ -85,6 +85,11 @@ description = "Gallery driven with real SDL events, shots in build/e2e"
 depends = ["dist"]
 run = "tests/e2e.nu"
 
+[tasks."e2e:behaviours"]
+description = "One gallery run per behaviour from the behaviours list: mise run e2e:behaviours TK-001"
+depends = ["dist"]
+run = "tests/behaviours.nu"
+
 [tasks."e2e:a11y"]
 description = "Gallery driven through the macOS Accessibility API"
 depends = ["dist"]

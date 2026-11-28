@@ -92,10 +92,12 @@ dialog_modal_trap_and_restore :: proc(t: ^testing.T) {
 	dt.start(&harness, o_app, &state)
 	defer dt.stop(&harness)
 
+	outside_button := dt.find(&harness, .Button, "Outside")
 	dt.click_on(&harness, .Button, "Open dialog")
 	testing.expect(t, state.dialog_open, "open")
 
 	dialog_node := dt.find(&harness, .Dialog, "Edit profile")
+	testing.expect(t, !dt.has(&harness, .Button, "Outside"), "background hidden from AT")
 	testing.expect(t, .Modal in dialog_node.states, "modal dialog")
 	testing.expect_value(t, dt.focused(&harness).label, "Display name")
 
@@ -111,10 +113,12 @@ dialog_modal_trap_and_restore :: proc(t: ^testing.T) {
 	testing.expect_value(t, seen[2], "Display name")
 	testing.expect_value(t, seen[3], "Cancel")
 
-	outside_button := dt.find(&harness, .Button, "Outside")
+	testing.expect(t, !dt.has(&harness, .Button, "Outside"), "background hidden from a11y")
 	dt.click(&harness, dt.center(outside_button))
 	testing.expect_value(t, state.outside, 0)
-	testing.expect(t, !state.dialog_open, "backdrop click closes")
+	testing.expect(t, state.dialog_open, "a backdrop click keeps the dialog, as a sheet")
+	dt.key(&harness, .Escape)
+	testing.expect(t, !state.dialog_open, "escape closes")
 	testing.expect_value(t, dt.focused(&harness).label, "Open dialog")
 
 	dt.key(&harness, .Enter)
@@ -140,26 +144,38 @@ tooltip_delay_uses_wake :: proc(t: ^testing.T) {
 	defer dt.stop(&harness)
 
 	dt.hover_on(&harness, .Button, "Open dialog")
-	testing.expect(t, !dt.has(&harness, .Tooltip, "Opens a dialog"), "not yet")
+	testing.expect(t, !tooltip_shown(&harness), "not yet")
 	testing.expect(t, harness.out.wake_at > harness.time, "wake requested")
 
 	dt.advance(&harness, 0.6)
-	testing.expect(t, dt.has(&harness, .Tooltip, "Opens a dialog"), "shown after delay")
+	testing.expect(t, tooltip_shown(&harness), "shown after delay")
 
-	tip := dt.find(&harness, .Tooltip, "Opens a dialog")
+	tip, _ := dt.drawn(&harness, .Tooltip, "Opens a dialog")
 	trigger := dt.find(&harness, .Button, "Open dialog")
-	testing.expect(t, tip.rect.y + tip.rect.h <= trigger.rect.y, "tooltip above")
+	testing.expect(t, tip.y + tip.h <= trigger.rect.y, "tooltip above")
+	testing.expect_value(t, trigger.description, "Opens a dialog")
+	tip_idx := -1
+	for node, node_idx in harness.out.a11y {
+		if node.role == .Tooltip && node.label == "Opens a dialog" {
+			tip_idx = node_idx
+		}
+	}
+	testing.expect(
+		t,
+		tip_idx >= 0 && dui.a11y_left_out(harness.out.a11y, tip_idx),
+		"AT reads it as the description, not a node",
+	)
 
 	dt.move(&harness, {700, 500})
-	testing.expect(t, !dt.has(&harness, .Tooltip, "Opens a dialog"), "hidden on leave")
+	testing.expect(t, !tooltip_shown(&harness), "hidden on leave")
 
 	dt.key(&harness, .Tab)
 	dt.key(&harness, .Tab)
 	testing.expect_value(t, dt.focused(&harness).label, "Open dialog")
-	testing.expect(t, dt.has(&harness, .Tooltip, "Opens a dialog"), "keyboard focus shows instantly")
+	testing.expect(t, tooltip_shown(&harness), "keyboard focus shows instantly")
 
 	dt.key(&harness, .Escape)
-	testing.expect(t, !dt.has(&harness, .Tooltip, "Opens a dialog"), "escape hides")
+	testing.expect(t, !tooltip_shown(&harness), "escape hides")
 }
 
 @(test)
@@ -243,13 +259,8 @@ typing_right_after_focus_change_reaches_field :: proc(t: ^testing.T) {
 		dt.frame(&harness)
 
 		testing.expect(t, state.open, "palette opened")
-		testing.expectf(
-			t,
-			strings.to_string(state.query) == "fid",
-			"direct=%v query=%q",
-			direct,
-			strings.to_string(state.query),
-		)
+		query := strings.to_string(state.query)
+		testing.expectf(t, query == "fid", "direct=%v query=%q", direct, query)
 		testing.expect_value(t, dt.focused(&harness).label, "Search")
 	}
 }
@@ -312,10 +323,7 @@ Float_App :: struct {
 float_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^Float_App)(data)
 	if dui.row(ui, {padding = dui.all(10), gap = 10}) {
-		canvas := dui.region(
-			ui,
-			{width = dui.fixed(300), height = dui.fixed(300), focusable = true, label = "Canvas"},
-		)
+		canvas := dui.region(ui, {width = dui.fixed(300), height = dui.fixed(300), focusable = true, label = "Canvas"})
 		state.canvas = canvas.id
 		if canvas.went_down[.Left] {
 			state.canvas_downs += 1
@@ -351,53 +359,53 @@ float_app :: proc(ui: ^dui.Context, data: rawptr) {
 @(test)
 keep_focus_layer_leaves_keys_to_app :: proc(t: ^testing.T) {
 	state: Float_App
-	h: dt.Harness
-	dt.start(&h, float_app, &state)
-	defer dt.stop(&h)
+	harness: dt.Harness
+	dt.start(&harness, float_app, &state)
+	defer dt.stop(&harness)
 
-	dt.click(&h, {100, 250})
-	testing.expect_value(t, h.ui.focus, state.canvas)
+	dt.click(&harness, {100, 250})
+	testing.expect_value(t, harness.ui.focus, state.canvas)
 	testing.expect_value(t, state.canvas_downs, 1)
 
 	state.open = true
-	dt.frame(&h)
-	dt.frame(&h)
-	testing.expect_value(t, h.ui.focus, state.canvas)
+	dt.frame(&harness)
+	dt.frame(&harness)
+	testing.expect_value(t, harness.ui.focus, state.canvas)
 
-	dt.click(&h, {150, 140})
+	dt.click(&harness, {150, 140})
 	testing.expect_value(t, state.canvas_downs, 1)
-	testing.expect_value(t, h.ui.focus, state.canvas)
+	testing.expect_value(t, harness.ui.focus, state.canvas)
 
-	dt.key(&h, .Escape)
-	dt.key(&h, .Z, {.Cmd})
+	dt.key(&harness, .Escape)
+	dt.key(&harness, .Z, {.Cmd})
 	testing.expect_value(t, state.escapes, 1)
 	testing.expect_value(t, state.undos, 1)
 	testing.expect(t, state.open, "the app decides when the layer closes")
 
-	dt.click_on(&h, .Button, "Inside")
+	dt.click_on(&harness, .Button, "Inside")
 	testing.expect_value(t, state.inside, 1)
-	dt.key(&h, .Tab)
-	testing.expect_value(t, dt.focused(&h).label, "After")
+	dt.key(&harness, .Tab)
+	testing.expect_value(t, dt.focused(&harness).label, "After")
 }
 
 @(test)
 keep_focus_popover_leaves_escape_to_app :: proc(t: ^testing.T) {
 	state: Float_App
-	h: dt.Harness
-	dt.start(&h, float_app, &state)
-	defer dt.stop(&h)
+	harness: dt.Harness
+	dt.start(&harness, float_app, &state)
+	defer dt.stop(&harness)
 
-	dt.click(&h, {100, 250})
+	dt.click(&harness, {100, 250})
 	state.popover = true
-	dt.frame(&h)
-	dt.frame(&h)
-	testing.expect(t, dt.has(&h, .Popover, "Swatches"), "popover open")
-	testing.expect_value(t, h.ui.focus, state.canvas)
+	dt.frame(&harness)
+	dt.frame(&harness)
+	testing.expect(t, dt.has(&harness, .Popover, "Swatches"), "popover open")
+	testing.expect_value(t, harness.ui.focus, state.canvas)
 
-	dt.key(&h, .Escape)
+	dt.key(&harness, .Escape)
 	testing.expect_value(t, state.escapes, 1)
 	testing.expect(t, state.popover, "Escape is left to the app")
-	testing.expect_value(t, h.ui.focus, state.canvas)
+	testing.expect_value(t, harness.ui.focus, state.canvas)
 }
 
 Takes_App :: struct {
@@ -436,52 +444,57 @@ takes_app :: proc(ui: ^dui.Context, data: rawptr) {
 @(test)
 layer_takes_keys_and_pointer :: proc(t: ^testing.T) {
 	state: Takes_App
-	h: dt.Harness
-	dt.start(&h, takes_app, &state)
-	defer dt.stop(&h)
+	harness: dt.Harness
+	dt.start(&harness, takes_app, &state)
+	defer dt.stop(&harness)
 
-	dt.move(&h, {700, 500})
-	testing.expect(t, !dui.layer_takes_keys(&h.ui), "nothing open")
-	testing.expect(t, !dui.layer_takes_pointer(&h.ui), "pointer over nothing")
+	dt.move(&harness, {700, 500})
+	testing.expect(t, !dui.layer_takes_keys(&harness.ui), "nothing open")
+	testing.expect(t, !dui.layer_takes_pointer(&harness.ui), "pointer over nothing")
 
 	state.kept = true
-	dt.frame(&h)
-	dt.frame(&h)
-	testing.expect_value(t, len(h.ui.open_layers), 1)
-	testing.expect(t, h.ui.open_layers[0].keep_focus, "open layer records keep_focus")
-	testing.expect(t, !dui.layer_takes_keys(&h.ui), "keep_focus layer leaves keys")
-	testing.expect(t, !dui.layer_takes_pointer(&h.ui), "keep_focus layer leaves the pointer outside it")
+	dt.frame(&harness)
+	dt.frame(&harness)
+	testing.expect_value(t, len(harness.ui.open_layers), 1)
+	testing.expect(t, harness.ui.open_layers[0].keep_focus, "open layer records keep_focus")
+	testing.expect(t, !dui.layer_takes_keys(&harness.ui), "keep_focus layer leaves keys")
+	testing.expect(t, !dui.layer_takes_pointer(&harness.ui), "keep_focus layer leaves the pointer outside it")
 
-	dt.move(&h, {320, 120})
-	testing.expect(t, dui.layer_takes_pointer(&h.ui), "pointer over the layer")
+	dt.move(&harness, {320, 120})
+	testing.expect(t, dui.layer_takes_pointer(&harness.ui), "pointer over the layer")
 
-	dt.click_on(&h, .Button, "Plain")
-	testing.expect(t, dui.layer_takes_keys(&h.ui), "focused node takes keys")
-	dt.click(&h, {700, 500})
-	testing.expect(t, !dui.layer_takes_keys(&h.ui), "blurred")
+	dt.a11y(&harness, dt.find(&harness, .Button, "Plain").id, .Focus)
+	testing.expect(t, dui.layer_takes_keys(&harness.ui), "focused node takes keys")
+	dt.click(&harness, {700, 500})
+	testing.expect(t, !dui.layer_takes_keys(&harness.ui), "blurred")
 
 	state.modal = true
-	dt.frame(&h)
-	dt.frame(&h)
-	testing.expect(t, dui.layer_takes_keys(&h.ui), "plain layer takes keys")
-	testing.expect(t, dui.layer_takes_pointer(&h.ui), "plain layer takes the pointer")
+	dt.frame(&harness)
+	dt.frame(&harness)
+	testing.expect(t, dui.layer_takes_keys(&harness.ui), "plain layer takes keys")
+	testing.expect(t, dui.layer_takes_pointer(&harness.ui), "plain layer takes the pointer")
 }
 
 @(test)
 keep_focus_layer_does_not_restore_focus :: proc(t: ^testing.T) {
 	state: Takes_App
-	h: dt.Harness
-	dt.start(&h, takes_app, &state)
-	defer dt.stop(&h)
+	harness: dt.Harness
+	dt.start(&harness, takes_app, &state)
+	defer dt.stop(&harness)
 
-	dt.click_on(&h, .Button, "Plain")
+	dt.click_on(&harness, .Button, "Plain")
 	state.kept = true
-	dt.frame(&h)
-	dt.frame(&h)
-	dt.click(&h, {700, 500})
-	testing.expect_value(t, h.ui.focus, dui.Id(0))
+	dt.frame(&harness)
+	dt.frame(&harness)
+	dt.click(&harness, {700, 500})
+	testing.expect_value(t, harness.ui.focus, dui.Id(0))
 	state.kept = false
-	dt.frame(&h)
-	dt.frame(&h)
-	testing.expect_value(t, h.ui.focus, dui.Id(0))
+	dt.frame(&harness)
+	dt.frame(&harness)
+	testing.expect_value(t, harness.ui.focus, dui.Id(0))
+}
+
+tooltip_shown :: proc(harness: ^dt.Harness) -> bool {
+	_, shown := dt.drawn(harness, .Tooltip, "Opens a dialog")
+	return shown
 }

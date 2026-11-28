@@ -2,6 +2,7 @@ package dui_tests
 
 import dui "../dui"
 import dt "../dui/testing"
+import "core:math"
 import "core:strings"
 import "core:testing"
 
@@ -104,8 +105,10 @@ field_prefix_suffix :: proc(t: ^testing.T) {
 	suffix, _, has_suffix := text_command(&harness, "px")
 	testing.expect(t, has_prefix && has_value && has_suffix, "prefix, value and suffix drawn")
 	testing.expect(t, near(prefix.rect.x, field_node.rect.x + 10), "prefix after the padding")
-	testing.expect(t, near(value.rect.x, prefix.rect.x + FAKE_CHAR_WIDTH + 6), "value after prefix and gap")
-	testing.expect(t, near(suffix.rect.x, field_node.rect.x + 200 - 10 - 2 * FAKE_CHAR_WIDTH), "suffix at the end")
+	value_x := math.round(prefix.rect.x + FAKE_CHAR_WIDTH + 6)
+	testing.expect(t, near(value.rect.x, value_x), "value after prefix and gap")
+	suffix_x := math.round(field_node.rect.x + 200 - 10 - 2 * FAKE_CHAR_WIDTH)
+	testing.expect(t, near(suffix.rect.x, suffix_x), "suffix at the end, on a pixel")
 	testing.expect_value(t, prefix.color, harness.ui.styles.field.adornment)
 	testing.expect(t, near(value_clip.x, value.rect.x - 3), "clip leaves room for glyph edges")
 

@@ -6,17 +6,25 @@ import "libs:dui"
 
 DIFF_LH :: 19
 
-draw_diff_line :: proc(ui: ^dui.Context, l: Diff_Line, idx: int) {
+draw_diff_line :: proc(ui: ^dui.Context, diff_line: Diff_Line, line_idx: int) {
 	fill: dui.Color
 	bar: dui.Color
 	sign := " "
 	sign_color := C_FAINT
 	text_color := C_CODE_TEXT
-	switch l.kind {
+	switch diff_line.kind {
 	case .Add:
-		fill, bar, sign, sign_color, text_color = C_ADD_BG, C_GREEN, "+", C_GREEN, C_TEXT
+		fill = C_ADD_BG
+		bar = C_GREEN
+		sign = "+"
+		sign_color = C_GREEN
+		text_color = C_TEXT
 	case .Del:
-		fill, bar, sign, sign_color, text_color = C_DEL_BG, C_RED, "-", C_RED, C_TEXT
+		fill = C_DEL_BG
+		bar = C_RED
+		sign = "-"
+		sign_color = C_RED
+		text_color = C_TEXT
 	case .Hunk:
 		fill = C_HUNK_BG
 	case .Ctx:
@@ -24,20 +32,24 @@ draw_diff_line :: proc(ui: ^dui.Context, l: Diff_Line, idx: int) {
 
 	if dui.row(
 		ui,
-		{key = u64(idx) + 1, width = dui.grow(), height = dui.fixed(DIFF_LH), align = .Center, fill = fill},
+		{key = u64(line_idx) + 1, width = dui.grow(), height = dui.fixed(DIFF_LH), align = .Center, fill = fill},
 	) {
 		dui.leaf(ui, {width = dui.fixed(2), height = dui.grow(), fill = bar})
-		if l.kind == .Hunk {
+		if diff_line.kind == .Hunk {
 			dui.gap(ui, 10)
 			dui.text(
 				ui,
-				l.text,
+				diff_line.text,
 				{size = 11.5, mono = true, color = C_MUTED, nowrap = true, ellipsis = true, width = dui.grow()},
 			)
 			return
 		}
-		old_no := l.old_no > 0 ? fmt.tprintf("%d", l.old_no) : ""
-		new_no := l.new_no > 0 ? fmt.tprintf("%d", l.new_no) : ""
+
+		old_no := ""
+		if diff_line.old_no > 0 do old_no = fmt.tprintf("%d", diff_line.old_no)
+		new_no := ""
+		if diff_line.new_no > 0 do new_no = fmt.tprintf("%d", diff_line.new_no)
+
 		dui.text(
 			ui,
 			old_no,
@@ -52,24 +64,36 @@ draw_diff_line :: proc(ui: ^dui.Context, l: Diff_Line, idx: int) {
 		dui.text(ui, sign, {size = 12, mono = true, color = sign_color, width = dui.fixed(12)})
 		dui.text(
 			ui,
-			l.text,
+			diff_line.text,
 			{size = 12, mono = true, color = text_color, nowrap = true, ellipsis = true, width = dui.grow()},
 		)
 	}
 }
 
-draw_diff_panel :: proc(ui: ^dui.Context, s: ^State, t: ^Thread) {
-	open := dui.tween(ui, s.diff_open ? f32(1) : 0, {duration = 0.22, ease = dui.EASE_OUT})
-	if open < 0.005 do return
+draw_diff_panel :: proc(ui: ^dui.Context, state: ^State, thread: ^Thread) {
+	tween_target: f32 = 0
+	if state.diff_open do tween_target = 1
 
-	diff_w: f32 = s.narrow ? ui.size.x : DIFF_W
-	if dui.row(ui, {width = dui.fixed(f32(int(diff_w * open + 0.5))), height = dui.grow(), clip = true}) {
+	open_amount := dui.tween(ui, tween_target, {duration = 0.22, ease = dui.EASE_OUT})
+	if open_amount < 0.005 do return
+
+	diff_width: f32 = DIFF_W
+	if state.narrow do diff_width = ui.size.x
+
+	visible_width := f32(int(diff_width * open_amount + 0.5))
+	if dui.row(ui, {width = dui.fixed(visible_width), height = dui.grow(), clip = true}) {
 		dui.leaf(ui, {width = dui.fixed(1), height = dui.grow(), fill = C_BORDER})
 		if dui.column(
 			ui,
-			{width = dui.fixed(diff_w - 1), height = dui.grow(), fill = C_SIDEBAR, role = .Group, label = "Changes"},
+			{
+				width = dui.fixed(diff_width - 1),
+				height = dui.grow(),
+				fill = C_SIDEBAR,
+				role = .Group,
+				label = "Changes",
+			},
 		) {
-			adds, dels := diff_totals(t)
+			adds, dels := diff_totals(thread)
 			if dui.row(
 				ui,
 				{
@@ -81,19 +105,19 @@ draw_diff_panel :: proc(ui: ^dui.Context, s: ^State, t: ^Thread) {
 				},
 			) {
 				dui.text(ui, "Changes", {size = 14, weight = .Bold, role = .Heading})
-				if len(t.diffs) > 0 {
-					dui.text(ui, plural(len(t.diffs), "file"), {size = 12.5, color = C_MUTED, nowrap = true})
+				if len(thread.diffs) > 0 {
+					dui.text(ui, plural(len(thread.diffs), "file"), {size = 12.5, color = C_MUTED, nowrap = true})
 					dui.text(ui, fmt.tprintf("+%d", adds), {size = 12, mono = true, color = C_GREEN, nowrap = true})
 					dui.text(ui, fmt.tprintf("−%d", dels), {size = 12, mono = true, color = C_RED, nowrap = true})
 				}
 				dui.spacer(ui)
 				if icon_button_builtin(ui, .Close, "Close changes", 28) {
-					s.diff_open = false
+					state.diff_open = false
 				}
 			}
 			dui.divider(ui)
 
-			if len(t.diffs) == 0 {
+			if len(thread.diffs) == 0 {
 				if dui.column(
 					ui,
 					{width = dui.grow(), height = dui.grow(), align = .Center, justify = .Center, gap = 8},
@@ -104,61 +128,55 @@ draw_diff_panel :: proc(ui: ^dui.Context, s: ^State, t: ^Thread) {
 				return
 			}
 
-			t.diff_sel = clamp(t.diff_sel, 0, len(t.diffs) - 1)
+			thread.diff_sel = clamp(thread.diff_sel, 0, len(thread.diffs) - 1)
 			if dui.column(ui, {width = dui.grow(), padding = {8, 6, 8, 6}}) {
-				for d, idx in t.diffs {
-					if idx >= 8 do break
+				for diff_file, diff_idx in thread.diffs {
+					if diff_idx >= 8 do break
 
-					selected := idx == t.diff_sel
-					box := button_box(d.path, selected, true, u64(idx) + 1)
+					selected := diff_idx == thread.diff_sel
+					box := button_box(diff_file.path, selected, true, u64(diff_idx) + 1)
 					box.width = dui.grow()
 					box.gap = 8
 					box.radius = 7
 					if dui.box(ui, box) {
 						hovered := dui.here(ui).hovered
 						glyph(ui, .File, 12, C_MUTED)
+
+						name_color := C_TEXT_DIM
+						if selected || hovered do name_color = C_TEXT
+
+						dui.text(ui, slashpath.base(diff_file.path), {size = 13, color = name_color, nowrap = true})
 						dui.text(
 							ui,
-							slashpath.base(d.path),
-							{size = 13, color = selected || hovered ? C_TEXT : C_TEXT_DIM, nowrap = true},
-						)
-						dui.text(
-							ui,
-							slashpath.dir(d.path, context.temp_allocator),
+							slashpath.dir(diff_file.path, context.temp_allocator),
 							{size = 12, color = C_FAINT, nowrap = true, ellipsis = true, width = dui.grow()},
 						)
 						dui.text(
 							ui,
-							fmt.tprintf("+%d", d.adds),
+							fmt.tprintf("+%d", diff_file.adds),
 							{size = 11.5, mono = true, color = C_GREEN, nowrap = true},
 						)
 						dui.text(
 							ui,
-							fmt.tprintf("−%d", d.dels),
+							fmt.tprintf("−%d", diff_file.dels),
 							{size = 11.5, mono = true, color = C_RED, nowrap = true},
 						)
 					}
 					if dui.interact(ui, ui.last_id).clicked {
-						t.diff_sel = idx
+						thread.diff_sel = diff_idx
 					}
 				}
 			}
 			dui.divider(ui)
 
-			f := t.diffs[t.diff_sel]
+			shown_diff := thread.diffs[thread.diff_sel]
 			if dui.row(
 				ui,
-				{
-					width = dui.grow(),
-					height = dui.fixed(32),
-					align = .Center,
-					padding = {16, 0, 16, 0},
-					fill = C_CARD,
-				},
+				{width = dui.grow(), height = dui.fixed(32), align = .Center, padding = {16, 0, 16, 0}, fill = C_CARD},
 			) {
 				dui.text(
 					ui,
-					f.path,
+					shown_diff.path,
 					{size = 12, mono = true, color = C_TEXT_DIM, nowrap = true, ellipsis = true, width = dui.grow()},
 				)
 			}
@@ -167,7 +185,7 @@ draw_diff_panel :: proc(ui: ^dui.Context, s: ^State, t: ^Thread) {
 			if dui.scroll(
 				ui,
 				{
-					key = u64(uintptr(f)),
+					key = u64(uintptr(shown_diff)),
 					width = dui.grow(),
 					height = dui.grow(),
 					padding = {0, 8, 0, 8},
@@ -177,8 +195,8 @@ draw_diff_panel :: proc(ui: ^dui.Context, s: ^State, t: ^Thread) {
 				},
 			) {
 				if dui.column(ui, {width = dui.grow(), select_text = true}) {
-					for l, idx in f.lines {
-						draw_diff_line(ui, l, idx)
+					for diff_line, i in shown_diff.lines {
+						draw_diff_line(ui, diff_line, i)
 					}
 				}
 			}

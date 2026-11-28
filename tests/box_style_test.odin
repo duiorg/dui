@@ -127,7 +127,9 @@ box_border_above_children :: proc(t: ^testing.T) {
 	dt.start(&harness, bs_app, &state)
 	defer dt.stop(&harness)
 
-	fill_idx, child_idx, border_idx := -1, -1, -1
+	fill_idx := -1
+	child_idx := -1
+	border_idx := -1
 	for command, command_idx in harness.out.commands {
 		if command.kind != .Rect do continue
 

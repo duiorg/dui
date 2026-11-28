@@ -132,33 +132,34 @@ wall_now :: proc() -> f64 {
 	return f64(time.time_to_unix_nano(time.now())) / 1e9
 }
 
-make_thread :: proc(p: ^Project, title: string, status: Status, ago: f64) -> ^Thread {
-	t := new(Thread)
-	t.title = strings.clone(title)
-	t.status = status
-	t.updated = wall_now() - ago
-	t.project = p
-	t.stick = true
-	return t
+make_thread :: proc(project: ^Project, title: string, status: Status, ago: f64) -> ^Thread {
+	thread := new(Thread)
+	thread.title = strings.clone(title)
+	thread.status = status
+	thread.updated = wall_now() - ago
+	thread.project = project
+	thread.stick = true
+	return thread
 }
 
-add_msg :: proc(t: ^Thread, kind: Msg_Kind, text: string) -> ^Message {
-	m := new(Message)
-	m.kind = kind
-	append(&m.text, text)
-	append(&t.messages, m)
-	return m
+add_msg :: proc(thread: ^Thread, kind: Msg_Kind, text: string) -> ^Message {
+	message := new(Message)
+	message.kind = kind
+	append(&message.text, text)
+	append(&thread.messages, message)
+	return message
 }
 
-add_diff :: proc(t: ^Thread, path, body: string) {
-	for d in t.diffs {
-		if d.path == path do return
+add_diff :: proc(thread: ^Thread, path, body: string) {
+	for diff_file in thread.diffs {
+		if diff_file.path == path do return
 	}
-	append(&t.diffs, parse_diff(path, body))
+
+	append(&thread.diffs, parse_diff(path, body))
 }
 
-data_init :: proc(s: ^State) {
-	if err := json.unmarshal(SCRIPTS_JSON, &s.scripts); err != nil {
+data_init :: proc(state: ^State) {
+	if err := json.unmarshal(SCRIPTS_JSON, &state.scripts); err != nil {
 		panic("invalid scripts.json")
 	}
 
@@ -166,77 +167,88 @@ data_init :: proc(s: ^State) {
 	if err := json.unmarshal(THREADS_JSON, &seed, allocator = context.temp_allocator); err != nil {
 		panic("invalid threads.json")
 	}
-	for sp in seed {
-		p := new(Project)
-		p.name = strings.clone(sp.name)
-		p.path = strings.clone(sp.path)
-		p.expanded = sp.expanded
-		append(&s.projects, p)
-		for st in sp.threads {
-			t := make_thread(p, st.title, st.status, st.ago)
-			append(&p.threads, t)
-			for sm in st.messages {
-				m := add_msg(t, sm.kind, sm.text)
-				m.duration = sm.duration
-				for e in sm.work {
-					append(&m.work, Work_Entry{e.kind, strings.clone(e.detail)})
+
+	for seed_project in seed {
+		project := new(Project)
+		project.name = strings.clone(seed_project.name)
+		project.path = strings.clone(seed_project.path)
+		project.expanded = seed_project.expanded
+		append(&state.projects, project)
+
+		for seed_thread in seed_project.threads {
+			thread := make_thread(project, seed_thread.title, seed_thread.status, seed_thread.ago)
+			append(&project.threads, thread)
+
+			for seed_message in seed_thread.messages {
+				message := add_msg(thread, seed_message.kind, seed_message.text)
+				message.duration = seed_message.duration
+				for entry in seed_message.work {
+					append(&message.work, Work_Entry{entry.kind, strings.clone(entry.detail)})
 				}
 			}
-			for d in st.diffs {
-				add_diff(t, strings.clone(d.path), strings.clone(d.body))
+
+			for seed_diff in seed_thread.diffs {
+				add_diff(thread, strings.clone(seed_diff.path), strings.clone(seed_diff.body))
 			}
 		}
 	}
 
-	s.selected = s.projects[0].threads[0]
-	start_sim(s.projects[0].threads[1], 0, 0)
-	s.projects[0].threads[1].sim.next = 1.2
-	s.script_next = 1
+	first_project := state.projects[0]
+	state.selected = first_project.threads[0]
+
+	running_thread := first_project.threads[1]
+	start_sim(running_thread, 0, 0)
+	running_thread.sim.next = 1.2
+	state.script_next = 1
 }
 
-new_thread :: proc(s: ^State, p: ^Project) {
-	t := make_thread(p, "New thread", .Idle, 0)
-	inject_at(&p.threads, 0, t)
-	p.expanded = true
-	s.selected = t
-	s.focus_composer = true
+new_thread :: proc(state: ^State, project: ^Project) {
+	thread := make_thread(project, "New thread", .Idle, 0)
+	inject_at(&project.threads, 0, thread)
+	project.expanded = true
+	state.selected = thread
+	state.focus_composer = true
 }
 
 title_from :: proc(text: string) -> string {
 	first := text
-	if i := strings.index_byte(first, '\n'); i >= 0 {
-		first = first[:i]
+	if newline_idx := strings.index_byte(first, '\n'); newline_idx >= 0 {
+		first = first[:newline_idx]
 	}
 	first = strings.trim_space(first)
-	n := 0
+
+	rune_count := 0
 	for _, i in first {
-		if n == 48 {
-			return strings.concatenate({strings.trim_right_space(first[:i]), "…"})
+		if rune_count == 48 {
+			head := strings.trim_right_space(first[:i])
+			return strings.concatenate({head, "…"})
 		}
-		n += 1
+		rune_count += 1
 	}
 	return strings.clone(first)
 }
 
-send_message :: proc(s: ^State, t: ^Thread, text: string, now: f64) -> bool {
+send_message :: proc(state: ^State, thread: ^Thread, text: string, now: f64) -> bool {
 	trimmed := strings.trim_space(text)
-	if len(trimmed) == 0 || t.status == .Running {
+	if len(trimmed) == 0 || thread.status == .Running {
 		return false
 	}
-	if len(t.messages) == 0 {
-		t.title = title_from(trimmed)
+
+	if len(thread.messages) == 0 {
+		thread.title = title_from(trimmed)
 	}
-	add_msg(t, .User, trimmed)
-	start_sim(t, s.script_next % len(s.scripts), now)
-	s.script_next += 1
-	t.stick = true
+	add_msg(thread, .User, trimmed)
+
+	start_sim(thread, state.script_next % len(state.scripts), now)
+	state.script_next += 1
+	thread.stick = true
 	return true
 }
 
-start_sim :: proc(t: ^Thread, script: int, now: f64) {
-	t.status = .Running
-	t.updated = wall_now()
-	t.sim = Sim {
+start_sim :: proc(thread: ^Thread, script: int, now: f64) {
+	thread.status = .Running
+	thread.updated = wall_now()
+	thread.sim = Sim {
 		active  = true,
 		script  = script,
 		started = now,
@@ -244,56 +256,55 @@ start_sim :: proc(t: ^Thread, script: int, now: f64) {
 	}
 }
 
-stop_sim :: proc(t: ^Thread, now: f64) {
-	if !t.sim.active do return
+stop_sim :: proc(thread: ^Thread, now: f64) {
+	if !thread.sim.active do return
 
-	if t.sim.work != nil && t.sim.work.live {
-		t.sim.work.live = false
-		t.sim.work.duration = now - t.sim.work.started
+	if thread.sim.work != nil && thread.sim.work.live {
+		thread.sim.work.live = false
+		thread.sim.work.duration = now - thread.sim.work.started
 	}
-	if t.sim.reply == nil {
-		add_msg(t, .Assistant, "Stopped. Let me know how you want to continue.")
+	if thread.sim.reply == nil {
+		add_msg(thread, .Assistant, "Stopped. Let me know how you want to continue.")
 	} else {
-		append(&t.sim.reply.text, "\n\n_Interrupted._")
+		append(&thread.sim.reply.text, "\n\n_Interrupted._")
 	}
-	t.sim.active = false
-	t.status = .Idle
+	thread.sim.active = false
+	thread.status = .Idle
 }
 
-update_sim :: proc(s: ^State, t: ^Thread, now: f64) -> (wake_at: f64) {
-	sim := &t.sim
-	if !sim.active {
-		return 0
-	}
-	if now < sim.next {
-		return sim.next
-	}
-	sc := &s.scripts[sim.script]
-	if sim.step < len(sc.work) {
+update_sim :: proc(state: ^State, thread: ^Thread, now: f64) -> (wake_at: f64) {
+	sim := &thread.sim
+	if !sim.active do return 0
+	if now < sim.next do return sim.next
+
+	script := &state.scripts[sim.script]
+	if sim.step < len(script.work) {
 		if sim.work == nil {
-			sim.work = add_msg(t, .Work, "")
+			sim.work = add_msg(thread, .Work, "")
 			sim.work.live = true
 			sim.work.expanded = true
 			sim.work.started = now
 		}
-		append(&sim.work.work, sc.work[sim.step])
+		append(&sim.work.work, script.work[sim.step])
 		sim.step += 1
 		sim.next = now + rand.float64_range(0.45, 1.25)
-		t.updated = wall_now()
+		thread.updated = wall_now()
 		return sim.next
 	}
+
 	if sim.reply == nil {
 		if sim.work != nil {
 			sim.work.live = false
 			sim.work.duration = now - sim.work.started
 			sim.work.expanded = false
 		}
-		sim.reply = add_msg(t, .Assistant, "")
+		sim.reply = add_msg(thread, .Assistant, "")
 		sim.stream_start = now
 		sim.pos = 0
 		return now
 	}
-	reply := sc.reply
+
+	reply := script.reply
 	target := min(len(reply), int((now - sim.stream_start) * 420))
 	for target < len(reply) && !utf8.rune_start(reply[target]) {
 		target += 1
@@ -302,68 +313,76 @@ update_sim :: proc(s: ^State, t: ^Thread, now: f64) -> (wake_at: f64) {
 		append(&sim.reply.text, reply[sim.pos:target])
 		sim.pos = target
 	}
+
 	if sim.pos >= len(reply) {
-		for d in sc.diffs {
-			add_diff(t, d.path, d.body)
+		for script_diff in script.diffs {
+			add_diff(thread, script_diff.path, script_diff.body)
 		}
 		sim.active = false
-		t.status = .Done
-		t.updated = wall_now()
+		thread.status = .Done
+		thread.updated = wall_now()
 		return 0
 	}
 	return now
 }
 
-hunk_num :: proc(ln: string, sign: u8) -> int {
-	i := strings.index_byte(ln, sign)
-	if i < 0 {
-		return 1
+hunk_num :: proc(hunk_line: string, sign: u8) -> int {
+	digit_idx := strings.index_byte(hunk_line, sign)
+	if digit_idx < 0 do return 1
+
+	digit_idx += 1
+	number := 0
+	for digit_idx < len(hunk_line) && hunk_line[digit_idx] >= '0' && hunk_line[digit_idx] <= '9' {
+		number = number * 10 + int(hunk_line[digit_idx] - '0')
+		digit_idx += 1
 	}
-	i += 1
-	n := 0
-	for i < len(ln) && ln[i] >= '0' && ln[i] <= '9' {
-		n = n * 10 + int(ln[i] - '0')
-		i += 1
-	}
-	return n
+	return number
 }
 
 parse_diff :: proc(path, body: string) -> ^Diff_File {
-	f := new(Diff_File)
-	f.path = path
-	old_no, new_no := 0, 0
+	diff_file := new(Diff_File)
+	diff_file.path = path
+
+	old_no := 0
+	new_no := 0
 	rest := strings.trim(body, "\n")
-	for ln in strings.split_lines_iterator(&rest) {
-		if strings.has_prefix(ln, "@@") {
-			old_no = hunk_num(ln, '-')
-			new_no = hunk_num(ln, '+')
-			append(&f.lines, Diff_Line{.Hunk, 0, 0, ln})
+	for body_line in strings.split_lines_iterator(&rest) {
+		if strings.has_prefix(body_line, "@@") {
+			old_no = hunk_num(body_line, '-')
+			new_no = hunk_num(body_line, '+')
+			append(&diff_file.lines, Diff_Line{.Hunk, 0, 0, body_line})
 			continue
 		}
-		c: u8 = len(ln) > 0 ? ln[0] : ' '
-		txt := len(ln) > 0 ? ln[1:] : ""
-		switch c {
+
+		sign: u8 = ' '
+		line_text := ""
+		if len(body_line) > 0 {
+			sign = body_line[0]
+			line_text = body_line[1:]
+		}
+
+		switch sign {
 		case '+':
-			append(&f.lines, Diff_Line{.Add, 0, new_no, txt})
+			append(&diff_file.lines, Diff_Line{.Add, 0, new_no, line_text})
 			new_no += 1
-			f.adds += 1
+			diff_file.adds += 1
 		case '-':
-			append(&f.lines, Diff_Line{.Del, old_no, 0, txt})
+			append(&diff_file.lines, Diff_Line{.Del, old_no, 0, line_text})
 			old_no += 1
-			f.dels += 1
+			diff_file.dels += 1
 		case:
-			append(&f.lines, Diff_Line{.Ctx, old_no, new_no, txt})
+			append(&diff_file.lines, Diff_Line{.Ctx, old_no, new_no, line_text})
 			old_no += 1
 			new_no += 1
 		}
 	}
-	return f
+	return diff_file
 }
 
-diff_totals :: proc(t: ^Thread) -> (adds, dels: int) {
-	for d in t.diffs {
-		adds += d.adds
-		dels += d.dels
+diff_totals :: proc(thread: ^Thread) -> (adds, dels: int) {
+	for diff_file in thread.diffs {
+		adds += diff_file.adds
+		dels += diff_file.dels
 	}
-	return
+	return adds, dels
 }

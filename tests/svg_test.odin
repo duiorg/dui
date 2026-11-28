@@ -25,14 +25,11 @@ svg_one :: proc(t: ^testing.T, harness: ^dt.Harness, loc := #caller_location) ->
 	found: [dynamic]dui.Command
 	found.allocator = context.temp_allocator
 	for command in harness.out.commands {
-		if command.kind == .Svg {
-			append(&found, command)
-		}
+		if command.kind == .Svg do append(&found, command)
 	}
 	testing.expect_value(t, len(found), 1, loc)
-	if len(found) == 0 {
-		return {}
-	}
+	if len(found) == 0 do return {}
+
 	return found[0]
 }
 

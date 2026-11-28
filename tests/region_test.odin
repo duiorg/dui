@@ -205,6 +205,7 @@ region_takes_wheel_inside_scroll :: proc(t: ^testing.T) {
 	testing.expect_value(t, scroll_state.offset, dui.Vec2{})
 
 	rg_reset(&state)
+	dt.advance(&harness, 0.5)
 	dt.wheel(&harness, {70, 180}, {0, -40})
 	testing.expect_value(t, state.wheel, dui.Vec2{})
 	testing.expect(t, scroll_state.offset.y > 0)
@@ -277,19 +278,20 @@ region_emits_host_command :: proc(t: ^testing.T) {
 	rg_setup(&harness, &state)
 	defer dt.stop(&harness)
 
-	host_at, mark_at := -1, -1
+	host_idx := -1
+	mark_idx := -1
 	for command, command_idx in harness.out.commands {
-		if command.kind == .Host && host_at < 0 {
-			host_at = command_idx
+		if command.kind == .Host && host_idx < 0 {
+			host_idx = command_idx
 			testing.expect_value(t, command.rect, dui.Rect{20, 20, 200, 100})
 			testing.expect_value(t, command.user, rawptr(&state.data))
 		}
 		if command.kind == .Rect && command.color == REGION_MARK {
-			mark_at = command_idx
+			mark_idx = command_idx
 		}
 	}
-	testing.expect(t, host_at >= 0)
-	testing.expect(t, mark_at > host_at)
+	testing.expect(t, host_idx >= 0)
+	testing.expect(t, mark_idx > host_idx)
 }
 
 @(test)

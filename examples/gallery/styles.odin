@@ -3,24 +3,26 @@ package gallery
 import "libs:dui"
 
 Colors :: struct {
-	bg, fg, muted, muted_fg, border, input, ring, primary, primary_fg, primary_hover: dui.Color,
-	raised, hover, danger, popover, selection, overlay, shadow, scrollbar:            dui.Color,
+	bg, fg, muted, muted_fg, border, input, ring, link, primary, primary_fg, primary_hover: dui.Color,
+	raised, hover, danger, error, popover, selection, overlay, shadow, scrollbar:           dui.Color,
 }
 
 LIGHT :: Colors {
 	bg            = {0xff, 0xff, 0xff, 255},
 	fg            = {0x09, 0x09, 0x0b, 255},
 	muted         = {0xf4, 0xf4, 0xf5, 255},
-	muted_fg      = {0x71, 0x71, 0x7a, 255},
+	muted_fg      = {0x68, 0x68, 0x6f, 255},
 	border        = {0xe4, 0xe4, 0xe7, 255},
-	input         = {0xd4, 0xd4, 0xd8, 255},
+	input         = {0x8a, 0x8a, 0x94, 255},
 	ring          = {0x3b, 0x82, 0xf6, 255},
+	link          = {0x25, 0x63, 0xeb, 255},
 	primary       = {0x18, 0x18, 0x1b, 255},
 	primary_fg    = {0xfa, 0xfa, 0xfa, 255},
 	primary_hover = {0x3f, 0x3f, 0x46, 255},
 	raised        = {0xe4, 0xe4, 0xe7, 255},
 	hover         = {0, 0, 0, 12},
 	danger        = {0xdc, 0x26, 0x26, 255},
+	error         = {0xdc, 0x26, 0x26, 255},
 	popover       = {0xff, 0xff, 0xff, 255},
 	selection     = {0xbf, 0xdb, 0xfe, 255},
 	overlay       = {0, 0, 0, 110},
@@ -34,14 +36,16 @@ DARK :: Colors {
 	muted         = {0x27, 0x27, 0x2a, 255},
 	muted_fg      = {0xa1, 0xa1, 0xaa, 255},
 	border        = {0x27, 0x27, 0x2a, 255},
-	input         = {0x3f, 0x3f, 0x46, 255},
+	input         = {0x7a, 0x7a, 0x84, 255},
 	ring          = {0x3b, 0x82, 0xf6, 255},
+	link          = {0x60, 0xa5, 0xfa, 255},
 	primary       = {0xfa, 0xfa, 0xfa, 255},
 	primary_fg    = {0x18, 0x18, 0x1b, 255},
 	primary_hover = {0xd4, 0xd4, 0xd8, 255},
 	raised        = {0x3f, 0x3f, 0x46, 255},
 	hover         = {255, 255, 255, 18},
 	danger        = {0xdc, 0x26, 0x26, 255},
+	error         = {0xf8, 0x71, 0x71, 255},
 	popover       = {0x18, 0x18, 0x1b, 255},
 	selection     = {0x1e, 0x40, 0xaf, 255},
 	overlay       = {0, 0, 0, 150},
@@ -55,139 +59,148 @@ SMALL :: 12
 
 C := LIGHT
 
-colored_styles :: proc(c: Colors) -> dui.Styles {
-	s := dui.default_styles()
-	s.background = c.bg
-	s.text.color = c.fg
-	s.selection = c.selection
-	s.focus_ring.color = c.ring
-	s.muted.color = c.muted_fg
-	s.divider.color = c.border
-	s.drag.lift.shadow.color = c.shadow
+colored_styles :: proc(colors: Colors) -> dui.Styles {
+	styles := dui.default_styles()
+	styles.background = colors.bg
+	styles.text.color = colors.fg
+	styles.selection = colors.selection
+	styles.focus_ring.color = colors.ring
+	styles.muted.color = colors.muted_fg
+	styles.divider.color = colors.border
+	styles.drag.lift.shadow.color = colors.shadow
 
-	v := &s.button.variants
-	v[.Default] = {
-		fill         = c.bg,
-		border       = c.input,
+	variants := &styles.button.variants
+	variants[.Default] = {
+		fill         = colors.bg,
+		border       = colors.input,
 		border_width = 1,
-		hover        = c.hover,
-		pressed      = c.raised,
+		hover        = colors.hover,
+		pressed      = colors.raised,
 	}
-	v[.Outline] = v[.Default]
-	v[.Primary] = {
-		fill  = c.primary,
-		text  = c.primary_fg,
-		hover = c.primary_hover,
+	variants[.Outline] = variants[.Default]
+	variants[.Primary] = {
+		fill  = colors.primary,
+		text  = colors.primary_fg,
+		hover = colors.primary_hover,
 	}
-	v[.Secondary] = {
-		fill  = c.muted,
-		hover = c.raised,
+	variants[.Secondary] = {
+		fill  = colors.muted,
+		hover = colors.raised,
 	}
-	v[.Ghost] = {
-		hover   = c.hover,
-		pressed = c.raised,
+	variants[.Ghost] = {
+		hover   = colors.hover,
+		pressed = colors.raised,
 	}
-	v[.Link] = {
-		text = c.ring,
+	variants[.Link] = {
+		text = colors.ring,
 	}
-	s.button.selected = c.raised
-	s.badge.variants = v^
+	styles.button.selected = colors.raised
+	styles.badge.variants = variants^
 
-	s.checkbox.fill = c.bg
-	s.checkbox.border = c.input
-	s.checkbox.on_fill = c.primary
-	s.checkbox.on_border = c.primary
-	s.checkbox.mark = c.primary_fg
-	s.checkbox.ring.color = c.ring
-	s.toggle.off = c.input
-	s.toggle.on = c.primary
-	s.toggle.knob = c.bg
-	s.toggle.knob_shadow.color = c.shadow
-	s.toggle.ring.color = c.ring
-	s.radio.fill = c.bg
-	s.radio.border = c.input
-	s.radio.on_border = c.primary
-	s.radio.dot = c.primary
-	s.radio.ring.color = c.ring
-	s.slider.track = c.raised
-	s.slider.fill = c.primary
-	s.slider.thumb = c.bg
-	s.slider.thumb_border = c.primary
-	s.slider.ring = dui.with_alpha(c.ring, 70)
-	s.slider.thumb_shadow.color = c.shadow
-	s.progress.track = c.raised
-	s.progress.fill = c.primary
+	styles.checkbox.fill = colors.bg
+	styles.checkbox.border = colors.input
+	styles.checkbox.on_fill = colors.primary
+	styles.checkbox.on_border = colors.primary
+	styles.checkbox.mark = colors.primary_fg
+	styles.checkbox.ring.color = colors.ring
+	styles.toggle.off = colors.input
+	styles.toggle.on = colors.primary
+	styles.toggle.knob = colors.bg
+	styles.toggle.knob_shadow.color = colors.shadow
+	styles.toggle.ring.color = colors.ring
+	styles.radio.fill = colors.bg
+	styles.radio.border = colors.input
+	styles.radio.on_border = colors.primary
+	styles.radio.dot = colors.primary
+	styles.radio.ring.color = colors.ring
+	styles.slider.track = colors.raised
+	styles.slider.fill = colors.primary
+	styles.slider.thumb = colors.bg
+	styles.slider.thumb_border = colors.primary
+	styles.slider.ring = dui.with_alpha(colors.ring, 70)
+	styles.slider.thumb_shadow.color = colors.shadow
+	styles.progress.track = colors.raised
+	styles.progress.fill = colors.primary
 
-	s.kbd.surface.fill = c.muted
-	s.kbd.surface.border = c.border
-	s.kbd.text.color = c.muted_fg
-	s.card.surface.fill = c.bg
-	s.card.surface.border = c.border
-	s.card.surface.shadow.color = dui.with_alpha(c.shadow, c.shadow.a / 3)
-	s.link.color = c.ring
-	s.link.hover = c.primary_hover
-	s.disclosure.hover = c.hover
-	s.disclosure.chevron = c.muted_fg
+	styles.kbd.surface.fill = colors.muted
+	styles.kbd.surface.border = colors.border
+	styles.kbd.text.color = colors.muted_fg
+	styles.card.surface.fill = colors.bg
+	styles.card.surface.border = colors.border
+	styles.card.surface.shadow.color = dui.with_alpha(colors.shadow, colors.shadow.a / 3)
+	styles.link.color = colors.link
+	styles.link.hover = colors.primary_hover
+	styles.disclosure.hover = colors.hover
+	styles.disclosure.chevron = colors.muted_fg
 
-	popup := &s.menu.panel
-	popup.fill = c.popover
-	popup.border = c.border
-	popup.shadow.color = c.shadow
-	s.menu.highlight = c.hover
-	s.menu.chevron = c.muted_fg
-	s.menu.shortcut.color = c.muted_fg
-	s.menu.separator = c.border
-	s.menu.label.color = c.muted_fg
-	s.menubar.bar.border = c.border
-	s.menubar.hover = c.hover
-	s.menubar.open = c.hover
-	s.popover.surface.fill = c.popover
-	s.popover.surface.border = c.border
-	s.popover.surface.shadow.color = c.shadow
-	s.dialog.scrim = c.overlay
-	s.dialog.panel.fill = c.bg
-	s.dialog.panel.border = c.border
-	s.dialog.panel.shadow.color = c.shadow
-	s.dialog.description.color = c.muted_fg
-	s.dialog.close_hover = c.hover
-	s.dialog.close_icon = c.muted_fg
-	s.tooltip.surface.fill = c.primary
-	s.tooltip.text.color = c.primary_fg
+	popup := &styles.menu.panel
+	popup.fill = colors.popover
+	popup.border = colors.border
+	popup.shadow.color = colors.shadow
+	styles.menu.highlight = colors.hover
+	styles.menu.chevron = colors.muted_fg
+	styles.menu.shortcut.color = colors.muted_fg
+	styles.menu.separator = colors.border
+	styles.menu.label.color = colors.muted_fg
+	styles.menubar.bar.border = colors.border
+	styles.menubar.hover = colors.hover
+	styles.menubar.open = colors.hover
+	styles.popover.surface.fill = colors.popover
+	styles.popover.surface.border = colors.border
+	styles.popover.surface.shadow.color = colors.shadow
+	styles.dialog.scrim = colors.overlay
+	styles.dialog.panel.fill = colors.bg
+	styles.dialog.panel.border = colors.border
+	styles.dialog.panel.shadow.color = colors.shadow
+	styles.dialog.description.color = colors.muted_fg
+	styles.dialog.close_hover = colors.hover
+	styles.dialog.close_icon = colors.muted_fg
+	styles.tooltip.surface.fill = colors.primary
+	styles.tooltip.text.color = colors.primary_fg
 
-	option := &s.listbox.option
-	option.selected = c.raised
-	option.highlight = c.hover
-	option.hover = c.hover
-	option.hint.color = c.muted_fg
-	s.listbox.surface.border = c.border
-	s.select.option = option^
-	s.select.trigger = v[.Outline]
-	s.select.placeholder = c.muted_fg
-	s.select.chevron = c.muted_fg
-	s.select.popup = popup^
-	s.combobox.option = option^
-	s.combobox.popup = popup^
-	s.combobox.empty = c.muted_fg
+	option := &styles.listbox.option
+	option.selected = colors.raised
+	option.highlight = colors.hover
+	option.hover = colors.hover
+	option.hint.color = colors.muted_fg
+	styles.listbox.surface.border = colors.border
+	styles.table.surface.fill = colors.bg
+	styles.table.surface.border = colors.border
+	styles.table.header_fill = colors.bg
+	styles.table.line = colors.border
+	styles.table.selected = option.selected
+	styles.table.hover = option.hover
+	styles.table.arrow = colors.muted_fg
+	styles.select.option = option^
+	styles.select.trigger = variants[.Outline]
+	styles.select.placeholder = colors.muted_fg
+	styles.select.chevron = colors.muted_fg
+	styles.select.popup = popup^
+	styles.combobox.option = option^
+	styles.combobox.popup = popup^
+	styles.combobox.empty = colors.muted_fg
 
-	s.tabs.list.fill = c.muted
-	s.tabs.text.color = c.muted_fg
-	s.tabs.hover_text = c.fg
-	s.tabs.selected_text = c.fg
-	s.tabs.selected_fill = c.bg
-	s.tabs.selected_shadow.color = dui.with_alpha(c.shadow, c.shadow.a / 2)
+	styles.tabs.list.fill = colors.muted
+	styles.tabs.text.color = colors.muted_fg
+	styles.tabs.hover_text = colors.fg
+	styles.tabs.selected_text = colors.fg
+	styles.tabs.selected_fill = colors.bg
+	styles.tabs.selected_border = colors.input
+	styles.tabs.segment_border = colors.input
+	styles.tabs.selected_shadow.color = dui.with_alpha(colors.shadow, colors.shadow.a / 2)
 
-	s.field.fill = c.bg
-	s.field.border = c.input
-	s.field.focus_border = c.ring
-	s.field.ring = dui.with_alpha(c.ring, 60)
-	s.field.adornment = c.muted_fg
-	s.field.placeholder = c.muted_fg
-	s.field.caret = c.fg
-	s.field.selection = c.selection
-	s.field.selection_unfocused = dui.with_alpha(c.selection, 120)
+	styles.field.fill = colors.bg
+	styles.field.border = colors.input
+	styles.field.focus_border = colors.ring
+	styles.field.ring = dui.with_alpha(colors.ring, 60)
+	styles.field.adornment = colors.muted_fg
+	styles.field.placeholder = colors.muted_fg
+	styles.field.caret = colors.fg
+	styles.field.selection = colors.selection
+	styles.field.selection_unfocused = dui.with_alpha(colors.selection, 120)
 
-	s.scrollbar.thumb = c.scrollbar
-	s.scrollbar.thumb_hover = dui.with_alpha(c.scrollbar, u8(min(255, int(c.scrollbar.a) * 2)))
-	s.scrollbar.band = dui.with_alpha(c.scrollbar, c.scrollbar.a / 4)
-	return s
+	styles.scrollbar.thumb = colors.scrollbar
+	styles.scrollbar.thumb_hover = dui.with_alpha(colors.scrollbar, u8(min(255, int(colors.scrollbar.a) * 2)))
+	styles.scrollbar.band = dui.with_alpha(colors.scrollbar, colors.scrollbar.a / 4)
+	return styles
 }

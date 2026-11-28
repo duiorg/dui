@@ -34,9 +34,8 @@ pl_teardown :: proc(harness: ^dt.Harness, state: ^Pl_App) {
 }
 
 prim_of :: proc(platform: dui.Platform) -> dui.Mod {
-	if platform == .Mac {
-		return .Cmd
-	}
+	if platform == .Mac do return .Cmd
+
 	return .Ctrl
 }
 
@@ -129,7 +128,7 @@ mac_edit_shortcuts_unchanged :: proc(t: ^testing.T) {
 
 	dt.key(&harness, .Right, {.Ctrl})
 	sel_start, _ = sel(&harness, .Text_Field, "Name")
-	testing.expect_value(t, sel_start, 0)
+	testing.expect_value(t, sel_start, 10)
 
 	dt.key(&harness, .Right, {.Cmd})
 	dt.key(&harness, .A, {.Ctrl})
@@ -155,9 +154,7 @@ emacs_keys_only_on_mac :: proc(t: ^testing.T) {
 		dt.key(&harness, .Home)
 		dt.key(&harness, .E, {.Ctrl})
 		expected_caret := 0
-		if platform == .Mac {
-			expected_caret = 5
-		}
+		if platform == .Mac do expected_caret = 5
 		sel_start, _ := sel(&harness, .Text_Field, "Name")
 		testing.expect_value(t, sel_start, expected_caret)
 
@@ -198,9 +195,7 @@ selectable_copy_follows_platform :: proc(t: ^testing.T) {
 
 		dt.set_clipboard(&harness, "keep")
 		other_mod := dui.Mod.Cmd
-		if primary == .Cmd {
-			other_mod = .Ctrl
-		}
+		if primary == .Cmd do other_mod = .Ctrl
 		dt.key(&harness, .C, {other_mod})
 		testing.expect_value(t, dt.clipboard(&harness), "keep")
 

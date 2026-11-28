@@ -38,53 +38,55 @@ glyph :: proc(ui: ^dui.Context, kind: Glyph, size: f32, color: dui.Color, key: u
 }
 
 @(private = "file")
-line :: proc(ui: ^dui.Context, a, b: dui.Vec2, w: f32, color: dui.Color) {
-	dui.draw_line(ui, a, b, w, color)
+line :: proc(ui: ^dui.Context, from, to: dui.Vec2, width: f32, color: dui.Color) {
+	dui.draw_line(ui, from, to, width, color)
 }
 
 @(private = "file")
-poly :: proc(ui: ^dui.Context, points: []dui.Vec2, w: f32, color: dui.Color, closed := false) {
+poly :: proc(ui: ^dui.Context, points: []dui.Vec2, width: f32, color: dui.Color, closed := false) {
 	for i in 0 ..< len(points) - 1 {
-		line(ui, points[i], points[i + 1], w, color)
+		line(ui, points[i], points[i + 1], width, color)
 	}
 	if closed {
-		line(ui, points[len(points) - 1], points[0], w, color)
+		line(ui, points[len(points) - 1], points[0], width, color)
 	}
 }
 
 @(private = "file")
-ring :: proc(ui: ^dui.Context, c: dui.Vec2, r, w: f32, color: dui.Color) {
-	dui.draw_rect(ui, {c.x - r, c.y - r, 2 * r, 2 * r}, {}, r, color, w)
+ring :: proc(ui: ^dui.Context, center: dui.Vec2, radius, width: f32, color: dui.Color) {
+	dui.draw_rect(ui, {center.x - radius, center.y - radius, 2 * radius, 2 * radius}, {}, radius, color, width)
 }
 
 @(private = "file")
-disc :: proc(ui: ^dui.Context, c: dui.Vec2, r: f32, color: dui.Color) {
-	dui.draw_rect(ui, {c.x - r, c.y - r, 2 * r, 2 * r}, color, r)
+disc :: proc(ui: ^dui.Context, center: dui.Vec2, radius: f32, color: dui.Color) {
+	dui.draw_rect(ui, {center.x - radius, center.y - radius, 2 * radius, 2 * radius}, color, radius)
 }
 
 @(private = "file")
-arc :: proc(ui: ^dui.Context, c: dui.Vec2, r, a0, a1, w: f32, color: dui.Color) {
+arc :: proc(ui: ^dui.Context, center: dui.Vec2, radius, start_angle, end_angle, width: f32, color: dui.Color) {
 	steps :: 12
-	prev := c + r * dui.Vec2{math.cos(a0), math.sin(a0)}
+	prev := center + radius * dui.Vec2{math.cos(start_angle), math.sin(start_angle)}
 	for i in 1 ..= steps {
-		a := a0 + (a1 - a0) * f32(i) / steps
-		next := c + r * dui.Vec2{math.cos(a), math.sin(a)}
-		line(ui, prev, next, w, color)
+		angle := start_angle + (end_angle - start_angle) * f32(i) / steps
+		next := center + radius * dui.Vec2{math.cos(angle), math.sin(angle)}
+		line(ui, prev, next, width, color)
 		prev = next
 	}
 }
 
 @(private = "file")
-draw_glyph :: proc(ui: ^dui.Context, rect: dui.Rect, g: ^Glyph_Draw) {
-	col := g.color
-	s := min(rect.w, rect.h)
-	c := dui.rect_center(rect)
-	t: f32 = 1.3
+draw_glyph :: proc(ui: ^dui.Context, rect: dui.Rect, glyph_draw: ^Glyph_Draw) {
+	color := glyph_draw.color
+	size := min(rect.w, rect.h)
+	center := dui.rect_center(rect)
+	stroke: f32 = 1.3
 
-	switch g.glyph {
+	switch glyph_draw.glyph {
 	case .Folder:
-		w, h := s, s * 0.8
-		x0, y0 := c.x - w / 2, c.y - h / 2
+		w := size
+		h := size * 0.8
+		x0 := center.x - w / 2
+		y0 := center.y - h / 2
 		poly(
 			ui,
 			{
@@ -95,97 +97,140 @@ draw_glyph :: proc(ui: ^dui.Context, rect: dui.Rect, g: ^Glyph_Draw) {
 				{x0 + w, y0 + h * 0.18},
 				{x0 + w, y0 + h},
 			},
-			t,
-			col,
+			stroke,
+			color,
 			true,
 		)
 	case .File:
-		w, h := s * 0.74, s
-		x0, y0 := c.x - w / 2, c.y - h / 2
-		poly(ui, {{x0, y0}, {x0 + w * 0.6, y0}, {x0 + w, y0 + h * 0.32}, {x0 + w, y0 + h}, {x0, y0 + h}}, t, col, true)
+		w := size * 0.74
+		h := size
+		x0 := center.x - w / 2
+		y0 := center.y - h / 2
+		poly(
+			ui,
+			{{x0, y0}, {x0 + w * 0.6, y0}, {x0 + w, y0 + h * 0.32}, {x0 + w, y0 + h}, {x0, y0 + h}},
+			stroke,
+			color,
+			true,
+		)
 	case .Terminal:
-		poly(ui, {{c.x - s * 0.42, c.y - s * 0.3}, {c.x - s * 0.12, c.y}, {c.x - s * 0.42, c.y + s * 0.3}}, t, col)
-		line(ui, {c.x + s * 0.02, c.y + s * 0.32}, {c.x + s * 0.45, c.y + s * 0.32}, t, col)
+		poly(
+			ui,
+			{
+				{center.x - size * 0.42, center.y - size * 0.3},
+				{center.x - size * 0.12, center.y},
+				{center.x - size * 0.42, center.y + size * 0.3},
+			},
+			stroke,
+			color,
+		)
+		line(
+			ui,
+			{center.x + size * 0.02, center.y + size * 0.32},
+			{center.x + size * 0.45, center.y + size * 0.32},
+			stroke,
+			color,
+		)
 	case .Pencil:
-		a := dui.Vec2{c.x - s * 0.4, c.y + s * 0.4}
-		b := dui.Vec2{c.x + s * 0.3, c.y - s * 0.3}
+		a := dui.Vec2{center.x - size * 0.4, center.y + size * 0.4}
+		b := dui.Vec2{center.x + size * 0.3, center.y - size * 0.3}
 		poly(
 			ui,
 			{
 				a,
-				{a.x, a.y - s * 0.2},
-				{b.x - s * 0.07, b.y - s * 0.07},
-				{b.x + s * 0.13, b.y + s * 0.13},
-				{a.x + s * 0.2, a.y},
+				{a.x, a.y - size * 0.2},
+				{b.x - size * 0.07, b.y - size * 0.07},
+				{b.x + size * 0.13, b.y + size * 0.13},
+				{a.x + size * 0.2, a.y},
 			},
-			t,
-			col,
+			stroke,
+			color,
 			true,
 		)
 	case .Branch:
-		r := s * 0.14
-		a := dui.Vec2{c.x - s * 0.24, c.y - s * 0.34}
-		b := dui.Vec2{c.x - s * 0.24, c.y + s * 0.34}
-		d := dui.Vec2{c.x + s * 0.28, c.y - s * 0.2}
-		ring(ui, a, r, t, col)
-		ring(ui, b, r, t, col)
-		ring(ui, d, r, t, col)
-		line(ui, {a.x, a.y + r}, {b.x, b.y - r}, t, col)
-		poly(ui, {{d.x, d.y + r}, {d.x, c.y + s * 0.02}, {a.x + s * 0.02, b.y - r - s * 0.08}}, t, col)
+		r := size * 0.14
+		a := dui.Vec2{center.x - size * 0.24, center.y - size * 0.34}
+		b := dui.Vec2{center.x - size * 0.24, center.y + size * 0.34}
+		d := dui.Vec2{center.x + size * 0.28, center.y - size * 0.2}
+		ring(ui, a, r, stroke, color)
+		ring(ui, b, r, stroke, color)
+		ring(ui, d, r, stroke, color)
+		line(ui, {a.x, a.y + r}, {b.x, b.y - r}, stroke, color)
+		poly(
+			ui,
+			{{d.x, d.y + r}, {d.x, center.y + size * 0.02}, {a.x + size * 0.02, b.y - r - size * 0.08}},
+			stroke,
+			color,
+		)
 	case .Gear:
-		ring(ui, c, s * 0.24, 1.4, col)
+		ring(ui, center, size * 0.24, 1.4, color)
 		for i in 0 ..< 8 {
-			a := f32(i) * math.PI / 4
-			d := dui.Vec2{math.cos(a), math.sin(a)}
-			line(ui, c + d * (s * 0.3), c + d * (s * 0.47), 2.2, col)
+			angle := f32(i) * math.PI / 4
+			direction := dui.Vec2{math.cos(angle), math.sin(angle)}
+			line(ui, center + direction * (size * 0.3), center + direction * (size * 0.47), 2.2, color)
 		}
-		ring(ui, c, s * 0.37, 1.4, col)
+		ring(ui, center, size * 0.37, 1.4, color)
 	case .Lock, .Lock_Open:
-		open := g.glyph == .Lock_Open
-		body := dui.Rect{c.x - s * 0.36, c.y - s * 0.04, s * 0.72, s * 0.5}
-		dui.draw_rect(ui, body, {}, 2, col, t)
-		sc := dui.Vec2{c.x, c.y - s * 0.16}
-		r := s * 0.2
+		open := glyph_draw.glyph == .Lock_Open
+		body := dui.Rect{center.x - size * 0.36, center.y - size * 0.04, size * 0.72, size * 0.5}
+		dui.draw_rect(ui, body, {}, 2, color, stroke)
+		shackle_center := dui.Vec2{center.x, center.y - size * 0.16}
+		r := size * 0.2
 		if open {
-			sc.x += s * 0.3
+			shackle_center.x += size * 0.3
 		}
-		arc(ui, sc, r, math.PI, 2 * math.PI, t, col)
+		arc(ui, shackle_center, r, math.PI, 2 * math.PI, stroke, color)
 		bottom := body.y
 		if open {
-			bottom = sc.y + s * 0.05
+			bottom = shackle_center.y + size * 0.05
 		}
-		line(ui, {sc.x - r, sc.y}, {sc.x - r, bottom}, t, col)
-		line(ui, {sc.x + r, sc.y}, {sc.x + r, body.y}, t, col)
+		line(ui, {shackle_center.x - r, shackle_center.y}, {shackle_center.x - r, bottom}, stroke, color)
+		line(ui, {shackle_center.x + r, shackle_center.y}, {shackle_center.x + r, body.y}, stroke, color)
 	case .Monitor:
-		dui.draw_rect(ui, {c.x - s / 2, c.y - s * 0.42, s, s * 0.64}, {}, 2, col, t)
-		line(ui, {c.x - s * 0.22, c.y + s * 0.42}, {c.x + s * 0.22, c.y + s * 0.42}, t, col)
+		dui.draw_rect(ui, {center.x - size / 2, center.y - size * 0.42, size, size * 0.64}, {}, 2, color, stroke)
+		line(
+			ui,
+			{center.x - size * 0.22, center.y + size * 0.42},
+			{center.x + size * 0.22, center.y + size * 0.42},
+			stroke,
+			color,
+		)
 	case .Sidebar:
-		r := dui.Rect{c.x - s / 2, c.y - s * 0.4, s, s * 0.8}
-		dui.draw_rect(ui, r, {}, 3, col, t)
-		line(ui, {r.x + s * 0.36, r.y}, {r.x + s * 0.36, r.y + r.h}, t, col)
+		frame := dui.Rect{center.x - size / 2, center.y - size * 0.4, size, size * 0.8}
+		dui.draw_rect(ui, frame, {}, 3, color, stroke)
+		line(ui, {frame.x + size * 0.36, frame.y}, {frame.x + size * 0.36, frame.y + frame.h}, stroke, color)
 	case .List:
 		for i in 0 ..< 3 {
-			y := c.y - s * 0.32 + f32(i) * s * 0.32
-			disc(ui, {c.x - s * 0.4, y}, 1.1, col)
-			line(ui, {c.x - s * 0.18, y}, {c.x + s * 0.45, y}, t, col)
+			y := center.y - size * 0.32 + f32(i) * size * 0.32
+			disc(ui, {center.x - size * 0.4, y}, 1.1, color)
+			line(ui, {center.x - size * 0.18, y}, {center.x + size * 0.45, y}, stroke, color)
 		}
 	case .Send:
-		line(ui, {c.x, c.y + s * 0.45}, {c.x, c.y - s * 0.4}, 2, col)
-		poly(ui, {{c.x - s * 0.38, c.y - s * 0.02}, {c.x, c.y - s * 0.42}, {c.x + s * 0.38, c.y - s * 0.02}}, 2, col)
+		line(ui, {center.x, center.y + size * 0.45}, {center.x, center.y - size * 0.4}, 2, color)
+		poly(
+			ui,
+			{
+				{center.x - size * 0.38, center.y - size * 0.02},
+				{center.x, center.y - size * 0.42},
+				{center.x + size * 0.38, center.y - size * 0.02},
+			},
+			2,
+			color,
+		)
 	case .Stop:
-		dui.draw_rect(ui, {c.x - s * 0.35, c.y - s * 0.35, s * 0.7, s * 0.7}, col, 2)
+		dui.draw_rect(ui, {center.x - size * 0.35, center.y - size * 0.35, size * 0.7, size * 0.7}, color, 2)
 	case .Spinner:
-		r := s * 0.4
-		ring(ui, c, r, 1.6, dui.with_alpha(col, col.a / 5))
+		r := size * 0.4
+		ring(ui, center, r, 1.6, dui.with_alpha(color, color.a / 5))
 		a := f32(math.mod(ui.time * 2 * math.PI, 2 * math.PI))
-		arc(ui, c, r, a, a + 1.75, 1.6, col)
+		arc(ui, center, r, a, a + 1.75, 1.6, color)
 	case .Ring:
-		ring(ui, c, s * 0.24, 1.2, col)
+		ring(ui, center, size * 0.24, 1.2, color)
 	case .Dot:
-		disc(ui, c, s * 0.25, col)
+		disc(ui, center, size * 0.25, color)
 	case .Pulse:
-		a := 0.4 + 0.6 * (0.5 + 0.5 * math.sin(f32(ui.time) * 5))
-		disc(ui, c, s * 0.5, dui.with_alpha(col, u8(f32(col.a) * 0.18 * a)))
-		disc(ui, c, s * 0.25, dui.with_alpha(col, u8(f32(col.a) * a)))
+		pulse := 0.4 + 0.6 * (0.5 + 0.5 * math.sin(f32(ui.time) * 5))
+		disc(ui, center, size * 0.5, dui.with_alpha(color, u8(f32(color.a) * 0.18 * pulse)))
+		disc(ui, center, size * 0.25, dui.with_alpha(color, u8(f32(color.a) * pulse)))
 	}
 }

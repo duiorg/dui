@@ -68,9 +68,8 @@ field_menu_actions :: proc(t: ^testing.T) {
 		testing.expect(t, enabled(&harness, "Paste"), "paste enabled")
 
 		copy_hint := "Ctrl+C"
-		if platform == .Mac {
-			copy_hint = "⌘C"
-		}
+		if platform == .Mac do copy_hint = "⌘C"
+
 		testing.expect_value(t, dt.find(&harness, .Menu_Item, "Copy").shortcut, copy_hint)
 
 		dt.key(&harness, .Escape)
@@ -170,7 +169,8 @@ selectable_menu_items :: proc(t: ^testing.T) {
 		tm_setup(&harness, &state, platform)
 
 		text_node := dt.find(&harness, .Static_Text, state.body)
-		dt.click(&harness, {text_node.rect.x + 4, text_node.rect.y + text_node.rect.h / 2}, .Right)
+		text_start := dui.Vec2{text_node.rect.x + 4, text_node.rect.y + text_node.rect.h / 2}
+		dt.click(&harness, text_start, .Right)
 		testing.expect(t, dt.has(&harness, .Menu_Item, "Copy"), "copy item")
 		testing.expect(t, !dt.has(&harness, .Menu_Item, "Cut"), "no cut on selectable text")
 		testing.expect(t, !dt.has(&harness, .Menu_Item, "Paste"), "no paste on selectable text")
@@ -182,7 +182,7 @@ selectable_menu_items :: proc(t: ^testing.T) {
 		testing.expect_value(t, sel_start, 0)
 		testing.expect_value(t, sel_end, len(state.body))
 
-		dt.click(&harness, {text_node.rect.x + 4, text_node.rect.y + text_node.rect.h / 2}, .Right)
+		dt.click(&harness, text_start, .Right)
 		testing.expect(t, enabled(&harness, "Copy"), "copy enabled after select all")
 
 		dt.click_on(&harness, .Menu_Item, "Copy")

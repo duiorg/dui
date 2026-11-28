@@ -64,7 +64,9 @@ atlas_init :: proc(atlas: ^Atlas, format: i32 = TEX_R8, max_pages := MAX_PAGES) 
 }
 
 atlas_pixel_bytes :: #force_inline proc(atlas: ^Atlas) -> i32 {
-	return 4 if atlas.format == TEX_RGBA8 else 1
+	if atlas.format == TEX_RGBA8 do return 4
+
+	return 1
 }
 
 atlas_destroy :: proc(atlas: ^Atlas) {
@@ -109,9 +111,7 @@ page_alloc :: proc(page: ^Shelf_Page, w, h: i32) -> (x, y: i32, ok: bool) {
 	}
 
 	shelf_h := (h + 7) &~ 7
-	if page.shelf_y + shelf_h > page.size {
-		return 0, 0, false
-	}
+	if page.shelf_y + shelf_h > page.size do return 0, 0, false
 
 	append(&page.shelves, Shelf{y = page.shelf_y, h = shelf_h, x = w + 1})
 	cell_y := page.shelf_y
@@ -129,9 +129,7 @@ shelf_alloc :: proc(renderer: ^Renderer, atlas: ^Atlas, w, h: i32) -> (page: int
 
 	if len(atlas.pages) < atlas.max_pages {
 		texture := gpu_create_texture(renderer, ATLAS_SIZE, ATLAS_SIZE, atlas.format)
-		if texture == 0 {
-			return 0, 0, 0, false
-		}
+		if texture == 0 do return 0, 0, 0, false
 
 		new_page := Shelf_Page {
 			texture  = texture,
@@ -154,9 +152,7 @@ shelf_alloc :: proc(renderer: ^Renderer, atlas: ^Atlas, w, h: i32) -> (page: int
 			oldest = page_idx
 		}
 	}
-	if oldest < 0 {
-		return 0, 0, 0, false
-	}
+	if oldest < 0 do return 0, 0, 0, false
 
 	page_reset(&atlas.pages[oldest])
 	x, y, ok = page_alloc(&atlas.pages[oldest], w, h)
@@ -190,9 +186,7 @@ atlas_glyph :: proc(
 	key := u64(face_idx) << 48 | u64(glyph) << 32 | u64(bucket) << 2 | u64(bin)
 
 	if cached, found := atlas.entries[key]; found {
-		if cached.page == NO_CELL {
-			return {}, false
-		}
+		if cached.page == NO_CELL do return {}, false
 
 		cached_page := &atlas.pages[cached.page]
 		if cached_page.gen == cached.gen {
@@ -201,9 +195,7 @@ atlas_glyph :: proc(
 		}
 	}
 
-	if raster_budget_spent(renderer) {
-		return {}, false
-	}
+	if raster_budget_spent(renderer) do return {}, false
 
 	sched_unit_begin(&renderer.sched, UNIT_GLYPH)
 	defer sched_unit_end(&renderer.sched)
@@ -251,9 +243,7 @@ atlas_glyph :: proc(
 }
 
 raster_budget_spent :: proc(renderer: ^Renderer) -> bool {
-	if sched_room(&renderer.sched, UNIT_GLYPH) {
-		return false
-	}
+	if sched_room(&renderer.sched, UNIT_GLYPH) do return false
 
 	renderer.partial = true
 	return true
@@ -264,7 +254,8 @@ atlas_upload :: proc(renderer: ^Renderer, atlas: ^Atlas) {
 		if page.dirty_y0 >= page.dirty_y1 do continue
 
 		rows := page.dirty_y1 - page.dirty_y0
-		first_dirty_pixel := &page.data[int(page.dirty_y0 * page.size * atlas_pixel_bytes(atlas))]
+		first_dirty_byte := int(page.dirty_y0 * page.size * atlas_pixel_bytes(atlas))
+		first_dirty_pixel := &page.data[first_dirty_byte]
 		gpu_texture_upload(renderer, page.texture, 0, page.dirty_y0, page.size, rows, atlas.format, first_dirty_pixel)
 		page.dirty_y0 = max(i32)
 		page.dirty_y1 = 0

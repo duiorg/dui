@@ -23,9 +23,7 @@ region_trampoline :: proc(ui: ^Context, node: ^Node) {
 
 	set_clip(ui, rect_intersect(clip, rect), true)
 	draw_host(ui, rect, data)
-	if draw != nil {
-		draw(ui, rect, data)
-	}
+	if draw != nil do draw(ui, rect, data)
 	set_clip(ui, clip, clip != ui.full_clip)
 }
 
@@ -53,6 +51,15 @@ region_bare :: proc(ui: ^Context, box: Box, loc := #caller_location) -> Region {
 	return region_raw(ui, box, nil, nil, loc)
 }
 
+// Hands this frame's wheel, which region r took and left unused, to the scroll area around it.
+pass_wheel :: proc(ui: ^Context, r: Region) {
+	if r.wheel == {} do return
+
+	ui.wheel_passed += r.wheel
+	ui.wheel_passed_by = r.id
+	ui.dirty = true
+}
+
 region_raw :: proc(
 	ui: ^Context,
 	box: Box,
@@ -77,6 +84,7 @@ region_raw :: proc(
 
 	out: Region
 	out.result = interact(ui, id)
+	out.hovered = pointer_over(ui, id) && !box.disabled
 	out.mods = ui.mods
 	out.zoom = 1
 
@@ -119,10 +127,16 @@ region_raw :: proc(
 		out.zoom = pointer.zoom
 		pointer.zoom = 1
 	}
+	if tracking && pointer.pinch != .None {
+		out.pinch = pointer.pinch
+		pointer.pinch = .None
+	}
 
 	dragged := captured && out.delta != {}
-	if dragged || out.wheel != {} || out.zoom != 1 || out.went_down != {} || out.went_up != {} {
+	moved := dragged || out.wheel != {} || out.zoom != 1 || out.pinch != .None
+	if moved || out.went_down != {} || out.went_up != {} {
 		ui.dirty = true
 	}
+
 	return out
 }

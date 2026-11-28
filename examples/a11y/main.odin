@@ -17,7 +17,7 @@ State :: struct {
 	announce: bool,
 }
 
-banner :: proc(ui: ^dui.Context, s: ^State) {
+banner :: proc(ui: ^dui.Context, app_state: ^State) {
 	bar := dui.Box {
 		dir = .Row,
 		align = .Center,
@@ -32,11 +32,11 @@ banner :: proc(ui: ^dui.Context, s: ^State) {
 	if dui.box(ui, bar) {
 		dui.text(ui, "Lamp shop", {weight = .Bold, size = 18})
 		dui.spacer(ui)
-		dui.checkbox(ui, "Announce changes", &s.announce)
+		dui.checkbox(ui, "Announce changes", &app_state.announce)
 	}
 }
 
-card :: proc(ui: ^dui.Context, s: ^State, product: ^Product) {
+card :: proc(ui: ^dui.Context, app_state: ^State, product: ^Product) {
 	box := dui.Box {
 		width        = dui.fixed(200),
 		padding      = dui.all(12),
@@ -60,16 +60,25 @@ card :: proc(ui: ^dui.Context, s: ^State, product: ^Product) {
 		if dui.box(ui, art) {}
 		dui.text(ui, product.name, {weight = .Medium})
 		dui.text(ui, fmt.tprintf("%d €", product.price), {color = MUTED_FG, role_name = "price"})
+
 		if dui.row(ui, {gap = 6, width = dui.grow()}) {
 			if dui.button(ui, "Add to cart", {variant = .Primary, size = .Small, width = dui.grow()}).clicked {
-				s.cart += 1
-				s.total += product.price
-				if s.announce {
-					dui.announce(ui, fmt.tprintf("Added %s. %d in the cart.", product.name, s.cart))
+				app_state.cart += 1
+				app_state.total += product.price
+				dui.toast(ui, fmt.tprintf("Added %s", product.name))
+				if app_state.announce {
+					dui.announce(ui, fmt.tprintf("%d in the cart.", app_state.cart))
 				}
 			}
-			label := product.fav ? "Remove from favourites" : "Add to favourites"
-			if dui.icon_button(ui, .None, label, {icon_svg = product.fav ? HEART_FULL : HEART, size = .Icon, variant = .Outline, selected = product.fav}).clicked {
+
+			label := "Add to favourites"
+			heart := HEART
+			if product.fav {
+				label = "Remove from favourites"
+				heart = HEART_FULL
+			}
+
+			if dui.icon_button(ui, .None, label, {icon_svg = heart, size = .Icon, variant = .Outline, selected = product.fav}).clicked {
 				product.fav = !product.fav
 			}
 		}
@@ -79,9 +88,15 @@ card :: proc(ui: ^dui.Context, s: ^State, product: ^Product) {
 HEART :: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.3C1 8 3.4 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.6 0 6 3.5 4.5 7.2C19.5 16.4 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2"/></svg>`
 HEART_FULL :: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.3C1 8 3.4 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.6 0 6 3.5 4.5 7.2C19.5 16.4 12 21 12 21z" fill="currentColor"/></svg>`
 
-status :: proc(ui: ^dui.Context, s: ^State) {
-	message :=
-		s.cart == 0 ? "Your cart is empty" : fmt.tprintf("%d %s in the cart, %d € in total", s.cart, s.cart == 1 ? "item" : "items", s.total)
+status :: proc(ui: ^dui.Context, app_state: ^State) {
+	message := "Your cart is empty"
+	if app_state.cart != 0 {
+		item_word := "items"
+		if app_state.cart == 1 do item_word = "item"
+
+		message = fmt.tprintf("%d %s in the cart, %d € in total", app_state.cart, item_word, app_state.total)
+	}
+
 	bar := dui.Box {
 		dir = .Row,
 		align = .Center,
@@ -97,36 +112,38 @@ status :: proc(ui: ^dui.Context, s: ^State) {
 	if dui.box(ui, bar) {
 		dui.text(ui, message)
 		dui.spacer(ui)
-		if dui.button(ui, "Empty cart", {size = .Small, disabled = s.cart == 0}).clicked {
-			s.cart = 0
-			s.total = 0
-			if s.announce {
-				dui.announce(ui, "Cart emptied")
-			}
+		if dui.button(ui, "Empty cart", {size = .Small, disabled = app_state.cart == 0}).clicked {
+			app_state.cart = 0
+			app_state.total = 0
+			if app_state.announce do dui.announce(ui, "Cart emptied")
 		}
 	}
 }
 
-app :: proc(ui: ^dui.Context, s: ^State) {
+app :: proc(ui: ^dui.Context, app_state: ^State) {
 	if dui.column(ui, {width = dui.grow(), height = dui.grow()}) {
-		banner(ui, s)
+		banner(ui, app_state)
+
 		if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {
-			if dui.column(ui, {padding = dui.all(24), gap = 12, width = dui.grow()}) {
+			if dui.column(ui, {padding = dui.all(24), gap = 12, width = dui.grow(), role = .Main}) {
 				dui.muted(
 					ui,
 					"Turn on VoiceOver (⌘F5) and move through the page, or run with DUI_DO=snapshot to print the tree. The header is a banner, the bar at the bottom a status. Cards are groups with role_name = \"product\", and their buttons stay reachable inside the labelled group. Adding to the cart calls announce.",
 				)
 				dui.text(ui, "Lamps", {weight = .Bold, size = 16, role = .Heading})
 				if dui.row(ui, {gap = 12, wrap = true, row_gap = 12, width = dui.grow()}) {
-					for &product, i in s.products {
+					for &product, i in app_state.products {
 						dui.scope(ui, i)
-						card(ui, s, &product)
+						card(ui, app_state, &product)
 					}
 				}
 			}
 		}
-		status(ui, s)
+
+		status(ui, app_state)
 	}
+
+	dui.toasts(ui)
 }
 
 main :: proc() {

@@ -18,29 +18,27 @@ status_color :: proc(status: Status) -> dui.Color {
 	return C_FAINT
 }
 
-rel_time :: proc(t: f64) -> string {
-	d := wall_now() - t
-	if d < 60 {
-		return "now"
-	}
-	if d < 3600 {
-		return fmt.tprintf("%dm", int(d / 60))
-	}
-	if d < 86400 {
-		return fmt.tprintf("%dh", int(d / 3600))
-	}
-	return fmt.tprintf("%dd", int(d / 86400))
+rel_time :: proc(timestamp: f64) -> string {
+	age := wall_now() - timestamp
+	if age < 60 do return "now"
+	if age < 3600 do return fmt.tprintf("%dm", int(age / 60))
+	if age < 86400 do return fmt.tprintf("%dh", int(age / 3600))
+
+	return fmt.tprintf("%dd", int(age / 86400))
 }
 
-thread_matches :: proc(t: ^Thread, query: string) -> bool {
-	if len(query) == 0 {
-		return true
-	}
-	return strings.contains(strings.to_lower(t.title, context.temp_allocator), query)
+thread_matches :: proc(thread: ^Thread, query: string) -> bool {
+	if len(query) == 0 do return true
+
+	return strings.contains(strings.to_lower(thread.title, context.temp_allocator), query)
 }
 
-draw_search :: proc(ui: ^dui.Context, s: ^State) {
-	focused := s.search_id != 0 && ui.focus == s.search_id
+draw_search :: proc(ui: ^dui.Context, state: ^State) {
+	focused := state.search_id != 0 && ui.focus == state.search_id
+
+	search_border := C_BORDER
+	if focused do search_border = C_BORDER_HI
+
 	if dui.row(
 		ui,
 		{
@@ -51,27 +49,27 @@ draw_search :: proc(ui: ^dui.Context, s: ^State) {
 			padding = {10, 0, 6, 0},
 			radius = 8,
 			fill = C_BG,
-			border = focused ? C_BORDER_HI : C_BORDER,
+			border = search_border,
 			border_width = 1,
 		},
 	) {
 		dui.icon(ui, .Search, 13, C_MUTED)
 		result := dui.field(
 			ui,
-			&s.search,
+			&state.search,
 			{placeholder = "Search threads", label = "Search threads", width = dui.grow(), borderless = true},
 		)
-		s.search_id = result.id
+		state.search_id = result.id
 		if focused && dui.key_pressed(ui, .Escape) {
-			if strings.builder_len(s.search) > 0 {
-				strings.builder_reset(&s.search)
+			if strings.builder_len(state.search) > 0 {
+				strings.builder_reset(&state.search)
 			} else {
 				dui.blur(ui)
 			}
 		}
-		if strings.builder_len(s.search) > 0 {
+		if strings.builder_len(state.search) > 0 {
 			if icon_button_builtin(ui, .Close, "Clear search", 20) {
-				strings.builder_reset(&s.search)
+				strings.builder_reset(&state.search)
 			}
 		}
 	}
@@ -92,16 +90,18 @@ icon_button_builtin :: proc(
 	return dui.icon_button(ui, icon, label, {key = key, style = &style}, loc).clicked
 }
 
-draw_thread_row :: proc(ui: ^dui.Context, s: ^State, t: ^Thread) {
-	selected := t == s.selected
+draw_thread_row :: proc(ui: ^dui.Context, state: ^State, thread: ^Thread) {
+	selected := thread == state.selected
 	fill: dui.Color
-	if selected {
-		fill = C_SELECTED
-	}
+	if selected do fill = C_SELECTED
+
+	hover_fill := C_HOVER
+	if selected do hover_fill = C_SELECTED
+
 	if dui.row(
 		ui,
 		{
-			key = u64(uintptr(t)),
+			key = u64(uintptr(thread)),
 			width = dui.grow(),
 			height = dui.fixed(28),
 			align = .Center,
@@ -109,55 +109,54 @@ draw_thread_row :: proc(ui: ^dui.Context, s: ^State, t: ^Thread) {
 			padding = {18, 0, 10, 0},
 			radius = 7,
 			fill = fill,
-			hover = {fill = selected ? C_SELECTED : C_HOVER},
+			hover = {fill = hover_fill},
 			clickable = true,
 			focusable = true,
 			cursor = .Pointer,
 			role = .Button,
-			label = t.title,
+			label = thread.title,
 		},
 	) {
 		hovered := dui.here(ui).hovered
-		col := status_color(t.status)
-		switch t.status {
+		dot_color := status_color(thread.status)
+		switch thread.status {
 		case .Running:
-			glyph(ui, .Pulse, 12, col)
+			glyph(ui, .Pulse, 12, dot_color)
 		case .Idle:
-			glyph(ui, .Ring, 12, col)
+			glyph(ui, .Ring, 12, dot_color)
 		case .Done, .Error:
-			glyph(ui, .Dot, 12, col)
+			glyph(ui, .Dot, 12, dot_color)
 		}
 		text_color := C_TEXT_DIM
-		if selected || hovered {
-			text_color = C_TEXT
-		}
-		dui.text(ui, t.title, {size = 13, color = text_color, nowrap = true, ellipsis = true, width = dui.grow()})
-		if t.status != .Running {
-			dui.text(ui, rel_time(t.updated), {size = 11.5, color = C_FAINT, nowrap = true})
+		if selected || hovered do text_color = C_TEXT
+
+		dui.text(ui, thread.title, {size = 13, color = text_color, nowrap = true, ellipsis = true, width = dui.grow()})
+		if thread.status != .Running {
+			dui.text(ui, rel_time(thread.updated), {size = 11.5, color = C_FAINT, nowrap = true})
 		}
 	}
 	if dui.interact(ui, ui.last_id).clicked {
-		s.selected = t
-		t.stick = true
-		s.focus_composer = true
-		if s.narrow {
-			s.sidebar_open = false
+		state.selected = thread
+		thread.stick = true
+		state.focus_composer = true
+		if state.narrow {
+			state.sidebar_open = false
 		}
 	}
 }
 
-draw_project :: proc(ui: ^dui.Context, s: ^State, p: ^Project, query: string) {
+draw_project :: proc(ui: ^dui.Context, state: ^State, project: ^Project, query: string) {
 	count := 0
-	for t in p.threads {
-		if thread_matches(t, query) {
+	for thread in project.threads {
+		if thread_matches(thread, query) {
 			count += 1
 		}
 	}
 	if len(query) > 0 && count == 0 do return
 
-	open := p.expanded || len(query) > 0
+	expanded := project.expanded || len(query) > 0
 
-	dui.scope(ui, p.name)
+	dui.scope(ui, project.name)
 	if dui.row(
 		ui,
 		{
@@ -172,42 +171,48 @@ draw_project :: proc(ui: ^dui.Context, s: ^State, p: ^Project, query: string) {
 			focusable = true,
 			cursor = .Pointer,
 			role = .Button,
-			label = p.name,
+			label = project.name,
 		},
 	) {
 		hovered := dui.here(ui).hovered
-		dui.icon(ui, open ? .Chevron_Down : .Chevron_Right, 11, C_FAINT)
+
+		chevron := dui.Icon.Chevron_Right
+		if expanded do chevron = .Chevron_Down
+
+		dui.icon(ui, chevron, 11, C_FAINT)
 		glyph(ui, .Folder, 12, C_MUTED)
-		dui.text(ui, p.name, {size = 13, color = C_TEXT_DIM, nowrap = true, ellipsis = true, width = dui.grow()})
+		dui.text(ui, project.name, {size = 13, color = C_TEXT_DIM, nowrap = true, ellipsis = true, width = dui.grow()})
 		if hovered {
-			if icon_button_builtin(ui, .Plus, fmt.tprintf("New thread in %s", p.name), 20) {
-				new_thread(s, p)
+			if icon_button_builtin(ui, .Plus, fmt.tprintf("New thread in %s", project.name), 20) {
+				new_thread(state, project)
 			}
 		}
 	}
 	if dui.interact(ui, ui.last_id).clicked {
-		p.expanded = !p.expanded
+		project.expanded = !project.expanded
 	}
 
-	if open {
-		for t in p.threads {
-			if thread_matches(t, query) {
-				draw_thread_row(ui, s, t)
+	if expanded {
+		for thread in project.threads {
+			if thread_matches(thread, query) {
+				draw_thread_row(ui, state, thread)
 			}
 		}
 	}
 }
 
-sidebar_width :: proc(ui: ^dui.Context, s: ^State) -> f32 {
-	if s.narrow {
-		return min(300, ui.size.x - 48)
-	}
-	return s.sidebar_w
+sidebar_width :: proc(ui: ^dui.Context, state: ^State) -> f32 {
+	if state.narrow do return min(300, ui.size.x - 48)
+
+	return state.sidebar_w
 }
 
-draw_sidebar_overlay :: proc(ui: ^dui.Context, s: ^State) {
-	open := dui.tween(ui, s.sidebar_open ? f32(1) : 0, {duration = 0.22, ease = dui.EASE_OUT})
-	if open < 0.005 do return
+draw_sidebar_overlay :: proc(ui: ^dui.Context, state: ^State) {
+	tween_target: f32 = 0
+	if state.sidebar_open do tween_target = 1
+
+	open_amount := dui.tween(ui, tween_target, {duration = 0.22, ease = dui.EASE_OUT})
+	if open_amount < 0.005 do return
 
 	if dui.box(
 		ui,
@@ -215,26 +220,29 @@ draw_sidebar_overlay :: proc(ui: ^dui.Context, s: ^State) {
 			position = .Absolute,
 			width = dui.grow(),
 			height = dui.grow(),
-			fill = {0, 0, 0, u8(140 * open)},
+			fill = {0, 0, 0, u8(140 * open_amount)},
 			clickable = true,
 			label = "Close sidebar",
 		},
 	) {
 	}
 	if dui.interact(ui, ui.last_id).clicked {
-		s.sidebar_open = false
+		state.sidebar_open = false
 	}
 	if dui.box(ui, {position = .Absolute, height = dui.grow()}) {
-		draw_sidebar(ui, s)
+		draw_sidebar(ui, state)
 	}
 }
 
-draw_sidebar :: proc(ui: ^dui.Context, s: ^State) {
-	open := dui.tween(ui, s.sidebar_open ? f32(1) : 0, {duration = 0.22, ease = dui.EASE_OUT})
-	if open < 0.005 do return
+draw_sidebar :: proc(ui: ^dui.Context, state: ^State) {
+	tween_target: f32 = 0
+	if state.sidebar_open do tween_target = 1
 
-	sidebar_w := sidebar_width(ui, s)
-	shown_w := f32(int(sidebar_w * open + 0.5))
+	open_amount := dui.tween(ui, tween_target, {duration = 0.22, ease = dui.EASE_OUT})
+	if open_amount < 0.005 do return
+
+	sidebar_w := sidebar_width(ui, state)
+	shown_w := f32(int(sidebar_w * open_amount + 0.5))
 
 	if dui.box(ui, {width = dui.fixed(shown_w), height = dui.grow(), clip = true}) {
 		if dui.column(
@@ -261,7 +269,7 @@ draw_sidebar :: proc(ui: ^dui.Context, s: ^State) {
 				}
 				dui.spacer(ui)
 				if icon_button(ui, .Sidebar, "Hide sidebar") {
-					s.sidebar_open = false
+					state.sidebar_open = false
 				}
 			}
 
@@ -272,31 +280,37 @@ draw_sidebar :: proc(ui: ^dui.Context, s: ^State) {
 				dui.icon(ui, .Plus, 12, C_TEXT_DIM)
 				dui.text(ui, "New thread", {size = 13})
 				dui.spacer(ui)
-				dui.text(ui, ui.host.platform == .Mac ? "⌘N" : "Ctrl+N", {size = 12, color = C_FAINT})
+
+				new_shortcut := "Ctrl+N"
+				if ui.host.platform == .Mac do new_shortcut = "⌘N"
+
+				dui.text(ui, new_shortcut, {size = 12, color = C_FAINT})
 			}
 			if dui.interact(ui, ui.last_id).clicked {
-				new_thread(s, s.selected.project)
+				new_thread(state, state.selected.project)
 			}
 			dui.gap(ui, 8)
-			draw_search(ui, s)
+			draw_search(ui, state)
 			dui.gap(ui, 14)
 
 			if dui.row(ui, {width = dui.grow(), align = .Center, padding = {6, 0, 4, 0}}) {
 				dui.text(ui, "PROJECTS", {size = 10.5, weight = .Bold, color = C_FAINT})
 				dui.spacer(ui)
 				if icon_button_builtin(ui, .Plus, "Add project", 20) {
-					toast(ui, s, "Add project: pick a folder (not implemented)")
+					toast(ui, state, "Add project: pick a folder (not implemented)")
 				}
 			}
 			dui.gap(ui, 4)
 
-			query := strings.to_lower(strings.trim_space(strings.to_string(s.search)), context.temp_allocator)
+			search_text := strings.to_string(state.search)
+			trimmed_search := strings.trim_space(search_text)
+			query := strings.to_lower(trimmed_search, context.temp_allocator)
 			if dui.scroll(
 				ui,
 				{width = dui.grow(), height = dui.grow(), gap = 2, role = .Scroll_Area, label = "Threads"},
 			) {
-				for p in s.projects {
-					draw_project(ui, s, p, query)
+				for project in state.projects {
+					draw_project(ui, state, project, query)
 				}
 			}
 
@@ -306,16 +320,22 @@ draw_sidebar :: proc(ui: ^dui.Context, s: ^State) {
 			settings.height = dui.fixed(32)
 			if dui.box(ui, settings) {
 				hovered := dui.here(ui).hovered
-				glyph(ui, .Gear, 14, hovered ? C_TEXT : C_MUTED)
-				dui.text(ui, "Settings", {size = 13, color = hovered ? C_TEXT : C_TEXT_DIM})
+
+				gear_color := C_MUTED
+				if hovered do gear_color = C_TEXT
+				settings_color := C_TEXT_DIM
+				if hovered do settings_color = C_TEXT
+
+				glyph(ui, .Gear, 14, gear_color)
+				dui.text(ui, "Settings", {size = 13, color = settings_color})
 			}
 			if dui.interact(ui, ui.last_id).clicked {
-				toast(ui, s, "Settings panel coming soon")
+				toast(ui, state, "Settings panel coming soon")
 			}
 			dui.gap(ui, 9)
 		}
 
-		if s.narrow do return
+		if state.narrow do return
 
 		edge_color: dui.Color = C_BORDER
 		if dui.box(
@@ -335,13 +355,13 @@ draw_sidebar :: proc(ui: ^dui.Context, s: ^State) {
 			if edge.pressed {
 				edge_color = C_ACCENT
 				x := ui.pointer.pos.x
-				if !s.resizing {
-					s.resizing = true
-					s.resize_grab = x - s.sidebar_w
+				if !state.resizing {
+					state.resizing = true
+					state.resize_grab = x - state.sidebar_w
 				}
-				s.sidebar_w = clamp(x - s.resize_grab, SIDEBAR_MIN, SIDEBAR_MAX)
+				state.sidebar_w = clamp(x - state.resize_grab, SIDEBAR_MIN, SIDEBAR_MAX)
 			} else {
-				s.resizing = false
+				state.resizing = false
 			}
 			dui.leaf(ui, {width = dui.fixed(1), height = dui.grow(), fill = edge_color})
 		}

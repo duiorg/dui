@@ -41,7 +41,10 @@ place_popover :: proc(placement: dui.Placement, rows: int) -> (popover, trigger:
 	dt.start(&harness, place_app, &state, {400, 300})
 	defer dt.stop(&harness)
 	dt.click_on(&harness, .Button, "Open")
-	return dt.find(&harness, .Popover, "Panel"), dt.find(&harness, .Button, "Open")
+
+	popover = dt.find(&harness, .Popover, "Panel")
+	trigger = dt.find(&harness, .Button, "Open")
+	return popover, trigger
 }
 
 @(test)

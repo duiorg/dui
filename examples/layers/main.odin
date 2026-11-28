@@ -37,21 +37,21 @@ COLORS := [?]dui.Color {
 	{0xa8, 0x55, 0xf7, 255},
 }
 
-canvas_draw :: proc(ui: ^dui.Context, rect: dui.Rect, s: ^State) {
-	for mark in s.marks {
-		r := dui.Rect{rect.x + mark.at.x - 12, rect.y + mark.at.y - 12, 24, 24}
+canvas_draw :: proc(ui: ^dui.Context, rect: dui.Rect, state: ^State) {
+	for mark in state.marks {
+		mark_rect := dui.Rect{rect.x + mark.at.x - 12, rect.y + mark.at.y - 12, 24, 24}
 		switch mark.tool {
 		case .Dot:
-			dui.draw_rect(ui, r, mark.color, 12)
+			dui.draw_rect(ui, mark_rect, mark.color, 12)
 		case .Square:
-			dui.draw_rect(ui, r, mark.color, 3)
+			dui.draw_rect(ui, mark_rect, mark.color, 3)
 		case .Ring:
-			dui.draw_rect(ui, r, {}, 12, mark.color, 3)
+			dui.draw_rect(ui, mark_rect, {}, 12, mark.color, 3)
 		}
 	}
 }
 
-palette :: proc(ui: ^dui.Context, s: ^State, canvas: dui.Rect) {
+palette :: proc(ui: ^dui.Context, state: ^State, canvas: dui.Rect) {
 	panel := dui.Box {
 		dir = .Column,
 		gap = 4,
@@ -68,7 +68,7 @@ palette :: proc(ui: ^dui.Context, s: ^State, canvas: dui.Rect) {
 		mode = .Point,
 		rect = {canvas.x + 12, canvas.y + 12, 0, 0},
 	}
-	if dui.layer(ui, {anchor = anchor, keep_focus = s.keep, box = panel}) {
+	if dui.layer(ui, {anchor = anchor, keep_focus = state.keep, box = panel}) {
 		icons := [Tool]dui.Icon {
 			.Dot    = .Dot,
 			.Square = .Plus,
@@ -76,37 +76,41 @@ palette :: proc(ui: ^dui.Context, s: ^State, canvas: dui.Rect) {
 		}
 		for tool in Tool {
 			dui.scope(ui, int(tool))
-			if dui.icon_button(ui, icons[tool], fmt.tprint(tool), {selected = s.tool == tool, focusable = !s.keep}).clicked {
-				s.tool = tool
+			if dui.icon_button(ui, icons[tool], fmt.tprint(tool), {selected = state.tool == tool, focusable = !state.keep}).clicked {
+				state.tool = tool
 			}
 		}
 		dui.divider(ui)
-		if dui.button_box_begin(ui, {variant = .Ghost, size = .Icon, label = "Color", focusable = !s.keep}) {
-			if dui.box(ui, {width = dui.fixed(16), height = dui.fixed(16), radius = 8, fill = COLORS[s.color]}) {}
+		if dui.button_box_begin(ui, {variant = .Ghost, size = .Icon, label = "Color", focusable = !state.keep}) {
+			if dui.box(ui, {width = dui.fixed(16), height = dui.fixed(16), radius = 8, fill = COLORS[state.color]}) {}
 		}
 		if dui.interact(ui, ui.last_id).clicked {
-			s.swatches = !s.swatches
+			state.swatches = !state.swatches
 		}
-		if dui.popover(ui, &s.swatches, {label = "Colors", side = .Right, keep_focus = s.keep}) {
+		if dui.popover(ui, &state.swatches, {label = "Colors", side = .Right, keep_focus = state.keep}) {
 			if dui.row(ui, {wrap = true, gap = 6, row_gap = 6, width = dui.fixed(96)}) {
-				for color, i in COLORS {
-					dui.scope(ui, i)
+				for color, color_idx in COLORS {
+					dui.scope(ui, color_idx)
+
+					chip_border: dui.Color
+					if state.color == color_idx do chip_border = RING
+
 					chip := dui.Box {
 						width        = dui.fixed(28),
 						height       = dui.fixed(28),
 						radius       = 14,
 						fill         = color,
-						border       = s.color == i ? RING : {},
+						border       = chip_border,
 						border_width = 2,
 						clickable    = true,
 						cursor       = .Pointer,
 						role         = .Button,
-						label        = fmt.tprintf("Color %d", i + 1),
+						label        = fmt.tprintf("Color %d", color_idx + 1),
 					}
 					if dui.box(ui, chip) {}
 					if dui.interact(ui, ui.last_id).clicked {
-						s.color = i
-						s.swatches = false
+						state.color = color_idx
+						state.swatches = false
 					}
 				}
 			}
@@ -114,14 +118,14 @@ palette :: proc(ui: ^dui.Context, s: ^State, canvas: dui.Rect) {
 	}
 }
 
-status :: proc(ui: ^dui.Context, s: ^State) {
+status :: proc(ui: ^dui.Context, state: ^State) {
 	lines := [?]string {
-		fmt.tprintf("Canvas focused: %v", ui.focus == s.canvas_id),
+		fmt.tprintf("Canvas focused: %v", ui.focus == state.canvas_id),
 		fmt.tprintf("layer_takes_keys: %v", dui.layer_takes_keys(ui)),
 		fmt.tprintf("layer_takes_pointer: %v", dui.layer_takes_pointer(ui)),
 		fmt.tprintf("ui.open_layers: %d", len(ui.open_layers)),
-		fmt.tprintf("Escape seen by the app: %d", s.escapes),
-		fmt.tprintf("⌘Z seen by the app: %d", s.undos),
+		fmt.tprintf("Escape seen by the app: %d", state.escapes),
+		fmt.tprintf("⌘Z seen by the app: %d", state.undos),
 	}
 	if dui.column(ui, {gap = 4, padding = dui.all(12), radius = 8, fill = MUTED, width = dui.fixed(260)}) {
 		for line, i in lines {
@@ -131,15 +135,15 @@ status :: proc(ui: ^dui.Context, s: ^State) {
 	}
 }
 
-app :: proc(ui: ^dui.Context, s: ^State) {
+app :: proc(ui: ^dui.Context, state: ^State) {
 	if dui.key_pressed(ui, .Escape) {
-		s.escapes += 1
-		s.swatches = false
+		state.escapes += 1
+		state.swatches = false
 	}
 	if dui.key_pressed(ui, .Z, {.Cmd}) {
-		s.undos += 1
-		if len(s.marks) > 0 {
-			pop(&s.marks)
+		state.undos += 1
+		if len(state.marks) > 0 {
+			pop(&state.marks)
 		}
 	}
 
@@ -150,10 +154,10 @@ app :: proc(ui: ^dui.Context, s: ^State) {
 			"layer puts any panel above everything. With keep_focus the tool palette and its color popover leave focus, Escape and shortcuts to the app, and their buttons use focusable = false. Click the canvas, pick a tool or color, then press ⌘Z or Escape. Turn keep_focus off to compare.",
 		)
 		if dui.row(ui, {gap = 16, align = .Center}) {
-			dui.toggle_switch(ui, "keep_focus", &s.keep)
-			dui.toggle_switch(ui, "Show palette", &s.palette)
+			dui.toggle_switch(ui, "keep_focus", &state.keep)
+			dui.toggle_switch(ui, "Show palette", &state.palette)
 			if dui.button(ui, "Open dialog", {variant = .Secondary}).clicked {
-				s.dialog = true
+				state.dialog = true
 			}
 		}
 
@@ -172,22 +176,22 @@ app :: proc(ui: ^dui.Context, s: ^State) {
 					label = "Canvas",
 				},
 				canvas_draw,
-				s,
+				state,
 			)
-			s.canvas_id = canvas.id
+			state.canvas_id = canvas.id
 			if canvas.went_down[.Left] {
-				append(&s.marks, Mark{at = canvas.pointer, tool = s.tool, color = COLORS[s.color]})
+				append(&state.marks, Mark{at = canvas.pointer, tool = state.tool, color = COLORS[state.color]})
 			}
-			if s.palette {
-				palette(ui, s, canvas.rect)
+			if state.palette {
+				palette(ui, state, canvas.rect)
 			}
-			status(ui, s)
+			status(ui, state)
 		}
 	}
 
 	if dui.dialog(
 		ui,
-		&s.dialog,
+		&state.dialog,
 		{
 			title = "Clipped dialog",
 			description = "The art below is wider than the panel. clip = true cuts it at the panel's rounded edge.",
@@ -201,9 +205,9 @@ app :: proc(ui: ^dui.Context, s: ^State) {
 			gradient = dui.linear_gradient(120, dui.rgb(0x6366f1), dui.rgb(0xec4899), dui.rgb(0xf59e0b)),
 		}
 		if dui.box(ui, header) {}
-		dui.text(ui, fmt.tprintf("%d marks on the canvas.", len(s.marks)))
+		dui.text(ui, fmt.tprintf("%d marks on the canvas.", len(state.marks)))
 		if dui.button(ui, "Done", {variant = .Primary}).clicked {
-			s.dialog = false
+			state.dialog = false
 		}
 	}
 }

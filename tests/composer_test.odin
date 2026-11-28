@@ -13,74 +13,77 @@ Composer_App :: struct {
 }
 
 composer_app :: proc(ui: ^dui.Context, data: rawptr) {
-	s := (^Composer_App)(data)
+	state := (^Composer_App)(data)
 	if dui.column(ui, {padding = dui.all(20)}) {
-		focused := s.id != 0 && ui.focus == s.id
+		focused := state.id != 0 && ui.focus == state.id
 		if focused && !dui.composing(ui) && dui.key_pressed(ui, .Enter) {
-			s.sent += 1
-			delete(s.value)
-			s.value = strings.clone(strings.to_string(s.text))
-			strings.builder_reset(&s.text)
+			state.sent += 1
+			delete(state.value)
+			state.value = strings.clone(strings.to_string(state.text))
+			strings.builder_reset(&state.text)
 		}
-		s.id = dui.text_area(ui, &s.text, {label = "Message", rows = 2, max_rows = 4, width = dui.fixed(300)}).id
+		state.id =
+			dui.text_area(ui, &state.text, {label = "Message", rows = 2, max_rows = 4, width = dui.fixed(300)}).id
 	}
 }
 
 @(test)
 text_area_grows_to_max_rows :: proc(t: ^testing.T) {
-	s: Composer_App
-	s.text = strings.builder_make()
-	h: dt.Harness
-	dt.start(&h, composer_app, &s)
+	state: Composer_App
+	state.text = strings.builder_make()
+	harness: dt.Harness
+	dt.start(&harness, composer_app, &state)
 	defer {
-		dt.stop(&h)
-		strings.builder_destroy(&s.text)
-		delete(s.value)
+		dt.stop(&harness)
+		strings.builder_destroy(&state.text)
+		delete(state.value)
 	}
 
-	two := dt.find(&h, .Text_Area, "Message").rect.h
-	dt.click_on(&h, .Text_Area, "Message")
-	dt.type(&h, "a")
-	dt.key(&h, .Enter, {.Shift})
-	dt.type(&h, "b")
-	dt.key(&h, .Enter, {.Shift})
-	dt.type(&h, "c")
-	three := dt.find(&h, .Text_Area, "Message").rect.h
+	two := dt.find(&harness, .Text_Area, "Message").rect.h
+	dt.click_on(&harness, .Text_Area, "Message")
+	dt.type(&harness, "a")
+	dt.key(&harness, .Enter, {.Shift})
+	dt.type(&harness, "b")
+	dt.key(&harness, .Enter, {.Shift})
+	dt.type(&harness, "c")
+	three := dt.find(&harness, .Text_Area, "Message").rect.h
 	testing.expectf(t, three > two, "three lines should be taller than two: %v vs %v", three, two)
 
 	for _ in 0 ..< 5 {
-		dt.key(&h, .Enter, {.Shift})
-		dt.type(&h, "x")
+		dt.key(&harness, .Enter, {.Shift})
+		dt.type(&harness, "x")
 	}
-	tall := dt.find(&h, .Text_Area, "Message").rect.h
+	tall := dt.find(&harness, .Text_Area, "Message").rect.h
 	line_h := three - two
 	testing.expectf(t, abs(tall - (two + 2 * line_h)) < 0.5, "stops at four rows: %v, two rows %v", tall, two)
-	testing.expect_value(t, s.sent, 0)
+	testing.expect_value(t, state.sent, 0)
 
-	dt.key(&h, .Enter)
-	testing.expect_value(t, s.sent, 1)
-	testing.expect_value(t, s.value, "a\nb\nc\nx\nx\nx\nx\nx")
-	testing.expect_value(t, dt.find(&h, .Text_Area, "Message").rect.h, two)
+	dt.key(&harness, .Enter)
+	testing.expect_value(t, state.sent, 1)
+	testing.expect_value(t, state.value, "a\nb\nc\nx\nx\nx\nx\nx")
+	testing.expect_value(t, dt.find(&harness, .Text_Area, "Message").rect.h, two)
 }
 
 @(test)
 enter_waits_for_composition :: proc(t: ^testing.T) {
-	s: Composer_App
-	s.text = strings.builder_make()
-	h: dt.Harness
-	dt.start(&h, composer_app, &s)
+	state: Composer_App
+	state.text = strings.builder_make()
+	harness: dt.Harness
+	dt.start(&harness, composer_app, &state)
 	defer {
-		dt.stop(&h)
-		strings.builder_destroy(&s.text)
-		delete(s.value)
+		dt.stop(&harness)
+		strings.builder_destroy(&state.text)
+		delete(state.value)
 	}
 
-	dt.click_on(&h, .Text_Area, "Message")
-	dt.compose(&h, "にほ", 2)
-	dt.key(&h, .Enter)
-	testing.expect_value(t, s.sent, 0)
-	dt.type(&h, "日本")
-	dt.key(&h, .Enter)
-	testing.expect_value(t, s.sent, 1)
-	testing.expect_value(t, s.value, "日本")
+	dt.click_on(&harness, .Text_Area, "Message")
+	dt.compose(&harness, "にほ", 2)
+	dt.compose(&harness, "日本", 2)
+	dt.key(&harness, .Enter)
+	testing.expect_value(t, state.sent, 0)
+	// The IME commits the marked text after the Enter it consumed; that commit is not doubled.
+	dt.paste_text(&harness, "日本")
+	dt.key(&harness, .Enter)
+	testing.expect_value(t, state.sent, 1)
+	testing.expect_value(t, state.value, "日本")
 }

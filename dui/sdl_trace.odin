@@ -86,6 +86,7 @@ trace_work_end :: proc(host: ^Sdl_Host) {
 	for zone in Zone {
 		record.zone_ms[zone] = f64(profile.zone_ns[zone]) / NS_PER_MS
 	}
+
 	trace.paints = host.paints
 	append(&trace.records, record)
 
@@ -118,10 +119,9 @@ trace_close :: proc(host: ^Sdl_Host) {
 
 	painted := make([dynamic]Frame_Record, 0, len(trace.records), context.temp_allocator)
 	for record in trace.records {
-		if record.painted {
-			append(&painted, record)
-		}
+		if record.painted do append(&painted, record)
 	}
+
 	if len(painted) == 0 do return
 
 	work_times := make([]f64, len(painted), context.temp_allocator)
@@ -131,9 +131,7 @@ trace_close :: proc(host: ^Sdl_Host) {
 	for record, record_idx in painted {
 		work_times[record_idx] = record.work_ms
 		cpu_times[record_idx] = record.cpu_ms
-		if record.cpu_ms > FRAME_BUDGET_MS {
-			over_budget += 1
-		}
+		if record.cpu_ms > FRAME_BUDGET_MS do over_budget += 1
 
 		if record_idx == 0 do continue
 
@@ -142,6 +140,7 @@ trace_close :: proc(host: ^Sdl_Host) {
 			missed += 1
 		}
 	}
+
 	slice.sort(work_times)
 	slice.sort(cpu_times)
 

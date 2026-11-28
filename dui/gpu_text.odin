@@ -6,9 +6,8 @@ import "core:math"
 import sdl "libs/sdl3"
 
 text_init :: proc(renderer: ^Renderer) -> bool {
-	if !fonts_init(&renderer.fonts) {
-		return false
-	}
+	if !fonts_init(&renderer.fonts) do return false
+
 	shaper_init(&renderer.shaper)
 	atlas_init(&renderer.atlas)
 	atlas_init(&renderer.emoji, TEX_RGBA8, EMOJI_PAGES)
@@ -72,7 +71,9 @@ gpu_storage_upload :: proc(renderer: ^Renderer, which: i32, offset: int, data: r
 gpu_draw_text :: proc(renderer: ^Renderer, command: Command) {
 	zone(.Render_Text)
 
-	if command.color.a == 0 || len(command.text) == 0 do return
+	if command.color.a == 0 || len(command.text) == 0 {
+		return
+	}
 
 	shaped := shape_text(renderer, command.font, command.text, command.rtl)
 	if shaped == nil do return
@@ -83,7 +84,9 @@ gpu_draw_text :: proc(renderer: ^Renderer, command: Command) {
 
 	clip := renderer.clip
 	baseline := (command.rect.y + shaped.ascent * command.size) * density
-	if baseline + em < clip.y || baseline - 2 * em > clip.y + clip.w do return
+	if baseline + em < clip.y || baseline - 2 * em > clip.y + clip.w {
+		return
+	}
 
 	pen_x := command.rect.x * density
 	clip_right := clip.x + clip.z
@@ -141,9 +144,7 @@ push_glyph :: proc(renderer: ^Renderer, face_idx: int, glyph: u32, em, pen_x, ba
 
 		bbox := vector.bbox
 		y := baseline
-		if em <= SUBPIXEL_MAX {
-			y = math.round(baseline)
-		}
+		if em <= SUBPIXEL_MAX do y = math.round(baseline)
 
 		vector_instance := Instance {
 			rect   = {pen_x + bbox[0] * em, y - bbox[3] * em, (bbox[2] - bbox[0]) * em, (bbox[3] - bbox[1]) * em},
@@ -183,9 +184,7 @@ push_glyph :: proc(renderer: ^Renderer, face_idx: int, glyph: u32, em, pen_x, ba
 	texel: f32 = 1.0 / ATLAS_SIZE
 
 	magnify: f32 = 0
-	if ratio > 1.05 {
-		magnify = ratio
-	}
+	if ratio > 1.05 do magnify = ratio
 
 	glyph_instance := Instance {
 		rect   = {

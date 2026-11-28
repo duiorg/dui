@@ -102,16 +102,15 @@ real_ms :: proc() -> f64 {
 }
 
 sched_set_rate :: proc(sched: ^Scheduler, hz: f64) {
-	hz := hz if hz > 1 else SCHED_DEFAULT_HZ
+	rate_hz: f64 = SCHED_DEFAULT_HZ
+	if hz > 1 do rate_hz = hz
 
-	sched.period = 1000 / hz
+	sched.period = 1000 / rate_hz
 	sched.margin = max(0.8, sched.period * 0.1)
 }
 
 sched_begin :: proc(sched: ^Scheduler, busy: bool, start := -1.0) {
-	if sched.period == 0 {
-		sched_set_rate(sched, 0)
-	}
+	if sched.period == 0 do sched_set_rate(sched, 0)
 
 	sched.on = true
 	if start >= 0 {
@@ -139,16 +138,13 @@ sched_begin :: proc(sched: ^Scheduler, busy: bool, start := -1.0) {
 	}
 
 	pad := SCHED_PAD_MS
-	if busy {
-		pad = SCHED_BUSY_PAD_MS
-	}
+	if busy do pad = SCHED_BUSY_PAD_MS
+
 	sched.fixed = slowest * 1.1 + pad
 }
 
 sched_end :: proc(sched: ^Scheduler) -> (refused: bool) {
-	if !sched.on {
-		return false
-	}
+	if !sched.on do return false
 
 	sched.on = false
 	work := real_ms() - sched.start - sched.waited
@@ -176,10 +172,12 @@ sched_left :: proc(sched: ^Scheduler) -> f64 {
 	now_fixed := now - sched.start - sched.waited - sched.spent - open_ms
 	fixed_ms := max(sched.fixed, now_fixed + SCHED_TAIL_MS)
 	upload_ms := sched.upload_ratio * sched.raster
+
 	stage_ms: f64 = 0
 	if sched.staging != nil {
 		stage_ms = sched_stage_ms(sched, len(sched.staging^))
 	}
+
 	queued_ms: f64 = 0
 	if sched.queued_ms != nil {
 		queued_ms = sched.queued_ms()
@@ -214,9 +212,7 @@ sched_estimate :: proc(sched: ^Scheduler, kind: Unit_Kind, weight: int) -> f64 {
 		upload_factor = 1 + sched.upload_ratio
 	}
 
-	if rate.seen == 0 {
-		return 0.05 * upload_factor
-	}
+	if rate.seen == 0 do return 0.05 * upload_factor
 
 	return (rate.ms_per_weight * SCHED_RATE_SAFETY * f64(max(weight, 1)) + rate.tail) * upload_factor
 }
@@ -246,9 +242,7 @@ sched_room_ms :: proc(sched: ^Scheduler, kind: Unit_Kind, estimate_ms: f64) -> b
 	}
 
 	sched.refused = true
-	if sched.depth > 0 {
-		sched.nested_refused = true
-	}
+	if sched.depth > 0 do sched.nested_refused = true
 
 	return false
 }
@@ -271,17 +265,13 @@ sched_unit_end :: proc(sched: ^Scheduler, weight := 1) {
 	ms := real_ms() - unit.started_at
 	own_ms := max(ms - (sched.nested - unit.nested), 0)
 	flags := unit_kinds[unit.kind].flags
-	if .Raster in flags {
-		sched.raster += own_ms
-	}
+	if .Raster in flags do sched.raster += own_ms
 
 	if sched.depth > 0 {
 		sched.nested += own_ms
 	} else {
 		sched.spent += ms
-		if .Reserved not_in flags {
-			sched.ran = true
-		}
+		if .Reserved not_in flags do sched.ran = true
 
 		if unit.kind == UNIT_UPLOAD {
 			if sched.raster > 0.05 {
@@ -293,9 +283,7 @@ sched_unit_end :: proc(sched: ^Scheduler, weight := 1) {
 	}
 
 	noted_ms := ms
-	if .Own_Time in flags {
-		noted_ms = own_ms
-	}
+	if .Own_Time in flags do noted_ms = own_ms
 
 	sched_note(sched, unit.kind, noted_ms, weight)
 }

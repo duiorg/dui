@@ -4,6 +4,7 @@ package dui
 
 import "core:fmt"
 import "core:os"
+import "core:path/filepath"
 import "core:strconv"
 import "core:strings"
 import sdl "libs/sdl3"
@@ -20,6 +21,7 @@ Script :: struct {
 	at:           int,
 	queue:        [dynamic]Pending,
 	wait_until:   f64,
+	pick_until:   f64,
 	idle:         bool,
 	idle_until:   f64,
 	fails:        int,
@@ -29,6 +31,9 @@ Script :: struct {
 	keep:         [dynamic]cstring,
 	pos:          [2]f32,
 	reset_mods:   bool,
+	native_open:  string,
+	dock_menu:    string,
+	activates:    bool,
 }
 
 STEP_GAP :: 0.03
@@ -56,25 +61,55 @@ script_load :: proc(script: ^Script) {
 	if len(source) == 0 do return
 
 	script.active = true
+	layout_shifted_hook = keys_shifted
+	palette_watch()
 	for part in strings.split(source, ";", context.temp_allocator) {
 		step := strings.trim_space(part)
 		if len(step) == 0 do continue
 
 		append(&script.steps, strings.clone(step))
 	}
+	when ODIN_OS == .Darwin {
+		secure_input_hook = keys_secure_hold
+		keys_secure_claim(script)
+	}
+}
+
+// The folder of the file the next panel-pick picks, ending in a slash, or "" when none does. A
+// shown remote open panel ignores setDirectoryURL, so scripts start it there, as if the user
+// was there last.
+script_panel_folder :: proc(script: ^Script) -> string {
+	if !script.active do return ""
+
+	next_step_idx := min(script.at, len(script.steps))
+	for step in script.steps[next_step_idx:] {
+		name, _, arg := strings.partition(step, ":")
+		if name != "panel-pick" || !strings.contains(arg, "/") do continue
+
+		paths := strings.split(arg, "|", context.temp_allocator)
+		first_path := paths[0]
+		full, _ := filepath.abs(first_path, context.temp_allocator)
+		dir, _ := os.split_path(full)
+		trimmed_dir := strings.trim_right(dir, "/")
+		return strings.concatenate({trimmed_dir, "/"}, context.temp_allocator)
+	}
+	return ""
 }
 
 script_free :: proc(script: ^Script) {
+	script_app_exit(script)
 	for step in script.steps {
 		delete(step)
 	}
 	delete(script.steps)
 	delete(script.queue)
+	delete(script.dock_menu)
 
 	for kept in script.keep {
 		delete(kept)
 	}
 	delete(script.keep)
+	script_clip_close()
 
 	if script.pending_shot != "" {
 		delete(script.pending_shot)
@@ -93,9 +128,8 @@ script_timeout :: proc(host: ^Sdl_Host) -> i32 {
 		until_wait := i32((script.wait_until - current) * 1000) + 1
 		return clamp(until_wait, 0, 1000)
 	}
-	if script.idle {
-		return 20
-	}
+	if script.idle do return 20
+
 	return 0
 }
 
@@ -147,7 +181,8 @@ ev_key :: proc(host: ^Sdl_Host, keycode: sdl.Keycode, keymod: sdl.Keymod, down: 
 	}
 	event.key.windowID = sdl.GetWindowID(host.window)
 	event.key.key = keycode
-	event.key.mod = keymod
+	event.key.scancode = keys_scancode(keycode)
+	event.key.mod = keymod + script_keys_state.locks
 	event.key.down = down
 	return event
 }
@@ -182,6 +217,9 @@ find_label :: proc(nodes: []A11y_Node, spec: string) -> (A11y_Node, bool) {
 	}
 
 	role_matches :: proc(node: A11y_Node, want_role: string) -> bool {
+		if want_role == "cell" && node.role == .Grid_Cell {
+			return true
+		}
 		return want_role == "" || role_name(node) == want_role || role_name(node.role) == want_role
 	}
 
@@ -197,6 +235,41 @@ find_label :: proc(nodes: []A11y_Node, spec: string) -> (A11y_Node, bool) {
 		}
 	}
 
+	// Nodes scrolled or clipped out of view are still in the tree, with zero size.
+	for node in nodes {
+		if strings.has_prefix(node.label, label) && role_matches(node, want_role) {
+			return node, true
+		}
+	}
+
+	return {}, false
+}
+
+// A modal hides the rest of the window from AT, but the pointer still reaches it: steps that aim
+// at or read the state of an element behind a modal find it in the layout.
+@(private)
+find_behind_modal :: proc(host: ^Sdl_Host, spec: string) -> (A11y_Node, bool) {
+	ui := &host.ui
+	if ui.a11y_modal <= 0 do return {}, false
+
+	label := spec
+	if colon_idx := strings.index_byte(spec, ':'); colon_idx > 0 {
+		label = spec[colon_idx + 1:]
+	}
+	modal := ui.nodes[ui.a11y_modal]
+	for &node, node_idx in ui.nodes {
+		if node.a11y.label != label || node.id == 0 do continue
+		if i32(node_idx) >= ui.a11y_modal && i32(node_idx) <= modal.end do continue
+
+		clipped_rect := rect_intersect(node_rect(&node), node.clip_rect)
+		behind := A11y_Node {
+			id    = node.id,
+			role  = node.a11y.role,
+			label = node.a11y.label,
+			rect  = clipped_rect,
+		}
+		return behind, true
+	}
 	return {}, false
 }
 
@@ -213,6 +286,9 @@ target :: proc(host: ^Sdl_Host, spec: string) -> ([2]f32, bool) {
 		}
 
 		node, ok := find_label(host.out.a11y, label)
+		if !ok {
+			node, ok = find_behind_modal(host, label)
+		}
 		if !ok {
 			fmt.println("FAIL target", spec, "not found")
 			host.script.fails += 1
@@ -231,9 +307,7 @@ target :: proc(host: ^Sdl_Host, spec: string) -> ([2]f32, bool) {
 	}
 
 	parts := strings.split(spec, ",", context.temp_allocator)
-	if len(parts) < 2 {
-		return {}, false
-	}
+	if len(parts) < 2 do return {}, false
 
 	x, _ := strconv.parse_f32(strings.trim_space(parts[0]))
 	y, _ := strconv.parse_f32(strings.trim_space(parts[1]))
@@ -241,7 +315,7 @@ target :: proc(host: ^Sdl_Host, spec: string) -> ([2]f32, bool) {
 }
 
 @(private)
-parse_key :: proc(spec: string) -> (sdl.Keycode, sdl.Keymod) {
+parse_key :: proc(spec: string, platform := Platform.Mac) -> (sdl.Keycode, sdl.Keymod, bool) {
 	keymod: sdl.Keymod
 	keycode: sdl.Keycode
 
@@ -251,7 +325,11 @@ parse_key :: proc(spec: string) -> (sdl.Keycode, sdl.Keymod) {
 		case "cmd":
 			keymod += {.LGUI}
 		case "mod":
-			keymod += {.LGUI}
+			if platform == .Mac {
+				keymod += {.LGUI}
+			} else {
+				keymod += {.LCTRL}
+			}
 		case "word":
 			keymod += {.LALT}
 		case "shift":
@@ -273,7 +351,10 @@ parse_key :: proc(spec: string) -> (sdl.Keycode, sdl.Keymod) {
 		case "insert":
 			keycode = sdl.K_INSERT
 		case "top", "bottom":
-			keycode = sdl.K_UP if part == "top" else sdl.K_DOWN
+			keycode = sdl.K_DOWN
+			if part == "top" {
+				keycode = sdl.K_UP
+			}
 			keymod += {.LGUI}
 		case "space":
 			keycode = sdl.K_SPACE
@@ -293,17 +374,24 @@ parse_key :: proc(spec: string) -> (sdl.Keycode, sdl.Keymod) {
 			keycode = sdl.K_PAGEUP
 		case "pagedown":
 			keycode = sdl.K_PAGEDOWN
-		case "f10":
-			keycode = sdl.K_F10
+		case "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12":
+			number, _ := strconv.parse_int(part[1:])
+			keycode = sdl.K_F1 + sdl.Keycode(number - 1)
+		case "kp1", "kp2", "kp3", "kp4", "kp5", "kp6", "kp7", "kp8", "kp9":
+			keycode = sdl.K_KP_1 + sdl.Keycode(part[2] - '1')
+		case "kp0":
+			keycode = sdl.K_KP_0
+		case "kpenter":
+			keycode = sdl.K_KP_ENTER
 		case "menu", "application":
 			keycode = sdl.K_APPLICATION
 		case:
-			if len(part) == 1 {
-				keycode = sdl.Keycode(part[0])
-			}
+			if len(part) != 1 do return keycode, keymod, false
+
+			keycode = sdl.Keycode(part[0])
 		}
 	}
-	return keycode, keymod
+	return keycode, keymod, true
 }
 
 @(private)
@@ -338,6 +426,9 @@ snapshot :: proc(host: ^Sdl_Host) {
 @(private)
 check :: proc(host: ^Sdl_Host, want: string, negate: bool) {
 	dump := a11y_dump(host.out.a11y, context.temp_allocator)
+	if host.script.dock_menu != "" {
+		dump = strings.concatenate({dump, host.script.dock_menu}, context.temp_allocator)
+	}
 	found := strings.contains(dump, want)
 
 	suffix := ""
@@ -361,6 +452,11 @@ script_step :: proc(host: ^Sdl_Host) {
 	if len(script.queue) > 0 {
 		if script.queue[0].at <= current {
 			event := script.queue[0].event
+			// A late, slow frame would bunch the fingers up and fake a fast fling.
+			#partial switch event.type {
+			case .FINGER_DOWN, .FINGER_MOTION, .FINGER_UP:
+				event.tfinger.timestamp = host.start + u64(script.queue[0].at * NS_PER_SECOND)
+			}
 			ordered_remove(&script.queue, 0)
 			_ = sdl.PushEvent(&event)
 		}
@@ -368,7 +464,7 @@ script_step :: proc(host: ^Sdl_Host) {
 	}
 
 	if script.reset_mods {
-		sdl.SetModState({})
+		sdl.SetModState(pointer_held)
 		script.reset_mods = false
 	}
 	if current < script.wait_until do return
@@ -392,6 +488,8 @@ script_step :: proc(host: ^Sdl_Host) {
 		return
 	}
 
+	if script.at == 0 && !script_app_focused(host) do return
+
 	step := script.steps[script.at]
 	script.at += 1
 
@@ -409,6 +507,9 @@ script_step :: proc(host: ^Sdl_Host) {
 
 		push_at(host, ev_move(host, pos), 0)
 		if command == "hover" || command == "move" do return
+
+		// Touching the trackpad to click ends a flick's momentum.
+		momentum_stop()
 
 		button: u8 = sdl.BUTTON_LEFT
 		if command == "rclick" {
@@ -498,7 +599,8 @@ script_step :: proc(host: ^Sdl_Host) {
 	case "type":
 		for r in arg {
 			encoded, byte_count := utf8_encode(r)
-			push_at(host, ev_text(host, string(encoded[:byte_count]), false), TYPE_GAP)
+			char_text := string(encoded[:byte_count])
+			push_at(host, ev_text(host, char_text, false), TYPE_GAP)
 		}
 
 	case "paste":
@@ -508,7 +610,14 @@ script_step :: proc(host: ^Sdl_Host) {
 		push_at(host, ev_text(host, arg, true), TYPE_GAP)
 
 	case "key":
-		keycode, keymod := parse_key(arg)
+		if native_menu_key(host, arg) do return
+
+		keycode, keymod, ok := parse_key(arg, host.ui.host.platform)
+		if !ok {
+			fmt.println("FAIL unknown key", arg)
+			script.fails += 1
+			return
+		}
 		push_at(host, ev_key(host, keycode, keymod, true), TYPE_GAP)
 		push_at(host, ev_key(host, keycode, keymod, false), TYPE_GAP)
 
@@ -538,7 +647,7 @@ script_step :: proc(host: ^Sdl_Host) {
 		check(host, arg, true)
 
 	case "clip":
-		clip_set(host, unescape(arg))
+		clip_write_string(unescape(arg))
 
 	case "expect-clip":
 		check_clip(host, unescape(arg))
@@ -581,7 +690,12 @@ script_step :: proc(host: ^Sdl_Host) {
 		parts := strings.split(arg, "|", context.temp_allocator)
 		if len(parts) < 2 do return
 
-		node, ok := find_label(host.out.a11y, strings.trim_prefix(parts[1], "@"))
+		label := strings.trim_prefix(parts[1], "@")
+		node, ok := find_label(host.out.a11y, label)
+		if !ok {
+			// An AT can hold a stale reference to a node it no longer sees; dui must refuse it.
+			node.id, ok = hidden_target(host, label)
+		}
 		if !ok {
 			fmt.println("FAIL a11y target", parts[1])
 			script.fails += 1
@@ -600,6 +714,28 @@ script_step :: proc(host: ^Sdl_Host) {
 			action = .Decrement
 		case "set":
 			action = .Set_Value
+		case "menu":
+			action = .Show_Menu
+		case "select":
+			action = .Select
+		case "insert":
+			action = .Insert
+		case "scroll":
+			action = .Scroll_Into_View
+		case "expand":
+			action = .Expand
+		case "collapse":
+			action = .Collapse
+		case "cancel":
+			action = .Cancel
+		case "confirm":
+			action = .Confirm
+		case "custom":
+			action = .Custom
+		case:
+			fmt.println("FAIL unknown a11y action", parts[0])
+			script.fails += 1
+			return
 		}
 
 		value := ""
@@ -609,13 +745,42 @@ script_step :: proc(host: ^Sdl_Host) {
 		input_a11y(&host.ui, node.id, action, value)
 		wake_frame(host)
 
+	case "platform":
+		switch arg {
+		case "mac":
+			host.ui.host.platform = .Mac
+		case "windows", "win":
+			host.ui.host.platform = .Windows
+		case "linux":
+			host.ui.host.platform = .Linux
+		case:
+			fmt.println("FAIL unknown platform", arg)
+			script.fails += 1
+		}
+		wake_frame(host)
+
 	case "quit":
 		script.at = len(script.steps)
 
 	case:
+		for family in SCRIPT_FAMILIES {
+			if family(host, command, arg) do return
+		}
 		fmt.println("FAIL unknown step", step)
 		script.fails += 1
 	}
+}
+
+// Each family handles its own steps and returns false for the ones it doesn't know.
+@(private)
+SCRIPT_FAMILIES := [?]proc(host: ^Sdl_Host, command, arg: string) -> bool {
+	script_pointer,
+	script_keys,
+	script_layout,
+	script_text,
+	script_access,
+	script_display,
+	script_app,
 }
 
 @(private)
@@ -725,7 +890,7 @@ report :: proc(host: ^Sdl_Host, ok: bool, step: string, got: string) {
 
 @(private)
 check_clip :: proc(host: ^Sdl_Host, want: string) {
-	got := clip_get(host, context.temp_allocator)
+	got := script_clip_read(false, context.temp_allocator)
 
 	ok := got == want
 	switch {
@@ -752,10 +917,12 @@ check_sel :: proc(host: ^Sdl_Host, arg: string) {
 		return
 	}
 
-	lo, hi := int(node.sel_start), int(node.sel_end)
+	lo := int(node.sel_start)
+	hi := int(node.sel_end)
 	for &ui_node in host.ui.nodes {
 		if ui_node.id == node.id && ui_node.kind == .Text && !ui_node.selectable {
-			lo, hi = int(ui_node.sel_lo), int(ui_node.sel_hi)
+			lo = int(ui_node.sel_lo)
+			hi = int(ui_node.sel_hi)
 		}
 	}
 	got := fmt.tprintf("%d,%d", lo, hi)
@@ -771,7 +938,9 @@ check_sel :: proc(host: ^Sdl_Host, arg: string) {
 		if len(want) == 2 {
 			want_lo, _ := strconv.parse_int(want[0])
 			want_hi, _ := strconv.parse_int(want[1])
-			ok = (want[0] == "*" || want_lo == lo) && (want[1] == "*" || want[1] == "+" && hi > lo || want_hi == hi)
+			lo_matches := want[0] == "*" || want_lo == lo
+			hi_matches := want[1] == "*" || want[1] == "+" && hi > lo || want_hi == hi
+			ok = lo_matches && hi_matches
 		}
 	}
 	report(host, ok, step, got)
@@ -779,30 +948,62 @@ check_sel :: proc(host: ^Sdl_Host, arg: string) {
 
 @(private)
 check_visible :: proc(host: ^Sdl_Host, spec: string, want_visible: bool) {
-	nodes := host.out.a11y
-	label := strings.trim_prefix(spec, "@")
-	visible := false
-	if node, found := find_label(nodes, label); found {
-		visible = true
-		rect := node.rect
-		window := host.ui.size
-		if rect.y + rect.h <= 0 || rect.y >= window.y {
-			visible = false
-		}
-
-		parent := node.parent
-		for parent >= 0 {
-			ancestor := nodes[parent]
-			if ancestor.role == .Scroll_Area {
-				outer := ancestor.rect
-				if rect.y + rect.h <= outer.y || rect.y >= outer.y + outer.h {
-					visible = false
-				}
-			}
-			parent = ancestor.parent
-		}
+	@(static) settled_step: int
+	visible := view_state(host, spec) != "hidden"
+	// A scroll still gliding hasn't reached what the step checks, so it is checked once settled.
+	if visible != want_visible && host.out.wake_at > 0 && settled_step != host.script.at {
+		settled_step = host.script.at
+		host.script.at -= 1
+		host.script.idle = true
+		host.script.idle_until = now(host) + IDLE_SECONDS
+		wake_frame(host)
+		return
 	}
+	settled_step = 0
 
-	step := fmt.tprintf("expect-%s %s", want_visible ? "visible" : "hidden", spec)
-	report(host, visible == want_visible, step, visible ? "visible" : "hidden")
+	visible_word := "hidden"
+	if want_visible {
+		visible_word = "visible"
+	}
+	step := fmt.tprintf("expect-%s %s", visible_word, spec)
+	got := "hidden"
+	if visible {
+		got = "visible"
+	}
+	report(host, visible == want_visible, step, got)
+}
+
+// A node drawn this frame but left out of the accessibility tree, matched by its label and role.
+@(private)
+hidden_target :: proc(host: ^Sdl_Host, spec: string) -> (Id, bool) {
+	label := spec
+	want_role := ""
+	if colon_idx := strings.index_byte(spec, ':'); colon_idx > 0 {
+		want_role = spec[:colon_idx]
+		label = spec[colon_idx + 1:]
+	}
+	for &node, node_idx in host.ui.nodes {
+		if node.id == 0 do continue
+
+		name := node.a11y.label
+		if name == "" {
+			name = node.box.label
+		}
+		if name == "" && interactive_node(&node) {
+			builder := strings.builder_make(context.temp_allocator)
+			collect_text(&host.ui, i32(node_idx), &builder)
+			name = strings.to_string(builder)
+		}
+		if name != label do continue
+
+		role := node.a11y.role
+		is_button_like := node.flags & {.Clickable, .Focusable, .Selectable} == {.Clickable, .Focusable}
+		if role == .None && is_button_like {
+			role = .Button
+		}
+		if want_role != "" && role_name(role) != want_role do continue
+
+		return node.id, true
+	}
+	return 0, false
 }

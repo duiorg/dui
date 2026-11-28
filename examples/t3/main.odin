@@ -59,10 +59,10 @@ State :: struct {
 	toast_at:       f64,
 }
 
-toast :: proc(ui: ^dui.Context, s: ^State, text: string) {
-	delete(s.toast)
-	s.toast = strings.clone(text)
-	s.toast_at = ui.time
+toast :: proc(ui: ^dui.Context, state: ^State, text: string) {
+	delete(state.toast)
+	state.toast = strings.clone(text)
+	state.toast_at = ui.time
 }
 
 button_box :: proc(label: string, active := false, ghost := false, key: u64 = 0) -> dui.Box {
@@ -74,10 +74,12 @@ button_box :: proc(label: string, active := false, ghost := false, key: u64 = 0)
 	}
 	if ghost {
 		border = {}
-		if !active {
-			fill = {}
-		}
+		if !active do fill = {}
 	}
+
+	hover_fill := C_HOVER
+	if active do hover_fill = C_SELECTED
+
 	return {
 		dir = .Row,
 		align = .Center,
@@ -88,7 +90,7 @@ button_box :: proc(label: string, active := false, ghost := false, key: u64 = 0)
 		fill = fill,
 		border = border,
 		border_width = 1,
-		hover = {fill = active ? C_SELECTED : C_HOVER},
+		hover = {fill = hover_fill},
 		clickable = true,
 		focusable = true,
 		cursor = .Pointer,
@@ -100,7 +102,7 @@ button_box :: proc(label: string, active := false, ghost := false, key: u64 = 0)
 
 icon_button :: proc(
 	ui: ^dui.Context,
-	g: Glyph,
+	kind: Glyph,
 	label: string,
 	size: f32 = 28,
 	key: u64 = 0,
@@ -109,69 +111,78 @@ icon_button :: proc(
 	style := ui.styles.button
 	style.sizes[.Icon] = {size, 0}
 	if dui.button_box_begin(ui, {variant = .Ghost, size = .Icon, label = label, key = key, style = &style}, loc) {
-		glyph(ui, g, 14, dui.here(ui).hovered ? C_TEXT : C_MUTED)
+		glyph_color := C_MUTED
+		if dui.here(ui).hovered do glyph_color = C_TEXT
+
+		glyph(ui, kind, 14, glyph_color)
 	}
 	return dui.interact(ui, ui.last_id).clicked
 }
 
-side_pad :: proc(s: ^State) -> f32 {
-	return s.narrow ? 12 : 24
+side_pad :: proc(state: ^State) -> f32 {
+	padding: f32 = 24
+	if state.narrow do padding = 12
+
+	return padding
 }
 
-plural :: proc(n: int, word: string) -> string {
-	return fmt.tprintf("%d %s%s", n, word, n == 1 ? "" : "s")
+plural :: proc(count: int, word: string) -> string {
+	suffix := "s"
+	if count == 1 do suffix = ""
+
+	return fmt.tprintf("%d %s%s", count, word, suffix)
 }
 
-handle_shortcuts :: proc(ui: ^dui.Context, s: ^State) {
+handle_shortcuts :: proc(ui: ^dui.Context, state: ^State) {
 	cmd := dui.primary_mod(ui)
 	if dui.shortcut(ui, {cmd}, .N) {
-		new_thread(s, s.selected.project)
+		new_thread(state, state.selected.project)
 	}
 	if dui.shortcut(ui, {cmd}, .B) {
-		s.sidebar_open = !s.sidebar_open
+		state.sidebar_open = !state.sidebar_open
 	}
 	if dui.shortcut(ui, {cmd}, .D) {
-		s.diff_open = !s.diff_open
+		state.diff_open = !state.diff_open
 	}
 	if dui.shortcut(ui, {cmd}, .K) {
-		s.sidebar_open = true
-		if s.search_id != 0 {
-			dui.focus(ui, s.search_id)
+		state.sidebar_open = true
+		if state.search_id != 0 {
+			dui.focus(ui, state.search_id)
 		}
 	}
-	if s.focus_composer && s.composer_id != 0 {
-		dui.focus(ui, s.composer_id)
-		s.focus_composer = false
+	if state.focus_composer && state.composer_id != 0 {
+		dui.focus(ui, state.composer_id)
+		state.focus_composer = false
 	}
-	if ui.focus == 0 && s.composer_id != 0 {
+	if ui.focus == 0 && state.composer_id != 0 {
+		ui.ime.text = true
 		for event in ui.events {
 			if event.kind == .Text && !event.handled {
-				dui.focus(ui, s.composer_id)
+				dui.focus(ui, state.composer_id)
 				break
 			}
 		}
 	}
 }
 
-update_sims :: proc(ui: ^dui.Context, s: ^State) {
-	for p in s.projects {
-		for t in p.threads {
-			at := update_sim(s, t, ui.time)
-			if at > 0 && at <= ui.time {
+update_sims :: proc(ui: ^dui.Context, state: ^State) {
+	for project in state.projects {
+		for thread in project.threads {
+			wake_at := update_sim(state, thread, ui.time)
+			if wake_at > 0 && wake_at <= ui.time {
 				ui.dirty = true
-			} else if at > 0 {
-				dui.wake(ui, at)
+			} else if wake_at > 0 {
+				dui.wake(ui, wake_at)
 			}
 		}
 	}
 }
 
-draw_toast :: proc(ui: ^dui.Context, s: ^State) {
-	age := ui.time - s.toast_at
-	visible := len(s.toast) > 0 && age < 2.6
-	if visible {
-		dui.wake(ui, s.toast_at + 2.6)
-	}
+draw_toast :: proc(ui: ^dui.Context, state: ^State) {
+	age := ui.time - state.toast_at
+	visible := len(state.toast) > 0 && age < 2.6
+	if visible do dui.wake(ui, state.toast_at + 2.6)
+
 	if dui.box(
 		ui,
 		{position = .Absolute, offset = {0, HEADER_H + 14}, width = dui.grow(), dir = .Row, justify = .Center},
@@ -196,36 +207,36 @@ draw_toast :: proc(ui: ^dui.Context, s: ^State) {
 			},
 		) {
 			glyph(ui, .Dot, 12, C_GREEN)
-			dui.text(ui, s.toast, {size = 13, nowrap = true})
+			dui.text(ui, state.toast, {size = 13, nowrap = true})
 		}
 	}
 }
 
-app :: proc(ui: ^dui.Context, s: ^State) {
+app :: proc(ui: ^dui.Context, state: ^State) {
 	narrow := ui.size.x < NARROW_W
-	if narrow != s.narrow {
-		s.narrow = narrow
-		s.sidebar_open = !narrow
-		s.diff_open = false
+	if narrow != state.narrow {
+		state.narrow = narrow
+		state.sidebar_open = !narrow
+		state.diff_open = false
 	}
-	update_sims(ui, s)
-	handle_shortcuts(ui, s)
+	update_sims(ui, state)
+	handle_shortcuts(ui, state)
 
 	if dui.row(ui, {width = dui.grow(), height = dui.grow(), fill = C_BG}) {
 		if !narrow {
-			draw_sidebar(ui, s)
+			draw_sidebar(ui, state)
 		}
-		if !narrow || !s.diff_open {
+		if !narrow || !state.diff_open {
 			if dui.column(ui, {width = dui.grow(), height = dui.grow(), clip = true}) {
-				draw_header(ui, s, s.selected)
-				draw_timeline(ui, s, s.selected)
-				draw_composer(ui, s, s.selected)
-				draw_toast(ui, s)
+				draw_header(ui, state, state.selected)
+				draw_timeline(ui, state, state.selected)
+				draw_composer(ui, state, state.selected)
+				draw_toast(ui, state)
 			}
 		}
-		draw_diff_panel(ui, s, s.selected)
+		draw_diff_panel(ui, state, state.selected)
 		if narrow {
-			draw_sidebar_overlay(ui, s)
+			draw_sidebar_overlay(ui, state)
 		}
 	}
 }

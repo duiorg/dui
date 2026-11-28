@@ -35,11 +35,11 @@ State :: struct {
 	view:     dui.Rect,
 }
 
-state_init :: proc(s: ^State) {
-	s.camera = {-80, -100, 1}
-	s.selected = -1
+state_init :: proc(app_state: ^State) {
+	app_state.camera = {-80, -100, 1}
+	app_state.selected = -1
 	append(
-		&s.cards,
+		&app_state.cards,
 		Card{{0, 0}, {220, 130}, "Research", "Interview five users", dui.rgb(0x6366f1)},
 		Card{{280, 40}, {200, 150}, "Wireframes", "Sketch the main flows", dui.rgb(0x0ea5e9)},
 		Card{{80, 220}, {240, 120}, "Prototype", "Clickable in Figma", dui.rgb(0x10b981)},
@@ -48,24 +48,25 @@ state_init :: proc(s: ^State) {
 	)
 }
 
-to_world :: proc(s: ^State, local: dui.Vec2) -> dui.Vec2 {
-	return {s.camera.x, s.camera.y} + local / s.camera.zoom
+to_world :: proc(app_state: ^State, local: dui.Vec2) -> dui.Vec2 {
+	return {app_state.camera.x, app_state.camera.y} + local / app_state.camera.zoom
 }
 
-to_screen :: proc(s: ^State, rect: dui.Rect, world: dui.Vec2) -> dui.Vec2 {
-	return {rect.x, rect.y} + (world - {s.camera.x, s.camera.y}) * s.camera.zoom
+to_screen :: proc(app_state: ^State, rect: dui.Rect, world: dui.Vec2) -> dui.Vec2 {
+	return {rect.x, rect.y} + (world - {app_state.camera.x, app_state.camera.y}) * app_state.camera.zoom
 }
 
-zoom_at :: proc(s: ^State, factor: f32, local: dui.Vec2) {
-	anchor := to_world(s, local)
-	s.camera.zoom = clamp(s.camera.zoom * factor, MIN_ZOOM, MAX_ZOOM)
-	s.camera.x = anchor.x - local.x / s.camera.zoom
-	s.camera.y = anchor.y - local.y / s.camera.zoom
+zoom_at :: proc(app_state: ^State, factor: f32, local: dui.Vec2) {
+	anchor := to_world(app_state, local)
+
+	app_state.camera.zoom = clamp(app_state.camera.zoom * factor, MIN_ZOOM, MAX_ZOOM)
+	app_state.camera.x = anchor.x - local.x / app_state.camera.zoom
+	app_state.camera.y = anchor.y - local.y / app_state.camera.zoom
 }
 
-card_at :: proc(s: ^State, world: dui.Vec2) -> int {
-	for card_idx := len(s.cards) - 1; card_idx >= 0; card_idx -= 1 {
-		card := s.cards[card_idx]
+card_at :: proc(app_state: ^State, world: dui.Vec2) -> int {
+	for card_idx := len(app_state.cards) - 1; card_idx >= 0; card_idx -= 1 {
+		card := app_state.cards[card_idx]
 		if world.x >= card.pos.x &&
 		   world.y >= card.pos.y &&
 		   world.x < card.pos.x + card.size.x &&
@@ -73,31 +74,35 @@ card_at :: proc(s: ^State, world: dui.Vec2) -> int {
 			return card_idx
 		}
 	}
+
 	return -1
 }
 
-fit :: proc(s: ^State) {
-	if len(s.cards) == 0 || s.view.w <= 0 || s.view.h <= 0 do return
+fit :: proc(app_state: ^State) {
+	if len(app_state.cards) == 0 || app_state.view.w <= 0 || app_state.view.h <= 0 {
+		return
+	}
 
-	lo := s.cards[0].pos
-	hi := lo + s.cards[0].size
-	for card in s.cards {
+	lo := app_state.cards[0].pos
+	hi := lo + app_state.cards[0].size
+	for card in app_state.cards {
 		lo = {min(lo.x, card.pos.x), min(lo.y, card.pos.y)}
 		hi = {max(hi.x, card.pos.x + card.size.x), max(hi.y, card.pos.y + card.size.y)}
 	}
 
 	size := hi - lo
-	s.camera.zoom = clamp(min(s.view.w / size.x, s.view.h / size.y) * 0.85, MIN_ZOOM, MAX_ZOOM)
+	app_state.camera.zoom = clamp(min(app_state.view.w / size.x, app_state.view.h / size.y) * 0.85, MIN_ZOOM, MAX_ZOOM)
+
 	center := (lo + hi) / 2
-	s.camera.x = center.x - s.view.w / 2 / s.camera.zoom
-	s.camera.y = center.y - s.view.h / 2 / s.camera.zoom
+	app_state.camera.x = center.x - app_state.view.w / 2 / app_state.camera.zoom
+	app_state.camera.y = center.y - app_state.view.h / 2 / app_state.camera.zoom
 }
 
-draw_canvas :: proc(ui: ^dui.Context, rect: dui.Rect, s: ^State) {
-	zoom := s.camera.zoom
+draw_canvas :: proc(ui: ^dui.Context, rect: dui.Rect, app_state: ^State) {
+	zoom := app_state.camera.zoom
 
-	for card, card_idx in s.cards {
-		pos := to_screen(s, rect, card.pos)
+	for card, card_idx in app_state.cards {
+		pos := to_screen(app_state, rect, card.pos)
 		box := dui.Rect{pos.x, pos.y, card.size.x * zoom, card.size.y * zoom}
 		radius := CARD_RADIUS * zoom
 
@@ -105,7 +110,7 @@ draw_canvas :: proc(ui: ^dui.Context, rect: dui.Rect, s: ^State) {
 		dui.draw_rect(ui, box, POPOVER_BG, radius, BORDER, 1)
 		dui.draw_rect(ui, {box.x, box.y, 6 * zoom, box.h}, card.color, radius)
 
-		if card_idx == s.selected {
+		if card_idx == app_state.selected {
 			outline := dui.Rect{box.x - 3, box.y - 3, box.w + 6, box.h + 6}
 			dui.draw_rect(ui, outline, {}, radius + 3, RING, 2)
 		}
@@ -118,77 +123,82 @@ draw_canvas :: proc(ui: ^dui.Context, rect: dui.Rect, s: ^State) {
 	}
 }
 
-canvas :: proc(ui: ^dui.Context, s: ^State) {
+canvas :: proc(ui: ^dui.Context, app_state: ^State) {
 	cursor := dui.Cursor.Default
-	if s.panning {
+	if app_state.panning {
 		cursor = .Grabbing
-	} else if s.hand {
+	} else if app_state.hand {
 		cursor = .Grab
 	}
 
-	r := dui.region(
+	canvas_region := dui.region(
 		ui,
 		{width = dui.grow(), height = dui.grow(), fill = MUTED, cursor = cursor, label = "Canvas"},
 		draw_canvas,
-		s,
+		app_state,
 	)
-	s.view = r.rect
+	app_state.view = canvas_region.rect
 
-	if r.hovered && dui.key_pressed(ui, .Space) {
-		s.hand = true
+	if canvas_region.hovered && dui.key_pressed(ui, .Space) {
+		app_state.hand = true
 	}
+
 	if dui.key_pressed(ui, .Escape) {
-		s.hand = false
-		s.selected = -1
+		app_state.hand = false
+		app_state.selected = -1
 	}
 
-	if r.went_down[.Middle] || (r.went_down[.Left] && s.hand) {
-		s.panning = true
-	} else if r.went_down[.Left] {
-		hit := card_at(s, to_world(s, r.pointer))
-		s.selected = -1
+	if canvas_region.went_down[.Middle] || (canvas_region.went_down[.Left] && app_state.hand) {
+		app_state.panning = true
+	} else if canvas_region.went_down[.Left] {
+		hit := card_at(app_state, to_world(app_state, canvas_region.pointer))
+
+		app_state.selected = -1
 		if hit >= 0 {
-			card := s.cards[hit]
-			ordered_remove(&s.cards, hit)
-			append(&s.cards, card)
-			s.selected = len(s.cards) - 1
-			s.dragging = true
+			card := app_state.cards[hit]
+			ordered_remove(&app_state.cards, hit)
+			append(&app_state.cards, card)
+			app_state.selected = len(app_state.cards) - 1
+			app_state.dragging = true
 		}
 	}
 
-	if s.panning {
-		s.camera.x -= r.delta.x / s.camera.zoom
-		s.camera.y -= r.delta.y / s.camera.zoom
-	} else if s.dragging && s.selected >= 0 && r.held[.Left] {
-		s.cards[s.selected].pos += r.delta / s.camera.zoom
+	if app_state.panning {
+		app_state.camera.x -= canvas_region.delta.x / app_state.camera.zoom
+		app_state.camera.y -= canvas_region.delta.y / app_state.camera.zoom
+	} else if app_state.dragging && app_state.selected >= 0 && canvas_region.held[.Left] {
+		app_state.cards[app_state.selected].pos += canvas_region.delta / app_state.camera.zoom
 	}
 
-	if r.went_up[.Middle] || r.went_up[.Left] {
-		if s.panning && r.went_up[.Left] {
-			s.hand = false
+	if canvas_region.went_up[.Middle] || canvas_region.went_up[.Left] {
+		if app_state.panning && canvas_region.went_up[.Left] {
+			app_state.hand = false
 		}
+
 		// held stays true on the release frame, so leave out the button that just went up.
-		middle := r.held[.Middle] && !r.went_up[.Middle]
-		left := r.held[.Left] && !r.went_up[.Left]
-		s.panning = middle || (s.hand && left)
-		s.dragging = s.dragging && left
+		middle := canvas_region.held[.Middle] && !canvas_region.went_up[.Middle]
+		left := canvas_region.held[.Left] && !canvas_region.went_up[.Left]
+		app_state.panning = middle || (app_state.hand && left)
+		app_state.dragging = app_state.dragging && left
 	}
 
-	if r.wheel != {} {
-		if r.mods & {.Cmd, .Ctrl} != {} {
-			zoom_at(s, math.exp(r.wheel.y * WHEEL_ZOOM), r.pointer)
+	if canvas_region.wheel != {} {
+		if canvas_region.mods & {.Cmd, .Ctrl} != {} {
+			zoom_at(app_state, math.exp(canvas_region.wheel.y * WHEEL_ZOOM), canvas_region.pointer)
 		} else {
-			s.camera.x -= r.wheel.x / s.camera.zoom
-			s.camera.y -= r.wheel.y / s.camera.zoom
+			app_state.camera.x -= canvas_region.wheel.x / app_state.camera.zoom
+			app_state.camera.y -= canvas_region.wheel.y / app_state.camera.zoom
 		}
 	}
-	if r.zoom != 1 {
-		zoom_at(s, r.zoom, r.pointer)
+
+	if canvas_region.zoom != 1 {
+		zoom_at(app_state, canvas_region.zoom, canvas_region.pointer)
 	}
 }
 
-toolbar :: proc(ui: ^dui.Context, s: ^State) {
-	center := dui.Vec2{s.view.w / 2, s.view.h / 2}
+toolbar :: proc(ui: ^dui.Context, app_state: ^State) {
+	center := dui.Vec2{app_state.view.w / 2, app_state.view.h / 2}
+
 	if dui.box(ui, {position = .Absolute, offset = {0, 16}, width = dui.grow(), dir = .Row, justify = .Center}) {
 		panel := dui.Box {
 			dir = .Row,
@@ -205,31 +215,32 @@ toolbar :: proc(ui: ^dui.Context, s: ^State) {
 		}
 		if dui.box(ui, panel) {
 			if dui.icon_button(ui, .Minus, "Zoom out", {variant = .Ghost}).clicked {
-				zoom_at(s, 1 / BUTTON_ZOOM, center)
+				zoom_at(app_state, 1 / BUTTON_ZOOM, center)
 			}
-			percent := fmt.tprintf("%d%%", int(math.round(s.camera.zoom * 100)))
+
+			zoom_percent := int(math.round(app_state.camera.zoom * 100))
+			percent := fmt.tprintf("%d%%", zoom_percent)
 			if dui.button(ui, percent, {variant = .Ghost, width = dui.fixed(64), label = "Reset zoom"}).clicked {
-				zoom_at(s, 1 / s.camera.zoom, center)
+				zoom_at(app_state, 1 / app_state.camera.zoom, center)
 			}
 			if dui.icon_button(ui, .Plus, "Zoom in", {variant = .Ghost}).clicked {
-				zoom_at(s, BUTTON_ZOOM, center)
+				zoom_at(app_state, BUTTON_ZOOM, center)
 			}
 			if dui.button(ui, "Fit", {variant = .Ghost}).clicked {
-				fit(s)
+				fit(app_state)
 			}
 		}
 	}
 }
 
-app :: proc(ui: ^dui.Context, s: ^State) {
-	camera := s.camera
+app :: proc(ui: ^dui.Context, app_state: ^State) {
+	camera := app_state.camera
 	if dui.box(ui, {width = dui.grow(), height = dui.grow()}) {
-		canvas(ui, s)
-		toolbar(ui, s)
+		canvas(ui, app_state)
+		toolbar(ui, app_state)
 	}
-	if s.camera != camera {
-		ui.repaint = true
-	}
+
+	if app_state.camera != camera do ui.repaint = true
 }
 
 BORDER :: dui.Color{0xe4, 0xe4, 0xe7, 255}

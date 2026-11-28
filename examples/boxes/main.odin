@@ -180,6 +180,7 @@ placement :: proc(ui: ^dui.Context) {
 		border_width = 1,
 		fill         = MUTED,
 	}
+
 	if dui.box(ui, stage) {
 		pin(ui, "{0, 0}", {0, 0}, {8, 8})
 		pin(ui, "{0.5, 0}", {0.5, 0}, {0, 8})
@@ -215,13 +216,14 @@ placement :: proc(ui: ^dui.Context) {
 	}
 }
 
-blocking :: proc(ui: ^dui.Context, s: ^State) {
+blocking :: proc(ui: ^dui.Context, app_state: ^State) {
 	section(
 		ui,
 		"block_pointer",
 		"A box with block_pointer catches clicks and the wheel so nothing under it gets them, without becoming clickable or focusable.",
 	)
-	dui.checkbox(ui, "Cover the button with a blocking glass", &s.blocked)
+	dui.checkbox(ui, "Cover the button with a blocking glass", &app_state.blocked)
+
 	area := dui.Box {
 		width   = dui.fixed(320),
 		height  = dui.fixed(90),
@@ -229,26 +231,34 @@ blocking :: proc(ui: ^dui.Context, s: ^State) {
 		justify = .Center,
 	}
 	if dui.box(ui, area) {
-		if dui.button(ui, fmt.tprintf("Clicked %d times", s.clicks), {variant = .Primary}).clicked {
-			s.clicks += 1
+		if dui.button(ui, fmt.tprintf("Clicked %d times", app_state.clicks), {variant = .Primary}).clicked {
+			app_state.clicks += 1
 		}
+
+		glass_alpha: u8 = 0
+		glass_note := "Passes clicks through"
+		if app_state.blocked {
+			glass_alpha = 30
+			glass_note = "Blocked"
+		}
+
 		glass := dui.Box {
 			position = .Absolute,
 			width = dui.grow(),
 			height = dui.grow(),
 			radius = 8,
-			fill = dui.with_alpha(FG, s.blocked ? 30 : 0),
+			fill = dui.with_alpha(FG, glass_alpha),
 			border = MUTED_FG,
 			border_width = 1,
 			border_style = .Dashed,
-			block_pointer = s.blocked,
+			block_pointer = app_state.blocked,
 			align = .End,
 			justify = .End,
 			padding = dui.all(6),
 			text = {size = 12, color = MUTED_FG},
 		}
 		if dui.box(ui, glass) {
-			dui.text(ui, s.blocked ? "Blocked" : "Passes clicks through")
+			dui.text(ui, glass_note)
 		}
 	}
 }
@@ -268,6 +278,7 @@ gaps :: proc(ui: ^dui.Context) {
 		dui.gap(ui, 64, 0)
 		dui.badge(ui, "64 px")
 	}
+
 	if dui.row(ui, {gap = 6, row_gap = 18, wrap = true, width = dui.fixed(420)}) {
 		for i in 0 ..< 14 {
 			dui.scope(ui, i)
@@ -276,14 +287,14 @@ gaps :: proc(ui: ^dui.Context) {
 	}
 }
 
-app :: proc(ui: ^dui.Context, s: ^State) {
+app :: proc(ui: ^dui.Context, app_state: ^State) {
 	if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {
 		if dui.column(ui, {padding = dui.all(24), gap = 10, width = dui.grow()}) {
 			dui.heading(ui, "Boxes")
 			fills(ui)
 			borders(ui)
 			placement(ui)
-			blocking(ui, s)
+			blocking(ui, app_state)
 			gaps(ui)
 		}
 	}

@@ -16,16 +16,20 @@ separator :: proc(ui: ^dui.Context, key: u64) {
 	dui.leaf(ui, {key = key, width = dui.fixed(1), height = dui.fixed(16), fill = C_BORDER})
 }
 
-composer_send :: proc(ui: ^dui.Context, s: ^State, t: ^Thread) {
-	if send_message(s, t, strings.to_string(s.composer), ui.time) {
-		strings.builder_reset(&s.composer)
+composer_send :: proc(ui: ^dui.Context, state: ^State, thread: ^Thread) {
+	if send_message(state, thread, strings.to_string(state.composer), ui.time) {
+		strings.builder_reset(&state.composer)
 	}
 }
 
-draw_composer :: proc(ui: ^dui.Context, s: ^State, t: ^Thread) {
-	if dui.column(ui, {width = dui.grow(), align = .Center, padding = {side_pad(s), 4, side_pad(s), 12}}) {
+draw_composer :: proc(ui: ^dui.Context, state: ^State, thread: ^Thread) {
+	if dui.column(ui, {width = dui.grow(), align = .Center, padding = {side_pad(state), 4, side_pad(state), 12}}) {
 		if dui.column(ui, {width = dui.grow(max = COL_MAX), gap = 6}) {
-			focused := s.composer_id != 0 && ui.focus == s.composer_id
+			focused := state.composer_id != 0 && ui.focus == state.composer_id
+
+			card_border := C_BORDER
+			if focused do card_border = C_BORDER_HI
+
 			if dui.column(
 				ui,
 				{
@@ -34,91 +38,126 @@ draw_composer :: proc(ui: ^dui.Context, s: ^State, t: ^Thread) {
 					gap = 4,
 					radius = 16,
 					fill = C_CARD,
-					border = focused ? C_BORDER_HI : C_BORDER,
+					border = card_border,
 					border_width = 1,
 					shadow = {color = {0, 0, 0, 110}, offset = {0, 8}, blur = 24},
 				},
 			) {
 				if focused && !dui.composing(ui) && dui.key_pressed(ui, .Enter) {
-					composer_send(ui, s, t)
+					composer_send(ui, state, thread)
 				}
 				result := dui.text_area(
 					ui,
-					&s.composer,
+					&state.composer,
 					{placeholder = PLACEHOLDER, label = "Message", rows = 2, max_rows = 10, borderless = true},
 				)
-				s.composer_id = result.id
-				draw_toolbar(ui, s, t)
+				state.composer_id = result.id
+				draw_toolbar(ui, state, thread)
 			}
-			draw_below(ui, s)
+			draw_below(ui, state)
 		}
 	}
 }
 
-draw_toolbar :: proc(ui: ^dui.Context, s: ^State, t: ^Thread) {
+draw_toolbar :: proc(ui: ^dui.Context, state: ^State, thread: ^Thread) {
 	if dui.row(ui, {width = dui.grow(), align = .Center, gap = 4, padding = {0, 0, 0, 0}}) {
-		if dui.box(ui, toolbar_box(MODELS[s.model])) {
-			dui.text(
-				ui,
-				MODELS[s.model],
-				{size = 13, color = dui.here(ui).hovered ? C_TEXT : C_TEXT_DIM, nowrap = true},
-			)
+		if dui.box(ui, toolbar_box(MODELS[state.model])) {
+			model_color := C_TEXT_DIM
+			if dui.here(ui).hovered do model_color = C_TEXT
+
+			dui.text(ui, MODELS[state.model], {size = 13, color = model_color, nowrap = true})
 			dui.icon(ui, .Chevron_Down, 11, C_MUTED)
 		}
 		trigger := dui.interact(ui, ui.last_id)
 		if dui.menu(ui, trigger, {side = .Top, width = 240}) {
 			dui.menu_label(ui, "Model")
-			for name, idx in MODELS {
-				if dui.menu_item(ui, name, {checked = idx == s.model, key = u64(idx) + 1}) {
-					s.model = idx
+			for name, i in MODELS {
+				if dui.menu_item(ui, name, {checked = i == state.model, key = u64(i) + 1}) {
+					state.model = i
 				}
 			}
 		}
 		separator(ui, 1)
 
-		if dui.box(ui, toolbar_box(s.plan ? "Plan" : "Build")) {
+		mode_label := "Build"
+		if state.plan do mode_label = "Plan"
+
+		if dui.box(ui, toolbar_box(mode_label)) {
 			hovered := dui.here(ui).hovered
-			if s.plan {
+			if state.plan {
 				glyph(ui, .List, 11, C_ACCENT)
-				if !s.narrow {
+				if !state.narrow {
 					dui.text(ui, "Plan", {size = 13, color = C_ACCENT, nowrap = true})
 				}
 			} else {
-				glyph(ui, .Pencil, 11, hovered ? C_TEXT : C_MUTED)
-				if !s.narrow {
-					dui.text(ui, "Build", {size = 13, color = hovered ? C_TEXT : C_TEXT_DIM, nowrap = true})
+				pencil_color := C_MUTED
+				if hovered do pencil_color = C_TEXT
+
+				glyph(ui, .Pencil, 11, pencil_color)
+				if !state.narrow {
+					build_color := C_TEXT_DIM
+					if hovered do build_color = C_TEXT
+
+					dui.text(ui, "Build", {size = 13, color = build_color, nowrap = true})
 				}
 			}
 		}
 		if dui.interact(ui, ui.last_id).clicked {
-			s.plan = !s.plan
+			state.plan = !state.plan
 		}
 		separator(ui, 2)
 
-		access := s.full_access ? "Full access" : "Supervised"
+		access := "Supervised"
+		if state.full_access do access = "Full access"
+
 		if dui.box(ui, toolbar_box(access)) {
 			hovered := dui.here(ui).hovered
-			lock_color := s.full_access ? C_AMBER : hovered ? C_TEXT : C_MUTED
-			glyph(ui, s.full_access ? .Lock_Open : .Lock, 11, lock_color)
-			text_color := s.full_access ? C_TEXT_DIM : C_MUTED
-			if !s.narrow {
-				dui.text(ui, access, {size = 13, color = hovered ? C_TEXT : text_color, nowrap = true})
+
+			lock_color := C_MUTED
+			if state.full_access {
+				lock_color = C_AMBER
+			} else if hovered {
+				lock_color = C_TEXT
+			}
+
+			lock_glyph := Glyph.Lock
+			if state.full_access do lock_glyph = .Lock_Open
+
+			glyph(ui, lock_glyph, 11, lock_color)
+
+			text_color := C_MUTED
+			if state.full_access do text_color = C_TEXT_DIM
+
+			if !state.narrow {
+				access_color := text_color
+				if hovered do access_color = C_TEXT
+
+				dui.text(ui, access, {size = 13, color = access_color, nowrap = true})
 			}
 		}
 		if dui.interact(ui, ui.last_id).clicked {
-			s.full_access = !s.full_access
+			state.full_access = !state.full_access
 		}
 
 		dui.spacer(ui)
 
-		running := t.status == .Running
-		can_send := len(strings.trim_space(strings.to_string(s.composer))) > 0 && !running
+		running := thread.status == .Running
+		composer_text := strings.to_string(state.composer)
+		can_send := len(strings.trim_space(composer_text)) > 0 && !running
 		active := running || can_send
+
 		fill := C_SELECTED
-		if active {
-			fill = C_TEXT
-		}
-		label := running ? "Stop" : "Send"
+		if active do fill = C_TEXT
+
+		label := "Send"
+		if running do label = "Stop"
+
+		hover_fill := C_SELECTED
+		if active do hover_fill = C_TEXT_DIM
+
+		send_cursor := dui.Cursor.Default
+		if active do send_cursor = .Pointer
+
 		if dui.box(
 			ui,
 			{
@@ -129,11 +168,11 @@ draw_toolbar :: proc(ui: ^dui.Context, s: ^State, t: ^Thread) {
 				justify = .Center,
 				radius = 15,
 				fill = fill,
-				hover = {fill = active ? C_TEXT_DIM : C_SELECTED},
+				hover = {fill = hover_fill},
 				clickable = true,
 				focusable = true,
 				disabled = !active,
-				cursor = active ? .Pointer : .Default,
+				cursor = send_cursor,
 				role = .Button,
 				label = label,
 			},
@@ -141,40 +180,49 @@ draw_toolbar :: proc(ui: ^dui.Context, s: ^State, t: ^Thread) {
 			if running {
 				glyph(ui, .Stop, 13, C_BG)
 			} else {
-				glyph(ui, .Send, 13, can_send ? C_BG : C_FAINT)
+				send_color := C_FAINT
+				if can_send do send_color = C_BG
+
+				glyph(ui, .Send, 13, send_color)
 			}
 		}
 		if dui.interact(ui, ui.last_id).clicked {
 			if running {
-				stop_sim(t, ui.time)
+				stop_sim(thread, ui.time)
 			} else if can_send {
-				composer_send(ui, s, t)
+				composer_send(ui, state, thread)
 			}
 		}
 	}
 }
 
-draw_below :: proc(ui: ^dui.Context, s: ^State) {
+draw_below :: proc(ui: ^dui.Context, state: ^State) {
 	if dui.row(ui, {width = dui.grow(), align = .Center}) {
-		env := s.worktree ? "Worktree" : "Local"
+		env := "Local"
+		if state.worktree do env = "Worktree"
+
 		if dui.box(ui, toolbar_box(env)) {
-			hovered := dui.here(ui).hovered
-			glyph(ui, .Monitor, 11, hovered ? C_TEXT : C_MUTED)
-			dui.text(ui, env, {size = 13, color = hovered ? C_TEXT : C_MUTED, nowrap = true})
+			env_color := C_MUTED
+			if dui.here(ui).hovered do env_color = C_TEXT
+
+			glyph(ui, .Monitor, 11, env_color)
+			dui.text(ui, env, {size = 13, color = env_color, nowrap = true})
 			dui.icon(ui, .Chevron_Down, 11, C_MUTED)
 		}
 		if dui.interact(ui, ui.last_id).clicked {
-			s.worktree = !s.worktree
+			state.worktree = !state.worktree
 		}
 		dui.spacer(ui)
 		if dui.box(ui, toolbar_box("Branch")) {
-			hovered := dui.here(ui).hovered
-			glyph(ui, .Branch, 12, hovered ? C_TEXT : C_MUTED)
-			dui.text(ui, "main", {size = 13, color = hovered ? C_TEXT : C_MUTED, nowrap = true})
+			branch_color := C_MUTED
+			if dui.here(ui).hovered do branch_color = C_TEXT
+
+			glyph(ui, .Branch, 12, branch_color)
+			dui.text(ui, "main", {size = 13, color = branch_color, nowrap = true})
 			dui.icon(ui, .Chevron_Down, 11, C_MUTED)
 		}
 		if dui.interact(ui, ui.last_id).clicked {
-			toast(ui, s, "Branch switching isn't wired up yet")
+			toast(ui, state, "Branch switching isn't wired up yet")
 		}
 	}
 }

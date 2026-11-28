@@ -170,6 +170,7 @@ cull_thumb_drag_builds_visible_rows :: proc(t: ^testing.T) {
 	area := dt.find(&harness, .Scroll_Area, "List")
 	bar_x := area.rect.x + area.rect.w - 6
 	dt.move(&harness, {bar_x, area.rect.y + 10})
+	dt.advance(&harness, 0.2)
 	dt.press(&harness, {bar_x, area.rect.y + 10})
 
 	for step in 1 ..= 40 {

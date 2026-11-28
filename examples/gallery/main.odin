@@ -2,7 +2,9 @@ package gallery
 
 import "core:fmt"
 import "core:os"
+import "core:slice"
 import "core:strings"
+import "core:unicode/utf8"
 import "libs:dui"
 
 Todo :: struct {
@@ -10,41 +12,103 @@ Todo :: struct {
 	done: bool,
 }
 
+Fruit :: struct {
+	name: string,
+	key:  u64,
+}
+
 State :: struct {
-	page:     int,
-	dark:     Maybe(bool),
-	styled:   Maybe(bool),
-	clicks:   int,
-	name:     strings.Builder,
-	email:    strings.Builder,
-	password: strings.Builder,
-	bio:      strings.Builder,
-	note:     strings.Builder,
-	scratch:  strings.Builder,
-	rtl:      strings.Builder,
-	initials: strings.Builder,
-	lock:     bool,
-	search:   strings.Builder,
-	agree:    bool,
-	notify:   bool,
-	plan:     int,
-	volume:   f32,
-	fruit:    int,
-	city:     int,
-	city_q:   strings.Builder,
-	pop_open: bool,
-	dlg_open: bool,
-	confirm:  bool,
-	last:     string,
-	grid:     bool,
-	tab:      int,
-	list:     int,
-	adv:      bool,
-	todos:    [dynamic]Todo,
-	new_todo: strings.Builder,
-	filter:   int,
-	status:   string,
-	motion:   Motion_Demo,
+	page:         int,
+	seen:         int,
+	back:         [dynamic]int,
+	forward:      [dynamic]int,
+	dark:         Maybe(bool),
+	styled:       Maybe(bool),
+	clicks:       int,
+	name:         strings.Builder,
+	email:        strings.Builder,
+	password:     strings.Builder,
+	bio:          strings.Builder,
+	note:         strings.Builder,
+	scratch:      strings.Builder,
+	rtl:          strings.Builder,
+	initials:     strings.Builder,
+	canvas_notes: strings.Builder,
+	lock:         bool,
+	search:       strings.Builder,
+	searched:     string,
+	agree:        bool,
+	notify:       bool,
+	plan:         int,
+	volume:       f32,
+	fruit:        int,
+	city:         int,
+	city_q:       strings.Builder,
+	pop_open:     bool,
+	dlg_open:     bool,
+	confirm:      bool,
+	last:         string,
+	grid:         bool,
+	tab:          int,
+	tabs:         [dynamic]string,
+	tab_pos:      [4]int,
+	checkout:     dui.Accordion_Set,
+	fullname:     strings.Builder,
+	card_no:      strings.Builder,
+	fruits:       [dynamic]Fruit,
+	picked:       dui.Selection,
+	adv:          bool,
+	todos:        [dynamic]Todo,
+	new_todo:     strings.Builder,
+	filter:       int,
+	status:       string,
+	save_failed:  bool,
+	unfolded:     bool,
+	motion:       Motion_Demo,
+	tables:       Tables_Demo,
+	quantity:     f64,
+	stroke:       f64,
+	locked:       f64,
+	amount:       f64,
+	meeting:      dui.Time_Of_Day,
+	place:        int,
+	format:       Format,
+	font_px:      strings.Builder,
+	tool:         int,
+	split:        Split_Demo,
+	view:         int,
+	chart:        int,
+	span:         int,
+	filters:      [2]bool,
+	crumb:        int,
+	price:        [2]f32,
+	pickers:      Pickers,
+}
+
+Tables_Demo :: struct {
+	files: dui.Tree_State,
+	tree:  dui.Table_State,
+	users: dui.Table_State,
+	grid:  dui.Table_State,
+	plain: dui.Table_State,
+	named: dui.Table_State,
+}
+
+CRUMBS := [?]string{"Home", "Projects", "Settings"}
+
+Split_Demo :: struct {
+	sidebar:   f32,
+	shut:      bool,
+	inspector: f32,
+	ratio:     f32,
+}
+
+Format :: struct {
+	bold:      bool,
+	italic:    bool,
+	strike:    bool,
+	underline: bool,
+	links:     int,
 }
 
 Motion_Demo :: struct {
@@ -55,6 +119,21 @@ Motion_Demo :: struct {
 	moved: bool,
 	slow:  bool,
 	open:  bool,
+	tips:  Ticker,
+}
+
+// Content that changes by itself, with the pause control auto-updating content needs.
+Ticker :: struct {
+	paused: bool,
+	index:  int,
+	next:   f64,
+}
+
+TIPS := [?]string {
+	"Tip: transitions ease between values you pass each frame.",
+	"Tip: presence keeps content drawn while it fades out.",
+	"Tip: layout animation moves boxes to their new places.",
+	"Tip: Reduce Motion in System Settings turns these off.",
 }
 
 PAGES := [?]string {
@@ -103,8 +182,11 @@ CITIES := [?]string {
 	"Vienna",
 }
 
+// Sorted with the locale's collation: Swedish puts Å, Ä and Ö after Z.
+PLACES := [?]string{"Zebra", "Örebro", "Oslo", "Ängelholm", "Åre", "Apple", "Malmö", "Umeå"}
+
 section :: proc(ui: ^dui.Context, title, subtitle: string) {
-	dui.heading(ui, title, 22)
+	dui.heading(ui, title, 22, 1)
 	dui.muted(ui, subtitle)
 }
 
@@ -147,33 +229,131 @@ page_buttons :: proc(ui: ^dui.Context, state: ^State) {
 			dui.badge(ui, "Danger", .Danger)
 
 			shortcut_hint := "Ctrl+K"
-			if ui.host.platform == .Mac {
-				shortcut_hint = "⌘K"
-			}
+			if ui.host.platform == .Mac do shortcut_hint = "⌘K"
+
 			dui.kbd(ui, shortcut_hint)
 			dui.link(ui, "A link")
 		}
 
 		progress := f32(state.clicks % 11) / 10
 		dui.progress(ui, progress, "Progress")
+		dui.progress(ui, -1, "Loading")
+		dui.meter(ui, 72, 0, 100, "Disk usage")
+	}
+
+	section(ui, "Numbers", "Number fields with steppers, units and a range.")
+	if dui.card(ui, {width = dui.grow()}) {
+		if dui.row(ui, {gap = 16, wrap = true, row_gap = 12, align = .Center, width = dui.grow()}) {
+			dui.field(ui, &state.name, {label = "Name", placeholder = "Item name", width = dui.fixed(160)})
+			dui.spin_button(ui, &state.quantity, {label = "Quantity", min = 0, max = 100, step = 1})
+			dui.spin_button(ui, &state.stroke, {label = "Width", unit = "px", min = 0, max = 1000, step = 1})
+			dui.spin_button(ui, &state.locked, {label = "Locked", min = 0, max = 100, step = 1, read_only = true})
+			dui.spin_button(
+				ui,
+				&state.amount,
+				{label = "Amount", min = 0, max = 1e6, step = 0.5, width = dui.fixed(170)},
+			)
+		}
+
+		if dui.row(ui, {gap = 12, align = .Center}) {
+			dui.text(ui, "Price")
+			dui.range_slider(
+				ui,
+				&state.price[0],
+				&state.price[1],
+				{label = "Price", min = 0, max = 100, step = 1, width = dui.fixed(240)},
+			)
+			dui.text(ui, fmt.tprintf("%.0f to %.0f €", state.price[0], state.price[1]), {color = C.muted_fg})
+		}
+
+		if dui.row(ui, {gap = 12, align = .Center}) {
+			dui.text(ui, "Meeting")
+			dui.time_field(ui, &state.meeting, {label = "Meeting"})
+			dui.text(ui, "Distance")
+			dui.text(ui, dui.format_distance(ui, 12.5), {color = C.muted_fg})
+			dui.text(ui, "Total")
+			dui.text(ui, dui.format_currency(ui, state.amount, "€"), {color = C.muted_fg})
+		}
 	}
 }
 
 page_forms :: proc(ui: ^dui.Context, state: ^State) {
 	section(ui, "Forms", "Text fields, choices and ranges.")
-	if dui.card(ui, {width = dui.fixed(520)}) {
-		dui.label(ui, "Name")
-		dui.field(ui, &state.name, {label = "Name", placeholder = "Ada Lovelace", width = dui.grow()})
-		dui.label(ui, "Email")
-		dui.field(ui, &state.email, {label = "Email", placeholder = "ada@example.com", width = dui.grow()})
-		dui.label(ui, "Password")
+	if dui.row(ui, {gap = 16, align = .Start}) {
+		forms_card(ui, state)
+		if dui.column(ui, {gap = 16}) {
+			page_pickers(ui, &state.pickers)
+			segments_card(ui, state)
+		}
+	}
+}
+
+segments_card :: proc(ui: ^dui.Context, state: ^State) {
+	if dui.card(ui, {width = dui.fixed(320)}) {
+		if dui.row(ui, {gap = 8, align = .Center}) {
+			dui.label(ui, "View")
+			dui.segmented(ui, &state.view, {"Day", "Week", "Month"}, {label = "View", segment_width = 72})
+		}
+		if dui.row(ui, {gap = 8, align = .Center}) {
+			dui.label(ui, "Chart")
+			dui.segmented(ui, &state.chart, {"Line", "Bar", "Pie"}, {label = "Chart", off = {1}})
+		}
+		if dui.row(ui, {gap = 8, align = .Center}) {
+			dui.label(ui, "Range")
+			dui.segmented(ui, &state.span, {"Day", "Week", "Quarterly review"}, {label = "Range", segment_width = 72})
+		}
+		if dui.row(ui, {gap = 8, align = .Center}) {
+			dui.label(ui, "Filters")
+			dui.segmented_multi(ui, state.filters[:], {"Photos", "Videos"}, {label = "Filters"})
+		}
+	}
+}
+
+forms_card :: proc(ui: ^dui.Context, state: ^State) {
+	if dui.card(ui, {width = dui.fixed(480)}) {
+		name_help := "As it appears on your ID."
+		name_caption := dui.label(ui, "Name")
+		dui.field(
+			ui,
+			&state.name,
+			{
+				label = "Name",
+				placeholder = "Ada Lovelace",
+				width = dui.grow(),
+				labelled_by = name_caption.id,
+				description = name_help,
+			},
+		)
+		dui.muted(ui, name_help)
+		email_caption := dui.label(ui, "Email")
+		dui.field(
+			ui,
+			&state.email,
+			{label = "Email", placeholder = "ada@example.com", width = dui.grow(), labelled_by = email_caption.id},
+		)
+		if !strings.contains(strings.to_string(state.email), "@") {
+			if dui.box(ui, {role = .Alert, label = "Email is invalid"}) {
+				dui.text(ui, "Email is invalid: it needs an @.", {color = C.error, size = 12})
+			}
+		}
+		password_caption := dui.label(ui, "Password")
 		dui.field(
 			ui,
 			&state.password,
-			{label = "Password", placeholder = "At least 8 characters", password = true, width = dui.grow()},
+			{
+				label = "Password",
+				placeholder = "At least 8 characters",
+				password = true,
+				width = dui.grow(),
+				labelled_by = password_caption.id,
+			},
 		)
-		dui.label(ui, "Bio")
-		dui.text_area(ui, &state.bio, {label = "Bio", placeholder = "Tell us about yourself", rows = 4})
+		bio_caption := dui.label(ui, "Bio")
+		dui.text_area(
+			ui,
+			&state.bio,
+			{label = "Bio", placeholder = "Tell us about yourself", rows = 4, labelled_by = bio_caption.id},
+		)
 		dui.checkbox(ui, "I agree to the terms", &state.agree)
 		dui.toggle_switch(ui, "Email notifications", &state.notify)
 		dui.label(ui, "Plan")
@@ -181,7 +361,8 @@ page_forms :: proc(ui: ^dui.Context, state: ^State) {
 
 		if dui.row(ui, {gap = 12, align = .Center, width = dui.grow()}) {
 			dui.text(ui, "Volume")
-			dui.slider(ui, &state.volume, {min = 0, max = 100, step = 1, label = "Volume"})
+			volume_text := fmt.tprintf("%.0f percent", state.volume)
+			dui.slider(ui, &state.volume, {min = 0, max = 100, step = 1, label = "Volume", value_text = volume_text})
 			dui.text(ui, fmt.tprintf("%.0f", state.volume), {width = dui.fixed(30)})
 		}
 
@@ -197,13 +378,96 @@ page_forms :: proc(ui: ^dui.Context, state: ^State) {
 		}
 
 		if dui.row(ui, {gap = 8}) {
-			if dui.button(ui, "Submit", {variant = .Primary, disabled = !state.agree}).clicked {
+			if dui.button(ui, "Submit", {variant = .Primary, default = true, disabled = !state.agree}).clicked {
 				state.status = fmt.aprintf("Submitted %s", strings.to_string(state.name))
 				dui.announce(ui, state.status)
 			}
 			if len(state.status) > 0 {
 				dui.text(ui, state.status, {color = C.muted_fg})
 			}
+		}
+
+		canvas_notes(ui, &state.canvas_notes)
+
+		if dui.row(ui, {gap = 8, align = .Center}) {
+			if dui.button(ui, "Save draft", {variant = .Ghost, size = .Small}).clicked {
+				state.save_failed = true
+			}
+			if dui.box(ui, {role = .Status, label = "Saving", dir = .Row, gap = 8}) {
+				if state.save_failed {
+					if dui.box(ui, {role = .Alert, label = "Save failed"}) {
+						dui.text(ui, "Save failed", {color = C.error})
+					}
+				} else {
+					dui.a11y_info(ui).states += {.Busy}
+					dui.text(ui, "Saving draft…", {color = C.muted_fg})
+				}
+			}
+		}
+	}
+}
+
+// A text input drawn by the app, not a dui field: it takes typing itself and tells AT its value.
+canvas_notes :: proc(ui: ^dui.Context, notes: ^strings.Builder) {
+	@(static) last_id: dui.Id
+	focused := last_id != 0 && ui.focus == last_id
+	text := strings.to_string(notes^)
+
+	border := C.input
+	if focused do border = C.ring
+
+	box := dui.Box {
+		width        = dui.grow(),
+		height       = dui.fixed(32),
+		padding      = {10, 6, 10, 6},
+		align        = .Center,
+		fill         = C.muted,
+		border       = border,
+		border_width = 1,
+		radius       = RADIUS,
+		clickable    = true,
+		focusable    = true,
+		cursor       = .Text,
+		role         = .Text_Field,
+		role_name    = "custom text input",
+		label        = "Canvas notes",
+	}
+	if dui.box(ui, box) {
+		dui.a11y_info(ui).value = text
+
+		shown := "Canvas notes, drawn by the app"
+		shown_color := C.muted_fg
+		if len(text) > 0 {
+			shown = text
+			shown_color = C.fg
+		}
+		dui.text(ui, shown, {color = shown_color})
+	}
+
+	id := ui.last_id
+	last_id = id
+	if dui.interact(ui, id).pressed do dui.focus(ui, id)
+
+	if value, ok := dui.a11y_value_set(ui, id); ok {
+		strings.builder_reset(notes)
+		strings.write_string(notes, value)
+	}
+
+	if ui.focus != id do return
+
+	for &event in ui.events {
+		if event.handled do continue
+
+		switch {
+		case event.kind == .Text:
+			strings.write_string(notes, event.text)
+			event.handled = true
+			ui.dirty = true
+		case event.kind == .Key && event.key == .Backspace && strings.builder_len(notes^) > 0:
+			_, last_rune_size := utf8.decode_last_rune_in_string(strings.to_string(notes^))
+			resize(&notes.buf, strings.builder_len(notes^) - last_rune_size)
+			event.handled = true
+			ui.dirty = true
 		}
 	}
 }
@@ -233,6 +497,7 @@ page_overlays :: proc(ui: ^dui.Context, state: ^State) {
 				state.confirm = true
 			}
 		}
+
 		dui.muted(ui, "Hover the buttons for tooltips. Escape closes, focus returns to the trigger.")
 	}
 
@@ -267,16 +532,14 @@ page_overlays :: proc(ui: ^dui.Context, state: ^State) {
 			if dui.button(ui, "Cancel").clicked {
 				state.confirm = false
 			}
-			if dui.button(ui, "Delete", {variant = .Danger}).clicked {
+			if dui.button(ui, "Delete", {variant = .Danger, default = true}).clicked {
 				state.confirm = false
 				state.status = "Account deleted"
 			}
 		}
 	}
 
-	if len(state.status) > 0 {
-		dui.text(ui, state.status)
-	}
+	if len(state.status) > 0 do dui.text(ui, state.status)
 }
 
 page_menus :: proc(ui: ^dui.Context, state: ^State) {
@@ -320,10 +583,10 @@ page_menus :: proc(ui: ^dui.Context, state: ^State) {
 		actions := dui.menu_button(ui, "Actions")
 		if dui.menu(ui, actions) {
 			dui.menu_label(ui, "My account")
-			if dui.menu_item(ui, "Profile", {icon = .Dot}) {
+			if dui.menu_item(ui, "Profile", {icon = .Dot, tip = "Profile tip"}) {
 				state.last = "Profile"
 			}
-			if dui.menu_item(ui, "Settings", {shortcut = "⌘,"}) {
+			if dui.menu_item(ui, "Settings", {shortcut = "⌘,", tip = "Settings tip"}) {
 				state.last = "Settings"
 			}
 			if dui.menu_item(ui, "Billing", {disabled = true}) {
@@ -395,25 +658,73 @@ page_lists :: proc(ui: ^dui.Context, state: ^State) {
 	if dui.row(ui, {gap = 16, width = dui.grow()}) {
 		if dui.card(ui, {width = dui.fixed(260)}) {
 			dui.label(ui, "Fruit")
-			if dui.listbox(ui, &state.list, {label = "Fruits", height = dui.fixed(220)}) {
-				for fruit in FRUITS {
-					dui.option(ui, fruit)
+			picked := &state.picked
+			if dui.listbox_multi(ui, picked, {label = "Fruits", height = dui.fixed(220), renamable = true}) {
+				for fruit in state.fruits {
+					dui.option(ui, fruit.name, {key = fruit.key})
 				}
 			}
-			dui.muted(ui, fmt.tprintf("Selected: %s", FRUITS[state.list]))
+			if picked.renamed {
+				for &fruit in state.fruits {
+					if fruit.key == picked.rename_key {
+						delete(fruit.name)
+						fruit.name = strings.clone(picked.rename_text)
+					}
+				}
+				slice.sort_by(state.fruits[:], proc(a, b: Fruit) -> bool {return a.name < b.name})
+			}
+
+			dui.muted(ui, fmt.tprintf("Selected: %d", len(picked.keys)))
 		}
 
 		if dui.card(ui, {width = dui.grow()}) {
-			if dui.tabs(ui, &state.tab, {"Account", "Password", "Team"}, {label = "Settings"}) {
-				switch state.tab {
-				case 0:
+			closed := -1
+			tab_off: [4]bool
+			for name, tab_idx in state.tabs {
+				tab_off[tab_idx] = name == "Billing"
+			}
+
+			tabs := dui.Tabs {
+				label    = "Settings",
+				closed   = &closed,
+				disabled = tab_off[:len(state.tabs)],
+				order    = state.tab_pos[:len(state.tabs)],
+			}
+			if dui.tabs(ui, &state.tab, state.tabs[:], tabs) {
+				name := ""
+				if state.tab >= 0 && state.tab < len(state.tabs) {
+					name = state.tabs[state.tab]
+				}
+
+				switch name {
+				case "Account":
 					dui.text(ui, "Make changes to your account here.")
 					dui.field(ui, &state.name, {label = "Account name", width = dui.grow()})
-				case 1:
+				case "Password":
 					dui.text(ui, "Change your password here.")
 					dui.field(ui, &state.email, {label = "Password", width = dui.grow()})
-				case 2:
+				case "Billing":
+					dui.text(ui, "Billing needs an admin.")
+				case "Team":
 					dui.text(ui, "Invite your team.")
+				case:
+					if dui.button(ui, "Reopen tabs", {variant = .Outline}).clicked {
+						reset_tabs(state)
+					}
+				}
+			}
+			if closed >= 0 {
+				ordered_remove(&state.tabs, closed)
+
+				slot_idx := 0
+				for tab_idx in state.tab_pos[:len(state.tabs) + 1] {
+					if tab_idx == closed do continue
+
+					shifted := tab_idx
+					if tab_idx > closed do shifted = tab_idx - 1
+
+					state.tab_pos[slot_idx] = shifted
+					slot_idx += 1
 				}
 			}
 
@@ -422,13 +733,237 @@ page_lists :: proc(ui: ^dui.Context, state: ^State) {
 				dui.muted(ui, "These may change without notice.")
 			}
 		}
+
+		if dui.card(ui, {width = dui.fixed(200)}) {
+			dui.label(ui, "Places")
+			places := PLACES
+			dui.collate_sort(ui.locale, places[:])
+			if dui.listbox(ui, &state.place, {label = "Places", height = dui.fixed(220)}) {
+				for place in places do dui.option(ui, place)
+			}
+		}
+
+		if dui.card(ui, {width = dui.fixed(280)}) {
+			dui.label(ui, "Checkout")
+			if dui.accordion(ui, &state.checkout, {label = "Checkout"}) {
+				if dui.accordion_item(ui, "Personal details") {
+					dui.field(
+						ui,
+						&state.fullname,
+						{label = "Full name", placeholder = "Ada Lovelace", width = dui.grow()},
+					)
+				}
+				if dui.accordion_item(ui, "Payment") {
+					dui.field(
+						ui,
+						&state.card_no,
+						{label = "Card number", placeholder = "4242 4242 4242 4242", width = dui.grow()},
+					)
+				}
+				if dui.accordion_item(ui, "Billing", {disabled = true}) {
+					dui.muted(ui, "Same as the delivery address.")
+				}
+				if dui.accordion_item(ui, "Review") {
+					dui.muted(ui, "Check your order before you pay.")
+				}
+			}
+		}
 	}
+
+	page_tables(ui, &state.tables)
+}
+
+USER_COLUMNS := [?]dui.Column {
+	{label = "Name", width = 90},
+	{label = "Notes", width = 110},
+	{label = "Total", width = 70},
+}
+GRID_COLUMNS := [?]dui.Column {
+	{label = "Name", width = 90},
+	{label = "Mentor", width = 90},
+	{label = "Team", width = 90},
+}
+FILE_COLUMNS := [?]dui.Column{{label = "File", width = 140}, {label = "Size", width = 70}}
+PAIR_COLUMNS := [?]dui.Column{{label = "Key", width = 80}, {label = "Value", width = 80}}
+TABLE_KEYS := [?]u64{1, 2, 3, 4}
+CLOSED_KEYS := [?]u64{1, 4}
+
+page_tables :: proc(ui: ^dui.Context, state: ^Tables_Demo) {
+	section(ui, "Trees and tables", "Tree, table, grid and tree grid with headers, spans and sorting.")
+	if dui.row(ui, {gap = 16, wrap = true, width = dui.grow()}) {
+		if dui.card(ui, {width = dui.fixed(220)}) {
+			if dui.tree(ui, &state.files, {label = "Files", height = dui.fixed(160)}) {
+				if dui.tree_item(ui, "src", {branch = true}) {
+					dui.tree_item(ui, "app.odin")
+					dui.tree_item(ui, "util.odin")
+				}
+				dui.tree_item(ui, "main.odin")
+				dui.tree_item(ui, "README.md")
+			}
+		}
+
+		if dui.card(ui, {width = dui.fixed(290)}) {
+			files := [?]struct {
+				name:   string,
+				size:   string,
+				level:  i32,
+				branch: bool,
+			} {
+				{"src", "", 1, true},
+				{"app.odin", "4 KB", 2, false},
+				{"util.odin", "2 KB", 2, false},
+				{"main.odin", "1 KB", 1, false},
+			}
+			keys := TABLE_KEYS[:]
+			if !dui.table_expanded(&state.tree, 1) do keys = CLOSED_KEYS[:]
+
+			options := dui.Table {
+				label     = "Files",
+				width     = dui.fixed(250),
+				height    = dui.fixed(130),
+				keys      = keys,
+				tree      = true,
+				no_header = true,
+			}
+			if dui.table(ui, &state.tree, FILE_COLUMNS[:], options) {
+				for row in dui.table_rows(ui) {
+					file_idx := keys[row] - 1
+					file := files[file_idx]
+					if dui.table_row(ui, row, {label = file.name, level = file.level, branch = file.branch}) {
+						for column in dui.table_columns(ui) {
+							cell_text := file.size
+							if column == 0 do cell_text = file.name
+
+							if dui.table_cell(ui, column, cell_text) {}
+						}
+					}
+				}
+			}
+		}
+
+		if dui.card(ui, {width = dui.fixed(330)}) {
+			if dui.table(
+				ui,
+				&state.grid,
+				GRID_COLUMNS[:],
+				{
+					label = "Users",
+					width = dui.fixed(290),
+					height = dui.fixed(110),
+					keys = TABLE_KEYS[:2],
+					mode = .Cells,
+				},
+			) {
+				pairs := [2][3]string{{"Ada", "Grace", "Engines"}, {"Linus", "Ken", "Kernel"}}
+				for row in dui.table_rows(ui) {
+					if dui.table_row(ui, row, {label = pairs[row][0]}) {
+						for column in dui.table_columns(ui) {
+							if dui.table_cell(ui, column, pairs[row][column]) {}
+						}
+					}
+				}
+			}
+		}
+
+		if dui.card(ui, {width = dui.fixed(330)}) {
+			options := dui.Table {
+				label       = "Users",
+				width       = dui.fixed(290),
+				height      = dui.fixed(140),
+				keys        = TABLE_KEYS[:3],
+				row_headers = true,
+			}
+			if dui.table(ui, &state.users, USER_COLUMNS[:], options) {
+				names := [3]string{"Ada", "Grace", "Linus"}
+				totals := [3]string{"Total", "8", "5"}
+				for row in dui.table_rows(ui) {
+					if dui.table_row(ui, row, {label = names[row]}) {
+						for column in dui.table_columns(ui) {
+							switch column {
+							case 0:
+								if dui.table_cell(ui, column, names[row]) {}
+							case 1:
+								if row == 0 {
+									if dui.table_cell(ui, column, "Notes", {row_span = 2}) {}
+								} else if row == 2 {
+									if dui.table_cell(ui, column, "Kernel") {}
+								}
+							case 2:
+								if dui.table_cell(ui, column, totals[row]) {}
+							}
+						}
+					}
+				}
+			}
+		}
+
+		if dui.card(ui, {width = dui.fixed(220)}) {
+			for label in ([?]string{"Plain", "Named"}) {
+				plain := label == "Plain"
+
+				table_state := &state.named
+				table_height: f32 = 90
+				table_key: u64 = 2
+				if plain {
+					table_state = &state.plain
+					table_height = 60
+					table_key = 1
+				}
+
+				options := dui.Table {
+					label     = label,
+					width     = dui.fixed(180),
+					height    = dui.fixed(table_height),
+					keys      = TABLE_KEYS[:2],
+					no_header = plain,
+					key       = table_key,
+				}
+				if dui.table(ui, table_state, PAIR_COLUMNS[:], options) {
+					for row in dui.table_rows(ui) {
+						if dui.table_row(ui, row, {label = fmt.tprintf("%s %d", label, row + 1)}) {
+							for column in dui.table_columns(ui) {
+								if dui.table_cell(ui, column, fmt.tprintf("%c%d", 'a' + column, row + 1)) {}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+reset_tabs :: proc(state: ^State) {
+	clear(&state.tabs)
+	append(&state.tabs, "Account", "Password", "Billing", "Team")
+	state.tab_pos = {0, 1, 2, 3}
+	state.tab = 0
 }
 
 LOREM :: "Immediate mode UIs rebuild the tree every frame from your data. dui keeps the state that belongs to the UI, like focus, carets, scroll offsets and open menus, so the app keeps only its own data. Select this text with the mouse, double click a word, or triple click a paragraph, then copy it."
 
 page_text :: proc(ui: ^dui.Context, state: ^State) {
 	section(ui, "Text", "Wrapping, selection, mixed scripts.")
+	if dui.row(ui, {gap = 12, align = .Start, width = dui.grow()}) {
+		if dui.toolbar(ui, {label = "Formatting"}) {
+			dui.toolbar_toggle(ui, "Bold", &state.format.bold)
+			dui.toolbar_toggle(ui, "Italic", &state.format.italic)
+			dui.toolbar_toggle(ui, "Strike", &state.format.strike, {disabled = true})
+			dui.toolbar_toggle(ui, "Underline", &state.format.underline)
+			dui.toolbar_separator(ui)
+			if dui.toolbar_button(ui, "Link") {
+				state.format.links += 1
+			}
+			dui.field(ui, &state.font_px, {label = "Size", placeholder = "Size", width = dui.fixed(72)})
+		}
+		if dui.toolbar(ui, {label = "Tools", vertical = true}) {
+			if dui.toolbar_button(ui, "Pen") {
+				state.tool = 0
+			}
+			if dui.toolbar_button(ui, "Eraser") {
+				state.tool = 1
+			}
+		}
+	}
 	if dui.card(ui, {width = dui.fixed(560)}) {
 		dui.text(ui, LOREM, {selectable = true})
 		dui.divider(ui)
@@ -438,6 +973,15 @@ page_text :: proc(ui: ^dui.Context, state: ^State) {
 			{selectable = true},
 		)
 		dui.text(ui, "Monospace: let x = compute(42) // fixed width", {mono = true, selectable = true})
+		if dui.row(ui, {gap = 8}) {
+			dui.text(ui, "Price:")
+			if dui.box(ui, {role = .Deletion}) {
+				dui.muted(ui, "59 euros")
+			}
+			if dui.box(ui, {role = .Insertion}) {
+				dui.text(ui, "49 euros")
+			}
+		}
 		dui.text(
 			ui,
 			"Right to left: Arabic مرحبا بالعالم 2024 and Hebrew שלום עולם 42 sit in English text.",
@@ -464,11 +1008,7 @@ page_text :: proc(ui: ^dui.Context, state: ^State) {
 			&state.rtl,
 			{label = "Right to left", placeholder = "اكتب هنا", dir = .RTL, width = dui.grow()},
 		)
-		dui.field(
-			ui,
-			&state.initials,
-			{label = "Initials", placeholder = "Initials, up to 3 characters", max_len = 3},
-		)
+		dui.field(ui, &state.initials, {label = "Initials", placeholder = "Initials, up to 3 characters", max_len = 3})
 		dui.field(
 			ui,
 			&state.scratch,
@@ -490,7 +1030,23 @@ page_document :: proc(ui: ^dui.Context, state: ^State) {
 		"Document",
 		"One selection across paragraphs. Shift+arrows extend it; arrows, Space and Page keys scroll.",
 	)
-	dui.field(ui, &state.search, {label = "Search notes", placeholder = "Search notes", width = dui.fixed(300)})
+	if dui.box(ui, {role = .Search, label = "Search notes"}) {
+		if dui.row(ui, {gap = 12, align = .Center}) {
+			search := dui.search_field(
+				ui,
+				&state.search,
+				{label = "Search notes", placeholder = "Search notes", width = dui.fixed(300)},
+			)
+			if search.submitted {
+				delete(state.searched)
+				state.searched = strings.clone(strings.to_string(state.search))
+			}
+
+			if state.searched != "" {
+				dui.text(ui, fmt.tprintf("Results for %s", state.searched))
+			}
+		}
+	}
 
 	if dui.column(
 		ui,
@@ -501,15 +1057,15 @@ page_document :: proc(ui: ^dui.Context, state: ^State) {
 			border_width = 1,
 			radius = 8,
 			select_text = true,
-			role = .Group,
+			role = .Region,
 			label = "Aside",
 		},
 	) {
 		dui.text(ui, "Aside text in a second selectable box.")
 	}
 
-	if dui.column(ui, {width = dui.fixed(560), gap = 16, select_text = true, role = .Group, label = "Article"}) {
-		dui.heading(ui, "Field notes")
+	if dui.column(ui, {width = dui.fixed(560), gap = 16, select_text = true, role = .Article, label = "Article"}) {
+		dui.heading(ui, "Field notes", level = 2)
 		dui.text(ui, "Selection starts here. Drag across paragraphs to select more.")
 		if dui.column(ui, {gap = 4}) {
 			for row, row_idx in DOC_ROWS {
@@ -535,12 +1091,35 @@ page_document :: proc(ui: ^dui.Context, state: ^State) {
 			{text = " stays selectable too."},
 		}
 		dui.rich_text(ui, spans)
+
 		for note_idx in 0 ..< 40 {
 			dui.text(
 				ui,
 				fmt.tprintf("Note %d: a line that makes the page long enough to scroll.", note_idx + 1),
 				{key = u64(note_idx)},
 			)
+		}
+
+		if dui.column(ui, {gap = 2, role = .Group, label = "Changes"}) {
+			dui.text(ui, "- size = 12", {color = C.error})
+			dui.text(ui, "+ size = 14")
+			if state.unfolded {
+				for line_idx in 0 ..< 40 {
+					dui.text(
+						ui,
+						fmt.tprintf("  unchanged line %d", line_idx + 2),
+						{color = C.muted_fg, key = u64(line_idx)},
+					)
+				}
+			} else {
+				fold := dui.button(
+					ui,
+					"Show 40 unchanged lines",
+					{variant = .Ghost, size = .Small, width = dui.grow()},
+				)
+				dui.a11y_info(ui, fold.id).states += {.Collapsed}
+				if fold.clicked do state.unfolded = true
+			}
 		}
 	}
 }
@@ -561,6 +1140,7 @@ page_images :: proc(ui: ^dui.Context, state: ^State) {
 						fit = fit,
 						radius = 12,
 						alt = fmt.tprintf("Portrait, %v", fit),
+						description = fmt.tprintf("A head and shoulders photo, drawn with the %v fit.", fit),
 					},
 				)
 				dui.muted(ui, fmt.tprintf("%v", fit))
@@ -581,8 +1161,10 @@ page_images :: proc(ui: ^dui.Context, state: ^State) {
 			justify = .End,
 		},
 	) {
-		dui.text(ui, "Text over an image", {size = 24, weight = .Bold, color = {255, 255, 255, 255}})
-		dui.text(ui, "The box draws the image as its background.", {color = {255, 255, 255, 230}})
+		if dui.box(ui, {fill = {0, 0, 0, 150}, radius = 8, padding = {12, 8, 12, 8}, gap = 2}) {
+			dui.text(ui, "Text over an image", {size = 24, weight = .Bold, color = {255, 255, 255, 255}})
+			dui.text(ui, "The box draws the image as its background.", {color = {255, 255, 255, 230}})
+		}
 	}
 
 	if dui.row(ui, {gap = 16, align = .Center}) {
@@ -678,6 +1260,13 @@ page_icons :: proc(ui: ^dui.Context, state: ^State) {
 
 page_layout :: proc(ui: ^dui.Context, state: ^State) {
 	section(ui, "Layout", "Flex rows and columns, grid with auto-fill columns, scrolling.")
+	split_demo(ui, &state.split)
+
+	if used := dui.breadcrumb(ui, CRUMBS[:state.crumb + 1]); used >= 0 {
+		state.crumb = used
+	}
+
+	dui.heading(ui, CRUMBS[state.crumb], 16, 2)
 	if dui.grid(ui, {width = dui.grow(), gap = 12, row_gap = 12, fill_min = 180}) {
 		for card_idx in 0 ..< 7 {
 			dui.scope(ui, card_idx)
@@ -710,13 +1299,85 @@ page_layout :: proc(ui: ^dui.Context, state: ^State) {
 			label = "Log",
 		},
 	) {
-		for line_idx in 0 ..< 40 {
-			dui.scope(ui, line_idx)
-			dui.text(ui, fmt.tprintf("Log line %d: something happened", line_idx + 1), {mono = true, size = 12})
+		if dui.column(ui, {gap = 4, width = dui.grow(), role = .Log, label = "Log"}) {
+			for line_idx in 0 ..< 40 {
+				dui.scope(ui, line_idx)
+				dui.text(ui, fmt.tprintf("Log line %d: something happened", line_idx + 1), {mono = true, size = 12})
+			}
 		}
 	}
 
 	page_boxes(ui)
+	layout_inspector(ui)
+}
+
+split_demo :: proc(ui: ^dui.Context, split: ^Split_Demo) {
+	pane := dui.Box {
+		height  = dui.grow(),
+		padding = dui.all(12),
+		gap     = 6,
+		fill    = C.muted,
+		role    = .Group,
+	}
+	if dui.shortcut(ui, {.Cmd}, .Slash) {
+		split.shut = !split.shut
+	}
+	if dui.row(
+		ui,
+		{width = dui.grow(), height = dui.fixed(180), border = C.border, border_width = 1, radius = 8, clip = true},
+	) {
+		if !split.shut {
+			sidebar := pane
+			sidebar.width = dui.fixed(split.sidebar)
+			sidebar.label = "Sidebar"
+			if dui.box(ui, sidebar) {
+				dui.text(ui, "Sidebar", {weight = .Bold})
+				dui.muted(ui, "Drag the divider, or focus it and use the arrows.")
+			}
+		}
+
+		dui.splitter(
+			ui,
+			&split.sidebar,
+			{label = "Resize sidebar", min = 120, max = 400, default = 200, collapsed = &split.shut},
+		)
+		if dui.scroll(
+			ui,
+			{width = dui.grow(), height = dui.grow(), padding = dui.all(12), role = .Scroll_Area, label = "Editor"},
+		) {
+			dui.text(ui, "The editor takes the space the fixed panes leave.")
+		}
+
+		dui.splitter(
+			ui,
+			&split.inspector,
+			{label = "Resize inspector", min = 120, max = 400, default = 200, secondary = true},
+		)
+
+		inspector := pane
+		inspector.width = dui.fixed(split.inspector)
+		inspector.label = "Inspector"
+		if dui.box(ui, inspector) {
+			dui.text(ui, "Inspector", {weight = .Bold})
+		}
+	}
+
+	if dui.row(
+		ui,
+		{width = dui.grow(), height = dui.fixed(60), border = C.border, border_width = 1, radius = 8, clip = true},
+	) {
+		left := pane
+		left.width = dui.percent(split.ratio)
+		left.label = "Left"
+		if dui.box(ui, left) {
+			dui.text(ui, fmt.tprintf("%.0f%%", split.ratio))
+		}
+
+		dui.splitter(ui, &split.ratio, {label = "Resize percent", percent = true, default = 30})
+		if dui.column(ui, {width = dui.grow(), height = dui.grow(), padding = dui.all(12)}) {
+			dui.muted(ui, "Stays at its share when the window resizes.")
+		}
+	}
 }
 
 page_boxes :: proc(ui: ^dui.Context) {
@@ -732,9 +1393,9 @@ page_boxes :: proc(ui: ^dui.Context) {
 	dui.text(ui, "Box fills and borders", {weight = .Bold})
 	if dui.row(ui, {gap = 12, wrap = true, row_gap = 12, width = dui.grow()}) {
 		gradient := tile
-		gradient.gradient = dui.linear_gradient(135, dui.rgb(0x6366f1), dui.rgb(0xec4899))
+		gradient.gradient = dui.linear_gradient(135, dui.rgb(0x4f46e5), dui.rgb(0xbe185d))
 		gradient.hover = {
-			gradient = dui.linear_gradient(135, dui.rgb(0x8b5cf6), dui.rgb(0xf97316)),
+			gradient = dui.linear_gradient(135, dui.rgb(0x7c3aed), dui.rgb(0xc2410c)),
 		}
 		gradient.text = {
 			color = dui.rgb(0xffffff),
@@ -840,6 +1501,8 @@ page_todo :: proc(ui: ^dui.Context, state: ^State) {
 		dui.radio_group(ui, &state.filter, {"All", "Active", "Done"}, {horizontal = true, label = "Filter"})
 
 		order: dui.Reorder
+		step_from := -1
+		step_to := -1
 		if dui.reorder(ui, &order, {gap = 4, width = dui.grow()}) {
 			for &todo, todo_idx in state.todos {
 				if state.filter == 1 && todo.done do continue
@@ -860,12 +1523,24 @@ page_todo :: proc(ui: ^dui.Context, state: ^State) {
 						label = todo.text,
 					},
 				) {
+					remove := dui.action(ui, "Remove")
 					dui.icon(ui, .Grip, 14, C.muted_fg)
 					dui.checkbox(ui, todo.text, &todo.done)
 					dui.spacer(ui)
 
+					if dui.icon_button(ui, .Chevron_Up, "Move up", {size = .Icon, disabled = todo_idx == 0}).clicked {
+						step_from = todo_idx
+						step_to = todo_idx - 1
+					}
+
+					last := todo_idx == len(state.todos) - 1
+					if dui.icon_button(ui, .Chevron_Down, "Move down", {size = .Icon, disabled = last}).clicked {
+						step_from = todo_idx
+						step_to = todo_idx + 1
+					}
+
 					remove_label := fmt.tprintf("Remove %s", todo.text)
-					if dui.icon_button(ui, .Close, remove_label, {size = .Icon}).clicked {
+					if dui.icon_button(ui, .Close, remove_label, {size = .Icon}).clicked || remove {
 						delete(todo.text)
 						ordered_remove(&state.todos, todo_idx)
 						break
@@ -873,11 +1548,17 @@ page_todo :: proc(ui: ^dui.Context, state: ^State) {
 				}
 			}
 		}
+
 		if order.moved {
 			moved := state.todos[order.from]
 			ordered_remove(&state.todos, order.from)
 			inject_at(&state.todos, order.to, moved)
 		}
+
+		if step_from >= 0 && step_to >= 0 && step_from < len(state.todos) && step_to < len(state.todos) {
+			state.todos[step_from], state.todos[step_to] = state.todos[step_to], state.todos[step_from]
+		}
+
 		if dui.drag_preview(
 			ui,
 			{
@@ -899,25 +1580,30 @@ page_todo :: proc(ui: ^dui.Context, state: ^State) {
 
 		left := 0
 		for todo in state.todos {
-			if !todo.done {
-				left += 1
-			}
+			if !todo.done do left += 1
 		}
-		dui.muted(ui, fmt.tprintf("%d of %d left", left, len(state.todos)))
+
+		if dui.box(ui, {role = .Status, label = fmt.tprintf("%d of %d left", left, len(state.todos))}) {
+			dui.muted(ui, fmt.tprintf("%d of %d left", left, len(state.todos)))
+		}
+
+		if dui.box(ui, {role = .Timer, label = "Focus timer", dir = .Row, gap = 6}) {
+			dui.muted(ui, "Focus timer")
+			dui.text(ui, "25:00", {mono = true})
+		}
 	}
 }
 
 PLANS := [?][2]string{{"Hobby", "$0 / month"}, {"Pro", "$12 / month"}, {"Team", "$40 / month"}}
 CURVES := [?]string{"EASE_OUT", "EASE_IN_OUT", "Overshoot Bézier", "Spring", "Custom proc"}
-CHIP_COLORS := [?]u32{0xef4444, 0xf59e0b, 0x10b981, 0x3b82f6, 0x8b5cf6}
+CHIP_COLORS := [?]u32{0xb91c1c, 0xb45309, 0x047857, 0x1d4ed8, 0x6d28d9}
 
 bounce_out :: proc(progress: f32) -> f32 {
 	strength: f32 = 7.5625
 	width: f32 = 2.75
 	t := progress
-	if t < 1 / width {
-		return strength * t * t
-	}
+	if t < 1 / width do return strength * t * t
+
 	if t < 2 / width {
 		t -= 1.5 / width
 		return strength * t * t + 0.75
@@ -950,19 +1636,38 @@ page_motion :: proc(ui: ^dui.Context, state: ^State) {
 
 	if dui.toggle_switch(ui, "Slow motion (5×)", &demo.slow).changed {
 		ui.styles.motion = 1
-		if demo.slow {
-			ui.styles.motion = 5
+		if demo.slow do ui.styles.motion = 5
+	}
+
+	tips := &demo.tips
+	if !tips.paused {
+		if tips.next == 0 || ui.time >= tips.next {
+			if tips.next != 0 do tips.index = (tips.index + 1) % len(TIPS)
+			tips.next = ui.time + 4
+		}
+		dui.wake(ui, tips.next)
+	}
+
+	if dui.row(ui, {gap = 8, align = .Center, width = dui.grow()}) {
+		dui.text(ui, TIPS[tips.index], {width = dui.grow()})
+
+		tips_action := "Pause"
+		if tips.paused do tips_action = "Play"
+
+		if dui.button(ui, tips_action, {size = .Small, variant = .Outline}).clicked {
+			tips.paused = !tips.paused
+			tips.next = 0
 		}
 	}
 
-	dui.heading(ui, "Transitions", 16)
+	dui.heading(ui, "Transitions", 16, 2)
 	dui.muted(ui, "Pass different values and the box eases to them. Hover, press and select a plan.")
 	if dui.row(ui, {gap = 12, wrap = true, width = dui.grow()}) {
 		for plan, plan_idx in PLANS {
 			selected := demo.plan == plan_idx
 
 			fill := C.bg
-			border := C.border
+			border := C.input
 			border_width: f32 = 1
 			if selected {
 				fill = C.muted
@@ -984,7 +1689,6 @@ page_motion :: proc(ui: ^dui.Context, state: ^State) {
 					clickable = true,
 					cursor = .Pointer,
 					role = .Radio,
-					label = plan[0],
 					hover = {translate = {0, -3}, shadow = {color = C.shadow, offset = {0, 8}, blur = 18}},
 					pressed = {translate = {0, -1}, shadow = {color = C.shadow, offset = {0, 2}, blur = 4}},
 					transition = {
@@ -998,22 +1702,23 @@ page_motion :: proc(ui: ^dui.Context, state: ^State) {
 				dui.text(ui, plan[0], {weight = .Bold})
 				dui.muted(ui, plan[1])
 			}
+
 			if dui.interact(ui, ui.last_id).clicked {
 				demo.plan = plan_idx
 			}
 		}
 	}
 
-	dui.heading(ui, "Enter and exit", 16)
+	dui.heading(ui, "Enter and exit", 16, 2)
 	dui.muted(ui, "presence keeps the content drawn while it fades out.")
 	if dui.row(ui, {gap = 12, align = .Center, height = dui.fixed(40)}) {
 		label := "Save"
-		if demo.saved {
-			label = "Undo"
-		}
+		if demo.saved do label = "Undo"
+
 		if dui.button(ui, label, {variant = .Primary}).clicked {
 			demo.saved = !demo.saved
 		}
+
 		if dui.presence(
 			ui,
 			demo.saved,
@@ -1033,12 +1738,13 @@ page_motion :: proc(ui: ^dui.Context, state: ^State) {
 		}
 	}
 
-	dui.heading(ui, "Layout", 16)
+	dui.heading(ui, "Layout", 16, 2)
 	dui.muted(ui, "Size and position glide to where layout puts them.")
 	if dui.row(ui, {gap = 8}) {
 		if dui.button(ui, "Resize").clicked {
 			demo.wide = !demo.wide
 		}
+
 		if dui.button(ui, "Shuffle").clicked {
 			first := demo.order[0]
 			for slot in 0 ..< len(demo.order) - 1 {
@@ -1049,9 +1755,8 @@ page_motion :: proc(ui: ^dui.Context, state: ^State) {
 	}
 
 	panel_width: f32 = 160
-	if demo.wide {
-		panel_width = 420
-	}
+	if demo.wide do panel_width = 420
+
 	if dui.box(
 		ui,
 		{
@@ -1095,20 +1800,20 @@ page_motion :: proc(ui: ^dui.Context, state: ^State) {
 		dui.muted(ui, "Its content keeps being drawn until it has fully closed.")
 	}
 
-	dui.heading(ui, "Easing curves", 16)
+	dui.heading(ui, "Easing curves", 16, 2)
 	dui.muted(ui, "The same move with each kind of Ease: Bézier constants, a custom Bézier, a spring and a proc.")
 	if dui.button(ui, "Play").clicked {
 		demo.moved = !demo.moved
 	}
+
 	for curve, curve_idx in CURVES {
 		dui.scope(ui, curve_idx)
 		if dui.row(ui, {gap = 12, align = .Center}) {
 			dui.text(ui, curve, {width = dui.fixed(140), size = SMALL})
 			if dui.box(ui, {width = dui.fixed(320), height = dui.fixed(24), radius = 12, fill = C.muted}) {
 				distance: f32 = 0
-				if demo.moved {
-					distance = 296
-				}
+				if demo.moved do distance = 296
+
 				_ = dui.leaf(
 					ui,
 					{
@@ -1133,7 +1838,12 @@ follow_dark :: proc(ui: ^dui.Context, state: ^State) {
 	if styled, ok := state.styled.?; ok && styled == dark do return
 
 	state.styled = dark
-	C = dark ? DARK : LIGHT
+	if dark {
+		C = DARK
+	} else {
+		C = LIGHT
+	}
+
 	motion := ui.styles.motion
 	ui.styles = colored_styles(C)
 	ui.styles.motion = motion
@@ -1141,35 +1851,97 @@ follow_dark :: proc(ui: ^dui.Context, state: ^State) {
 
 app :: proc(ui: ^dui.Context, state: ^State) {
 	follow_dark(ui, state)
+	dui.set_title(ui, fmt.tprintf("%s — dui gallery", PAGES[state.page]))
+
 	if dui.shortcut(ui, {dui.primary_mod(ui)}, .K) {
 		state.page = (state.page + 1) % len(PAGES)
+		dui.announce(ui, PAGES[state.page])
+	}
+
+	switch dui.navigated(ui) {
+	case -1:
+		if len(state.back) > 0 {
+			append(&state.forward, state.page)
+			state.page = pop(&state.back)
+			state.seen = state.page
+		}
+	case 1:
+		if len(state.forward) > 0 {
+			append(&state.back, state.page)
+			state.page = pop(&state.forward)
+			state.seen = state.page
+		}
 	}
 
 	if dui.row(ui, {width = dui.grow(), height = dui.grow()}) {
 		if dui.column(
 			ui,
-			{width = dui.fixed(220), height = dui.grow(), padding = dui.all(12), gap = 12, fill = C.muted},
+			{
+				width = dui.fixed(220),
+				height = dui.grow(),
+				padding = dui.all(12),
+				gap = 12,
+				fill = C.muted,
+				material = .Sidebar,
+			},
 		) {
 			if dui.row(ui, {gap = 8, align = .Center, width = dui.grow(), padding = {4, 4, 0, 4}}) {
 				dui.text(ui, "dui", {size = 18, weight = .Bold})
 				dui.spacer(ui)
 
 				dark := state.dark.? or_else ui.prefers_dark
-				if dui.icon_button(ui, dark ? .Sun : .Moon, dark ? "Light mode" : "Dark mode").clicked {
+
+				mode_icon := dui.Icon.Moon
+				mode_label := "Dark mode"
+				if dark {
+					mode_icon = .Sun
+					mode_label = "Light mode"
+				}
+
+				if dui.icon_button(ui, mode_icon, mode_label).clicked {
 					state.dark = !dark
 				}
 			}
 
-			if dui.listbox(ui, &state.page, {label = "Pages", height = dui.grow()}) {
-				for page in PAGES {
-					dui.option(ui, page)
+			appearance := 2
+			if dark, ok := state.dark.?; ok {
+				appearance = 0
+				if dark do appearance = 1
+			}
+
+			tight := ui.styles.radio
+			tight.row_gap = 8
+			if dui.radio_group(ui, &appearance, {"Light", "Dark", "System"}, {horizontal = true, label = "Appearance", style = &tight}).changed {
+				switch appearance {
+				case 0:
+					state.dark = false
+				case 1:
+					state.dark = true
+				case:
+					state.dark = nil
 				}
 			}
 
-			page_hint := "Ctrl+K next page"
-			if ui.host.platform == .Mac {
-				page_hint = "⌘K next page"
+			if dui.box(ui, {role = .Navigation, label = "Pages", width = dui.grow(), height = dui.grow()}) {
+				if dui.listbox(ui, &state.page, {label = "Pages", height = dui.grow()}) {
+					for page, page_idx in PAGES {
+						current := dui.Current.None
+						if state.page == page_idx do current = .Page
+
+						dui.option(ui, page, {current = current})
+					}
+				}
 			}
+
+			if state.page != state.seen {
+				append(&state.back, state.seen)
+				clear(&state.forward)
+				state.seen = state.page
+			}
+
+			page_hint := "Ctrl+K next page"
+			if ui.host.platform == .Mac do page_hint = "⌘K next page"
+
 			dui.muted(ui, page_hint)
 		}
 
@@ -1218,25 +1990,46 @@ app :: proc(ui: ^dui.Context, state: ^State) {
 main :: proc() {
 	state: State
 	state.fruit = -1
+	for name, i in FRUITS {
+		append(&state.fruits, Fruit{name = strings.clone(name), key = u64(i + 1)})
+	}
+
+	dui.selection_set(&state.picked, 1)
 	state.city = -1
 	state.volume = 40
+	state.quantity = 5
+	state.stroke = 12
+	state.locked = 5
+	state.amount = 1234.5
+	state.meeting = {14, 5}
+	state.place = -1
+	state.split = {
+		sidebar   = 200,
+		inspector = 200,
+		ratio     = 30,
+	}
+	state.span = 2
+	state.crumb = 2
+	state.price = {20, 80}
+	reset_tabs(&state)
 
 	for text in ([?]string{"Write the spec", "Build the core", "Test with VoiceOver", "Ship it"}) {
 		append(&state.todos, Todo{text = strings.clone(text)})
 	}
 	state.todos[1].done = true
 	state.motion.order = {0, 1, 2, 3, 4}
+	append(&state.tables.tree.expanded, 1)
 
 	config := dui.Config {
-		title       = "dui gallery",
-		size        = {1100, 760},
-		font        = "examples/gallery/assets/Inter-Regular.ttf",
-		font_medium = "examples/gallery/assets/Inter-Medium.ttf",
-		font_bold   = "examples/gallery/assets/Inter-SemiBold.ttf",
+		title         = "dui gallery",
+		size          = {1100, 760},
+		font          = "examples/gallery/assets/Inter-Regular.ttf",
+		font_medium   = "examples/gallery/assets/Inter-Medium.ttf",
+		font_bold     = "examples/gallery/assets/Inter-SemiBold.ttf",
+		quit_on_close = true,
+		vibrancy      = true,
 	}
 
 	exit_code := dui.run(config, app, &state)
-	if exit_code != 0 {
-		os.exit(exit_code)
-	}
+	if exit_code != 0 do os.exit(exit_code)
 }

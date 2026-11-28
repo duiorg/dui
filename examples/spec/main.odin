@@ -59,9 +59,7 @@ State :: struct {
 }
 
 hex_color :: proc(hex: string) -> dui.Color {
-	if hex == "0" {
-		return {}
-	}
+	if hex == "0" do return {}
 
 	value, _ := strconv.parse_u64_of_base(hex, 16)
 	return {u8(value >> 24), u8(value >> 16), u8(value >> 8), u8(value)}
@@ -73,9 +71,7 @@ num :: proc(text: string) -> f32 {
 }
 
 unescape :: proc(text: string) -> string {
-	if strings.index_byte(text, '\\') < 0 {
-		return text
-	}
+	if strings.index_byte(text, '\\') < 0 do return text
 
 	bytes := transmute([]u8)text
 	write_idx := 0
@@ -102,9 +98,8 @@ load :: proc(doc: ^Doc, path: string) -> bool {
 	start := time.tick_now()
 
 	data, err := os.read_entire_file_from_path(path, context.allocator)
-	if err != nil {
-		return false
-	}
+	if err != nil do return false
+
 	doc.data = data
 
 	styles := make([dynamic]dui.Span)
@@ -168,7 +163,8 @@ load :: proc(doc: ^Doc, path: string) -> bool {
 			append(&doc.items, text_item)
 
 		case 'R':
-			run_span := styles[int(num(record[1]))]
+			style_idx := int(num(record[1]))
+			run_span := styles[style_idx]
 			run_span.text = unescape(record[2])
 			append(&doc.spans, run_span)
 			doc.items[len(doc.items) - 1].count += 1
@@ -378,10 +374,7 @@ stat :: proc(ui: ^dui.Context, name, value: string) {
 toolbar :: proc(ui: ^dui.Context, state: ^State) {
 	doc := &state.doc
 	stats := dui.stats(ui)
-	if dui.column(
-		ui,
-		{width = dui.grow(), padding = dui.pad(12, 8), gap = 8, fill = MUTED, text = {size = 13}},
-	) {
+	if dui.column(ui, {width = dui.grow(), padding = dui.pad(12, 8), gap = 8, fill = MUTED, text = {size = 13}}) {
 		if dui.row(ui, {gap = 16, align = .Center, width = dui.grow()}) {
 			dui.text(ui, "HTML Standard in dui", {weight = .Bold})
 

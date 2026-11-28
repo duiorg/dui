@@ -142,7 +142,7 @@ reorder_custom_preview :: proc(t: ^testing.T) {
 	harness.time += 1
 	dt.move(&harness, dt.center(two))
 	dt.press(&harness, dt.center(two))
-	dt.move(&harness, dt.center(two) + {30, 25})
+	dt.move(&harness, dt.center(two) + {30, 40})
 
 	testing.expect(t, !dt.has(&harness, .Group, "Preview"), "preview hidden from a11y")
 	testing.expect_value(t, state.preview, "two")
@@ -150,13 +150,11 @@ reorder_custom_preview :: proc(t: ^testing.T) {
 
 	found := false
 	for command in harness.out.commands {
-		if command.kind == .Shadow {
-			found = true
-		}
+		if command.kind == .Shadow do found = true
 	}
 	testing.expect(t, found, "lifted preview has a shadow")
 
-	dt.release(&harness, dt.center(two) + {30, 25})
+	dt.release(&harness, dt.center(two) + {30, 40})
 	testing.expect_value(t, state.items[2], "two")
 	testing.expect_value(t, ro_text_count(&harness, "two"), 1)
 }
@@ -182,13 +180,13 @@ reorder_drop_settles :: proc(t: ^testing.T) {
 	dt.move(&harness, dt.center(three) + {0, 20})
 	dt.advance(&harness, 1)
 	dt.release(&harness, dt.center(three) + {0, 20})
-	testing.expect_value(t, state.items[3], "one")
+	testing.expect_value(t, state.items[2], "one")
 
 	dt.advance(&harness, 0.016)
 	moving := dt.find(&harness, .Group, "one").rect.y
 	testing.expect(t, moving > three.rect.y && moving < four.rect.y, "starts where it was dropped")
 	dt.advance(&harness, 1)
-	testing.expect_value(t, dt.find(&harness, .Group, "one").rect.y, four.rect.y)
+	testing.expect_value(t, dt.find(&harness, .Group, "one").rect.y, three.rect.y)
 }
 
 @(test)

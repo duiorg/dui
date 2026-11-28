@@ -18,7 +18,9 @@ sk_app :: proc(ui: ^dui.Context, data: rawptr) {
 			{width = dui.fixed(240), height = dui.fixed(200), role = .Scroll_Area, label = "Layers"},
 			keys = state.keys,
 		) {
-			rows := state.rows > 0 ? state.rows : 40
+			rows := 40
+			if state.rows > 0 do rows = state.rows
+
 			for row_idx in 0 ..< rows {
 				dui.scope(ui, row_idx)
 				if row_idx == 0 {
@@ -36,9 +38,7 @@ sk_app :: proc(ui: ^dui.Context, data: rawptr) {
 			{width = dui.fixed(300), height = dui.fixed(300), clickable = true, role = .Group, label = "Canvas"},
 		) {}
 	}
-	if dui.key_pressed(ui, .Down) {
-		state.nudges += 1
-	}
+	if dui.key_pressed(ui, .Down) do state.nudges += 1
 }
 
 sk_offset :: proc(harness: ^dt.Harness) -> f32 {

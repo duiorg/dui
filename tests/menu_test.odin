@@ -62,13 +62,7 @@ m_app :: proc(ui: ^dui.Context, data: rawptr) {
 		}
 		if dui.box(
 			ui,
-			{
-				width = dui.fixed(300),
-				height = dui.fixed(300),
-				fill = LIGHT_MUTED,
-				role = .Group,
-				label = "Canvas",
-			},
+			{width = dui.fixed(300), height = dui.fixed(300), fill = LIGHT_MUTED, role = .Group, label = "Canvas"},
 		) {
 		}
 		if dui.context_menu(ui) {
@@ -165,6 +159,7 @@ submenu_safe_triangle :: proc(t: ^testing.T) {
 
 	dt.click_on(&harness, .Button, "Actions")
 	dt.hover_on(&harness, .Menu_Item, "Share")
+	dt.advance(&harness, 0.25)
 	share := dt.find(&harness, .Menu_Item, "Share")
 	paste := dt.find(&harness, .Menu_Item, "Paste")
 	start := dui.Vec2{share.rect.x + share.rect.w - 30, share.rect.y + share.rect.h / 2}

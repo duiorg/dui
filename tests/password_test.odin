@@ -102,7 +102,7 @@ password_editing_and_click :: proc(t: ^testing.T) {
 }
 
 @(test)
-password_ime_composition_masked :: proc(t: ^testing.T) {
+password_ime_composition_ignored :: proc(t: ^testing.T) {
 	state: Pw_App
 	harness: dt.Harness
 	pw_setup(&harness, &state, .Mac)
@@ -111,7 +111,7 @@ password_ime_composition_masked :: proc(t: ^testing.T) {
 	dt.click_on(&harness, .Password_Field, "Password")
 	dt.type(&harness, "ab")
 	dt.compose(&harness, "にほ", 6)
-	testing.expect(t, drawn(&harness, "••••"), "composition is masked too")
+	testing.expect(t, !drawn(&harness, "••••"), "password fields take no composition")
 	testing.expect(t, !drawn(&harness, "にほ"), "composition text is not drawn")
 	testing.expect_value(t, strings.to_string(state.pass), "ab")
 }
@@ -156,7 +156,7 @@ password_copy_and_cut_blocked :: proc(t: ^testing.T) {
 		testing.expect(t, !enabled(&harness, "Cut"), "menu cut disabled")
 		testing.expect(t, !enabled(&harness, "Copy"), "menu copy disabled")
 		testing.expect(t, enabled(&harness, "Paste"), "menu paste enabled")
-		testing.expect(t, enabled(&harness, "Select All"), "menu select all enabled")
+		testing.expect(t, !enabled(&harness, "Select All"), "menu select all disabled with all selected")
 
 		dt.key(&harness, .Escape)
 		dt.set_clipboard(&harness, "pw1")

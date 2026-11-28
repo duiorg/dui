@@ -7,9 +7,7 @@ import "core:testing"
 @(private)
 nm_labels :: proc(harness: ^dt.Harness) -> []string {
 	labels := make([dynamic]string, context.temp_allocator)
-	if harness.out.menu == nil {
-		return labels[:]
-	}
+	if harness.out.menu == nil do return labels[:]
 
 	for menu_item in harness.out.menu.items {
 		switch menu_item.kind {
@@ -38,15 +36,23 @@ nm_pick :: proc(harness: ^dt.Harness, label: string) {
 }
 
 @(private)
-nm_same :: proc(got: []string, want: []string) -> bool {
-	if len(got) != len(want) {
-		return false
+nm_item :: proc(harness: ^dt.Harness, label: string) -> dui.Native_Item {
+	if harness.out.menu == nil do return {}
+
+	for menu_item in harness.out.menu.items {
+		if menu_item.kind == .Item && menu_item.label == label {
+			return menu_item
+		}
 	}
+	return {}
+}
+
+@(private)
+nm_same :: proc(got: []string, want: []string) -> bool {
+	if len(got) != len(want) do return false
 
 	for label, label_idx in got {
-		if label != want[label_idx] {
-			return false
-		}
+		if label != want[label_idx] do return false
 	}
 	return true
 }
@@ -67,9 +73,13 @@ native_field_menu :: proc(t: ^testing.T) {
 	dt.click(&harness, dt.center(name_field), .Right)
 	testing.expect(t, harness.out.menu != nil, "right click asks the host for a menu")
 	testing.expect(t, !dt.has(&harness, .Menu, ""), "no drawn menu")
-	testing.expect(t, nm_same(nm_labels(&harness), {"Cut", "Copy", "Paste", "-", "Select All"}), "text menu items")
-	testing.expect(t, harness.out.menu.items[0].disabled, "cut disabled without selection")
-	testing.expect(t, harness.out.menu.items[0].shortcut == "⌘X", "shortcut passed on")
+	testing.expect(
+		t,
+		nm_same(nm_labels(&harness)[:9], {"Undo", "Redo", "-", "Cut", "Copy", "Paste", "Delete", "-", "Select All"}),
+		"text menu items",
+	)
+	testing.expect(t, nm_item(&harness, "Cut").disabled, "cut disabled without selection")
+	testing.expect(t, nm_item(&harness, "Cut").shortcut == "⌘X", "shortcut passed on")
 
 	nm_pick(&harness, "Select All")
 	testing.expect(t, harness.out.menu == nil, "request consumed")
@@ -78,7 +88,7 @@ native_field_menu :: proc(t: ^testing.T) {
 	testing.expect(t, name_field.sel_start == 0 && name_field.sel_end == 5, "select all picked")
 
 	dt.click(&harness, dt.center(name_field), .Right)
-	testing.expect(t, !harness.out.menu.items[1].disabled, "copy enabled with selection")
+	testing.expect(t, !nm_item(&harness, "Copy").disabled, "copy enabled with selection")
 
 	nm_pick(&harness, "Copy")
 	testing.expect_value(t, dt.clipboard(&harness), "hello")
@@ -106,8 +116,12 @@ native_menu_by_key_and_a11y :: proc(t: ^testing.T) {
 	locked_field := dt.find(&harness, .Text_Field, "Locked")
 	dui.input_a11y(&harness.ui, locked_field.id, .Show_Menu)
 	dt.frame(&harness)
-	testing.expect(t, nm_same(nm_labels(&harness), {"Cut", "Copy", "Paste", "-", "Select All"}), "show menu action")
-	testing.expect(t, harness.out.menu.items[2].disabled, "paste disabled when read-only")
+	testing.expect(
+		t,
+		nm_same(nm_labels(&harness)[:9], {"Undo", "Redo", "-", "Cut", "Copy", "Paste", "Delete", "-", "Select All"}),
+		"show menu action",
+	)
+	testing.expect(t, nm_item(&harness, "Paste").disabled, "paste disabled when read-only")
 
 	dui.input_menu_result(&harness.ui, 0)
 	dt.frame(&harness)

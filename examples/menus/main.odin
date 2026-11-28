@@ -41,34 +41,34 @@ section :: proc(ui: ^dui.Context, title, note: string) {
 	dui.muted(ui, note)
 }
 
-menubar :: proc(ui: ^dui.Context, s: ^State) {
+menubar :: proc(ui: ^dui.Context, state: ^State) {
 	if dui.menubar(ui) {
 		if dui.menubar_menu(ui, "File") {
 			if dui.menu_item(ui, "New", {shortcut = "⌘N", icon = .Plus}) {
-				s.last = "New"
+				state.last = "New"
 			}
 			if dui.menu_item(ui, "Share…", {icon_svg = SHARE}) {
-				s.last = "Share"
+				state.last = "Share"
 			}
 			dui.menu_separator(ui)
 			if dui.submenu(ui, "Export") {
 				if dui.menu_item(ui, "PNG") {
-					s.last = "Export PNG"
+					state.last = "Export PNG"
 				}
 				if dui.menu_item(ui, "SVG") {
-					s.last = "Export SVG"
+					state.last = "Export SVG"
 				}
 			}
 		}
 		if dui.menubar_menu(ui, "View") {
-			dui.menu_check(ui, "Grid", &s.grid, {shortcut = "⌘'"})
-			dui.menu_check(ui, "Rulers", &s.rulers)
-			dui.menu_check(ui, "Snap to grid", &s.snap, {disabled = !s.grid})
+			dui.menu_check(ui, "Grid", &state.grid, {shortcut = "⌘'"})
+			dui.menu_check(ui, "Rulers", &state.rulers)
+			dui.menu_check(ui, "Snap to grid", &state.snap, {disabled = !state.grid})
 		}
 	}
 }
 
-dropdowns :: proc(ui: ^dui.Context, s: ^State) {
+dropdowns :: proc(ui: ^dui.Context, state: ^State) {
 	section(
 		ui,
 		"Item icons and custom items",
@@ -78,78 +78,80 @@ dropdowns :: proc(ui: ^dui.Context, s: ^State) {
 		if dui.menu(ui, dui.menu_button(ui, "Edit")) {
 			dui.menu_label(ui, "Clipboard")
 			if dui.menu_item(ui, "Copy", {icon_svg = COPY, shortcut = "⌘C"}) {
-				s.last = "Copy"
+				state.last = "Copy"
 			}
 			if dui.menu_item(ui, "Share", {icon_svg = SHARE}) {
-				s.last = "Share"
+				state.last = "Share"
 			}
 			if dui.menu_item(ui, "Paste", {icon = .Plus, disabled = true, shortcut = "⌘V"}) {
-				s.last = "Paste"
+				state.last = "Paste"
 			}
 			dui.menu_separator(ui)
 			if dui.menu_item(ui, "Delete", {icon_svg = TRASH, danger = true, shortcut = "⌫"}) {
-				s.last = "Delete"
+				state.last = "Delete"
 			}
 		}
 
-		if dui.menu(ui, dui.menu_button(ui, fmt.tprintf("Color: %s", COLOR_NAMES[s.color]), {variant = .Outline})) {
-			for name, i in COLOR_NAMES {
-				dui.scope(ui, i)
-				picked := dui.menu_item_begin(ui, name, {checked = s.color == i})
+		color_label := fmt.tprintf("Color: %s", COLOR_NAMES[state.color])
+		color_trigger := dui.menu_button(ui, color_label, {variant = .Outline})
+		if dui.menu(ui, color_trigger) {
+			for name, color_idx in COLOR_NAMES {
+				dui.scope(ui, color_idx)
+				picked := dui.menu_item_begin(ui, name, {checked = state.color == color_idx, radio = true})
 				swatch := dui.Box {
 					width  = dui.fixed(14),
 					height = dui.fixed(14),
 					radius = 7,
-					fill   = COLORS[i],
+					fill   = COLORS[color_idx],
 				}
 				if dui.box(ui, swatch) {}
 				dui.menu_item_text(ui)
-				if i == 3 {
+				if color_idx == 3 {
 					dui.badge(ui, "Default")
 				}
 				dui.menu_item_end(ui)
 				if picked {
-					s.color = i
-					s.last = fmt.tprintf("Color %s", name)
+					state.color = color_idx
+					state.last = fmt.tprintf("Color %s", name)
 				}
 			}
 		}
 	}
 }
 
-styled :: proc(ui: ^dui.Context, s: ^State) {
-	if !s.styled {
-		s.styled = true
-		s.quiet = ui.styles.menu
-		s.quiet.check_trailing = true
-		s.quiet.tick_svg = TICK
-		s.quiet.tick_inset = 1
-		s.quiet.check = RING
-		s.quiet.icon = MUTED_FG
-		s.quiet.icon_hover = RING
-		s.quiet.separator_px = 1
+styled :: proc(ui: ^dui.Context, state: ^State) {
+	if !state.styled {
+		state.styled = true
+		state.quiet = ui.styles.menu
+		state.quiet.check_trailing = true
+		state.quiet.tick_svg = TICK
+		state.quiet.tick_inset = 1
+		state.quiet.check = RING
+		state.quiet.icon = MUTED_FG
+		state.quiet.icon_hover = RING
+		state.quiet.separator_px = 1
 	}
 	section(
 		ui,
 		"Menu_Style",
 		"check_trailing puts the tick after the label, tick_svg draws it, icon and icon_hover tint item icons, separator_px is a one device pixel hairline.",
 	)
-	if dui.menu(ui, dui.menu_button(ui, "View options", {variant = .Secondary}), {style = &s.quiet}) {
-		dui.menu_check(ui, "Grid", &s.grid)
-		dui.menu_check(ui, "Rulers", &s.rulers)
-		dui.menu_check(ui, "Snap to grid", &s.snap)
+	if dui.menu(ui, dui.menu_button(ui, "View options", {variant = .Secondary}), {style = &state.quiet}) {
+		dui.menu_check(ui, "Grid", &state.grid)
+		dui.menu_check(ui, "Rulers", &state.rulers, {keep_open = true})
+		dui.menu_check(ui, "Snap to grid", &state.snap)
 		dui.menu_separator(ui)
 		if dui.menu_item(ui, "Copy view link", {icon_svg = COPY}) {
-			s.last = "Copy view link"
+			state.last = "Copy view link"
 		}
 		if dui.menu_item(ui, "Share view", {icon_svg = SHARE}) {
-			s.last = "Share view"
+			state.last = "Share view"
 		}
 	}
 }
 
-canvas_draw :: proc(ui: ^dui.Context, rect: dui.Rect, s: ^State) {
-	if s.grid {
+canvas_draw :: proc(ui: ^dui.Context, rect: dui.Rect, state: ^State) {
+	if state.grid {
 		for x := rect.x + 20; x < rect.x + rect.w; x += 20 {
 			dui.draw_line(ui, {x, rect.y}, {x, rect.y + rect.h}, 1, dui.with_alpha(FG, 16))
 		}
@@ -157,14 +159,18 @@ canvas_draw :: proc(ui: ^dui.Context, rect: dui.Rect, s: ^State) {
 			dui.draw_line(ui, {rect.x, y}, {rect.x + rect.w, y}, 1, dui.with_alpha(FG, 16))
 		}
 	}
-	for shape in s.shapes {
+	for shape in state.shapes {
 		size: f32 = 28
-		r := dui.Rect{rect.x + shape.at.x - size / 2, rect.y + shape.at.y - size / 2, size, size}
-		dui.draw_rect(ui, r, shape.color, shape.square ? 4 : size / 2)
+		shape_rect := dui.Rect{rect.x + shape.at.x - size / 2, rect.y + shape.at.y - size / 2, size, size}
+
+		corner_radius := size / 2
+		if shape.square do corner_radius = 4
+
+		dui.draw_rect(ui, shape_rect, shape.color, corner_radius)
 	}
 }
 
-programmatic :: proc(ui: ^dui.Context, s: ^State) {
+programmatic :: proc(ui: ^dui.Context, state: ^State) {
 	section(
 		ui,
 		"Menus without a trigger",
@@ -178,14 +184,15 @@ programmatic :: proc(ui: ^dui.Context, s: ^State) {
 		if more.clicked || dui.shortcut(ui, {.Cmd}, .Period) {
 			dui.toggle_menu(ui, more_menu, more.id)
 		}
-		dui.text(ui, fmt.tprintf("menu_open: %v", dui.menu_open(ui, more_menu)), {color = MUTED_FG})
+		more_open := dui.menu_open(ui, more_menu)
+		dui.text(ui, fmt.tprintf("menu_open: %v", more_open), {color = MUTED_FG})
 	}
 	if dui.menu(ui, {}, {id = more_menu}) {
-		if dui.menu_item(ui, "Clear canvas", {danger = true, disabled = len(s.shapes) == 0}) {
-			clear(&s.shapes)
-			s.last = "Clear canvas"
+		if dui.menu_item(ui, "Clear canvas", {danger = true, disabled = len(state.shapes) == 0}) {
+			clear(&state.shapes)
+			state.last = "Clear canvas"
 		}
-		dui.menu_check(ui, "Grid", &s.grid)
+		dui.menu_check(ui, "Grid", &state.grid)
 	}
 
 	canvas := dui.region(
@@ -201,38 +208,38 @@ programmatic :: proc(ui: ^dui.Context, s: ^State) {
 			label = "Canvas",
 		},
 		canvas_draw,
-		s,
+		state,
 	)
 	if canvas.went_down[.Right] {
-		s.menu_at = canvas.pointer
+		state.menu_at = canvas.pointer
 		dui.open_menu_at(ui, canvas_menu, ui.pointer.pos)
 	}
 	if canvas.went_down[.Left] {
-		append(&s.shapes, Shape{at = canvas.pointer, color = COLORS[s.color]})
+		append(&state.shapes, Shape{at = canvas.pointer, color = COLORS[state.color]})
 	}
 
 	if dui.menu(ui, {}, {id = canvas_menu}) {
 		if dui.menu_item(ui, "Circle here") {
-			append(&s.shapes, Shape{at = s.menu_at, color = COLORS[s.color]})
+			append(&state.shapes, Shape{at = state.menu_at, color = COLORS[state.color]})
 		}
 		if dui.menu_item(ui, "Square here") {
-			append(&s.shapes, Shape{at = s.menu_at, color = COLORS[s.color], square = true})
+			append(&state.shapes, Shape{at = state.menu_at, color = COLORS[state.color], square = true})
 		}
 		if dui.submenu(ui, "Color") {
 			for name, i in COLOR_NAMES {
 				dui.scope(ui, i)
-				if dui.menu_item(ui, name, {checked = s.color == i}) {
-					s.color = i
+				if dui.menu_item(ui, name, {checked = state.color == i}) {
+					state.color = i
 				}
 			}
 		}
 		dui.menu_separator(ui)
-		dui.menu_check(ui, "Grid", &s.grid)
+		dui.menu_check(ui, "Grid", &state.grid)
 	}
-	dui.muted(ui, fmt.tprintf("Left click adds a %s circle. %d shapes.", COLOR_NAMES[s.color], len(s.shapes)))
+	dui.muted(ui, fmt.tprintf("Left click adds a %s circle. %d shapes.", COLOR_NAMES[state.color], len(state.shapes)))
 }
 
-context_area :: proc(ui: ^dui.Context, s: ^State) {
+context_area :: proc(ui: ^dui.Context, state: ^State) {
 	section(
 		ui,
 		"Context menu",
@@ -256,34 +263,31 @@ context_area :: proc(ui: ^dui.Context, s: ^State) {
 	}
 	if dui.context_menu(ui) {
 		if dui.menu_item(ui, "Copy", {icon_svg = COPY, shortcut = "⌘C"}) {
-			s.last = "Copy note"
+			state.last = "Copy note"
 		}
 		if dui.menu_item(ui, "Delete", {icon_svg = TRASH, danger = true}) {
-			s.last = "Delete note"
+			state.last = "Delete note"
 		}
 	}
 }
 
-app :: proc(ui: ^dui.Context, s: ^State) {
+app :: proc(ui: ^dui.Context, state: ^State) {
 	if dui.column(ui, {width = dui.grow(), height = dui.grow()}) {
-		if dui.box(
-			ui,
-			{width = dui.grow(), padding = {16, 8, 16, 8}, border = BORDER, border_sides = {bottom = 1}},
-		) {
-			menubar(ui, s)
+		if dui.box(ui, {width = dui.grow(), padding = {16, 8, 16, 8}, border = BORDER, border_sides = {bottom = 1}}) {
+			menubar(ui, state)
 		}
 		if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {
 			if dui.column(ui, {padding = dui.all(24), gap = 10, width = dui.grow()}) {
 				dui.heading(ui, "Menus")
-				dui.text(
-					ui,
-					fmt.tprintf("Last action: %s", s.last == "" ? "none" : s.last),
-					{color = MUTED_FG},
-				)
-				dropdowns(ui, s)
-				styled(ui, s)
-				programmatic(ui, s)
-				context_area(ui, s)
+				last_action := state.last
+				if state.last == "" {
+					last_action = "none"
+				}
+				dui.text(ui, fmt.tprintf("Last action: %s", last_action), {color = MUTED_FG})
+				dropdowns(ui, state)
+				styled(ui, state)
+				programmatic(ui, state)
+				context_area(ui, state)
 			}
 		}
 	}

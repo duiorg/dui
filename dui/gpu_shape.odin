@@ -73,7 +73,9 @@ shaper_destroy :: proc(shaper: ^Shaper) {
 }
 
 shaper_evict :: proc(shaper: ^Shaper, frame: u64) {
-	if frame % GPU_SHAPE_EVICT_EVERY != 0 || len(shaper.cache) < SHAPE_EVICT_MIN do return
+	if frame % GPU_SHAPE_EVICT_EVERY != 0 || len(shaper.cache) < SHAPE_EVICT_MIN {
+		return
+	}
 
 	stale_keys := make([dynamic]u64, 0, 64, context.temp_allocator)
 	for key, shaped in shaper.cache {
@@ -98,9 +100,8 @@ shaper_clear :: proc(shaper: ^Shaper) {
 shape_text :: proc(renderer: ^Renderer, font: Font, text: string, rtl := false) -> ^Shaped_Text {
 	shaper := &renderer.shaper
 	key := mix(hash_string(text), u64(font) + 1) ~ u64(len(text))
-	if rtl {
-		key = mix(key, 0x7a1)
-	}
+	if rtl do key = mix(key, 0x7a1)
+
 	if cached, ok := &shaper.cache[key]; ok {
 		cached.frame = renderer.frame
 		return cached
@@ -108,9 +109,7 @@ shape_text :: proc(renderer: ^Renderer, font: Font, text: string, rtl := false) 
 
 	fonts := &renderer.fonts
 	primary := primary_face(fonts, font)
-	if primary == NO_FACE {
-		return nil
-	}
+	if primary == NO_FACE do return nil
 
 	count(.Text_Misses)
 	clear(&shaper.glyphs)
@@ -227,9 +226,7 @@ pick_face :: proc(renderer: ^Renderer, grapheme: string, primary: int) -> int {
 			break
 		}
 	}
-	if first < 0 {
-		return primary
-	}
+	if first < 0 do return primary
 
 	base := NO_FACE
 	primary_font := fonts.faces[primary]
@@ -238,17 +235,15 @@ pick_face :: proc(renderer: ^Renderer, grapheme: string, primary: int) -> int {
 		if face_idx == NO_FACE do continue
 
 		face := &fonts.faces[face_idx]
-		if face_covers(face, grapheme) {
-			return face_idx
-		}
+		if face_covers(face, grapheme) do return face_idx
+
 		if base == NO_FACE && face_has(face, first) {
 			base = face_idx
 		}
 	}
 
-	if base != NO_FACE {
-		return base
-	}
+	if base != NO_FACE do return base
+
 	return primary
 }
 
@@ -333,18 +328,18 @@ shape_run :: proc(renderer: ^Renderer, text: string, from, to: int, rtl: bool) {
 	buffer := shaper.buffer
 	harfbuzz.hb_buffer_clear_contents(buffer)
 	harfbuzz.hb_buffer_add_utf8(buffer, raw_data(text), c.int(len(text)), c.uint(from), c.int(to - from))
-	harfbuzz.hb_buffer_set_direction(buffer, rtl ? harfbuzz.HB_DIRECTION_RTL : harfbuzz.HB_DIRECTION_LTR)
+	direction: c.int = harfbuzz.HB_DIRECTION_LTR
+	if rtl do direction = harfbuzz.HB_DIRECTION_RTL
+	harfbuzz.hb_buffer_set_direction(buffer, direction)
+
 	if shaper.script[from] != 0 {
 		harfbuzz.hb_buffer_set_script(buffer, shaper.script[from])
 	}
 
 	flags: u32
-	if from == 0 {
-		flags |= harfbuzz.HB_BUFFER_FLAG_BOT
-	}
-	if to == len(text) {
-		flags |= harfbuzz.HB_BUFFER_FLAG_EOT
-	}
+	if from == 0 do flags |= harfbuzz.HB_BUFFER_FLAG_BOT
+	if to == len(text) do flags |= harfbuzz.HB_BUFFER_FLAG_EOT
+
 	harfbuzz.hb_buffer_set_flags(buffer, flags)
 	harfbuzz.hb_shape(face.harfbuzz_font, buffer, nil, 0)
 
@@ -356,9 +351,7 @@ shape_run :: proc(renderer: ^Renderer, text: string, from, to: int, rtl: bool) {
 		info := glyph_infos[glyph_idx]
 		position := positions[glyph_idx]
 		advance_units := f32(position.x_advance)
-		if advance_units > 0 {
-			advance_units += face.embolden
-		}
+		if advance_units > 0 do advance_units += face.embolden
 
 		glyph := Text_Glyph {
 			id       = info.codepoint,
@@ -405,7 +398,11 @@ gpu_shape :: proc(user: rawptr, font: Font, size: f32, text: string, rtl: bool, 
 		}
 		if starts {
 			current = i32(glyph.cluster)
-			append(&out.clusters, Cluster{offset = current, x = pen * size})
+			cluster := Cluster {
+				offset = current,
+				x      = pen * size,
+			}
+			append(&out.clusters, cluster)
 		}
 		pen += glyph.advance
 	}
@@ -418,7 +415,5 @@ gpu_shape :: proc(user: rawptr, font: Font, size: f32, text: string, rtl: bool, 
 		cluster := &out.clusters[cluster_idx]
 		cluster.w = max(cluster_end - cluster.x, 0)
 	}
-	if rtl {
-		slice.reverse(out.clusters[:])
-	}
+	if rtl do slice.reverse(out.clusters[:])
 }

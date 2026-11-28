@@ -50,9 +50,7 @@ button_folds_text_but_keeps_interactive_children :: proc(t: ^testing.T) {
 	star := dt.find(&harness, .Button, "Star")
 	card_idx := -1
 	for node, node_idx in harness.out.a11y {
-		if node.id == card.id {
-			card_idx = node_idx
-		}
+		if node.id == card.id do card_idx = node_idx
 		if node.role == .Static_Text {
 			testing.expectf(t, node.label != "Alpha" && node.label != "Edited today", "folded text %q", node.label)
 		}

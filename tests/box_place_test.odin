@@ -36,14 +36,14 @@ anchor_app :: proc(ui: ^dui.Context, data: rawptr) {
 @(test)
 absolute_boxes_anchor_to_parent_edges :: proc(t: ^testing.T) {
 	state: Anchor_App
-	h: dt.Harness
-	dt.start(&h, anchor_app, &state)
-	defer dt.stop(&h)
+	harness: dt.Harness
+	dt.start(&harness, anchor_app, &state)
+	defer dt.stop(&harness)
 
-	testing.expect_value(t, dui.rect_of(&h.ui, state.ids[0]), dui.Rect{400 - 8 - 60, 8, 60, 30})
-	testing.expect_value(t, dui.rect_of(&h.ui, state.ids[1]), dui.Rect{150, 300 - 10 - 40, 100, 40})
-	testing.expect_value(t, dui.rect_of(&h.ui, state.ids[2]), dui.Rect{170, 135, 60, 30})
-	testing.expect_value(t, dui.rect_of(&h.ui, state.ids[3]), dui.Rect{12, 14, 10, 10})
+	testing.expect_value(t, dui.rect_of(&harness.ui, state.ids[0]), dui.Rect{400 - 8 - 60, 8, 60, 30})
+	testing.expect_value(t, dui.rect_of(&harness.ui, state.ids[1]), dui.Rect{150, 300 - 10 - 40, 100, 40})
+	testing.expect_value(t, dui.rect_of(&harness.ui, state.ids[2]), dui.Rect{170, 135, 60, 30})
+	testing.expect_value(t, dui.rect_of(&harness.ui, state.ids[3]), dui.Rect{12, 14, 10, 10})
 }
 
 Block_App :: struct {
@@ -76,27 +76,30 @@ block_app :: proc(ui: ^dui.Context, data: rawptr) {
 @(test)
 block_pointer_stops_clicks_and_wheel :: proc(t: ^testing.T) {
 	state: Block_App
-	h: dt.Harness
-	dt.start(&h, block_app, &state)
-	defer dt.stop(&h)
+	harness: dt.Harness
+	dt.start(&harness, block_app, &state)
+	defer dt.stop(&harness)
 
-	dt.click(&h, {150, 30})
-	dt.wheel(&h, {150, 30}, {0, -5})
+	dt.click(&harness, {150, 30})
+	dt.wheel(&harness, {150, 30}, {0, -5})
 	testing.expect_value(t, state.pressed, 1)
 	testing.expect(t, state.wheel != {}, "wheel reaches the canvas through a plain box")
-	dt.click(&h, dt.center(dt.find(&h, .Button, "Under")))
+
+	under := dt.find(&harness, .Button, "Under")
+	dt.click(&harness, dt.center(under))
 	testing.expect_value(t, state.clicks, 1)
 
 	state = {
 		block = true,
 	}
-	dt.frame(&h)
-	dt.click(&h, {150, 30})
-	dt.wheel(&h, {150, 30}, {0, -5})
+	dt.frame(&harness)
+	dt.click(&harness, {150, 30})
+	dt.wheel(&harness, {150, 30}, {0, -5})
 	testing.expect_value(t, state.pressed, 0)
 	testing.expect_value(t, state.wheel, dui.Vec2{})
 
-	dt.click(&h, dt.center(dt.find(&h, .Button, "Under")))
+	under = dt.find(&harness, .Button, "Under")
+	dt.click(&harness, dt.center(under))
 	testing.expect_value(t, state.clicks, 0)
-	testing.expect_value(t, h.ui.focus, dui.Id(0))
+	testing.expect_value(t, harness.ui.focus, dui.Id(0))
 }

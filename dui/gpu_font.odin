@@ -80,13 +80,16 @@ fonts_destroy :: proc(fonts: ^Fonts) {
 @(private)
 file_intern :: proc(fonts: ^Fonts, path: cstring) -> int {
 	for file, file_idx in fonts.files {
-		if file.path == string(path) {
-			return file_idx
-		}
+		if file.path == string(path) do return file_idx
 	}
 
 	data, mapped := font_file_read(path)
-	append(&fonts.files, Font_File{path = strings.clone(string(path)), data = data, mapped = mapped})
+	new_file := Font_File {
+		path   = strings.clone(string(path)),
+		data   = data,
+		mapped = mapped,
+	}
+	append(&fonts.files, new_file)
 	return len(fonts.files) - 1
 }
 
@@ -105,15 +108,12 @@ face_intern :: proc(fonts: ^Fonts, file: int, weight: u16, italic: bool) -> int 
 @(private)
 face_open :: proc(fonts: ^Fonts, file: int, weight: u16, italic: bool) -> int {
 	data := fonts.files[file].data
-	if len(data) == 0 {
-		return NO_FACE
-	}
+	if len(data) == 0 do return NO_FACE
 
 	ft_face: freetype.FT_Face
 	open_error := freetype.FT_New_Memory_Face(fonts.library, raw_data(data), c.long(len(data)), 0, &ft_face)
-	if open_error != 0 {
-		return NO_FACE
-	}
+	if open_error != 0 do return NO_FACE
+
 	if ft_face.units_per_em == 0 {
 		_ = freetype.FT_Done_Face(ft_face)
 		return NO_FACE
@@ -187,12 +187,8 @@ face_set_weight :: proc(fonts: ^Fonts, face: freetype.FT_Face, harfbuzz_font: ha
 			moved = coords[axis_idx] != axis.def
 		}
 	}
-	if !found {
-		return false
-	}
-	if !moved {
-		return true
-	}
+	if !found do return false
+	if !moved do return true
 
 	_ = freetype.FT_Set_Var_Design_Coordinates(face, c.uint(axis_count), raw_data(coords[:]))
 	variation := harfbuzz.Hb_Variation{harfbuzz.hb_tag("wght"), wght}
@@ -209,9 +205,8 @@ face_file_weight :: proc(face: freetype.FT_Face) -> u16 {
 	}
 
 	weight := u16(head[4]) << 8 | u16(head[5])
-	if weight == 0 {
-		return REGULAR_WEIGHT
-	}
+	if weight == 0 do return REGULAR_WEIGHT
+
 	return weight
 }
 
@@ -241,8 +236,7 @@ primary_face :: proc(fonts: ^Fonts, font: Font) -> int {
 	if font_idx < 0 || font_idx >= len(fonts.fonts) || fonts.fonts[font_idx] == NO_FACE {
 		font_idx = 0
 	}
-	if font_idx >= len(fonts.fonts) {
-		return NO_FACE
-	}
+	if font_idx >= len(fonts.fonts) do return NO_FACE
+
 	return fonts.fonts[font_idx]
 }

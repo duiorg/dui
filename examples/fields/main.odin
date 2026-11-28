@@ -20,10 +20,11 @@ State :: struct {
 	styled:   bool,
 }
 
-log :: proc(s: ^State, line: string) {
-	inject_at(&s.log, 0, strings.clone(line))
-	if len(s.log) > 6 {
-		delete(pop(&s.log))
+log :: proc(app_state: ^State, line: string) {
+	inject_at(&app_state.log, 0, strings.clone(line))
+
+	if len(app_state.log) > 6 {
+		delete(pop(&app_state.log))
 	}
 }
 
@@ -33,35 +34,36 @@ section :: proc(ui: ^dui.Context, title, note: string) {
 	dui.muted(ui, note)
 }
 
-search :: proc(ui: ^dui.Context, s: ^State) {
+search :: proc(ui: ^dui.Context, app_state: ^State) {
 	section(
 		ui,
 		"Custom adornments",
 		"field_begin, field_text and field_end put any content around the text. Press ⌘K anywhere: dui.focus works on the field's id even before it is drawn.",
 	)
 	search_id := dui.id(ui, "search")
-	if dui.shortcut(ui, {.Cmd}, .K) {
-		dui.focus(ui, search_id)
-	}
+	if dui.shortcut(ui, {.Cmd}, .K) do dui.focus(ui, search_id)
+
 	dui.field_begin(
 		ui,
-		&s.search,
+		&app_state.search,
 		{id = search_id, label = "Search", placeholder = "Search files", width = dui.fixed(360)},
 	)
 	dui.icon(ui, .Search, 14, MUTED_FG)
 	dui.field_text(ui)
-	if strings.builder_len(s.search) > 0 {
+
+	if strings.builder_len(app_state.search) > 0 {
 		if dui.icon_button(ui, .Close, "Clear", {size = .Small}).clicked {
-			strings.builder_reset(&s.search)
+			strings.builder_reset(&app_state.search)
 			dui.focus(ui, search_id)
 		}
 	} else {
 		dui.kbd(ui, "⌘K")
 	}
+
 	dui.field_end(ui)
 }
 
-adornments :: proc(ui: ^dui.Context, s: ^State) {
+adornments :: proc(ui: ^dui.Context, app_state: ^State) {
 	section(
 		ui,
 		"Prefix and suffix",
@@ -70,19 +72,19 @@ adornments :: proc(ui: ^dui.Context, s: ^State) {
 	if dui.row(ui, {gap = 12, wrap = true, row_gap = 12}) {
 		dui.field(
 			ui,
-			&s.price,
+			&app_state.price,
 			{label = "Price", prefix = "$", suffix = "USD", align = .End, width = dui.fixed(180)},
 		)
-		dui.field(ui, &s.width, {label = "Width", suffix = "px", align = .End, width = dui.fixed(120)})
+		dui.field(ui, &app_state.width, {label = "Width", suffix = "px", align = .End, width = dui.fixed(120)})
 		dui.field(
 			ui,
-			&s.site,
+			&app_state.site,
 			{label = "Website", prefix = "https://", placeholder = "example.com", width = dui.fixed(280)},
 		)
 	}
 }
 
-rename :: proc(ui: ^dui.Context, s: ^State) {
+rename :: proc(ui: ^dui.Context, app_state: ^State) {
 	section(
 		ui,
 		"Commit and cancel",
@@ -92,7 +94,7 @@ rename :: proc(ui: ^dui.Context, s: ^State) {
 	if dui.row(ui, {gap = 8, align = .Center}) {
 		result := dui.field(
 			ui,
-			&s.title,
+			&app_state.title,
 			{
 				id = title_id,
 				label = "Title",
@@ -103,68 +105,70 @@ rename :: proc(ui: ^dui.Context, s: ^State) {
 			},
 		)
 		if result.committed {
-			delete(s.saved)
-			s.saved = strings.clone(strings.to_string(s.title))
-			log(s, fmt.tprintf("committed \"%s\"", s.saved))
+			delete(app_state.saved)
+			app_state.saved = strings.clone(strings.to_string(app_state.title))
+			log(app_state, fmt.tprintf("committed \"%s\"", app_state.saved))
 		}
-		if result.cancelled {
-			log(s, "cancelled, text restored")
-		}
-		if result.submitted {
-			log(s, "submitted with Enter")
-		}
+		if result.cancelled do log(app_state, "cancelled, text restored")
+		if result.submitted do log(app_state, "submitted with Enter")
+
 		if dui.button(ui, "Rename", {variant = .Secondary}).clicked {
 			dui.focus(ui, title_id)
 		}
 	}
-	dui.text(ui, fmt.tprintf("Saved title: %s", s.saved), {color = MUTED_FG})
+
+	dui.text(ui, fmt.tprintf("Saved title: %s", app_state.saved), {color = MUTED_FG})
+
 	if dui.column(ui, {gap = 2}) {
-		for line, i in s.log {
+		for line, i in app_state.log {
 			dui.scope(ui, i)
 			dui.text(ui, line, {mono = true, size = 12})
 		}
 	}
 }
 
-validation :: proc(ui: ^dui.Context, s: ^State) {
+validation :: proc(ui: ^dui.Context, app_state: ^State) {
 	section(
 		ui,
 		"Invalid and password",
 		"invalid = true switches to the danger border and ring and tells screen readers.",
 	)
-	email := strings.to_string(s.email)
+	email := strings.to_string(app_state.email)
 	bad := len(email) > 0 && !strings.contains(email, "@")
+
 	if dui.row(ui, {gap = 12, align = .Start}) {
 		if dui.column(ui, {gap = 4}) {
 			dui.field(
 				ui,
-				&s.email,
+				&app_state.email,
 				{label = "Email", placeholder = "you@example.com", invalid = bad, width = dui.fixed(260)},
 			)
 			if bad {
 				dui.text(ui, "An email needs an @", {size = 12, color = DANGER})
 			}
 		}
+
 		dui.field(
 			ui,
-			&s.password,
+			&app_state.password,
 			{label = "Password", password = true, placeholder = "Password", width = dui.fixed(200)},
 		)
 	}
 }
 
-styled :: proc(ui: ^dui.Context, s: ^State) {
-	if !s.styled {
-		s.styled = true
-		s.soft_st = ui.styles.field
-		s.soft_st.fill = MUTED
-		s.soft_st.border = {}
-		s.soft_st.hover_fill = SECONDARY_HOVER
-		s.soft_st.hover_border = {}
-		s.soft_st.focus_fill = BG
-		s.soft_st.radius = 999
-		s.soft_st.padding = {14, 6, 14, 6}
+styled :: proc(ui: ^dui.Context, app_state: ^State) {
+	if !app_state.styled {
+		app_state.styled = true
+		app_state.soft_st = ui.styles.field
+		app_state.soft_st.fill = MUTED
+		app_state.soft_st.border = {}
+		app_state.soft_st.hover_fill = SECONDARY_HOVER
+		app_state.soft_st.hover_border = {}
+		app_state.soft_st.focus_fill = BG
+		app_state.soft_st.radius = 999
+		app_state.soft_st.padding = {14, 6, 14, 6}
 	}
+
 	section(
 		ui,
 		"Field_Style",
@@ -172,30 +176,30 @@ styled :: proc(ui: ^dui.Context, s: ^State) {
 	)
 	dui.field(
 		ui,
-		&s.soft,
-		{label = "Soft", placeholder = "Hover, then click", style = &s.soft_st, width = dui.fixed(320)},
+		&app_state.soft,
+		{label = "Soft", placeholder = "Hover, then click", style = &app_state.soft_st, width = dui.fixed(320)},
 	)
 }
 
-area :: proc(ui: ^dui.Context, s: ^State) {
+area :: proc(ui: ^dui.Context, app_state: ^State) {
 	section(ui, "Text area", "rows sets the starting height and max_rows where it stops growing and scrolls.")
 	dui.text_area(
 		ui,
-		&s.notes,
+		&app_state.notes,
 		{label = "Notes", placeholder = "Write a few lines…", rows = 3, max_rows = 6, width = dui.fixed(480)},
 	)
 }
 
-app :: proc(ui: ^dui.Context, s: ^State) {
+app :: proc(ui: ^dui.Context, app_state: ^State) {
 	if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {
 		if dui.column(ui, {padding = dui.all(24), gap = 10, width = dui.grow()}) {
 			dui.heading(ui, "Fields")
-			search(ui, s)
-			adornments(ui, s)
-			rename(ui, s)
-			validation(ui, s)
-			styled(ui, s)
-			area(ui, s)
+			search(ui, app_state)
+			adornments(ui, app_state)
+			rename(ui, app_state)
+			validation(ui, app_state)
+			styled(ui, app_state)
+			area(ui, app_state)
 		}
 	}
 }

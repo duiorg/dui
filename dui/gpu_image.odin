@@ -91,12 +91,9 @@ gpu_image_info :: proc(renderer: ^Renderer, src: string) -> Image_Info {
 
 @(private)
 image_public :: proc(image: ^Image) -> Image_Info {
-	if image.state == .Failed {
-		return {state = .Failed}
-	}
-	if image.size == {} {
-		return {state = .Loading}
-	}
+	if image.state == .Failed do return {state = .Failed}
+	if image.size == {} do return {state = .Loading}
+
 	return {state = .Ready, size = {f32(image.size.x), f32(image.size.y)}}
 }
 
@@ -159,9 +156,7 @@ image_load :: proc(renderer: ^Renderer, id: int, image: ^Image) {
 
 images_poll :: proc(renderer: ^Renderer) -> (arrived: bool) {
 	decoder := renderer.images.decoder
-	if !decoder.started {
-		return false
-	}
+	if !decoder.started do return false
 
 	sched := &renderer.sched
 	for sched_room(sched, UNIT_IMAGE, decode_next_weight(decoder)) {
@@ -243,17 +238,15 @@ image_texture :: proc(renderer: ^Renderer, decoded: Decoded) -> u32 {
 		num_levels           = u32(decoded.levels),
 	}
 	texture := sdl.CreateGPUTexture(renderer.device, texture_info)
-	if texture == nil {
-		return 0
-	}
+	if texture == nil || renderer.oom do return 0
 
-	at := 0
+	level_start := 0
 	for level in 0 ..< u32(decoded.levels) {
 		level_w := max(u32(decoded.w) >> level, 1)
 		level_h := max(u32(decoded.h) >> level, 1)
 		level_bytes := int(level_w * level_h * 4)
-		stage_texture(renderer, texture, 0, 0, level_w, level_h, decoded.pixels[at:][:level_bytes], level)
-		at += level_bytes
+		stage_texture(renderer, texture, 0, 0, level_w, level_h, decoded.pixels[level_start:][:level_bytes], level)
+		level_start += level_bytes
 	}
 
 	return new_handle(renderer, {texture, u32(decoded.w), u32(decoded.h), TEX_RGBA8})
@@ -354,19 +347,19 @@ image_retune :: proc(renderer: ^Renderer, id: int, image: ^Image) {
 images_enforce_budget :: proc(renderer: ^Renderer) {
 	images := &renderer.images
 	for images.bytes > images.budget {
-		oldest := -1
+		oldest_idx := -1
 
 		for &image, i in images.list {
 			drawn_recently := image.last_frame + 2 > renderer.frame
-			older_than_oldest := oldest < 0 || image.last_frame < images.list[oldest].last_frame
+			older_than_oldest := oldest_idx < 0 || image.last_frame < images.list[oldest_idx].last_frame
 			if image.state == .Ready && !drawn_recently && older_than_oldest {
-				oldest = i
+				oldest_idx = i
 			}
 		}
 
-		if oldest < 0 do return
+		if oldest_idx < 0 do return
 
-		image_unload(renderer, &images.list[oldest])
+		image_unload(renderer, &images.list[oldest_idx])
 		images.evicted += 1
 	}
 }

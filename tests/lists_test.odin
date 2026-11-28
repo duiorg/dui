@@ -218,7 +218,6 @@ scroll_wheel_keyboard_scrollbar :: proc(t: ^testing.T) {
 	focused_inside := focused.rect.y + focused.rect.h <= area.rect.y + area.rect.h
 	testing.expect(t, focused.rect.h > 30 && focused_inside, "focused row visible")
 
-
 	dt.wheel(&harness, dt.center(area), {0, 100000})
 	dt.move(&harness, dt.center(area))
 	bar_x := area.rect.x + area.rect.w - 6

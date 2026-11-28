@@ -44,17 +44,15 @@ Paint_State :: struct {
 @(private)
 fade :: proc(ui: ^Context, color: Color) -> Color {
 	alpha := ui_alpha(ui)
-	if alpha >= 1 {
-		return color
-	}
+	if alpha >= 1 do return color
+
 	return {color.r, color.g, color.b, u8(f32(color.a) * alpha)}
 }
 
 @(private)
 ui_alpha :: proc(ui: ^Context) -> f32 {
-	if ui.paint_alpha <= 0 {
-		return 1
-	}
+	if ui.paint_alpha <= 0 do return 1
+
 	return ui.paint_alpha
 }
 
@@ -71,7 +69,9 @@ draw_rect :: proc(
 ) {
 	has_border := border.a != 0 && (border_width > 0 || border_sides != {})
 	has_gradient := gradient != nil && gradient.count > 0
-	if fill.a == 0 && !has_gradient && !has_border do return
+	if fill.a == 0 && !has_gradient && !has_border {
+		return
+	}
 
 	command := Command {
 		kind         = .Rect,
@@ -210,7 +210,9 @@ draw_selection :: proc(
 		end := min(high, line.end)
 
 		continues_below := high > line.end && line_idx + 1 < len(text_layout.lines)
-		if start > end || (start == end && !continues_below) do continue
+		if start > end || (start == end && !continues_below) {
+			continue
+		}
 
 		if is_bidi(line) {
 			for span in range_spans(text_layout, line_idx, start, end, ui.temp) {
@@ -223,7 +225,9 @@ draw_selection :: proc(
 			}
 			if continues_below && !line.soft {
 				mark := text_layout.size * 0.35
-				mark_x := line.rtl ? line.x - mark : line.x + line.width
+				mark_x := line.x + line.width
+				if line.rtl do mark_x = line.x - mark
+
 				draw_rect(ui, {x + mark_x, y + line.y, mark, text_layout.line_h}, color, radius)
 			}
 			continue
@@ -262,7 +266,7 @@ paint_node :: proc(ui: ^Context, node_idx: i32, clip: Rect, parent: Id) {
 
 	if .Hit in node.flags {
 		hit_rect := rect_intersect(rect, clip)
-		append(&ui.hits, Hit{id = node.id, rect = hit_rect, flags = node.flags})
+		append(&ui.hits, Hit{id = node.id, rect = hit_rect, flags = node.flags, radius = node.box.radius})
 	}
 
 	ui.current[node.id] = Prev {
@@ -297,19 +301,23 @@ paint_node :: proc(ui: ^Context, node_idx: i32, clip: Rect, parent: Id) {
 		}
 
 		gradient := &node.look.gradient
+		fill := node.look.fill
+		if ui.see_through && node.box.material != .None {
+			fill = {}
+		}
 		if node.box.image != "" {
-			draw_rect(ui, rect, node.look.fill, node.box.radius, gradient = gradient)
+			draw_rect(ui, rect, fill, node.box.radius, gradient = gradient)
 			draw_image(ui, rect, node.box.image, node.box.fit, node.box.radius)
 			if !node.box.border_above {
 				paint_border(ui, node, rect)
 			}
 		} else if node.box.border_above {
-			draw_rect(ui, rect, node.look.fill, node.box.radius, gradient = gradient)
+			draw_rect(ui, rect, fill, node.box.radius, gradient = gradient)
 		} else {
 			draw_rect(
 				ui,
 				rect,
-				node.look.fill,
+				fill,
 				node.box.radius,
 				node.look.border,
 				node.box.border_width,
@@ -391,10 +399,24 @@ paint_node :: proc(ui: ^Context, node_idx: i32, clip: Rect, parent: Id) {
 		ui.paint_scroll = node.scroll
 	}
 
+	// Sticky children paint over the siblings that scroll under them.
+	stuck := false
 	for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
-		if .Layer in ui.nodes[child_idx].flags do continue
+		child := &ui.nodes[child_idx]
+		if .Layer in child.flags do continue
+
+		if child.box.position == .Sticky {
+			stuck = true
+			continue
+		}
 
 		paint_node(ui, child_idx, child_clip, node.id)
+	}
+	for child_idx := node.first; stuck && child_idx >= 0; child_idx = ui.nodes[child_idx].next {
+		child := &ui.nodes[child_idx]
+		if .Layer not_in child.flags && child.box.position == .Sticky {
+			paint_node(ui, child_idx, child_clip, node.id)
+		}
 	}
 	ui.paint_scroller = saved_scroller
 	ui.paint_scroll = saved_scroll
@@ -407,7 +429,7 @@ paint_node :: proc(ui: ^Context, node_idx: i32, clip: Rect, parent: Id) {
 		paint_border(ui, node, rect)
 	}
 
-	shows_ring := ui.focus_visible && .Focusable in node.flags && node.box.focus == {}
+	shows_ring := ui.focus_visible && ui.window_focused && .Focusable in node.flags && node.box.focus == {}
 	draws_own_focus := .Text_Input in node.flags || .Selectable in node.flags
 	if node.id == ui.focus && shows_ring && !draws_own_focus {
 		ring := ui.styles.focus_ring
@@ -452,9 +474,8 @@ paint_border :: proc(ui: ^Context, node: ^Node, rect: Rect) {
 @(private)
 layer_parent :: proc(ui: ^Context, node_idx: i32) -> Id {
 	parent_idx := ui.nodes[node_idx].parent
-	if parent_idx < 0 {
-		return 0
-	}
+	if parent_idx < 0 do return 0
+
 	return ui.nodes[parent_idx].id
 }
 
@@ -513,6 +534,7 @@ paint_all :: proc(ui: ^Context) {
 	ui.drag_saved = nil
 	if len(ui.nodes) == 0 do return
 
+	paint_backdrop(ui)
 	paint_node(ui, 0, ui.full_clip, 0)
 
 	sorted_layers := make([dynamic]Layer, 0, len(ui.layers), ui.temp)
@@ -531,6 +553,54 @@ paint_all :: proc(ui: ^Context) {
 	}
 
 	paint_drag_preview(ui)
+}
+
+// Over a see-through window, paints the window background everywhere but the material boxes,
+// which then show the system material behind the window.
+@(private)
+paint_backdrop :: proc(ui: ^Context) {
+	ui.see_through = false
+	if !ui.vibrancy || ui.system.reduce_transparency || ui.system.forced_colors {
+		return
+	}
+
+	open := make([dynamic]Rect, 0, 8, ui.temp)
+	append(&open, ui.full_clip)
+	for &node in ui.nodes {
+		if node.box.material == .None || .Culled in node.flags || .Layer in node.flags {
+			continue
+		}
+
+		cut := rect_intersect(node_rect(&node), ui.full_clip)
+		if cut.w <= 0 || cut.h <= 0 {
+			continue
+		}
+
+		ui.see_through = true
+		pieces := make([dynamic]Rect, 0, len(open) * 4, ui.temp)
+		for piece in open {
+			hit := rect_intersect(piece, cut)
+			if hit.w <= 0 || hit.h <= 0 {
+				append(&pieces, piece)
+				continue
+			}
+
+			right := piece.x + piece.w
+			bottom := piece.y + piece.h
+			append(&pieces, Rect{piece.x, piece.y, piece.w, hit.y - piece.y})
+			append(&pieces, Rect{piece.x, hit.y + hit.h, piece.w, bottom - hit.y - hit.h})
+			append(&pieces, Rect{piece.x, hit.y, hit.x - piece.x, hit.h})
+			append(&pieces, Rect{hit.x + hit.w, hit.y, right - hit.x - hit.w, hit.h})
+		}
+		open = pieces
+	}
+	if !ui.see_through do return
+
+	for piece in open {
+		if piece.w > 0 && piece.h > 0 {
+			draw_rect(ui, piece, ui.styles.background, 0)
+		}
+	}
 }
 
 @(private)

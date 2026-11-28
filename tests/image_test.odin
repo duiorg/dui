@@ -56,9 +56,8 @@ img_commands :: proc(harness: ^dt.Harness) -> [dynamic]dui.Command {
 img_one :: proc(t: ^testing.T, harness: ^dt.Harness, loc := #caller_location) -> dui.Command {
 	found := img_commands(harness)
 	testing.expect_value(t, len(found), 1, loc)
-	if len(found) == 0 {
-		return {}
-	}
+	if len(found) == 0 do return {}
+
 	return found[0]
 }
 
@@ -172,7 +171,9 @@ image_box_fill_order :: proc(t: ^testing.T) {
 	img_setup(&harness, &state)
 	defer dt.stop(&harness)
 
-	fill_idx, image_idx, border_idx := -1, -1, -1
+	fill_idx := -1
+	image_idx := -1
+	border_idx := -1
 	for command, command_idx in harness.out.commands {
 		if command.kind == .Rect && command.color == {10, 20, 30, 255} {
 			fill_idx = command_idx

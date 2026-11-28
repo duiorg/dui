@@ -23,9 +23,8 @@ a_app :: proc(ui: ^dui.Context, data: rawptr) {
 	state := (^A_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 		fill := GREY
-		if state.on {
-			fill = BLUE
-		}
+		if state.on do fill = BLUE
+
 		if dui.box(
 			ui,
 			{
@@ -41,9 +40,8 @@ a_app :: proc(ui: ^dui.Context, data: rawptr) {
 		}
 
 		width: f32 = 100
-		if state.wide {
-			width = 300
-		}
+		if state.wide do width = 300
+
 		if dui.box(
 			ui,
 			{
@@ -58,9 +56,8 @@ a_app :: proc(ui: ^dui.Context, data: rawptr) {
 
 		if dui.row(ui, {gap = 10}) {
 			names := [2]string{"First", "Second"}
-			if state.swapped {
-				names = {"Second", "First"}
-			}
+			if state.swapped do names = {"Second", "First"}
+
 			for name in names {
 				if dui.box(
 					ui,
@@ -89,10 +86,9 @@ a_app :: proc(ui: ^dui.Context, data: rawptr) {
 
 a_node :: proc(harness: ^dt.Harness, label: string) -> ^dui.Node {
 	for &node in harness.ui.nodes {
-		if node.a11y.label == label {
-			return &node
-		}
+		if node.a11y.label == label do return &node
 	}
+
 	return nil
 }
 
@@ -237,9 +233,7 @@ presence_keeps_content_while_closing :: proc(t: ^testing.T) {
 			grouped += 1
 			testing.expect(t, command.opacity > 0 && command.opacity < 1, "fading group opacity")
 		}
-		if command.kind == .Group_End {
-			grouped -= 1
-		}
+		if command.kind == .Group_End do grouped -= 1
 	}
 	testing.expect_value(t, grouped, 0)
 

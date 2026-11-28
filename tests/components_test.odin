@@ -51,6 +51,8 @@ button_mouse_and_keys :: proc(t: ^testing.T) {
 	dt.click_on(&harness, .Button, "Save")
 	testing.expect_value(t, state.clicks, 1)
 
+	save_id := dt.find(&harness, .Button, "Save").id
+	dt.a11y(&harness, save_id, .Focus)
 	dt.key(&harness, .Enter)
 	dt.key(&harness, .Space)
 	testing.expect_value(t, state.clicks, 3)
@@ -103,6 +105,8 @@ checkbox_switch_radio :: proc(t: ^testing.T) {
 	testing.expect(t, state.check, "checked")
 	testing.expect(t, .Checked in dt.find(&harness, .Checkbox, "Check").states, "a11y checked")
 
+	check_id := dt.find(&harness, .Checkbox, "Check").id
+	dt.a11y(&harness, check_id, .Focus)
 	dt.key(&harness, .Space)
 	testing.expect(t, !state.check, "space toggles")
 
@@ -116,6 +120,8 @@ checkbox_switch_radio :: proc(t: ^testing.T) {
 
 	dt.click_on(&harness, .Radio, "Medium")
 	testing.expect_value(t, state.radio, 1)
+	medium_id := dt.find(&harness, .Radio, "Medium").id
+	dt.a11y(&harness, medium_id, .Focus)
 
 	dt.key(&harness, .Down)
 	testing.expect_value(t, state.radio, 2)

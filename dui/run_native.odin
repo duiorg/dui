@@ -7,18 +7,30 @@ import sdl "libs/sdl3"
 App_Proc :: proc(ui: ^Context, data: rawptr)
 
 Config :: struct {
-	title:            cstring,
-	size:             [2]i32,
-	font:             cstring,
-	font_medium:      cstring,
-	font_bold:        cstring,
-	font_mono:        cstring,
-	font_italic:      cstring,
-	font_bold_italic: cstring,
-	fallbacks:        []cstring,
-	styles:           Maybe(Styles),
-	image_source:     proc(src: string, allocator: mem.Allocator) -> ([]u8, bool),
-	draw_host:        Draw_Host,
+	title:              cstring,
+	size:               [2]i32,
+	font:               cstring,
+	font_medium:        cstring,
+	font_bold:          cstring,
+	font_mono:          cstring,
+	font_italic:        cstring,
+	font_bold_italic:   cstring,
+	fallbacks:          []cstring,
+	styles:             Maybe(Styles),
+	image_source:       proc(src: string, allocator: mem.Allocator) -> ([]u8, bool),
+	draw_host:          Draw_Host,
+	// Quit when the window closes, as single-window utilities do; macOS apps otherwise keep
+	// running and the Dock icon reopens the window.
+	quit_on_close:      bool,
+	// Remember the window frame, full screen, scroll positions and keep_text text across
+	// launches, saved per window title.
+	restore:            bool,
+	// Allow more than one copy of the app at a time; by default a second launch hands its
+	// files to the running one and quits, as macOS apps do.
+	multiple_instances: bool,
+	// macOS: boxes with a material show the system material (vibrancy) behind the window,
+	// turning solid while Reduce Transparency is on.
+	vibrancy:           bool,
 }
 
 Stats :: struct {
@@ -30,6 +42,26 @@ Stats :: struct {
 	paints:     int,
 	nodes:      int,
 	commands:   int,
+}
+
+// Opens another window running the same app, with its own focus, scroll and field state, as
+// File > New Window does. It cascades from the key window; Cmd-W closes it.
+open_window :: proc(ui: ^Context) {
+	host := (^Sdl_Host)(ui.host.user)
+	if host.main != nil do host = host.main
+	host.want_windows += 1
+	wake_frame(host)
+}
+
+// Which window of the app this Context draws: 0 for the first, then in opening order.
+window_index :: proc(ui: ^Context) -> int {
+	host := (^Sdl_Host)(ui.host.user)
+	if host.main == nil do return 0
+
+	for extra, extra_idx in host.main.windows {
+		if extra == host do return extra_idx + 1
+	}
+	return len(host.main.windows) + 1
 }
 
 stats :: proc(ui: ^Context) -> Stats {
@@ -62,7 +94,9 @@ run_raw :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 	host.app = app
 	host.data = data
 	if !host_open(host, config) {
-		return 1
+		exit_code := 1
+		if host.handed_off do exit_code = 0
+		return exit_code
 	}
 	defer host_close(host)
 
@@ -76,6 +110,7 @@ run_raw :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 		sdl.PumpEvents()
 		_ = sdl.RaiseWindow(host.window)
 	}
+	saved_enter_fullscreen(host)
 
 	event: sdl.Event
 	for !host.quit {
@@ -103,27 +138,26 @@ run_raw :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 			}
 		}
 
+		timeout = extra_timeout(host, timeout)
 		got_event := sdl.WaitEventTimeout(&event, timeout)
 		trace_work_start(host)
 		if got_event {
-			handle(host, &event)
+			dispatch(host, &event)
 			for sdl.PollEvent(&event) {
-				handle(host, &event)
+				dispatch(host, &event)
 			}
 		}
 
 		if host.quit do break
 
 		frame(host)
+		extra_frames(host)
 		trace_work_end(host)
-		if host.script.active {
-			script_step(host)
-		}
+		if host.script.active do script_step(host)
 		free_all(context.temp_allocator)
 	}
 
-	if host.script.fails > 0 {
-		return 1
-	}
+	if host.script.fails > 0 do return 1
+
 	return 0
 }

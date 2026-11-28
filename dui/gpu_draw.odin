@@ -54,6 +54,10 @@ Renderer :: struct {
 	partial:        bool,
 	held:           bool,
 	held_since:     f64,
+	scale:          f32,
+	oom:            bool,
+	// The device stopped working; the host recreates it.
+	lost:           bool,
 }
 
 push_rect :: proc(
@@ -72,17 +76,16 @@ push_rect :: proc(
 	if per_side {
 		stroke_width = max(sides[0], sides[1], sides[2], sides[3])
 	}
-	if border.a == 0 {
-		stroke_width = 0
-	}
+	if border.a == 0 do stroke_width = 0
+
 	has_gradient := gradient != nil && gradient.count > 0
-	if fill.a == 0 && !has_gradient && stroke_width <= 0 do return
+	if fill.a == 0 && !has_gradient && stroke_width <= 0 {
+		return
+	}
 	if rect.w <= 0 || rect.h <= 0 do return
 
 	fill_kind := Instance_Fill.None
-	if fill.a > 0 {
-		fill_kind = .Solid
-	}
+	if fill.a > 0 do fill_kind = .Solid
 
 	instance := Instance {
 		rect   = {rect.x, rect.y, rect.w, rect.h},
@@ -115,7 +118,9 @@ push_rect :: proc(
 }
 
 push_shadow :: proc(renderer: ^Renderer, rect: Rect, radius, blur: f32, color: Color) {
-	if color.a == 0 || rect.w <= 0 || rect.h <= 0 do return
+	if color.a == 0 || rect.w <= 0 || rect.h <= 0 {
+		return
+	}
 
 	sigma := blur * 0.5
 	instance := Instance {
@@ -133,7 +138,9 @@ push_shadow :: proc(renderer: ^Renderer, rect: Rect, radius, blur: f32, color: C
 push_line :: proc(renderer: ^Renderer, from, to: [2]f32, width: f32, color: Color) {
 	delta := to - from
 	length := math.sqrt(delta.x * delta.x + delta.y * delta.y)
-	if length < MIN_LINE_LENGTH || color.a == 0 || width <= 0 do return
+	if length < MIN_LINE_LENGTH || color.a == 0 || width <= 0 {
+		return
+	}
 
 	tangent := delta / length
 	normal := [2]f32{-tangent.y, tangent.x}

@@ -182,6 +182,10 @@ field_mouse_selection :: proc(t: ^testing.T) {
 	testing.expect_value(t, sel_start, 0)
 	testing.expect_value(t, sel_end, 16)
 
+	// Dragging inside a selection moves the text, so collapse it first.
+	harness.time += 1
+	dt.click(&harness, {text_x + FAKE_CHAR_WIDTH * 10, text_y})
+	harness.time += 1
 	dt.drag(&harness, {text_x + FAKE_CHAR_WIDTH * 1, text_y}, {text_x + FAKE_CHAR_WIDTH * 4, text_y})
 	sel_start, sel_end = sel(&harness, .Text_Field, "Name")
 	testing.expect_value(t, sel_start, 1)

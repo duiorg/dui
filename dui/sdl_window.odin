@@ -8,17 +8,32 @@ import sdl "libs/sdl3"
 // dui's side of an SDL window: input, focus, cursor, IME, VoiceOver and native menus, without
 // drawing or a loop. dui.run uses it; apps with their own loop and renderer can too.
 Window :: struct {
-	window:      ^sdl.Window,
-	ui:          ^Context,
-	out:         ^Output,
-	fixed_prefs: bool,
-	cursors:     [Cursor]^sdl.Cursor,
-	cursor:      Cursor,
-	ime_rect:    Rect,
-	wake_event:  u32,
-	a11y:        rawptr,
-	a11y_dirty:  bool,
-	announce:    [dynamic]string,
+	window:          ^sdl.Window,
+	ui:              ^Context,
+	out:             ^Output,
+	fixed_prefs:     bool,
+	scale:           f32,
+	vibrancy_set:    bool,
+	vibrancy_dark:   bool,
+	cursors:         [Cursor]^sdl.Cursor,
+	cursor:          Cursor,
+	ime_rect:        Rect,
+	hid_pointer:     bool,
+	wake_event:      u32,
+	settings_event:  u32,
+	quit_on_close:   bool,
+	single_instance: bool,
+	secure_input:    bool,
+	a11y:            rawptr,
+	a11y_dirty:      bool,
+	announce:        [dynamic]Announcement,
+	alt_alone:       bool,
+	selection:       Selection_Note,
+	title:           string,
+	// A window opened after the first (open_window): app-wide menus, Dock, hot keys and
+	// listeners stay with the first one.
+	extra:           bool,
+	closed:          bool,
 }
 
 Window_Change :: enum u8 {
@@ -38,23 +53,58 @@ window_attach :: proc(win: ^Window, window: ^sdl.Window, ui: ^Context) {
 		win.cursors[cursor] = sdl.CreateSystemCursor(sdl_cursor(cursor))
 	}
 
-	win.wake_event = sdl.RegisterEvents(1)
+	if !win.extra {
+		win.wake_event = sdl.RegisterEvents(1)
+		win.settings_event = sdl.RegisterEvents(1)
+		shell_wake_event = win.wake_event
+	}
+
 	_ = sdl.StartTextInput(window)
 
-	ui.prefers_reduced_motion = system_prefers_reduced_motion()
+	ui.prefers_reduced_motion = !win.fixed_prefs && system_prefers_reduced_motion()
 	ui.prefers_dark = !win.fixed_prefs && system_prefers_dark()
-	ui.density = sdl.GetWindowPixelDensity(window)
+	if !win.fixed_prefs {
+		ui.system = system_settings_read()
+		if !win.extra do system_settings_watch(win.settings_event)
+	}
+
+	system_watch_zoom(window)
+	system_watch_pinch(window)
+	if !win.extra {
+		system_watch_reopen(window)
+		if win.single_instance do instance_listen(win)
+		menubar_install(win)
+	}
+
+	ui.app_menu.native_toolbar = NATIVE_TOOLBAR
+	ui.density = window_density(win)
 	a11y_attach(win)
 }
 
+// scale stands in for the real display scale when script mode simulates one.
+@(private)
+window_density :: proc(win: ^Window) -> f32 {
+	if win.scale > 0 do return win.scale
+
+	return sdl.GetWindowPixelDensity(win.window)
+}
+
 window_detach :: proc(win: ^Window) {
-	a11y_detach(win)
-	for cursor in win.cursors {
-		if cursor != nil {
-			sdl.DestroyCursor(cursor)
-		}
+	if win.secure_input do system_secure_input(false)
+	drop_forget(win)
+	if win.extra {
+		menubar_forget(win)
+	} else {
+		hot_keys_release()
 	}
+	a11y_detach(win)
+
+	for cursor in win.cursors {
+		if cursor != nil do sdl.DestroyCursor(cursor)
+	}
+
 	delete(win.announce)
+	delete(win.title)
 	win^ = {}
 }
 
@@ -68,17 +118,44 @@ window_wake :: proc(win: ^Window) {
 window_event :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 	ui := win.ui
 	if u32(event.type) == win.wake_event {
+		if event.user.code == PANEL_CLOSED_CODE {
+			closed := (^Panel_Closed)(event.user.data1)
+			shell_panel_closed(ui, closed.paths, closed.error)
+			panel_closed_free(closed)
+		}
 		return {.Wake}
 	}
 
+	if u32(event.type) == win.settings_event {
+		window_read_settings(win)
+		return {.Repaint}
+	}
+
 	#partial switch event.type {
-	case .QUIT, .WINDOW_CLOSE_REQUESTED:
+	case .QUIT:
 		return {.Quit}
 
+	// On macOS closing the last window leaves the app running; the Dock icon reopens it.
+	// An edited document asks the app first (close_requested).
+	case .WINDOW_CLOSE_REQUESTED:
+		if ui.shell.doc.used && ui.shell.doc.edited {
+			ui.shell.close_requested = true
+			ui.dirty = true
+			return {.Repaint}
+		}
+
+		return window_close(win)
+
 	case .MOUSE_MOTION:
+		if event.motion.which == sdl.TOUCH_MOUSEID do return {}
+
+		ui.pointer.typing = false
 		input_pointer_move(ui, {event.motion.x, event.motion.y})
 
 	case .MOUSE_BUTTON_DOWN, .MOUSE_BUTTON_UP:
+		if event.button.which == sdl.TOUCH_MOUSEID do return {}
+
+		win.alt_alone = false
 		button: Mouse_Button
 		switch event.button.button {
 		case sdl.BUTTON_LEFT:
@@ -87,6 +164,10 @@ window_event :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 			button = .Right
 		case sdl.BUTTON_MIDDLE:
 			button = .Middle
+		case sdl.BUTTON_X1:
+			button = .Back
+		case sdl.BUTTON_X2:
+			button = .Forward
 		case:
 			return {}
 		}
@@ -106,23 +187,51 @@ window_event :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 		delta := Vec2{delta_x * WHEEL_STEP, delta_y * WHEEL_STEP}
 		input_wheel(ui, delta, {event.wheel.mouse_x, event.wheel.mouse_y})
 
+	case .PINCH_BEGIN:
+		input_pinch(ui, .Began)
+
 	case .PINCH_UPDATE:
 		ui.mods = mods_of(sdl.GetModState())
 		input_zoom(ui, event.pinch.scale, ui.pointer.pos)
+
+	case .PINCH_END:
+		pinch_phase := Pinch_Phase.Ended
+		if pinch_end_cancelled() do pinch_phase = .Cancelled
+		input_pinch(ui, pinch_phase)
+
+	case .FINGER_DOWN, .FINGER_MOTION, .FINGER_UP, .FINGER_CANCELED:
+		device := sdl.GetTouchDeviceType(event.tfinger.touchID)
+		if device == .INDIRECT_ABSOLUTE || device == .INDIRECT_RELATIVE {
+			return {}
+		}
+
+		pos := Vec2{event.tfinger.x, event.tfinger.y} * ui.size
+		time := f64(event.tfinger.timestamp) / 1e9
+		#partial switch event.type {
+		case .FINGER_DOWN:
+			input_touch(ui, .Down, pos, time)
+		case .FINGER_MOTION:
+			input_touch(ui, .Move, pos, time)
+		case .FINGER_UP:
+			input_touch(ui, .Up, pos, time)
+		case:
+			input_touch(ui, .Cancel, pos, time)
+			input_pointer_cancel(ui)
+		}
 
 	case .WINDOW_MOUSE_LEAVE:
 		ui.pointer.inside = false
 		ui.pointer.moved = true
 
 	case .SYSTEM_THEME_CHANGED:
-		if !win.fixed_prefs {
-			ui.prefers_dark = system_prefers_dark()
-		}
+		if !win.fixed_prefs do ui.prefers_dark = system_prefers_dark()
 		ui.dirty = true
 
 	case .WINDOW_FOCUS_GAINED:
-		ui.prefers_reduced_motion = system_prefers_reduced_motion()
+		window_read_settings(win)
 		input_window_focus(ui, true)
+		shell_activated(win)
+		menubar_focus(win)
 		a11y_window_focus(win, true)
 
 	case .WINDOW_FOCUS_LOST:
@@ -130,7 +239,7 @@ window_event :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 		a11y_window_focus(win, false)
 
 	case .WINDOW_PIXEL_SIZE_CHANGED, .WINDOW_DISPLAY_SCALE_CHANGED:
-		ui.density = sdl.GetWindowPixelDensity(win.window)
+		ui.density = window_density(win)
 		clear(&ui.shapes)
 		a11y_update(win)
 		return {.Density, .Repaint}
@@ -138,19 +247,61 @@ window_event :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 	case .WINDOW_RESIZED, .WINDOW_EXPOSED:
 		return {.Repaint}
 
-	case .WINDOW_DISPLAY_CHANGED:
+	case .WINDOW_DISPLAY_CHANGED, .DISPLAY_ADDED, .DISPLAY_REMOVED:
 		return {.Display}
 
 	case .KEY_DOWN, .KEY_UP:
 		key := key_of(event.key.key)
 		mods := mods_of(event.key.mod)
 		ui.mods = mods
+		if event.key.key == sdl.K_LALT || event.key.key == sdl.K_RALT {
+			if event.type == .KEY_DOWN {
+				win.alt_alone = !event.key.repeat || win.alt_alone
+			} else if win.alt_alone {
+				win.alt_alone = false
+				if ui.host.platform == .Mac {
+					return {}
+				}
+
+				input_key(ui, .Alt, {})
+				input_key(ui, .Alt, {}, false)
+			}
+		} else if event.type == .KEY_DOWN {
+			win.alt_alone = false
+		}
 		if key == .None do return {}
 
-		input_key(ui, key, mods, event.type == .KEY_DOWN, event.key.repeat)
+		if event.type == .KEY_DOWN && ui.host.platform == .Mac {
+			if changes, handled := app_key_equivalent(win, key, mods); handled {
+				return changes
+			}
+		}
+		code, location := code_of(event.key.scancode)
+		shifted := Key.None
+		if .Shift in mods && (key < .A || key > .Z) {
+			shifted = key_of(layout_shifted(event.key.scancode))
+		}
+
+		input_key(ui, key, mods, event.type == .KEY_DOWN, event.key.repeat, code, location, shifted)
+
+	// SDL reports Finder and Dock open requests and URL events as drops on no window.
+	case .DROP_FILE:
+		on_window := event.drop.windowID != 0
+		shell_receive(ui, string(event.drop.data), on_window, {event.drop.x, event.drop.y})
+		if !on_window do window_bring_back(win)
+
+	case .DROP_COMPLETE:
+		shell_complete(ui)
+		input_drag_over(ui, false, {})
 
 	case .TEXT_INPUT:
 		input_text(ui, string(event.text.text))
+
+	case .DROP_TEXT:
+		input_drop_text(ui, string(event.drop.data), {event.drop.x, event.drop.y})
+
+	case .DROP_BEGIN, .DROP_POSITION:
+		input_drag_over(ui, true, {event.drop.x, event.drop.y})
 
 	case .TEXT_EDITING:
 		composition := string(event.edit.text)
@@ -160,7 +311,98 @@ window_event :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 		}
 		input_compose(ui, composition, cursor)
 	}
+
 	return {}
+}
+
+// The App and Window menu commands every macOS app answers: Quit, Hide, Hide Others, Minimize.
+@(private)
+app_key_equivalent :: proc(win: ^Window, key: Key, mods: Mods) -> (Window_Changes, bool) {
+	switch {
+	case mods == {.Cmd} && key == .Q:
+		return {.Quit}, true
+	case mods == {.Cmd} && key == .H:
+		system_hide_app(false)
+		return {}, true
+	case mods == {.Cmd, .Alt} && key == .H:
+		system_hide_app(true)
+		return {}, true
+	case mods == {.Cmd} && key == .W:
+		if win.ui.closes_tab do return {}, false
+		if has_modal_layer(win.ui) do return {}, true
+
+		event: sdl.Event
+		event.type = .WINDOW_CLOSE_REQUESTED
+		event.window.windowID = sdl.GetWindowID(win.window)
+		_ = sdl.PushEvent(&event)
+		return {}, true
+	case mods == {.Cmd} && key == .M:
+		_ = sdl.MinimizeWindow(win.window)
+		return {}, true
+	}
+
+	return {}, false
+}
+
+@(private)
+window_close :: proc(win: ^Window) -> Window_Changes {
+	if win.extra {
+		win.closed = true
+		return {}
+	}
+
+	if win.quit_on_close || win.ui.host.platform != .Mac {
+		return {.Quit}
+	}
+
+	_ = sdl.HideWindow(win.window)
+	input_window_focus(win.ui, false)
+	return {}
+}
+
+// When a display comes back after none was attached, the window moves onto one if it is off
+// every display, as AppKit does.
+@(private)
+window_reattach :: proc(win: ^Window) {
+	x, y, w, h: i32
+	_ = sdl.GetWindowPosition(win.window, &x, &y)
+	_ = sdl.GetWindowSize(win.window, &w, &h)
+
+	count: i32
+	displays := sdl.GetDisplays(&count)
+	defer sdl.free(displays)
+
+	for display in displays[:count] {
+		area: sdl.Rect
+		if sdl.GetDisplayUsableBounds(display, &area) &&
+		   x < area.x + area.w &&
+		   x + w > area.x &&
+		   y < area.y + area.h &&
+		   y + h > area.y {
+			return
+		}
+	}
+
+	_ = sdl.SetWindowPosition(win.window, sdl.WINDOWPOS_CENTERED, sdl.WINDOWPOS_CENTERED)
+}
+
+// Opening a file or URL shows the window again if it was closed or minimized.
+@(private)
+window_bring_back :: proc(win: ^Window) {
+	flags := sdl.GetWindowFlags(win.window)
+	if .HIDDEN in flags do _ = sdl.ShowWindow(win.window)
+	if .MINIMIZED in flags do _ = sdl.RestoreWindow(win.window)
+}
+
+// Reads the OS settings again after the OS said they changed; scripts set them instead.
+@(private)
+window_read_settings :: proc(win: ^Window) {
+	ui := win.ui
+	if !win.fixed_prefs {
+		ui.prefers_reduced_motion = system_prefers_reduced_motion()
+		ui.system = system_settings_read()
+	}
+	ui.dirty = true
 }
 
 // Call after each frame_end. Returns true when another frame should run right away, after a
@@ -174,8 +416,29 @@ window_apply :: proc(win: ^Window, out: ^Output) -> (again: bool) {
 window_collect :: proc(win: ^Window, out: ^Output) {
 	win.out = out
 	win.a11y_dirty ||= out.a11y_changed
+	menubar_sync(win)
+	vibrancy_sync(win)
+	if !win.extra {
+		shell_sync(win)
+		hot_keys_sync(win)
+	}
+
+	if win.ui.shell.close_now {
+		win.ui.shell.close_now = false
+		if .Quit in window_close(win) {
+			event: sdl.Event
+			event.type = .QUIT
+			_ = sdl.PushEvent(&event)
+		}
+	}
+
 	for message in out.announce {
-		append(&win.announce, strings.clone(message, context.temp_allocator))
+		text := strings.clone(message.text, context.temp_allocator)
+		append(&win.announce, Announcement{text, message.assertive})
+	}
+
+	if out.selection.id != 0 {
+		win.selection = out.selection
 	}
 }
 
@@ -184,9 +447,32 @@ window_flush :: proc(win: ^Window) -> (again: bool) {
 	out := win.out
 	if out == nil do return false
 
+	// Typing hides the pointer until it moves, as macOS does.
+	if out.hide_pointer != win.hid_pointer {
+		win.hid_pointer = out.hide_pointer
+		if win.hid_pointer {
+			_ = sdl.HideCursor()
+		} else {
+			_ = sdl.ShowCursor()
+		}
+	}
+
 	if out.cursor != win.cursor {
 		win.cursor = out.cursor
 		_ = sdl.SetCursor(win.cursors[out.cursor])
+	}
+
+	want_text := out.ime.active || out.ime.text
+	if want_text != sdl.TextInputActive(win.window) {
+		if want_text {
+			_ = sdl.StartTextInput(win.window)
+		} else {
+			_ = sdl.StopTextInput(win.window)
+		}
+	}
+
+	if out.ime.reset {
+		_ = sdl.ClearComposition(win.window)
 	}
 
 	if out.ime.active {
@@ -198,12 +484,21 @@ window_flush :: proc(win: ^Window) -> (again: bool) {
 		}
 	}
 
+	window_sync_secure(win, out)
+
+	if out.title != win.title {
+		delete(win.title)
+		win.title = strings.clone(out.title)
+		_ = sdl.SetWindowTitle(win.window, strings.clone_to_cstring(win.title, context.temp_allocator))
+	}
+
 	if win.a11y_dirty || len(win.announce) > 0 {
 		zone(.A11y_Update)
 		a11y_update(win)
 	}
 	win.a11y_dirty = false
 	clear(&win.announce)
+	win.selection = {}
 
 	if out.menu != nil {
 		pick := menu_popup(win, out.menu)
@@ -213,22 +508,82 @@ window_flush :: proc(win: ^Window) -> (again: bool) {
 		}
 		again = true
 	}
-	return
+
+	return again
+}
+
+// A focused or edited password field turns on secure event input, so other apps can't read its keys, and
+// asks the OS for no autocorrect or predictions; anything else turns both off again.
+@(private)
+window_sync_secure :: proc(win: ^Window, out: ^Output) {
+	secure := win.ui.window_focused && out.ime.secure
+	if win.ui.window_focused && !secure && out.a11y_focus != 0 {
+		for node in out.a11y {
+			if node.id == out.a11y_focus {
+				secure = node.role == .Password_Field
+				break
+			}
+		}
+	}
+
+	if secure == win.secure_input do return
+
+	win.secure_input = secure
+	if secure && secure_input_hook != nil {
+		secure_input_hook(true)
+	}
+	system_secure_input(secure)
+	if !secure && secure_input_hook != nil {
+		secure_input_hook(false)
+	}
+
+	props := sdl.CreateProperties()
+	defer sdl.DestroyProperties(props)
+
+	kind := sdl.TextInputType.TEXT
+	if secure do kind = sdl.TextInputType.TEXT_PASSWORD_HIDDEN
+	_ = sdl.SetNumberProperty(props, sdl.PROP_TEXTINPUT_TYPE_NUMBER, i64(kind))
+	_ = sdl.SetBooleanProperty(props, sdl.PROP_TEXTINPUT_AUTOCORRECT_BOOLEAN, !secure)
+	_ = sdl.StopTextInput(win.window)
+	_ = sdl.StartTextInputWithProperties(win.window, props)
 }
 
 window_clipboard_get :: proc(user: rawptr, allocator: mem.Allocator) -> string {
-	clipboard_text := sdl.GetClipboardText()
-	if clipboard_text == nil {
-		return ""
+	if !sdl.HasClipboardText() && sdl.HasClipboardData("text/html") {
+		size: uint
+		data := sdl.GetClipboardData("text/html", &size)
+		if data == nil do return ""
+
+		defer sdl.free(data)
+		html_bytes := ([^]u8)(data)
+		html := string(html_bytes[:size])
+		return html_to_text(html, allocator)
 	}
+
+	clipboard_text := sdl.GetClipboardText()
+	if clipboard_text == nil do return ""
+
 	defer sdl.free(clipboard_text)
 
 	return strings.clone(string(cstring(clipboard_text)), allocator)
 }
 
+window_primary_get :: proc(user: rawptr, allocator: mem.Allocator) -> string {
+	primary := sdl.GetPrimarySelectionText()
+	if primary == nil do return ""
+
+	defer sdl.free(primary)
+
+	return strings.clone(string(cstring(primary)), allocator)
+}
+
+window_primary_set :: proc(user: rawptr, text: string) {
+	_ = sdl.SetPrimarySelectionText(strings.clone_to_cstring(text, context.temp_allocator))
+}
+
 window_clipboard_set :: proc(user: rawptr, text: string) {
-	ctext := strings.clone_to_cstring(text, context.temp_allocator)
-	_ = sdl.SetClipboardText(ctext)
+	text_cstring := strings.clone_to_cstring(text, context.temp_allocator)
+	_ = sdl.SetClipboardText(text_cstring)
 }
 
 @(private)
@@ -253,25 +608,20 @@ sdl_cursor :: proc(cursor: Cursor) -> sdl.SystemCursor {
 		return .NS_RESIZE
 	case .Not_Allowed:
 		return .NOT_ALLOWED
+	case .Crosshair:
+		return .CROSSHAIR
 	}
+
 	return .DEFAULT
 }
 
 @(private)
 mods_of :: proc(keymod: sdl.Keymod) -> Mods {
 	mods: Mods
-	if keymod & {.LSHIFT, .RSHIFT} != {} {
-		mods += {.Shift}
-	}
-	if keymod & {.LCTRL, .RCTRL} != {} {
-		mods += {.Ctrl}
-	}
-	if keymod & {.LALT, .RALT} != {} {
-		mods += {.Alt}
-	}
-	if keymod & {.LGUI, .RGUI} != {} {
-		mods += {.Cmd}
-	}
+	if keymod & {.LSHIFT, .RSHIFT} != {} do mods += {.Shift}
+	if keymod & {.LCTRL, .RCTRL} != {} do mods += {.Ctrl}
+	if keymod & {.LALT, .RALT} != {} do mods += {.Alt}
+	if keymod & {.LGUI, .RGUI} != {} do mods += {.Cmd}
 	return mods
 }
 
@@ -310,8 +660,12 @@ key_of :: proc(keycode: sdl.Keycode) -> Key {
 		return .Page_Up
 	case sdl.K_PAGEDOWN:
 		return .Page_Down
+	case sdl.K_F2:
+		return .F2
 	case sdl.K_F10:
 		return .F10
+	case sdl.K_F6:
+		return .F6
 	case sdl.K_COMMA:
 		return .Comma
 	case sdl.K_PERIOD:
@@ -326,17 +680,76 @@ key_of :: proc(keycode: sdl.Keycode) -> Key {
 		return .Menu
 	case sdl.K_INSERT:
 		return .Insert
+	case sdl.K_LEFTBRACKET:
+		return .Left_Bracket
+	case sdl.K_RIGHTBRACKET:
+		return .Right_Bracket
+	case sdl.K_KP_0:
+		return .N0
+	case sdl.K_KP_1 ..= sdl.K_KP_9:
+		return Key(int(Key.N1) + int(keycode - sdl.K_KP_1))
 	}
+
 	return .None
+}
+
+// Set by scripts, to see when a window turns secure event input on and off.
+@(private)
+secure_input_hook: proc(on: bool)
+
+// Set by scripts that simulate an input source.
+@(private)
+layout_shifted_hook: proc(scancode: sdl.Scancode) -> sdl.Keycode
+
+// What the key at scancode types with Shift on the current input source.
+@(private)
+layout_shifted :: proc(scancode: sdl.Scancode) -> sdl.Keycode {
+	if layout_shifted_hook != nil do return layout_shifted_hook(scancode)
+
+	return sdl.GetKeyFromScancode(scancode, {.LSHIFT}, false)
+}
+
+// The key at the scancode's place on a US keyboard, and which copy of it.
+@(private)
+code_of :: proc(scancode: sdl.Scancode) -> (Key, Key_Location) {
+	#partial switch scancode {
+	case .A ..= .Z:
+		return Key(int(Key.A) + int(scancode) - int(sdl.Scancode.A)), .Standard
+	case ._1 ..= ._9:
+		return Key(int(Key.N1) + int(scancode) - int(sdl.Scancode._1)), .Standard
+	case ._0:
+		return .N0, .Standard
+	case .KP_1 ..= .KP_9:
+		return Key(int(Key.N1) + int(scancode) - int(sdl.Scancode.KP_1)), .Numpad
+	case .KP_0:
+		return .N0, .Numpad
+	case .KP_ENTER:
+		return .Enter, .Numpad
+	case .LSHIFT, .LCTRL, .LALT, .LGUI:
+		return .None, .Left
+	case .RSHIFT, .RCTRL, .RALT, .RGUI:
+		return .None, .Right
+	case .COMMA:
+		return .Comma, .Standard
+	case .PERIOD:
+		return .Period, .Standard
+	case .SLASH:
+		return .Slash, .Standard
+	case .MINUS:
+		return .Minus, .Standard
+	case .EQUALS:
+		return .Equals, .Standard
+	}
+
+	return key_of(sdl.GetKeyFromScancode(scancode, {}, false)), .Standard
 }
 
 @(private)
 char_to_byte :: proc(text: string, chars: int) -> int {
 	char_count := 0
 	for _, byte_offset in text {
-		if char_count == chars {
-			return byte_offset
-		}
+		if char_count == chars do return byte_offset
+
 		char_count += 1
 	}
 	return len(text)

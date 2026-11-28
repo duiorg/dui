@@ -94,9 +94,7 @@ decode_done_count :: proc(decoder: ^Decoder) -> int {
 
 decode_take_one :: proc(decoder: ^Decoder) -> (Decoded, bool) {
 	sync.guard(&decoder.mutex)
-	if len(decoder.done) == 0 {
-		return {}, false
-	}
+	if len(decoder.done) == 0 do return {}, false
 
 	decoded := pop_front(&decoder.done)
 	sync.cond_broadcast(&decoder.cond)
@@ -105,9 +103,7 @@ decode_take_one :: proc(decoder: ^Decoder) -> (Decoded, bool) {
 
 decode_next_weight :: proc(decoder: ^Decoder) -> int {
 	sync.guard(&decoder.mutex)
-	if len(decoder.done) == 0 {
-		return 1
-	}
+	if len(decoder.done) == 0 do return 1
 
 	return decoded_weight(decoder.done[0])
 }
@@ -134,7 +130,7 @@ decode_worker :: proc(decoder: ^Decoder) {
 		decoder.working += 1
 		sync.mutex_unlock(&decoder.mutex)
 
-		out := Decoded {
+		decoded := Decoded {
 			image  = job.image,
 			ticket = job.ticket,
 		}
@@ -149,11 +145,12 @@ decode_worker :: proc(decoder: ^Decoder) {
 
 		if bytes != nil {
 			full_w, full_h, _, sized := image_size(bytes)
-			if pixels, w, h, ok := decode_image(bytes, int(job.max_px), heap); sized && ok {
-				out.pixels, out.levels = build_mips(pixels, w, h)
-				out.w = i32(w)
-				out.h = i32(h)
-				out.size = {i32(full_w), i32(full_h)}
+			pixels, w, h, ok := decode_image(bytes, int(job.max_px), heap)
+			if sized && ok {
+				decoded.pixels, decoded.levels = build_mips(pixels, w, h)
+				decoded.w = i32(w)
+				decoded.h = i32(h)
+				decoded.size = {i32(full_w), i32(full_h)}
 			} else if ok {
 				delete(pixels, heap)
 			}
@@ -162,7 +159,7 @@ decode_worker :: proc(decoder: ^Decoder) {
 		free_all(context.temp_allocator)
 
 		sync.mutex_lock(&decoder.mutex)
-		append(&decoder.done, out)
+		append(&decoder.done, decoded)
 		decoder.working -= 1
 		sync.mutex_unlock(&decoder.mutex)
 
@@ -170,7 +167,6 @@ decode_worker :: proc(decoder: ^Decoder) {
 			decoder.wake(decoder.wake_user)
 		}
 	}
-
 }
 
 mip_count :: proc(w, h: int) -> int {
@@ -194,11 +190,11 @@ build_mips :: proc(pixels: []u8, w, h: int) -> ([]u8, i32) {
 	delete(pixels)
 
 	level_start := 0
-	for i in 1 ..< levels {
-		parent_w := max(w >> uint(i - 1), 1)
-		parent_h := max(h >> uint(i - 1), 1)
-		level_w := max(w >> uint(i), 1)
-		level_h := max(h >> uint(i), 1)
+	for level_idx in 1 ..< levels {
+		parent_w := max(w >> uint(level_idx - 1), 1)
+		parent_h := max(h >> uint(level_idx - 1), 1)
+		level_w := max(w >> uint(level_idx), 1)
+		level_h := max(h >> uint(level_idx), 1)
 		next_start := level_start + parent_w * parent_h * 4
 
 		parent_pixels := out[level_start:][:parent_w * parent_h * 4]

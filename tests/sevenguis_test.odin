@@ -34,18 +34,18 @@ guis_app :: proc(ui: ^dui.Context, data: rawptr) {
 			horizontal = true,
 		) {
 			state.scroll_id = dui.here(ui).id
-			for i in 0 ..< 20 {
+			for item_idx in 0 ..< 20 {
 				dui.leaf(
 					ui,
 					{
 						width = dui.fixed(80),
 						height = dui.fixed(40),
 						role = .Group,
-						label = fmt.tprintf("Item %d", i),
-						key = u64(i),
+						label = fmt.tprintf("Item %d", item_idx),
+						key = u64(item_idx),
 					},
 				)
-				if state.revealed && i == state.reveal {
+				if state.revealed && item_idx == state.reveal {
 					ui.reveal = ui.last_id
 					state.revealed = false
 				}

@@ -17,7 +17,5 @@ main :: proc() {
 	}
 
 	exit_code := dui.run(config, app, &state)
-	if exit_code != 0 {
-		os.exit(exit_code)
-	}
+	if exit_code != 0 do os.exit(exit_code)
 }

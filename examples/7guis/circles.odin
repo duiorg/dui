@@ -20,11 +20,15 @@ Circles :: struct {
 	before:     f32,
 }
 
-circles :: proc(ui: ^dui.Context, s: ^Circles) {
+circles :: proc(ui: ^dui.Context, circles_state: ^Circles) {
 	if dui.column(ui, {gap = 8, width = dui.fixed(560)}) {
 		if dui.row(ui, {gap = 8, justify = .Center, width = dui.grow()}) {
-			if dui.button(ui, "Undo", {disabled = len(s.undo) == 0}).clicked do swap_history(s, &s.undo, &s.redo)
-			if dui.button(ui, "Redo", {disabled = len(s.redo) == 0}).clicked do swap_history(s, &s.redo, &s.undo)
+			if dui.button(ui, "Undo", {disabled = len(circles_state.undo) == 0}).clicked {
+				swap_history(circles_state, &circles_state.undo, &circles_state.redo)
+			}
+			if dui.button(ui, "Redo", {disabled = len(circles_state.redo) == 0}).clicked {
+				swap_history(circles_state, &circles_state.redo, &circles_state.undo)
+			}
 		}
 
 		canvas_box := dui.Box {
@@ -37,69 +41,87 @@ circles :: proc(ui: ^dui.Context, s: ^Circles) {
 			clickable    = true,
 			label        = "Canvas",
 		}
-		canvas := dui.custom(ui, canvas_box, draw_circles, s)
+		canvas := dui.custom(ui, canvas_box, draw_circles, circles_state)
 		mouse := ui.pointer.pos - {canvas.rect.x, canvas.rect.y}
-		if !s.menu_open && !s.adjusting do s.hover = canvas.hovered ? nearest(s, mouse) : -1
-		if canvas.clicked && s.hover < 0 {
-			save_history(s)
-			append(&s.circles, Circle{mouse, 30})
-		}
-		if canvas.right_clicked do s.target = s.hover
 
-		s.menu_open = false
-		if dui.context_menu(ui, {disabled = s.target < 0}) {
-			s.menu_open = true
+		if !circles_state.menu_open && !circles_state.adjusting {
+			circles_state.hover = -1
+			if canvas.hovered do circles_state.hover = nearest(circles_state, mouse)
+		}
+		if canvas.clicked && circles_state.hover < 0 {
+			save_history(circles_state)
+			append(&circles_state.circles, Circle{mouse, 30})
+		}
+		if canvas.right_clicked {
+			circles_state.target = circles_state.hover
+		}
+
+		circles_state.menu_open = false
+		if dui.context_menu(ui, {disabled = circles_state.target < 0}) {
+			circles_state.menu_open = true
 			if dui.menu_item(ui, "Adjust diameter…") {
-				s.adjusting = true
-				s.before = s.circles[s.target].diameter
+				circles_state.adjusting = true
+				circles_state.before = circles_state.circles[circles_state.target].diameter
 			}
 		}
 	}
 
-	if !s.adjusting do return
-	circle := &s.circles[s.target]
+	if !circles_state.adjusting do return
+
+	circle := &circles_state.circles[circles_state.target]
 	title := fmt.tprintf("Adjust diameter of circle at (%.0f, %.0f)", circle.center.x, circle.center.y)
-	if dui.dialog(ui, &s.adjusting, {title = title}) {
+	if dui.dialog(ui, &circles_state.adjusting, {title = title}) {
 		dui.slider(ui, &circle.diameter, {min = 4, max = 200, step = 1, label = "Diameter"})
 	}
-	if !s.adjusting && circle.diameter != s.before {
+
+	if !circles_state.adjusting && circle.diameter != circles_state.before {
 		after := circle.diameter
-		circle.diameter = s.before
-		save_history(s)
+		circle.diameter = circles_state.before
+		save_history(circles_state)
 		circle.diameter = after
 	}
 }
 
-nearest :: proc(s: ^Circles, p: dui.Vec2) -> int {
-	best, best_dist := -1, f32(max(f32))
-	for c, i in s.circles {
-		dist := linalg.distance(c.center, p)
-		if dist < c.diameter / 2 && dist < best_dist do best, best_dist = i, dist
+nearest :: proc(circles_state: ^Circles, point: dui.Vec2) -> int {
+	best := -1
+	best_dist := f32(max(f32))
+	for circle, i in circles_state.circles {
+		dist := linalg.distance(circle.center, point)
+		if dist < circle.diameter / 2 && dist < best_dist {
+			best = i
+			best_dist = dist
+		}
 	}
+
 	return best
 }
 
-save_history :: proc(s: ^Circles) {
-	append(&s.undo, slice.clone_to_dynamic(s.circles[:]))
-	for r in s.redo do delete(r)
-	clear(&s.redo)
+save_history :: proc(circles_state: ^Circles) {
+	append(&circles_state.undo, slice.clone_to_dynamic(circles_state.circles[:]))
+
+	for redo_step in circles_state.redo do delete(redo_step)
+	clear(&circles_state.redo)
 }
 
-swap_history :: proc(s: ^Circles, from, to: ^[dynamic][dynamic]Circle) {
-	append(to, s.circles)
-	s.circles = pop(from)
-	s.hover, s.target = -1, -1
+swap_history :: proc(circles_state: ^Circles, from, to: ^[dynamic][dynamic]Circle) {
+	append(to, circles_state.circles)
+	circles_state.circles = pop(from)
+	circles_state.hover = -1
+	circles_state.target = -1
 }
 
-draw_circles :: proc(ui: ^dui.Context, rect: dui.Rect, s: ^Circles) {
-	for c, i in s.circles {
-		r := c.diameter / 2
-		fill := i == s.hover ? MUTED_FG : dui.Color{}
+draw_circles :: proc(ui: ^dui.Context, rect: dui.Rect, circles_state: ^Circles) {
+	for circle, circle_idx in circles_state.circles {
+		radius := circle.diameter / 2
+
+		fill := dui.Color{}
+		if circle_idx == circles_state.hover do fill = MUTED_FG
+
 		dui.draw_rect(
 			ui,
-			{rect.x + c.center.x - r, rect.y + c.center.y - r, c.diameter, c.diameter},
+			{rect.x + circle.center.x - radius, rect.y + circle.center.y - radius, circle.diameter, circle.diameter},
 			fill,
-			r,
+			radius,
 			FG,
 			1,
 		)
