@@ -29,11 +29,6 @@ script_keys_state: Script_Keys
 when ODIN_OS == .Darwin {
 	foreign import carbon "system:Carbon.framework"
 
-	Hot_Key_Id :: struct {
-		signature: u32,
-		id:        u32,
-	}
-
 	foreign import libc "system:System.framework"
 
 	@(default_calling_convention = "c")
@@ -173,20 +168,6 @@ when ODIN_OS == .Darwin {
 	foreign carbon {
 		@(link_name = "IsSecureEventInputEnabled")
 		carbon_secure_input :: proc() -> b8 ---
-		@(link_name = "GetApplicationEventTarget")
-		carbon_app_target :: proc() -> rawptr ---
-		@(link_name = "RegisterEventHotKey")
-		carbon_register_hot_key :: proc(code, modifiers: u32, hot_key: Hot_Key_Id, target: rawptr, options: u32, out_ref: ^rawptr) -> i32 ---
-		@(link_name = "UnregisterEventHotKey")
-		carbon_unregister_hot_key :: proc(ref: rawptr) -> i32 ---
-		@(link_name = "CreateEvent")
-		carbon_create_event :: proc(allocator: rawptr, class, kind: u32, time: f64, attributes: u32, out_event: ^rawptr) -> i32 ---
-		@(link_name = "SetEventParameter")
-		carbon_set_param :: proc(event: rawptr, name, type: u32, size: uint, data: rawptr) -> i32 ---
-		@(link_name = "SendEventToEventTarget")
-		carbon_send_event :: proc(event: rawptr, target: rawptr) -> i32 ---
-		@(link_name = "ReleaseEvent")
-		carbon_release_event :: proc(event: rawptr) ---
 	}
 }
 
@@ -295,12 +276,6 @@ script_keys :: proc(host: ^Sdl_Host, command, arg: string) -> bool {
 
 	case "expect-last-key":
 		keys_expect_last(host, arg)
-
-	case "global-key":
-		keys_global(host, arg)
-
-	case "expect-hotkey-free":
-		keys_expect_hotkey_free(host, arg)
 
 	case "expect-secure-input":
 		step := fmt.tprintf("expect-secure-input:%s", arg)
@@ -534,98 +509,6 @@ keys_expect_last :: proc(host: ^Sdl_Host, arg: string) {
 		report(host, host.ui.last_key == want_key, step, got)
 	case:
 		report(host, false, step, "want code=, key= or location=")
-	}
-}
-
-// Presses a global shortcut as the window server does: it checks the combination is registered
-// with the system (an exclusive registration fails), then sends the app the Carbon hot key event.
-keys_global :: proc(host: ^Sdl_Host, arg: string) {
-	step := fmt.tprintf("global-key:%s", arg)
-	keycode, keymod, ok := parse_key(arg, .Mac)
-	key := key_of(keycode)
-	mods := mods_of(keymod)
-	code, modifiers, mapped := mac_hot_key(mods, key)
-	if !ok || !mapped {
-		report(host, false, step, "unsupported key")
-		return
-	}
-
-	HOT_KEY_EXCLUSIVE :: 1
-	ref: rawptr
-	register_status := carbon_register_hot_key(
-		code,
-		modifiers,
-		{0x64756920, 0xffff},
-		carbon_app_target(),
-		HOT_KEY_EXCLUSIVE,
-		&ref,
-	)
-	if register_status == 0 {
-		_ = carbon_unregister_hot_key(ref)
-		report(host, false, step, "the system has no hot key registered for it")
-		return
-	}
-
-	id, registered := hot_key_id(mods, key)
-	if !registered {
-		report(host, false, step, "registered, but not by dui")
-		return
-	}
-
-	event: rawptr
-	if carbon_create_event(nil, fourcc_keys("keyb"), 5, 0, 0, &event) != 0 {
-		report(host, false, step, "CreateEvent failed")
-		return
-	}
-	defer carbon_release_event(event)
-
-	hot_id := Hot_Key_Id{HOT_KEY_SIGNATURE, id}
-	_ = carbon_set_param(event, fourcc_keys("----"), fourcc_keys("hkid"), size_of(hot_id), &hot_id)
-
-	status := carbon_send_event(event, carbon_app_target())
-	if status != 0 {
-		report(host, false, step, fmt.tprintf("SendEventToEventTarget status %d", status))
-	}
-}
-
-fourcc_keys :: proc(code: string) -> u32 {
-	return u32(code[0]) << 24 | u32(code[1]) << 16 | u32(code[2]) << 8 | u32(code[3])
-}
-
-keys_expect_hotkey_free :: proc(host: ^Sdl_Host, arg: string) {
-	step := fmt.tprintf("expect-hotkey-free:%s", arg)
-	when ODIN_OS == .Darwin {
-		keycode, keymod, ok := parse_key(arg, .Mac)
-		code := -1
-		if ok && keycode < 0x80 && keycode != 0 {
-			code = strings.index_byte(MAC_KEY_CODES, u8(keycode))
-		}
-		if code < 0 {
-			report(host, false, step, "unsupported key")
-			return
-		}
-
-		modifiers: u32
-		if keymod & {.LGUI, .RGUI} != {} do modifiers |= 1 << 8
-		if keymod & {.LSHIFT, .RSHIFT} != {} do modifiers |= 1 << 9
-		if keymod & {.LALT, .RALT} != {} do modifiers |= 1 << 11
-		if keymod & {.LCTRL, .RCTRL} != {} do modifiers |= 1 << 12
-
-		HOT_KEY_EXCLUSIVE :: 1
-		ref: rawptr
-		status := carbon_register_hot_key(
-			u32(code),
-			modifiers,
-			{0x64756920, 1},
-			carbon_app_target(),
-			HOT_KEY_EXCLUSIVE,
-			&ref,
-		)
-		if status == 0 do _ = carbon_unregister_hot_key(ref)
-
-		report(host, status == 0, step, fmt.tprintf("RegisterEventHotKey status %d", status))
-	} else {
-		report(host, false, step, "global hot keys are macOS only")
 	}
 }
 

@@ -10,16 +10,6 @@ system_prefers_reduced_motion :: proc() -> bool {
 
 system_secure_input :: proc(on: bool) {}
 
-system_misspelled :: proc(text: string, allocator := context.temp_allocator) -> [][2]int {
-	return nil
-}
-
-system_spell_guesses :: proc(word: string, allocator := context.temp_allocator) -> []string {
-	return nil
-}
-
-system_spell_accept :: proc(word: string, learn: bool) {}
-
 system_settings_read :: proc() -> System_Settings {
 	return default_system_settings()
 }
@@ -67,26 +57,7 @@ window_cascade :: proc(window, from: ^sdl.Window) {}
 menubar_forget :: proc(win: ^Window) {}
 
 @(private)
-hot_keys_sync :: proc(win: ^Window) {}
-
-@(private)
-hot_keys_release :: proc() {}
-
-@(private)
 shell_sync :: proc(win: ^Window) {}
 
 @(private)
-shell_activated :: proc(win: ^Window) {}
-
-@(private)
 drop_forget :: proc(win: ^Window) {}
-
-@(private)
-instance_claim :: proc() -> bool {
-	return true
-}
-
-@(private)
-instance_listen :: proc(win: ^Window) {}
-
-system_app_name :: proc(name: string) {}

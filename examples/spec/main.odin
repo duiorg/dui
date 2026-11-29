@@ -531,6 +531,12 @@ bench :: proc(ui: ^dui.Context, state: ^State) {
 	os.exit(0)
 }
 
+// Benchmark knobs, set with -define: scroll for SPEC_BENCH seconds at SPEC_SPEED px/s, and
+// SPEC_NOCULL draws every item, not just the visible ones.
+SPEC_BENCH :: #config(SPEC_BENCH, 0)
+SPEC_SPEED :: #config(SPEC_SPEED, 3000)
+SPEC_NOCULL :: #config(SPEC_NOCULL, false)
+
 main :: proc() {
 	path := "build/spec/spec.txt"
 	if len(os.args) > 1 {
@@ -538,19 +544,8 @@ main :: proc() {
 	}
 
 	state := State {
-		speed = 3000,
-	}
-
-	bench_env := os.get_env("SPEC_BENCH", context.temp_allocator)
-	if len(bench_env) > 0 {
-		bench_seconds, _ := strconv.parse_f64(bench_env)
-		state.bench = bench_seconds
-
-		speed_env := os.get_env("SPEC_SPEED", context.temp_allocator)
-		if len(speed_env) > 0 {
-			speed, _ := strconv.parse_f32(speed_env)
-			state.speed = speed
-		}
+		speed = SPEC_SPEED,
+		bench = SPEC_BENCH,
 	}
 
 	if !load(&state.doc, path) {
@@ -576,9 +571,7 @@ main :: proc() {
 		config.font_bold = "examples/gallery/assets/Inter-SemiBold.ttf"
 	}
 
-	if len(os.get_env("SPEC_NOCULL", context.temp_allocator)) > 0 {
-		cull_off = true
-	}
+	cull_off = SPEC_NOCULL
 
 	exit_code := dui.run(config, app, &state)
 	if exit_code != 0 {

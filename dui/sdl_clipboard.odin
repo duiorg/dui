@@ -15,7 +15,9 @@ FILE_URL_TYPE :: "public.file-url"
 // The pasteboard dui uses: the general one, or the script's private one so parallel runs don't
 // share it.
 clip_board :: proc(host: ^Sdl_Host) -> ^AK.Pasteboard {
-	if host.use_fake do return script_clip_board()
+	when DUI_TEST {
+		if host.use_fake do return script_clip_board()
+	}
 
 	return AK.Pasteboard.generalPasteboard()
 }
@@ -190,7 +192,9 @@ board_files :: proc(board: ^AK.Pasteboard, allocator: mem.Allocator) -> []string
 
 clip_set_html :: proc(user: rawptr, text, html: string) {
 	host := (^Sdl_Host)(user)
-	if host.use_fake && script_clip.fail do return
+	when DUI_TEST {
+		if host.use_fake && script_clip.fail do return
+	}
 
 	board_write(clip_board(host), text, html)
 }

@@ -228,11 +228,6 @@ export def items [] {
 			steps: ($FORMS + 'click:@textarea:Bio;type:line one;expect-ax-attr:@textarea:Bio|AXNumberOfCharacters=8;expect-ax-attr:@textarea:Bio|AXVisibleCharacterRange=0,8')
 		}
 		{
-			id: "AX-124"
-			rule: "Spell-check misspelling ranges are exposed (AXMisspelled) when a spell checker is active"
-			manual: "Turn on Spelling and Grammar in a text field (Edit menu), type a misspelt word such as teh, then check with Accessibility Inspector that the field reports the misspelled range and the red underline sits on that word."
-		}
-		{
 			id: "AX-125"
 			rule: "Press clicks the element as the pointer would, and focuses it only if it is focusable"
 			app: "buttons"

@@ -30,8 +30,8 @@ file_panel_show :: proc(user: rawptr, panel: File_Panel) {
 	_ = sdl.SetPointerProperty(props, sdl.PROP_FILE_DIALOG_WINDOW_POINTER, host.window)
 	_ = sdl.SetBooleanProperty(props, sdl.PROP_FILE_DIALOG_MANY_BOOLEAN, panel.multiple)
 	location := panel.location
-	if location == "" {
-		location = script_panel_folder(&host.script)
+	when DUI_TEST {
+		if location == "" do location = script_panel_folder(&host.script)
 	}
 
 	if location != "" do _ = sdl.SetStringProperty(props, sdl.PROP_FILE_DIALOG_LOCATION_STRING, cstr(location))
@@ -45,10 +45,12 @@ file_panel_show :: proc(user: rawptr, panel: File_Panel) {
 		_ = sdl.SetPointerProperty(props, sdl.PROP_FILE_DIALOG_FILTERS_POINTER, &filter)
 		_ = sdl.SetNumberProperty(props, sdl.PROP_FILE_DIALOG_NFILTERS_NUMBER, 1)
 	}
-	if file_panel_denied {
-		_ = sdl.SetError("the app is not allowed to open files")
-		file_panel_done(nil, nil, -1)
-		return
+	when DUI_TEST {
+		if file_panel_denied {
+			_ = sdl.SetError("the app is not allowed to open files")
+			file_panel_done(nil, nil, -1)
+			return
+		}
 	}
 	kind: sdl.FileDialogType
 	switch panel.kind {
@@ -95,3 +97,6 @@ panel_closed_free :: proc(closed: ^Panel_Closed) {
 	delete(closed.error)
 	free(closed)
 }
+@(private)
+shell_wake_event: u32
+

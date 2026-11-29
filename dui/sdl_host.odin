@@ -35,7 +35,6 @@ Sdl_Host :: struct {
 	saved_path:    string,
 	normal_frame:  [4]i32,
 	fullscreen_at: f64,
-	handed_off:    bool,
 	config:        Config,
 	// No display is attached (a closed lid, a headless Mac); the app keeps running but draws nothing.
 	headless:      bool,
@@ -60,7 +59,9 @@ now :: proc(host: ^Sdl_Host) -> f64 {
 @(private)
 clip_get :: proc(user: rawptr, allocator: mem.Allocator) -> string {
 	host := (^Sdl_Host)(user)
-	if host.use_fake do return script_clip_read(true, allocator)
+	when DUI_TEST {
+		if host.use_fake do return script_clip_read(true, allocator)
+	}
 
 	return board_text(clip_board(host), allocator)
 }
@@ -68,7 +69,9 @@ clip_get :: proc(user: rawptr, allocator: mem.Allocator) -> string {
 @(private)
 clip_set :: proc(user: rawptr, text: string) {
 	host := (^Sdl_Host)(user)
-	if host.use_fake && script_clip.fail do return
+	when DUI_TEST {
+		if host.use_fake && script_clip.fail do return
+	}
 
 	board_write(clip_board(host), text, "")
 }
@@ -86,15 +89,8 @@ image_tramp :: proc(user: rawptr, src: string) -> Image_Info {
 }
 
 @(private)
-text_service_tramp :: proc(user: rawptr, service: Text_Service, name, text: string, rect: Rect) {
-	host := (^Sdl_Host)(user)
-	system_text_service(host.window, service, name, text, rect)
-}
-
-@(private)
-services_tramp :: proc(user: rawptr, selected: string, allocator: mem.Allocator) -> []string {
-	host := (^Sdl_Host)(user)
-	return system_services(host.window, selected, allocator)
+substitutions_panel_tramp :: proc(user: rawptr) {
+	system_substitutions_panel()
 }
 
 @(private)
@@ -106,39 +102,27 @@ wake_tramp :: proc(user: rawptr) {
 host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 	_ = sdl.SetHint(sdl.HINT_MAC_SCROLL_MOMENTUM, "1")
 	_ = sdl.SetHint(sdl.HINT_MOUSE_FOCUS_CLICKTHROUGH, "1")
-	system_app_name(string(config.title))
 	if !sdl.Init({.VIDEO}) {
 		fmt.eprintln("SDL_Init:", sdl.GetError())
 		return false
 	}
 
 	host.start = sdl.GetTicksNS()
-	script_load(&host.script)
-	host.use_fake = host.script.active
-	os_drag.scripted = host.script.active
-	// Scripted runs without their own state folder may run side by side.
-	has_state_folder := os.get_env("DUI_STATE", context.temp_allocator) != ""
-	side_by_side := host.script.active && !has_state_folder
-	single := !config.multiple_instances && !side_by_side
-	if single && !instance_claim() {
-		host.handed_off = true
-		script_free(&host.script)
-		sdl.Quit()
-		return false
-	}
-
 	flags: sdl.WindowFlags = {.RESIZABLE, .HIGH_PIXEL_DENSITY}
-	show := len(os.get_env("DUI_SHOW", context.temp_allocator)) > 0
-	if host.script.active && !show && !script_app_shows_window(&host.script) {
-		flags += {.HIDDEN}
-	}
-
 	size := config.size
 	if size == {} {
 		size = DEFAULT_WINDOW_SIZE
 	}
-	if host.script.size != {} {
-		size = host.script.size
+	when DUI_TEST {
+		script_load(&host.script)
+		host.use_fake = host.script.active
+		os_drag.scripted = host.script.active
+		if host.script.active && !script_args.show && !script_app_shows_window(&host.script) {
+			flags += {.HIDDEN}
+		}
+		if host.script.size != {} {
+			size = host.script.size
+		}
 	}
 	size = saved_open(host, config, size)
 
@@ -162,17 +146,13 @@ host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 		clipboard_set      = clip_set,
 		primary_get        = window_primary_get,
 		primary_set        = window_primary_set,
-		misspelled         = system_misspelled,
-		spell_guesses      = system_spell_guesses,
-		spell_accept       = system_spell_accept,
 		clipboard_set_html = clip_set_html,
 		clipboard_files    = clip_files,
 		clipboard_count    = clip_count,
 		file_panel         = file_panel_show,
 		image              = image_tramp,
 		wake               = wake_tramp,
-		text_service       = text_service_tramp,
-		services           = services_tramp,
+		substitutions_panel = substitutions_panel_tramp,
 		native_menus       = !host.script.active,
 	}
 	context_init(&host.ui, dui_host)
@@ -186,10 +166,9 @@ host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 	host.win.title = strings.clone(host.ui.title)
 	host.win.fixed_prefs = host.script.active
 	host.win.quit_on_close = config.quit_on_close
-	host.win.single_instance = single
 	window_attach(&host.win, host.window, &host.ui)
 	host.ui.density = host.gpu.density
-	trace_open(host)
+	when DUI_TRACE do trace_open(host)
 	return true
 }
 
@@ -337,10 +316,10 @@ host_close :: proc(host: ^Sdl_Host) {
 		extra_close(extra)
 	}
 	delete(host.windows)
-	trace_close(host)
+	when DUI_TRACE do trace_close(host)
 	saved_close(host)
 	window_close_gpu(host)
-	script_free(&host.script)
+	when DUI_TEST do script_free(&host.script)
 	sdl.Quit()
 }
 
@@ -607,7 +586,7 @@ frame :: proc(host: ^Sdl_Host) {
 		host.frames += 1
 		host.stats.builds += 1
 		window_collect(&host.win, host.out)
-		script_access_frame(host)
+		when DUI_TEST do script_access_frame(host)
 
 		if !host.out.rerun do break
 	}
@@ -623,15 +602,17 @@ frame :: proc(host: ^Sdl_Host) {
 		render(&host.gpu, out.commands, out.clear_color)
 		render_end := sdl.GetTicksNS()
 
-		if host.script.pending_shot != "" && !host.gpu.held {
-			if screenshot(&host.gpu, host.script.pending_shot) {
-				fmt.println("shot", host.script.pending_shot)
-			} else {
-				fmt.println("FAIL shot", host.script.pending_shot, sdl.GetError())
-				host.script.fails += 1
+		when DUI_TEST {
+			if host.script.pending_shot != "" && !host.gpu.held {
+				if screenshot(&host.gpu, host.script.pending_shot) {
+					fmt.println("shot", host.script.pending_shot)
+				} else {
+					fmt.println("FAIL shot", host.script.pending_shot, sdl.GetError())
+					host.script.fails += 1
+				}
+				delete(host.script.pending_shot)
+				host.script.pending_shot = ""
 			}
-			delete(host.script.pending_shot)
-			host.script.pending_shot = ""
 		}
 
 		sdl_present(host)

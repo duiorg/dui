@@ -94,4 +94,4 @@ mise run e2e           # gallery driven with real events
 mise run web:t3        # T3 example in the browser on port 8080
 ```
 
-`DUI_DO` scripts the SDL host, e.g. `DUI_DO='click:@Save;expect:text "Saved";shot:out.png'`; steps are in `dui/sdl_script.odin`. `DUI_TRACE=trace.tsv` writes per-frame timings.
+Build with `-define:DUI_TEST=true` to script the SDL host, then run e.g. `app --dui-do='click:@Save;expect:text "Saved";shot:out.png'`; steps are in `dui/sdl_script.odin`. Build with `-define:DUI_TRACE=true` to write per-frame timings to `trace.tsv`.

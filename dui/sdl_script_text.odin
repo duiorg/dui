@@ -142,7 +142,7 @@ script_text :: proc(host: ^Sdl_Host, command, arg: string) -> bool {
 script_clip_board :: proc() -> ^AK.Pasteboard {
 	if script_clip.board != nil do return script_clip.board
 
-	name := os.get_env("DUI_PASTEBOARD", context.temp_allocator)
+	name := script_args.pasteboard
 	if name != "" {
 		script_clip.board = AK.Pasteboard.pasteboardWithName(pb_str(name))
 	} else {
@@ -154,7 +154,7 @@ script_clip_board :: proc() -> ^AK.Pasteboard {
 	return script_clip.board
 }
 
-// A pasteboard named by DUI_PASTEBOARD outlives the app so the runner can check it after exit.
+// A pasteboard named by --dui-pasteboard outlives the app so the runner can check it after exit.
 @(private)
 script_clip_close :: proc() {
 	if script_clip.board == nil do return

@@ -389,16 +389,16 @@ export def items [] {
 		}
 		{
 			id: "SY-191"
-			rule: "The App menu has About, Settings (Cmd-,), Services, Hide App (Cmd-H), Hide Others (Opt-Cmd-H), Show All and Quit (Cmd-Q) in standard order"
+			rule: "The App menu has About, Settings (Cmd-,), Hide App (Cmd-H), Hide Others (Opt-Cmd-H), Show All and Quit (Cmd-Q) in standard order"
 			app: "sy-108-menu"
-			steps: 'expect-menu-item:App|About|enabled;expect-menu-item:App|Settings|key=⌘,;expect-menu-item:App|Services|enabled;expect-menu-item:App|Hide|key=⌘H;expect-menu-item:App|Hide Others|key=⌥⌘H;expect-menu-item:App|Show All|enabled;expect-menu-item:App|Quit|key=⌘Q'
+			steps: 'expect-menu-item:App|About|enabled;expect-menu-item:App|Settings|key=⌘,;expect-menu-item:App|Hide|key=⌘H;expect-menu-item:App|Hide Others|key=⌥⌘H;expect-menu-item:App|Show All|enabled;expect-menu-item:App|Quit|key=⌘Q'
 			needs: "dui has no native menu bar; expect-menu-item is a proposed step"
 		}
 		{
 			id: "SY-192"
-			rule: "The Edit menu contains Undo, Redo, Cut, Copy, Paste, Paste and Match Style, Delete, Select All, Find, Spelling, Substitutions, Transformations, Speech, Start Dictation and Emoji and Symbols"
+			rule: "The Edit menu contains Undo, Redo, Cut, Copy, Paste, Paste and Match Style, Delete, Select All, Find, Substitutions, Transformations, Start Dictation and Emoji and Symbols"
 			app: "sy-108-menu"
-			steps: 'expect-menu-item:Edit|Undo;expect-menu-item:Edit|Redo;expect-menu-item:Edit|Cut;expect-menu-item:Edit|Copy;expect-menu-item:Edit|Paste;expect-menu-item:Edit|Paste and Match Style;expect-menu-item:Edit|Delete;expect-menu-item:Edit|Select All;expect-menu-item:Edit|Find;expect-menu-item:Edit|Spelling;expect-menu-item:Edit|Substitutions;expect-menu-item:Edit|Transformations;expect-menu-item:Edit|Speech;expect-menu-item:Edit|Start Dictation;expect-menu-item:Edit|Emoji'
+			steps: 'expect-menu-item:Edit|Undo;expect-menu-item:Edit|Redo;expect-menu-item:Edit|Cut;expect-menu-item:Edit|Copy;expect-menu-item:Edit|Paste;expect-menu-item:Edit|Paste and Match Style;expect-menu-item:Edit|Delete;expect-menu-item:Edit|Select All;expect-menu-item:Edit|Find;expect-menu-item:Edit|Substitutions;expect-menu-item:Edit|Transformations;expect-menu-item:Edit|Start Dictation;expect-menu-item:Edit|Emoji'
 			needs: "dui has no native menu bar; expect-menu-item is a proposed step"
 		}
 		{
@@ -447,11 +447,6 @@ export def items [] {
 			rule: "The Help menu has a search field that finds menu items by name and highlights them"
 			app: "sy-108-menu"
 			manual: "AppKit only highlights a found item on a real hover or arrow key, which a test process cannot send without stealing focus. Run the sy-108-menu app, open Help, type Copy, and hover or arrow to Edit > Copy under Menu Items: the Edit menu opens with Copy highlighted."
-		}
-		{
-			id: "SY-200"
-			rule: "The Services submenu is populated by the system with services that apply to the current selection type"
-			manual: "Select text in a text field in examples/menus and open App > Services. The submenu should list the system services that take text, and it should change when the selection is a file or an image."
 		}
 		{
 			id: "SY-201"
@@ -518,8 +513,8 @@ export def items [] {
 		}
 		{
 			id: "SY-211"
-			rule: "Context menus open on right-click, Ctrl-click and the Menu key or two-finger click, at the pointer, flip within screen bounds, and include relevant Services"
-			steps: 'idle;click:@option:Menus;idle;rclick:@Right click area;wait:50;expect:menuitem "Back";key:esc;hold:ctrl;click:@Right click area;hold:;wait:50;expect:menuitem "Back";key:esc;size:900x330;idle;rclick:@Right click area;wait:50;expect-visible:@menuitem:Back;expect-visible:@menuitem:Reload;key:esc;click:@option:Forms;idle;click:@textbox:Name;key:menu;wait:50;expect:menuitem "Copy";expect:menuitem "Services";key:esc'
+			rule: "Context menus open on right-click, Ctrl-click and the Menu key or two-finger click, at the pointer, and flip within screen bounds"
+			steps: 'idle;click:@option:Menus;idle;rclick:@Right click area;wait:50;expect:menuitem "Back";key:esc;hold:ctrl;click:@Right click area;hold:;wait:50;expect:menuitem "Back";key:esc;size:900x330;idle;rclick:@Right click area;wait:50;expect-visible:@menuitem:Back;expect-visible:@menuitem:Reload;key:esc;click:@option:Forms;idle;click:@textbox:Name;key:menu;wait:50;expect:menuitem "Copy";key:esc'
 			needs: "the two-finger click is sent as a right click"
 		}
 		{

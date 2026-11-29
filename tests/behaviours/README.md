@@ -1,6 +1,6 @@
 # Behaviour tests
 
-One end-to-end test per item in [BEHAVIOURS.md](BEHAVIOURS.md). Each test runs an app with real SDL events from `DUI_DO` steps.
+One end-to-end test per item in [BEHAVIOURS.md](BEHAVIOURS.md). Each test builds an app with `-define:DUI_TEST=true` and runs it with real SDL events from `--dui-do` steps.
 
 ```
 mise run e2e:behaviours            # all
@@ -30,7 +30,7 @@ Each `*.nu` file here exports `items`, a list of records:
 
 dui targets macOS for now. Tests marked `later` are skipped and counted apart. In other tests, steps from `platform:windows` or `platform:linux` up to the next `platform:mac` are dropped; `--all-platforms` runs everything.
 
-`bundle: true` runs the app from a signed `.app` with the `Info.plist` in its folder, registered with Launch Services, for notifications and document types. A bundle's tests run one at a time, since they share its OS state; the bundle is unregistered and removed after the run.
+`bundle: true` runs the app from a signed `.app` with the `Info.plist` in its folder, registered with Launch Services, for document types. A bundle's tests run one at a time, since they share its OS state; the bundle is unregistered and removed after the run.
 
 ## Steps
 
@@ -70,7 +70,7 @@ Steps are separated by `;`. Targets are `@label` or `@role:label` (exact label, 
 | `capslock:on\|off` `numlock:` `fn:` | lock bits on later key events (`fn` changes nothing: SDL has no Fn modifier) |
 | `input-source:name` | `ABC` `Russian` `German` `French`: sets the scancodes key events carry for that layout |
 | `expect-last-key:key=k` | dui's last key down (`code=` and `location=` fail: dui keys have neither) |
-| `expect-text-input:on\|off` `expect-secure-input:on\|off` `expect-hotkey-free:combo` | SDL text input, macOS secure input, combo free for a global hot key; `global-key:` fails (no API) |
+| `expect-text-input:on\|off` `expect-secure-input:on\|off` | SDL text input, macOS secure input |
 | `clip:text` / `expect-clip:text` | set or check the clipboard (`\n`, `\t`, `\r` escapes; `*` prefix match) |
 | `expect:text` / `expect-not:text` | substring of the accessibility dump, lines like `textbox "Name" value="Ada" focused` |
 | `expect-sel:@label\|lo,hi` | selection in UTF-8 bytes; `none`, `+` (non-empty) or `*` for either end |
@@ -111,15 +111,13 @@ Steps are separated by `;`. Targets are `@label` or `@role:label` (exact label, 
 | `window:min\|W,H` `window:max\|W,H` `window:aspect\|W:H` `window:increments\|W,H` `resizelive:WxH` | resize limits, and a resize as a user drag would apply them |
 | `expect-window:W,H` `expect-window-px:` `expect-window-pos:X,Y` `expect-window-ratio:W:H` | size in DIPs or pixels, position; values `N`, `N..M`, `>=N`, `<=N`, `*` |
 | `expect-window-state:normal\|maximized\|minimized\|fullscreen\|hidden` `expect-window-on-screen` `expect-key-window` `expect-windows:n` | window state; key is as dui sees it |
-| `relaunch` `kill` `launch-again:args` `expect-app:running\|quit` `expect-processes:n` | process steps; the runner reruns the app after `relaunch`/`kill` and checks steps left after a quit |
+| `relaunch` `kill` `expect-app:running\|quit` `expect-processes:n` | process steps; the runner reruns the app after `relaunch`/`kill` and checks steps left after a quit |
 | `menu:Title[\|Item]` `expect-menu-item:Title\|Item[\|state]` `expect-menubar:a,b` `expect-open-menu:Title` | native menu bar (`App` is the app menu); `menu:Title` opens the in-window menu bar |
-| `open-file:path\|path` `open-url:url` `dock:reopen\|drop\|menu` `system:shutdown\|logout` | Apple events the Finder, Dock or loginwindow send |
-| `app:hide\|show` `expect-dock:badge=n` `expect-edited:on\|off` | app hiding, Dock badge, document-edited dot |
-| `file-write:path\|text` `file-move:a\|b` `expect-file:path\|text` `expect-state-file:none\|present` | files from outside the app; the state dir is `DUI_STATE` |
+| `open-file:path\|path` `open-url:url` `dock:reopen\|drop` `system:shutdown\|logout` | Apple events the Finder, Dock or loginwindow send |
+| `app:hide\|show` `expect-edited:on\|off` | app hiding, document-edited dot |
+| `file-write:path\|text` `file-move:a\|b` `expect-file:path\|text` `expect-state-file:none\|present` | files from outside the app; the state dir is `--dui-state` |
 | `panel-pick:path` `panel-cancel` `expect-panel:` `expect-panel-option:` `expect-open-with:.ext` `expect-default-app:.ext` | open panels (`panel-pick` selects the file in the panel and presses Open, through accessibility), Launch Services (needs `bundle: true`) |
-| `expect-notification:Title\|body` `expect-notification:none` `notify-click:Title` `notify-remove:id` `notify-clear:all` `expect-banner:none\|shown` | the app's delivered notifications (needs `bundle: true`; each run's are cleared at exit); a click as the OS reports it; the banner the app's delegate asks for while focused |
-| `permission:notifications\|files=deny\|allow` `expect-prompt:none\|notifications` | answer for the user (a test can't answer the OS prompt); what dui asked the OS for |
-| `status:click\|Title` `state:clear` | menu bar status item; forget saved state |
+| `permission:files=deny\|allow` `state:clear` | answer for the user (a test can't answer the OS prompt); forget saved state |
 
 The test window stays hidden unless a step needs a real one (window state, position, menus, Dock, `app:`); it is then shown without activating the app.
 | `expect-state:@label\|word` / `expect-not-state:` | a dump state, or `hovered` `held` (press captured) `armed` (held with the pointer over it) `focus-visible` `dimmed` `underlined` |

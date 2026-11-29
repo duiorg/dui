@@ -2,20 +2,20 @@
 
 What a desktop UI toolkit should do so apps on it feel as good as a browser or a native Mac app. One testable behaviour per line, with its source. macOS first; `win/linux:` notes differences. `(manual)` needs a person to check. `(later)` is Windows or Linux only and stays off while dui targets macOS. `(gap)` marks where MyGo differs from the platform. `(dropped)` is out of scope for now and has no test.
 
-1995 behaviours. Built from macOS StandardKeyBinding.dict, Flutter's text-editing shortcuts, MyGo's ui tests and docs, WAI-ARIA APG, WCAG 2.2, Apple HIG, React Aria and egui_kittest.
+1961 behaviours. Built from macOS StandardKeyBinding.dict, Flutter's text-editing shortcuts, MyGo's ui tests and docs, WAI-ARIA APG, WCAG 2.2, Apple HIG, React Aria and egui_kittest.
 
 **Caveat:** MyGo citations were read from its code and tests. Most Apple, W3C, React Aria and Flutter citations were written from memory, not fetched, so check an item's source before treating it as fact. Text-editing key items were checked against the decoded macOS bindings in [macos-key-bindings.md](macos-key-bindings.md).
 
 | Area | ID | Items |
 |---|---|---|
 | [Text field keyboard editing](#text-field-keyboard-editing) | TK | 159 |
-| [Text fields: pointer, clipboard and system text services](#text-fields-pointer-clipboard-and-system-text-services) | TP | 209 |
-| [Focus, keyboard routing and overlays](#focus-keyboard-routing-and-overlays) | FO | 227 |
+| [Text fields: pointer, clipboard and system text services](#text-fields-pointer-clipboard-and-system-text-services) | TP | 202 |
+| [Focus, keyboard routing and overlays](#focus-keyboard-routing-and-overlays) | FO | 226 |
 | [Widget interaction patterns](#widget-interaction-patterns) | WP | 378 |
 | [Collections: lists, trees, tables and grids](#collections-lists-trees-tables-and-grids) | CO | 255 |
-| [Pointer, gestures, scrolling and drag-and-drop](#pointer-gestures-scrolling-and-drag-and-drop) | PT | 253 |
-| [Accessibility tree and assistive technology](#accessibility-tree-and-assistive-technology) | AX | 247 |
-| [System integration, settings and windows](#system-integration-settings-and-windows) | SY | 267 |
+| [Pointer, gestures, scrolling and drag-and-drop](#pointer-gestures-scrolling-and-drag-and-drop) | PT | 252 |
+| [Accessibility tree and assistive technology](#accessibility-tree-and-assistive-technology) | AX | 246 |
+| [System integration, settings and windows](#system-integration-settings-and-windows) | SY | 243 |
 
 ## Text field keyboard editing
 
@@ -317,11 +317,11 @@ Testable behaviours for pointer, selection, clipboard, IME and system text servi
 - **TP-075** Right-click inside an existing selection keeps the selection and caret; outside it, it moves the caret to the point (mac: collapses; double-click-equivalent word selection only on a misspelled word). — AppKit; browser
 - **TP-076** (later) win/linux: right-click outside the selection moves the caret to the click point; on mac Safari-like word selection is optional (document choice). — Chromium; AppKit
 - **TP-077** Right-click on an unfocused field focuses it and shows the menu. — browser
-- **TP-078** Menu contents for an editable field: Undo, Redo, separator, Cut, Copy, Paste, (Paste and Match Style optional), Delete, Select All; mac adds Look Up, Spelling, Substitutions, Transformations, Speech, Services. — AppKit NSTextView
+- **TP-078** Menu contents for an editable field: Undo, Redo, separator, Cut, Copy, Paste, (Paste and Match Style optional), Delete, Select All; mac adds Substitutions, Transformations. — AppKit NSTextView
 - **TP-079** Cut/Copy/Delete are disabled when the selection is empty; Cut/Paste/Delete/Undo disabled when read-only; Paste disabled when the clipboard has no text. — AppKit validateMenuItem; browser
 - **TP-080** Select All is disabled when the field is empty (or all already selected, per platform). — browser
-- **TP-081** Read-only selectable text menu has only Copy (and Select All, Look Up/Translate on mac); Copy disabled with empty selection. — mygo copynothing_test.go TestSelectableCopyNothingDisabled
-- **TP-082** Password field menu omits Copy/Cut (disabled), Look Up, Services, and spelling items. — AppKit NSSecureTextField
+- **TP-081** Read-only selectable text menu has only Copy (and Select All); Copy disabled with empty selection. — mygo copynothing_test.go TestSelectableCopyNothingDisabled
+- **TP-082** Password field menu has Copy/Cut disabled and omits Substitutions. — AppKit NSSecureTextField
 - **TP-083** Choosing a menu item acts on the field that was targeted by the right-click even if focus moved while the menu opened; the field regains focus after the menu closes. — mygo text_input_client_test.go TestTextInputClientEditMenu
 - **TP-084** Context menu closes on Escape, outside click, window blur, and scroll; the field's selection remains visible while the menu is open (active appearance). — AppKit
 
@@ -437,23 +437,17 @@ Testable behaviours for pointer, selection, clipboard, IME and system text servi
 
 ### System text services
 
-- **TP-177** Spell check underlines misspellings in editable fields when enabled (option, default on for multiline, off for single-line/code); right-click shows suggestions, Ignore, Learn. — AppKit NSTextView
-- **TP-178** Right-click on a misspelled word selects it (mac) and shows suggestions on top of the menu. — AppKit
 - **TP-179** Autocorrect, smart quotes, smart dashes, text replacement, auto-capitalise, and data detectors are individually switchable per field and off for passwords, URL, email, code. — AppKit isAutomaticQuoteSubstitutionEnabled etc.
 - **TP-180** Text replacements (System Settings > Keyboard > Text Replacements) expand on Space/punctuation when enabled and are one undo step. (manual) — AppKit
 - **TP-181** Smart quotes convert on typing only (not on paste) and Undo reverts the conversion first. (manual) — AppKit
-- **TP-182** Services menu (app menu > Services) lists services for the current selection and runs on it, replacing the selection with the result when the service returns text; field advertises the sendable/returnable types. — AppKit NSServicesMenuRequestor
-- **TP-183** Look Up (Ctrl+Cmd+D) and Force Click on a word show the Dictionary popover at the word's rect; the selection is not changed by the lookup. (manual) — AppKit
 - **TP-184** Translate (right-click > Translate) works on the selection; absent for password fields. (dropped: the system popover needs a private API) — AppKit
-- **TP-185** Three-finger tap/quick look-up tap is routed to the word under the pointer (not the caret). (manual) — AppKit
-- **TP-186** Share/Speech (Start Speaking) acts on the selection. (manual) — AppKit
 - **TP-187** Writing Tools (macOS 15+) appears on selected text in fields that support it, and can be turned off per field. (manual) — AppKit
 - **TP-188** Inline predictive text / autocomplete (macOS 14+) can be disabled per field. (manual) — AppKit
 
 ### Field variants
 
 - **TP-189** Password field shows bullets (not text), never exposes the plaintext through copy/cut/drag/accessibility, and enables secure event input so other processes can't observe keystrokes. — AppKit NSSecureTextField; EnableSecureEventInput
-- **TP-190** Password field disables IME composition (ASCII-capable input source switch) and press-and-hold accents, and spellcheck and autocorrect. — AppKit
+- **TP-190** Password field disables IME composition (ASCII-capable input source switch) and press-and-hold accents, and autocorrect. — AppKit
 - **TP-191** Double/triple-click in a password field selects all text (no word boundaries); Option+arrow is char-based. — AppKit; browser
 - **TP-192** Secure input is disabled again on blur, window close, field removal, and app deactivation; nothing leaks secure input to the next field. — Apple TN2150
 - **TP-193** Password reveal toggle (if present) swaps display without losing selection/caret and re-enables copy only while revealed (option). (manual) — browser
@@ -472,7 +466,6 @@ Testable behaviours for pointer, selection, clipboard, IME and system text servi
 
 ### Touch/trackpad extras
 
-- **TP-206** Force click or three-finger tap on a word does Look Up (see TP-183); in a field it must not start a drag-select. (manual) — AppKit
 - **TP-207** Trackpad two-finger scroll in a field scrolls it; "tap to click" taps count as clicks for multi-click. — AppKit
 - **TP-208** Touch (win/linux touchscreen): tap places the caret, double-tap selects a word, long-press shows handles and a magnifier; handles drag-extend with auto-scroll. (manual) — mygo touch_text.go; Flutter
 - **TP-209** Pen/stylus press is treated as a primary click. — Win32
@@ -723,7 +716,6 @@ Testable behaviours for focus, key routing and overlays; macOS primary, `win/lin
 - **FO-208** Activating a toast action again (double press) triggers it only once. — mygo TestToastActionAgain
 - **FO-209** Toast stack respects reduced motion and never covers the focused control permanently (focus-not-obscured). — WCAG 2.4.11
 - **FO-210** Toast text is exposed as a polite live region (status), alerts as assertive. — WCAG 4.1.3 (boundary with a11y)
-- **FO-211** Native notification click activates the app and the relevant window without altering the in-app focus if the target is already focused. (manual) — Apple HIG Notifications
 
 ### Pointer vs keyboard interplay
 
@@ -1582,7 +1574,6 @@ Testable behaviours for a desktop UI toolkit; macOS is the reference, `win/linux
 - **PT-094** Mouse back/forward side buttons (buttons 3 and 4) are delivered as such and map to navigation back/forward where a router exists. — mygo ui/router_back_escape_test.go; DOM mouse buttons 3/4
 - **PT-095** Further buttons (5+) are reported with their button number, not folded into primary. — NSEvent.buttonNumber
 - **PT-096** Force click / deep press on mac trackpad (pressure stage 2) is delivered as a distinct event (look-up, quick look); a plain click is not delayed by it. — NSEvent.pressureChange / stage
-- **PT-097** Force-touch look-up (three-finger tap, force click on text) is passed to apps that implement it and ignored otherwise without a stray selection. — NSTextView quickLook (manual)
 - **PT-098** Modifier-click variants (Shift, Cmd/Ctrl, Option) are reported with the click so lists and links can extend the selection or open in a new tab. — mygo ui/dragselect_test.go TestShiftPressDragExtends
 - **PT-099** Cmd+click on a link whose pressed element is gone by release still delivers the release to the correct handler. — mygo ui/click_count_test.go (Command-click side panel)
 - **PT-100** A key Enter/Space press on an element whose release is pending clicks it once after the release; the release's Shift is not applied to the keyboard click. — mygo ui/click_count_test.go
@@ -1939,7 +1930,6 @@ Testable behaviours a desktop toolkit must meet so VoiceOver (primary, NSAccessi
 - **AX-121** During IME composition the marked text is exposed to AT, and the composed-away text is not announced as typed. — MyGo TestInputMethodContext; NSTextInputClient
 - **AX-122** Typing in a secure field announces nothing readable (bullets only per platform convention); value-changed never leaks plaintext. — NSAccessibility
 - **AX-123** Character count/line count and "visible character range" (AXVisibleCharacterRange) are exposed for text areas so VO can navigate by page and report position. — NSAccessibility
-- **AX-124** Spell-check misspelling ranges are exposed (AXMisspelled attribute) when a spell checker is active. — NSAccessibility AXMisspelledTextAttribute (manual)
 
 ### Actions
 
@@ -2170,7 +2160,6 @@ Testable behaviours for system settings, window lifecycle, menus, clipboard, fil
 - **SY-071** Sorting and case-folding use locale collation (e.g. Swedish, Turkish dotless i), not byte order. — Unicode CLDR
 - **SY-072** Long translations (+40% length, German/Finnish) do not clip or overlap UI; pseudo-localisation test passes. — HIG Localization
 - **SY-073** Measurement units (metric/imperial) and currency follow the locale. — AK
-- **SY-074** Spellcheck language and input method follow the locale and per-field overrides. — AK NSSpellChecker
 
 ### Window activation and focus
 
@@ -2275,8 +2264,8 @@ Testable behaviours for system settings, window lifecycle, menus, clipboard, fil
 ### App menus
 
 - **SY-190** macOS has a default menu bar with App, File, Edit, View, Window, Help menus, installed even if the app defines none. — MG architecture.md menu bar; HIG The menu bar
-- **SY-191** App menu has About, Settings (Cmd-,), Services, Hide App (Cmd-H), Hide Others (Opt-Cmd-H), Show All, Quit (Cmd-Q) in standard order. — HIG The menu bar
-- **SY-192** Edit menu contains Undo, Redo, Cut, Copy, Paste, Paste and Match Style, Delete, Select All, Find, Spelling, Substitutions, Transformations, Speech, Start Dictation, Emoji & Symbols. — HIG Edit menu
+- **SY-191** App menu has About, Settings (Cmd-,), Hide App (Cmd-H), Hide Others (Opt-Cmd-H), Show All, Quit (Cmd-Q) in standard order. — HIG The menu bar
+- **SY-192** Edit menu contains Undo, Redo, Cut, Copy, Paste, Paste and Match Style, Delete, Select All, Find, Substitutions, Transformations, Start Dictation, Emoji & Symbols. — HIG Edit menu
 - **SY-193** Edit menu items act on the focused text field/selection (responder chain), including fields inside popovers, and fall to the document if nothing is focused. — AK responder chain; EL role menu items
 - **SY-194** Edit menu items enable/disable per context: Copy disabled with no selection, Paste disabled with empty or incompatible clipboard, Undo shows "Undo Typing" and updates on every change. — HIG Menus; AK validateMenuItem
 - **SY-195** Menu enabled state updates before the menu opens (validation at tracking begin), and while it is open if state changes. — AK NSMenuItemValidation
@@ -2284,7 +2273,6 @@ Testable behaviours for system settings, window lifecycle, menus, clipboard, fil
 - **SY-197** Window menu has Minimize (Cmd-M), Zoom, Move & Resize/Tile, Bring All to Front, and a list of open windows with a check on the key one and a diamond for minimised ones. — HIG Window menu; AK NSApp.windowsMenu
 - **SY-198** Window menu entries update when windows open, close, retitle or change dirty state. — AK
 - **SY-199** Help menu includes a search field that finds menu items by name and highlights them. — AK NSApp.helpMenu; HIG
-- **SY-200** Services submenu is populated by the system with services that apply to the current selection type. — AK NSApp.servicesMenu
 - **SY-201** A custom Help menu item opens the documentation or links without leaving the app unresponsive. — HIG
 - **SY-202** Standard shortcuts (Cmd-C/V/X/Z/Shift-Z/A/F/G/W/Q/M/H/,/N/O/S/P) are bound to the standard menu items and not reassigned. — HIG Keyboard shortcuts
 - **SY-203** Key equivalents reach the menu before the focused widget for menu-bound commands, and the focused text field gets first chance for editing commands (Cmd-A in a field = select text, not select all items). — AK performKeyEquivalent; EL accelerators
@@ -2295,17 +2283,14 @@ Testable behaviours for system settings, window lifecycle, menus, clipboard, fil
 - **SY-208** Menu items support icons (16 pt, template tinted), subtitles, checkmarks, radio state (mixed), key equivalent display with modifier glyph order (Ctrl Opt Shift Cmd), and submenus. — MG menu_item_test.go:54,87; menu_icon_test.go:55,157
 - **SY-209** Menu item keyboard glyphs render for special keys (Return, Delete, arrows, F-keys, Space). — HIG Menus
 - **SY-210** Type-to-select in menus and popup buttons jumps to the item beginning with the typed letters. — AK
-- **SY-211** Context menus open on right-click, Ctrl-click and the Menu key / two-finger click, at the pointer, flip within screen bounds, and include relevant Services. — HIG Context menus; MG context_menu_test.go
+- **SY-211** Context menus open on right-click, Ctrl-click and the Menu key / two-finger click, at the pointer, and flip within screen bounds. — HIG Context menus; MG context_menu_test.go
 - **SY-212** Context menu on a selection acts on the selection (not only the clicked item) when the click is inside it. — HIG
 - **SY-213** A menu opened while the mouse button is down cancels the press (the control sees cancel). — MG architecture.md press cancelled
 - **SY-214** Popover menus aim-guard submenu opening (the pointer moving diagonally toward a submenu does not switch the item). — MG ui/popovermenu_aim_test.go
-- **SY-215** Dock menu shows recent windows and custom items; menu bar status items/tray act on click and Ctrl-click. — MG architecture.md tray; AK applicationDockMenu
 - **SY-216** Menu bar remains usable while a modal sheet is open, with items disabled except those that apply (Quit, Hide, Window). — HIG
-- **SY-217** Menu auto-hide menu bar (macOS full screen / "automatically hide menu bar"): global shortcuts still work. — MG architecture.md auto-hide menu bar
 - **SY-218** (later) win/linux: menu bar is per-window, absent by default, Alt/F10 shows it and opens the first menu, mnemonics (&File) work. — MG architecture.md auto-hide menu bar
 - **SY-219** Changing the menu structure at runtime (add/remove items, rename) updates the bar without flicker or closing an open menu unexpectedly. — MG menu_item_test.go:22 TestMenuInsert
 - **SY-220** Menu items for the app display the localised names (Quit "AppName"), and the app name comes from the bundle, not the executable name. — HIG
-- **SY-221** Open Recent submenu lists recent documents, has Clear Menu, and disables entries whose files are missing. — HIG File menu; AK NSDocumentController
 - **SY-222** Emoji & Symbols and Dictation items open the system panels and insert into the focused field. — HIG Edit menu (manual)
 
 ### Keyboard layout and input sources
@@ -2321,9 +2306,8 @@ Testable behaviours for system settings, window lifecycle, menus, clipboard, fil
 - **SY-238** Option-key characters (Opt-E accent) do not trigger Opt-modified shortcuts when the character is typing. — AK
 - **SY-239** Numpad keys and the same keys on the main row are distinguishable (key vs location) when needed. — EL KeyboardEvent.location
 - **SY-240** Secure input: password fields enable secure event input so other apps cannot keylog, and it is disabled on blur or window close so it is never left on. — AK EnableSecureEventInput
-- **SY-241** Password fields disable IME predictions, auto-correct and the emoji picker, and are excluded from Services and spellcheck. — HIG Text fields
+- **SY-241** Password fields disable IME predictions, auto-correct and the emoji picker. — HIG Text fields
 - **SY-242** Password text is hidden in accessibility values and not drawn in screenshots/screen sharing where the OS offers exclusion. — AK (manual)
-- **SY-243** Global hot keys register via the system (Carbon hot keys / XGrabKey / RegisterHotKey / Wayland GlobalShortcuts portal) and unregister on quit. — MG architecture.md global shortcuts
 
 ### Clipboard and data transfer
 
@@ -2364,35 +2348,14 @@ Testable behaviours for system settings, window lifecycle, menus, clipboard, fil
 - **SY-285** Double-clicking a file associated with the app opens it in the running instance, not a second one; multiple files open together. — MG documents.md; AK
 - **SY-286** Open With and default app registration come from the bundle's document types (CFBundleDocumentTypes/UTIs). — AK
 - **SY-287** Custom URL schemes open the app and deliver the URL to a handler. — AK application:openURLs:
-- **SY-288** Opening a file already open focuses its window instead of duplicating. — HIG Documents
-- **SY-289** Recent documents are noted on open/save (noteNewRecentDocument) and appear in the Dock menu and File > Open Recent. — AK NSDocumentController; MG documents.md
 - **SY-290** The document-edited dot shows in the close button when there are unsaved changes, and clears on save. — AK NSWindow.isDocumentEdited; HIG
 - **SY-291** Closing a dirty document prompts Save / Don't Save / Cancel as a sheet; quitting with several dirty windows prompts each (or Review Changes). — HIG Documents
-- **SY-292** Autosave in place saves without a prompt after changes, with versions (Revert to > Browse All Versions) where the app opts in. — AK NSDocument autosavesInPlace
-- **SY-293** Duplicate, Rename, Move To, and Revert in the title bar menu work and update the title/proxy icon. — HIG Documents (manual)
-- **SY-294** Document moved or renamed in Finder while open: the title updates and saves go to the new location. — AK NSFilePresenter
-- **SY-295** External modification of an open file is detected (file watching) and the user is offered reload. — MG architecture.md watching files; AK
 - **SY-296** The proxy icon drags a file reference into other apps and Cmd-click shows the path popup. — HIG (manual)
 - **SY-297** Relaunch restores windows and unsaved content (state restoration), including after a force quit or crash where promised. — MG restore_test.go:79 TestKeepState; AK NSWindowRestoration
 - **SY-298** The app quits cleanly on Cmd-Q, Dock > Quit, logout and shutdown (applicationShouldTerminate), and cancels shutdown only if truly needed. — AK
 - **SY-299** On logout or shutdown, the app saves state quickly and does not hold up the system. — AK NSSupportsSuddenTermination
-- **SY-300** Single-instance behaviour: launching a second time activates the first and forwards arguments/files. — EL requestSingleInstanceLock
 - **SY-301** Hide (Cmd-H) hides windows and keeps state; unhiding shows them in prior order and key window. — AK
-- **SY-302** App activation via Dock click, Cmd-Tab, URL or notification brings the right window forward, un-minimises it, and moves to its Space if configured. — AK
-
-### Notifications, Dock, badges
-
-- **SY-310** User notifications (UserNotifications) work only in a signed bundled app; unbundled runs fall back or fail without crashing. — MG architecture.md notifications
-- **SY-311** The app requests notification permission at a meaningful time, not at launch, and handles denial gracefully. — HIG Notifications
-- **SY-312** Notifications group by thread identifier, support actions and replies, and clicking one focuses the related window/content. — MG architecture.md notifications
-- **SY-313** Notifications are not shown while the app is focused unless the app opts to present them (willPresent). — AK
-- **SY-314** Removing delivered notifications by id works, and ClearNotifications clears all including earlier runs'. — MG architecture.md notification removal
-- **SY-315** Do Not Disturb/Focus modes silence notifications through the OS without extra app logic; time-sensitive level only when necessary. — HIG (manual)
-- **SY-316** Dock badge shows count or text, clears when the condition ends, and does not persist after quit unintentionally. — AK NSDockTile.badgeLabel
-- **SY-317** Dock icon bounce (requestUserAttention) is critical only for urgent events, and cancelled when the app activates. — AK
-- **SY-318** Dock tile menu items work and update dynamically. — AK
-- **SY-319** Progress in the Dock icon is drawn via the dock tile view and updated at a low rate. — AK (manual)
-- **SY-320** (later) win: taskbar progress/overlay badge and jump list; linux: launcher count via Unity API where available. — win/linux
+- **SY-302** App activation via Dock click, Cmd-Tab or URL brings the right window forward, un-minimises it, and moves to its Space if configured. — AK
 
 ### Robustness
 
@@ -2401,4 +2364,4 @@ Testable behaviours for system settings, window lifecycle, menus, clipboard, fil
 - **SY-332** Changing displays or scale during a drag, resize or full screen transition keeps state valid. — robustness
 - **SY-333** Every OS notification handler runs on the main/UI thread and does nothing if the app is shutting down. — MG internal/platform
 - **SY-334** The app survives with no display attached (headless sleep) and re-attaches on display connection. — AK
-- **SY-335** Missing or denied permissions (notifications, files, screen capture, accessibility) produce an explanation, not a silent failure or crash. — HIG Privacy
+- **SY-335** Missing or denied permissions (files, screen capture, accessibility) produce an explanation, not a silent failure or crash. — HIG Privacy

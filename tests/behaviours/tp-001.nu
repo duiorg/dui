@@ -473,9 +473,9 @@ export def items [] {
 		}
 		{
 			id: "TP-078"
-			rule: "Context menu of an editable field has Undo, Redo, Cut, Copy, Paste, Delete, Select All; mac adds Look Up, Spelling, Substitutions, Transformations, Speech, Services"
+			rule: "Context menu of an editable field has Undo, Redo, Cut, Copy, Paste, Delete, Select All; mac adds Substitutions, Transformations"
 			app: $APP
-			steps: 'platform:mac;idle;rclick:@textbox:Name;expect:menuitem "Undo";expect:menuitem "Redo";expect:separator;expect:menuitem "Cut";expect:menuitem "Copy";expect:menuitem "Paste";expect:menuitem "Delete";expect:menuitem "Select All";expect:Look Up;expect:Spelling;expect:Substitutions;expect:Transformations;expect:Speech;expect:Services;key:esc'
+			steps: 'platform:mac;idle;rclick:@textbox:Name;expect:menuitem "Undo";expect:menuitem "Redo";expect:separator;expect:menuitem "Cut";expect:menuitem "Copy";expect:menuitem "Paste";expect:menuitem "Delete";expect:menuitem "Select All";expect-not:Look Up;expect-not:Spelling;expect:Substitutions;expect:Transformations;key:esc'
 		}
 		{
 			id: "TP-079"
@@ -497,9 +497,9 @@ export def items [] {
 		}
 		{
 			id: "TP-082"
-			rule: "Password field menu omits Look Up, Services and spelling items, and Cut and Copy are disabled"
+			rule: "Password field menu omits Substitutions, and Cut and Copy are disabled"
 			app: $APP
-			steps: 'idle;rclick:@password:Secret;expect:menuitem "Cut" disabled;expect:menuitem "Copy" disabled;expect-not:Look Up;expect-not:Services;expect-not:Spelling;key:esc'
+			steps: 'idle;rclick:@password:Secret;expect:menuitem "Cut" disabled;expect:menuitem "Copy" disabled;expect-not:Substitutions;key:esc'
 		}
 		{
 			id: "TP-083"

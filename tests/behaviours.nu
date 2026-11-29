@@ -119,7 +119,7 @@ def build [out: string, app: string]: nothing -> string {
 		if (ls $bin | get modified.0) > $newest { return $bin }
 	}
 	let tmp = $"($bin).($nu.pid)"
-	let res = ^odin build $src $"-out:($tmp)" -o:speed ...($env.DUI? | default "-collection:libs=build/dist" | split row " ") | complete
+	let res = ^odin build $src $"-out:($tmp)" -o:speed -define:DUI_TEST=true ...($env.DUI? | default "-collection:libs=build/dist" | split row " ") | complete
 	if $res.exit_code != 0 {
 		print $"build of ($app) failed:\n($res.stderr)"
 		return ""
@@ -179,11 +179,11 @@ def run-one [out: string, b: record, bin: string]: nothing -> record {
 	let state = $"($out)/state/($b.id)"
 	rm -rf $state
 	mkdir $state
-	let size = if ($b.size? | is-not-empty) { {DUI_SIZE: $b.size} } else { {} }
+	let size = if ($b.size? | is-not-empty) { [$"--dui-size=($b.size)"] } else { [] }
 	let persisted = $b.steps | split row ";" | each { str trim } | where { str starts-with "expect-clip-persisted:" } | each { str substring 22.. }
 	let board = $"dui-($b.id)-(random chars -l 8)"
-	let clip = if ($persisted | is-not-empty) { {DUI_PASTEBOARD: $board} } else { {} }
-	let res = launch $bin $b.steps ({DUI_STATE: $state} | merge $size | merge $clip)
+	let clip = if ($persisted | is-not-empty) { [$"--dui-pasteboard=($board)"] } else { [] }
+	let res = launch $bin $b.steps [$"--dui-state=($state)" ...$size ...$clip]
 	let after = clip-persisted $board $persisted
 	$"($res.stdout)($res.stderr)($after | each { $in + "\n" } | str join)" | save -f $log
 	let lines = $res.stdout | lines | append $after
@@ -208,13 +208,13 @@ def clip-persisted [board: string, wants: list<string>]: nothing -> list<string>
 
 # Runs the app, again for each relaunch or kill step with the steps after it. When the app quits by
 # itself it prints the steps it didn't run, and the ones about the quit are checked here.
-def launch [bin: string, steps: string, env_vars: record] {
+def launch [bin: string, steps: string, args: list<string>] {
 	mut steps = $steps
 	mut stdout = ""
 	mut stderr = ""
 	loop {
 		let todo = $steps
-		let res = with-env ($env_vars | merge {DUI_DO: $todo}) { ^perl -e 'alarm shift; exec @ARGV' 60 $bin | complete }
+		let res = ^perl -e 'alarm shift; exec @ARGV' 60 $bin ...$args $"--dui-do=($todo)" | complete
 		$stdout += $res.stdout
 		$stderr += $res.stderr
 		let next = $res.stdout | lines | where { $in =~ '^(relaunch|kill): ' } | last 1
@@ -229,16 +229,6 @@ def launch [bin: string, steps: string, env_vars: record] {
 	}
 }
 
-# Asks the system whether another process may take the global shortcut now that the app quit.
-def hotkey-free [spec: string]: nothing -> string {
-	let bin = "build/behaviours/bin/hotkey-free"
-	if not ($bin | path exists) {
-		^odin build tests/behaviours/tools/hotkey-free $"-out:($bin).($nu.pid)"
-		^mv -f $"($bin).($nu.pid)" $bin
-	}
-	^$bin $spec | str trim
-}
-
 def after-exit [rest: string]: nothing -> list<string> {
 	$rest | split row ";" | each { str trim } | where { $in != "" } | each {|step|
 		let command = $step | split row ":" | first
@@ -247,7 +237,6 @@ def after-exit [rest: string]: nothing -> list<string> {
 			"wait" | "idle" | "expect-clip-persisted" => null
 			"expect-app" => (if $arg == "quit" { $"ok   ($step)" } else { $"FAIL ($step), got \"quit\"" })
 			"expect-processes" => (if $arg == "0" { $"ok   ($step)" } else { $"FAIL ($step), got \"0\"" })
-			"expect-hotkey-free" => (hotkey-free $arg)
 			_ => $"FAIL ($step), got \"the app had quit\""
 		}
 	} | compact

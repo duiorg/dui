@@ -1,7 +1,6 @@
 package sy_214
 
 import "core:fmt"
-import "core:os"
 import "core:strings"
 import "libs:dui"
 
@@ -11,7 +10,6 @@ State :: struct {
 	sheet:        bool,
 	frames:       int,
 	tools_at:     f64,
-	unread:       int,
 	chosen:       int,
 	files_denied: bool,
 }
@@ -45,29 +43,12 @@ app :: proc(ui: ^dui.Context, state: ^State) {
 		state.chosen = len(paths)
 		state.files_denied = dui.file_panel_error(ui) != ""
 	}
-	if _, clicked := dui.notification_clicked(ui); clicked {
-		state.last = "Notification"
-	}
 	if dui.shortcut(ui, {.Alt}, .E) {
 		state.last = "Insert Accent"
 	}
 	if dui.shortcut(ui, {.Cmd}, .Slash) {
 		state.last = "Help shortcut"
 	}
-	if state.unread > 0 {
-		dui.dock_badge(ui, fmt.tprint(state.unread))
-	}
-	if dui.dock_menu_item(ui, "Show Window") {
-		state.last = "Show Window"
-	}
-	dui.status_item(ui, "Status")
-	if dui.status_menu_item(ui, "Show Window") {
-		state.last = "Show Window"
-	}
-	if state.unread > 0 {
-		_ = dui.dock_menu_item(ui, fmt.tprintf("Unread: %d", state.unread))
-	}
-
 	if dui.column(ui, {padding = dui.all(8), gap = 12, width = dui.grow(), height = dui.grow()}) {
 		if dui.menubar(ui, auto_hide = true) {
 			if dui.menubar_menu(ui, "File") {
@@ -77,20 +58,6 @@ app :: proc(ui: ^dui.Context, state: ^State) {
 				if dui.menu_item(ui, "Open…", {shortcut = "⌘O"}) {
 					state.last = "Open"
 				}
-				if dui.submenu(ui, "Open Recent") {
-					for path in dui.recent_documents(ui) {
-						_, name := os.split_path(path)
-						if dui.menu_item(ui, name, {disabled = !os.exists(path)}) {
-							state.last = "Open"
-						}
-					}
-					dui.menu_separator(ui)
-					if dui.menu_item(ui, "Clear Menu") {
-						dui.clear_recent(ui)
-						state.last = "Clear Menu"
-					}
-				}
-				dui.menu_separator(ui)
 				if dui.menu_item(ui, "Settings", {shortcut = "⌘,"}) {
 					state.last = "Settings"
 				}
@@ -153,9 +120,6 @@ app :: proc(ui: ^dui.Context, state: ^State) {
 		if state.chosen > 0 {
 			dui.text(ui, fmt.tprintf("Chosen: %d", state.chosen))
 		}
-		if dui.notify_permission(ui) == .Denied {
-			dui.text(ui, "Permission needed: turn on notifications for sy-214 in System Settings › Notifications.")
-		}
 		if state.files_denied {
 			dui.text(ui, "Permission needed: sy-214 is not allowed to open files.")
 		}
@@ -164,23 +128,8 @@ app :: proc(ui: ^dui.Context, state: ^State) {
 			if dui.button(ui, "Show sheet").clicked {
 				state.sheet = true
 			}
-			if dui.button(ui, "Notify").clicked {
-				state.last = "Notify"
-				// Provisional: no permission dialog, so test runs don't prompt the user.
-				dui.notify_request(ui, provisional = true)
-				dui.notify(ui, {id = "notice-1", title = "Notice", body = "Something happened.", thread = "notices"})
-			}
-			if dui.button(ui, "Unread").clicked {
-				state.last = "Unread"
-				state.unread = 3
-			}
-			if dui.button(ui, "Read").clicked {
-				state.last = "Read"
-				state.unread = 0
-			}
-			if dui.button(ui, "Request attention").clicked {
-				state.last = "Request attention"
-				dui.request_attention(ui)
+			if dui.button(ui, "Ping").clicked {
+				state.last = "Ping"
 			}
 			if dui.button(ui, "Choose file").clicked {
 				state.last = "Choose file"

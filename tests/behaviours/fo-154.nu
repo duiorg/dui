@@ -345,11 +345,6 @@ export def items [] {
 			steps: ($APP + 'key:cmd+t;expect:status')
 		}
 		{
-			id: "FO-211"
-			rule: "Native notification click activates the app and the relevant window without altering the in-app focus if the target is already focused"
-			manual: "Post a native notification from a dui app, focus another app, then click the notification. The app and its window must come forward, and the focused in-app control must keep its focus."
-		}
-		{
 			id: "FO-212"
 			rule: "Switching from mouse to keyboard shows the focus ring where the focus already is, without moving it"
 			app: "fo-154"

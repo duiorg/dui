@@ -22,7 +22,6 @@ Window :: struct {
 	wake_event:      u32,
 	settings_event:  u32,
 	quit_on_close:   bool,
-	single_instance: bool,
 	secure_input:    bool,
 	a11y:            rawptr,
 	a11y_dirty:      bool,
@@ -72,7 +71,6 @@ window_attach :: proc(win: ^Window, window: ^sdl.Window, ui: ^Context) {
 	system_watch_pinch(window)
 	if !win.extra {
 		system_watch_reopen(window)
-		if win.single_instance do instance_listen(win)
 		menubar_install(win)
 	}
 
@@ -92,11 +90,7 @@ window_density :: proc(win: ^Window) -> f32 {
 window_detach :: proc(win: ^Window) {
 	if win.secure_input do system_secure_input(false)
 	drop_forget(win)
-	if win.extra {
-		menubar_forget(win)
-	} else {
-		hot_keys_release()
-	}
+	if win.extra do menubar_forget(win)
 	a11y_detach(win)
 
 	for cursor in win.cursors {
@@ -230,7 +224,6 @@ window_event :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 	case .WINDOW_FOCUS_GAINED:
 		window_read_settings(win)
 		input_window_focus(ui, true)
-		shell_activated(win)
 		menubar_focus(win)
 		a11y_window_focus(win, true)
 
@@ -420,7 +413,6 @@ window_collect :: proc(win: ^Window, out: ^Output) {
 	vibrancy_sync(win)
 	if !win.extra {
 		shell_sync(win)
-		hot_keys_sync(win)
 	}
 
 	if win.ui.shell.close_now {

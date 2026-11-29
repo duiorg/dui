@@ -462,11 +462,6 @@ export def items [] {
 			manual: "On a Force Touch trackpad, force-click a button. The app should get a force event and the plain click should not wait for it."
 		}
 		{
-			id: "PT-097"
-			rule: "Force-touch look-up is passed to apps that implement it and ignored otherwise without a stray selection"
-			manual: "Force-click a word in a paragraph. Look Up should show for the system dictionary, and no stray selection should appear in a plain text area."
-		}
-		{
 			id: "PT-098"
 			rule: "Modifier-click variants (Shift, Cmd, Option) are reported with the click so lists can extend the selection"
 			steps: "idle;click:@option:Lists;idle;click:@option:Banana;sclick:@option:Mango;idle;expect:option \"Banana\" selected;expect:option \"Mango\" focused selected"

@@ -655,7 +655,7 @@ build_tree :: proc(adapter: ^Adapter) -> ^ak.Tree_Update {
 tree_factory :: proc "c" (data: rawptr) -> ^ak.Tree_Update {
 	adapter := (^Adapter)(data)
 	context = adapter.ctx
-	a11y_described += 1
+	when DUI_TEST do a11y_described += 1
 	when ODIN_OS == .Darwin {
 		if !a11y_extend() {
 			adapter.win.a11y_dirty = true

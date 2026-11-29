@@ -477,20 +477,12 @@ tree_attr :: proc(host: ^Sdl_Host, node: A11y_Node, name: string) -> (string, bo
 	case "name", "label":
 		return node.label, true
 	// What dui asks of the OS text input for the field: password fields get no autocorrect or
-	// predictions; dui has no spellchecker and offers no Services in its text menus.
+	// predictions.
 	case "autocorrect", "predictions":
 		if !is_text_entry do return "", false
 		if node.role == .Password_Field do return "off", true
 
 		return "on", true
-	case "spellcheck":
-		if !is_text_entry do return "", false
-
-		return "off", true
-	case "services":
-		if !is_text_entry do return "", false
-
-		return "excluded", true
 	case "value", "valuenow":
 		if node.role in RANGE_ROLES || node.role == .Scroll_Area || (node.role == .Separator && node.value == "") {
 			return number_text(node.num), true

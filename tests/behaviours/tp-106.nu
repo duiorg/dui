@@ -409,20 +409,6 @@ export def items [] {
 			manual: "Compose in Hint, then have the app remove Hint while the composition is still open (not by clicking away). Focus Other and type: no stale marked text appears in Other."
 		}
 		{
-			id: "TP-177"
-			rule: "Spell check underlines misspellings in multiline fields and right-click shows suggestions and Ignore or Learn"
-			app: "tp-106"
-			needs: "dui has no spell checker"
-			steps: (['idle' 'click:@textarea:Notes~-4' 'key:top' 'type:helo' 'key:enter' 'rclick:@textarea:Notes^+12' 'expect:menuitem "hello"'] | str join ';')
-		}
-		{
-			id: "TP-178"
-			rule: "Right-click on a misspelled word selects it and shows suggestions on top of the menu"
-			app: "tp-106"
-			needs: "dui has no spell checker, so the misspelled word is not selected"
-			steps: (['idle' 'click:@textarea:Notes~-4' 'key:top' 'type:helo' 'key:enter' 'rclick:@textarea:Notes^+12' 'expect-sel:@textarea:Notes|0,4'] | str join ';')
-		}
-		{
 			id: "TP-179"
 			rule: "Smart quotes, dashes, autocorrect and auto-capitalise are switchable per field and off for passwords, URLs, email and code"
 			app: "tp-106"
@@ -438,26 +424,6 @@ export def items [] {
 			id: "TP-181"
 			rule: "Smart quotes convert on typing only, not on paste; undo reverts the conversion first"
 			manual: "Type a straight double quote in Notes: it becomes a curly quote. Undo reverts the conversion first. Paste a straight quote: it stays straight."
-		}
-		{
-			id: "TP-182"
-			rule: "The Services menu lists services for the current selection and replaces the selection with returned text"
-			manual: "Select text in Name, open the app menu then Services, and run a text service that returns text: the selection is replaced with the result."
-		}
-		{
-			id: "TP-183"
-			rule: "Look Up (Ctrl+Cmd+D) and Force Click on a word show the Dictionary popover at the word and do not change the selection"
-			manual: "Select nothing in Name. Press Ctrl+Cmd+D over a word, or Force Click a word: the Dictionary popover appears at the word and the selection does not change."
-		}
-		{
-			id: "TP-185"
-			rule: "A three-finger tap or quick look-up tap is routed to the word under the pointer, not the caret"
-			manual: "With a trackpad, three-finger tap on a word in Name that is not at the caret: the look-up is for that word."
-		}
-		{
-			id: "TP-186"
-			rule: "Share and Start Speaking act on the selection"
-			manual: "Select text in Name, use Share or Start Speaking from the menu: they act on the selected text only."
 		}
 		{
 			id: "TP-187"
@@ -568,11 +534,6 @@ export def items [] {
 			rule: "A programmatic value set to the same text keeps the selection; a different text clamps the selection to the new length"
 			app: "tp-106"
 			steps: (['idle' 'click:@textbox:Name~-4' 'key:mod+a' 'expect-sel:@textbox:Name|0,16' 'key:mod+r' 'expect-sel:@textbox:Name|0,16' 'key:mod+l' 'expect:value="Hi"' 'expect-sel:@textbox:Name|0,2'] | str join ';')
-		}
-		{
-			id: "TP-206"
-			rule: "Force Click or three-finger tap on a word does a Look Up and does not start a drag selection in a field"
-			manual: "With a trackpad, Force Click a word in Name: Look Up appears and no drag selection starts. Repeat with a three-finger tap."
 		}
 		{
 			id: "TP-207"

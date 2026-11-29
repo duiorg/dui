@@ -9,7 +9,6 @@ State :: struct {
 	saved:     string,
 	path:      string,
 	asking:    bool,
-	outside:   bool,
 	started:   bool,
 	clipboard: string,
 }
@@ -26,12 +25,11 @@ open_doc :: proc(state: ^State, path: string) {
 
 	delete(state.saved)
 	state.saved = string(data)
-	state.outside = false
 }
 
 save :: proc(ui: ^dui.Context, state: ^State) {
 	text := strings.to_string(state.notes)
-	if state.path != "" && !dui.document_save(ui, transmute([]u8)text) {
+	if state.path != "" && os.write_entire_file(state.path, text) != nil {
 		return
 	}
 
@@ -55,16 +53,7 @@ app :: proc(ui: ^dui.Context, state: ^State) {
 	}
 
 	edited := strings.to_string(state.notes) != state.saved
-	switch dui.document(ui, state.path, edited, autosave = true) {
-	case .None:
-	case .Moved:
-		delete(state.path)
-		state.path = strings.clone(dui.document_path(ui))
-	case .Modified, .Deleted:
-		state.outside = true
-	case .Autosave:
-		save(ui, state)
-	}
+	dui.document(ui, state.path, edited)
 
 	if dui.close_requested(ui) {
 		state.asking = true
@@ -93,14 +82,6 @@ app :: proc(ui: ^dui.Context, state: ^State) {
 			edited_label = "Edited: yes"
 		}
 		dui.text(ui, edited_label)
-		if state.outside {
-			if dui.row(ui, {gap = 8}) {
-				dui.text(ui, "The file changed on disk.")
-				if dui.button(ui, "Reload").clicked {
-					open_doc(state, state.path)
-				}
-			}
-		}
 		dui.field(ui, &state.notes, {label = "Notes", width = dui.grow()})
 		if dui.row(ui, {gap = 8}) {
 			if dui.button(ui, "Save").clicked {

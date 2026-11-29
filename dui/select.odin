@@ -364,7 +364,7 @@ region_end :: proc(ui: ^Context) {
 		region_keys(ui, items, region)
 	}
 
-	menu_action, menu_open, _ := text_menu(ui, {copy = has_selection, all = len(items) > 0})
+	menu_action, menu_open := text_menu(ui, {copy = has_selection, all = len(items) > 0})
 	region.menu_open = menu_open
 	#partial switch menu_action {
 	case .Copy:

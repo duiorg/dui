@@ -20,25 +20,11 @@ export def items [] {
 			needs: "glide:a>b (pointer moves in steps, no button) is proposed"
 		}
 		{
-			id: "SY-215"
-			rule: "Dock menu shows recent windows and custom items; menu bar status items and tray act on click and Ctrl-click"
-			app: "sy-214"
-			steps: "idle;dock:menu;expect:menuitem \"Show Window\";key:esc;status:click|Status;expect:menuitem \"Show Window\";key:esc;status:ctrl-click|Status;expect:menuitem \"Quit\""
-			needs: "dui has no Dock tile or status item API; dock:menu and status: are proposed"
-		}
-		{
 			id: "SY-216"
 			rule: "Menu bar stays usable while a modal sheet is open, with items disabled except those that apply (Quit, Hide, Window)"
 			app: "sy-214"
 			steps: ($SHEET + "expect-menu-item:File|New|disabled;expect-menu-item:App|Quit|enabled;expect-menu-item:App|Hide|enabled;expect-menu-item:Window|Minimize|enabled")
 			needs: "dui does not disable menu items under a modal dialog"
-		}
-		{
-			id: "SY-217"
-			rule: "Auto-hide menu bar (macOS full screen, or 'automatically hide menu bar'): global shortcuts still work"
-			app: "sy-214"
-			steps: "display:menubar=auto-hide;window:fullscreen;idle;key:cmd+,;expect:Last: Settings;key:cmd+n;expect:Last: New"
-			needs: "display:menubar=auto-hide is a new display option"
 		}
 		{
 			id: "SY-218"
@@ -59,13 +45,6 @@ export def items [] {
 			app: "sy-214"
 			steps: "idle;expect-menu-item:App|About sy-214|enabled;expect-menu-item:App|Hide sy-214|enabled;expect-menu-item:App|Quit sy-214|enabled"
 			needs: "the unbundled test binary has no bundle name, and the app menu is not built by the app"
-		}
-		{
-			id: "SY-221"
-			rule: "Open Recent submenu lists recent documents, has Clear Menu, and disables entries whose files are missing"
-			app: "sy-214"
-			steps: "open-file:tests/behaviours/apps/sy-214/main.odin;open-file:tests/behaviours/apps/sy-214/gone.txt;idle;menu:File;hover:@menuitem:Open Recent;idle;expect:menuitem \"main.odin\";expect:menuitem \"gone.txt\" disabled;expect:menuitem \"Clear Menu\""
-			needs: "dui has no recent document list; open-file: is proposed"
 		}
 		{
 			id: "SY-222"
@@ -142,20 +121,14 @@ export def items [] {
 		}
 		{
 			id: "SY-241"
-			rule: "Password fields disable IME predictions, auto-correct and the emoji picker, and are excluded from Services and spellcheck"
-			steps: ($FORMS + "click:@password:Password;expect-attr:@password:Password|autocorrect=off;expect-attr:@password:Password|spellcheck=off;expect-attr:@password:Password|predictions=off;expect-attr:@password:Password|services=excluded")
+			rule: "Password fields disable IME predictions, auto-correct and the emoji picker"
+			steps: ($FORMS + "click:@password:Password;expect-attr:@password:Password|autocorrect=off;expect-attr:@password:Password|predictions=off")
 			needs: "the expected attribute names are not defined in dui"
 		}
 		{
 			id: "SY-242"
 			rule: "Password text is hidden in accessibility values and not drawn in screenshots (screenshot part is manual)"
 			steps: ($FORMS + "click:@password:Password;paste:hunter2;expect-sel:@password:Password|7,7;expect:password \"Password\";expect-not:hunter2")
-		}
-		{
-			id: "SY-243"
-			rule: "Global hot keys register via the system and unregister on quit"
-			app: "sy-243"
-			steps: "window:blur;global-key:cmd+shift+g;expect:Last: Global;key:cmd+q;expect-app:quit;expect-hotkey-free:cmd+shift+g"
 		}
 		{
 			id: "SY-250"
@@ -198,7 +171,7 @@ export def items [] {
 			id: "SY-257"
 			rule: "Reading and writing the clipboard from within a clipboard-change callback does not re-enter or deadlock"
 			app: "sy-214"
-			steps: "clip:first;wait:500;expect-app:running;click:@button:Notify;expect:Last: Notify"
+			steps: "clip:first;wait:500;expect-app:running;click:@button:Ping;expect:Last: Ping"
 			needs: "dui has no clipboard watch API; the app has no watcher, so this checks only that the app stays responsive"
 		}
 		{
@@ -364,20 +337,6 @@ export def items [] {
 			needs: "open-url: is proposed; dui has no URL handler API"
 		}
 		{
-			id: "SY-288"
-			rule: "Opening a file already open focuses its window instead of duplicating"
-			app: "sy-214-doc"
-			steps: "open-file:tests/behaviours/apps/sy-214-doc/main.odin;window:blur;open-file:tests/behaviours/apps/sy-214-doc/main.odin;expect-windows:1;expect-key-window"
-			needs: "open-file: and expect-key-window are proposed"
-		}
-		{
-			id: "SY-289"
-			rule: "Recent documents are noted on open and save, and appear in the Dock menu and File > Open Recent"
-			app: "sy-214"
-			steps: "open-file:tests/behaviours/apps/sy-214/main.odin;idle;menu:File;hover:@menuitem:Open Recent;idle;expect:menuitem \"main.odin\";key:esc;dock:menu;expect:menuitem \"main.odin\""
-			needs: "dui has no recent document list; open-file:, dock:menu are proposed"
-		}
-		{
 			id: "SY-290"
 			rule: "The document-edited dot shows in the close button when there are unsaved changes, and clears on save"
 			app: "sy-214-doc"
@@ -390,32 +349,6 @@ export def items [] {
 			app: "sy-214-doc"
 			steps: "click:@textbox:Notes;paste:x;key:cmd+w;expect:Save changes?;expect:Don't Save;expect:Cancel;click:@button:Cancel;expect-not:Save changes?"
 			needs: "dui has no close interception; the sheet wording is the expected text"
-		}
-		{
-			id: "SY-292"
-			rule: "Autosave in place saves without a prompt after changes"
-			app: "sy-214-doc"
-			steps: "file-write:build/behaviours/sy-214-doc-autosave.txt|start;open-file:build/behaviours/sy-214-doc-autosave.txt;click:@textbox:Notes;paste:auto;wait:2000;expect-file:build/behaviours/sy-214-doc-autosave.txt|*auto;expect-edited:off;expect-not:Save changes?"
-			needs: "open-file:, file-write: and expect-file: are proposed"
-		}
-		{
-			id: "SY-293"
-			rule: "Duplicate, Rename, Move To, and Revert in the title bar menu work and update the title and proxy icon"
-			manual: "Click the document name in the title bar with Cmd held or open the title menu from the title bar. Check Duplicate, Rename, Move To and Revert To work, and that the title and proxy icon update after each one."
-		}
-		{
-			id: "SY-294"
-			rule: "Document moved or renamed in Finder while open: the title updates and saves go to the new location"
-			app: "sy-214-doc"
-			steps: "file-write:build/behaviours/sy-214-doc-move.txt|start;open-file:build/behaviours/sy-214-doc-move.txt;file-move:build/behaviours/sy-214-doc-move.txt|build/behaviours/sy-214-doc-moved.txt;idle;expect:sy-214-doc-moved.txt;click:@textbox:Notes;paste:moved;key:cmd+s;expect-file:build/behaviours/sy-214-doc-moved.txt|*moved"
-			needs: "file-move: and expect-file: are proposed; the title shows the file name"
-		}
-		{
-			id: "SY-295"
-			rule: "External modification of an open file is detected and the user is offered a reload"
-			app: "sy-214-doc"
-			steps: "file-write:build/behaviours/sy-214-doc-ext.txt|start;open-file:build/behaviours/sy-214-doc-ext.txt;file-write:build/behaviours/sy-214-doc-ext.txt|changed outside;wait:500;expect:Reload;click:@button:Reload;expect:value=\"changed outside\""
-			needs: "file watching, open-file: and file-write: are proposed"
 		}
 		{
 			id: "SY-296"
@@ -443,13 +376,6 @@ export def items [] {
 			needs: "system:shutdown is proposed"
 		}
 		{
-			id: "SY-300"
-			rule: "Single-instance behaviour: launching a second time activates the first and forwards arguments and files"
-			app: "sy-214"
-			steps: "launch-again:tests/behaviours/apps/sy-214/main.odin;expect-processes:1;expect:Last: Open"
-			needs: "launch-again: and expect-processes: are proposed"
-		}
-		{
 			id: "SY-301"
 			rule: "Hide (Cmd-H) hides windows and keeps state; unhiding shows them in prior order and key window"
 			app: "sy-214"
@@ -462,78 +388,6 @@ export def items [] {
 			app: "sy-214"
 			steps: "window:minimize;expect-window-state:minimized;dock:reopen;expect-window-state:normal;expect-key-window;window:minimize;open-url:sy-214://show;expect-window-state:normal"
 			needs: "open-url: is proposed; expect-key-window is proposed"
-		}
-		{
-			id: "SY-310"
-			rule: "User notifications work only in a signed bundled app; unbundled runs fall back or fail without crashing"
-			app: "sy-214"
-			steps: "click:@button:Notify;idle;expect-app:running;expect:Last: Notify"
-			needs: "dui has no notification API; the app must still be alive after the notify call"
-		}
-		{
-			id: "SY-311"
-			rule: "The app requests notification permission at a meaningful time, not at launch, and handles denial gracefully"
-			app: "sy-214"
-			bundle: true
-			steps: "expect-prompt:none;click:@button:Notify;expect-prompt:notifications;permission:notifications=deny;idle;expect:Last: Notify"
-		}
-		{
-			id: "SY-312"
-			rule: "Notifications group by thread identifier, support actions and replies, and clicking one focuses the related window"
-			app: "sy-214"
-			bundle: true
-			steps: "click:@button:Notify;window:blur;expect-notification:Notice|*;notify-click:Notice;expect-key-window;expect:Last: Notification"
-		}
-		{
-			id: "SY-313"
-			rule: "Notifications are not shown while the app is focused unless the app opts to present them"
-			app: "sy-214"
-			bundle: true
-			steps: "window:focus;click:@button:Notify;expect-banner:none"
-		}
-		{
-			id: "SY-314"
-			rule: "Removing delivered notifications by id works, and clear-all clears earlier runs' notifications too"
-			app: "sy-214"
-			bundle: true
-			steps: "click:@button:Notify;expect-notification:Notice|*;notify-remove:notice-1;expect-notification:none;click:@button:Notify;relaunch;notify-clear:all;expect-notification:none"
-		}
-		{
-			id: "SY-315"
-			rule: "Do Not Disturb and Focus modes silence notifications through the OS without extra app logic"
-			manual: "Turn on a Focus mode (Do Not Disturb) in Control Centre. Click Notify in the app and send a notification. No banner or sound may appear while the Focus is on, and the notification is still stored in Notification Centre."
-		}
-		{
-			id: "SY-316"
-			rule: "Dock badge shows count or text, clears when the condition ends, and does not persist after quit unintentionally"
-			app: "sy-214"
-			steps: "click:@button:Unread;expect-dock:badge=3;click:@button:Read;expect-dock:badge=none;click:@button:Unread;relaunch;expect-dock:badge=none"
-			needs: "expect-dock:badge= is proposed; dui has no Dock tile API"
-		}
-		{
-			id: "SY-317"
-			rule: "Dock icon bounce (requestUserAttention) is critical only for urgent events, and cancelled when the app activates"
-			app: "sy-214"
-			steps: "click:@button:Request attention;expect-dock:bounce=on;window:focus;expect-dock:bounce=off"
-			needs: "expect-dock:bounce= is proposed; dui has no Dock tile API"
-		}
-		{
-			id: "SY-318"
-			rule: "Dock tile menu items work and update dynamically"
-			app: "sy-214"
-			steps: "dock:menu;key:esc;click:@button:Unread;dock:menu;expect:menuitem \"Unread: 3\";key:esc"
-			needs: "dock:menu is proposed; dui has no Dock menu API"
-		}
-		{
-			id: "SY-319"
-			rule: "Progress in the Dock icon is drawn via the dock tile view and updated at a low rate"
-			manual: "Start a long task in the app that reports progress to the Dock. Watch the Dock icon: the bar fills smoothly without flicker, and it updates only a few times per second, not on every frame."
-		}
-		{
-			id: "SY-320"
-			later: "Windows and Linux only; dui targets macOS for now"
-			rule: "win: taskbar progress and overlay badge and jump list work"
-			manual: "Windows only, and dui has no taskbar or jump list API yet. On Windows, run the app and click Unread: the taskbar button shows a 3 overlay badge, progress shows on it, and its jump list has a Recent category."
 		}
 		{
 			id: "SY-330"
@@ -555,21 +409,20 @@ export def items [] {
 			id: "SY-333"
 			rule: "Every OS notification handler runs on the main thread and does nothing if the app is shutting down"
 			app: "sy-214"
-			steps: "click:@button:Notify;wait:300;expect-app:running;key:cmd+q;expect-app:quit"
+			steps: "click:@button:Ping;wait:300;expect-app:running;key:cmd+q;expect-app:quit"
 			needs: "dui has no notification handler; Cmd-Q is needed while a notification is in flight"
 		}
 		{
 			id: "SY-334"
 			rule: "The app survives with no display attached (headless sleep) and re-attaches on display connection"
 			app: "sy-214"
-			steps: "click:@button:Notify;display:attach=off;wait:1000;expect-app:running;display:attach=on;wait:1000;expect-app:running;expect:Last: Notify"
+			steps: "click:@button:Ping;display:attach=off;wait:1000;expect-app:running;display:attach=on;wait:1000;expect-app:running;expect:Last: Ping"
 		}
 		{
 			id: "SY-335"
-			rule: "Missing or denied permissions (notifications, files, screen capture, accessibility) produce an explanation, not a silent failure or crash"
+			rule: "Missing or denied permissions (files, screen capture, accessibility) produce an explanation, not a silent failure or crash"
 			app: "sy-214"
-			bundle: true
-			steps: "permission:notifications=deny;click:@button:Notify;idle;expect:Permission needed: turn on notifications;permission:files=deny;click:@button:Choose file;idle;expect:Permission needed: sy-214 is not allowed to open files"
+			steps: "permission:files=deny;click:@button:Choose file;idle;expect:Permission needed: sy-214 is not allowed to open files"
 		}
 	]
 }

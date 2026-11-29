@@ -169,7 +169,9 @@ drag_out_sync :: proc(win: ^Window) {
 		send(nil, os_drag.items, "release")
 	}
 	os_drag.items = send(^NS.Object, items, "retain")
-	if os_drag.scripted do return
+	when DUI_TEST {
+		if os_drag.scripted do return
+	}
 
 	event := send(^NS.Object, class_of("NSApplication"), "sharedApplication")
 	event = send(^NS.Object, event, "currentEvent")

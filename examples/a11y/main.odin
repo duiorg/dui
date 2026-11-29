@@ -128,7 +128,7 @@ app :: proc(ui: ^dui.Context, app_state: ^State) {
 			if dui.column(ui, {padding = dui.all(24), gap = 12, width = dui.grow(), role = .Main}) {
 				dui.muted(
 					ui,
-					"Turn on VoiceOver (⌘F5) and move through the page, or run with DUI_DO=snapshot to print the tree. The header is a banner, the bar at the bottom a status. Cards are groups with role_name = \"product\", and their buttons stay reachable inside the labelled group. Adding to the cart calls announce.",
+					"Turn on VoiceOver (⌘F5) and move through the page, or build with -define:DUI_TEST=true and run with --dui-do=snapshot to print the tree. The header is a banner, the bar at the bottom a status. Cards are groups with role_name = \"product\", and their buttons stay reachable inside the labelled group. Adding to the cart calls announce.",
 				)
 				dui.text(ui, "Lamps", {weight = .Bold, size = 16, role = .Heading})
 				if dui.row(ui, {gap = 12, wrap = true, row_gap = 12, width = dui.grow()}) {

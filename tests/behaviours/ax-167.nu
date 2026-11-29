@@ -160,7 +160,7 @@ export def items [] {
 		{
 			id: "AX-195"
 			rule: "The application element has the AXApplication role, the app name and the menu bar"
-			steps: 'idle;expect-ax-attr:app|AXRole=AXApplication;expect-ax-attr:app|AXTitle=*dui*;expect-ax-attr:app|AXMenuBar=*'
+			steps: 'idle;expect-ax-attr:app|AXRole=AXApplication;expect-ax-attr:app|AXTitle=gallery;expect-ax-attr:app|AXMenuBar=*'
 		}
 		{
 			id: "AX-196"

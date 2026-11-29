@@ -34,10 +34,12 @@ Trace :: struct {
 	paints:     int,
 }
 
-trace_open :: proc(host: ^Sdl_Host) {
-	path := os.get_env("DUI_TRACE", context.temp_allocator)
-	if len(path) == 0 do return
+// Builds with -define:DUI_TRACE=true write per-frame timings to TRACE_PATH.
+DUI_TRACE :: #config(DUI_TRACE, false)
+TRACE_PATH :: "trace.tsv"
 
+trace_open :: proc(host: ^Sdl_Host) {
+	path := TRACE_PATH
 	file, err := os.create(path)
 	if err != nil {
 		fmt.eprintln("DUI_TRACE: cannot create", path)

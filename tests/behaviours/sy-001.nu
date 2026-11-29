@@ -353,11 +353,6 @@ export def items [] {
 			steps: "locale:de-DE;expect:12,5 km"
 		}
 		{
-			id: "SY-074"
-			rule: "Spellcheck language and input method follow the locale and per-field overrides"
-			manual: "Enable Spelling checks and a language in System Settings > Keyboard. Type a misspelt word such as helo in the gallery Text page Notes field: a red spelling underline must appear, and it must follow the system language. Repeat with a per-field language override if the field offers one."
-		}
-		{
 			id: "SY-080"
 			rule: "A window draws active only while key: losing key dims selection and accent colours to gray"
 			steps: ($FORMS + "display:accent=blue;display:highlight=blue;click:" + $SWITCH + ";click:" + $NAME + ";paste:abc;key:cmd+a;expect-hue:" + $SWITCH + "|blue;expect-hue:" + $NAME + "|blue;window:blur;idle;expect-hue:" + $SWITCH + "|graphite;expect-hue:" + $NAME + "|graphite;window:focus;idle;expect-hue:" + $SWITCH + "|blue")

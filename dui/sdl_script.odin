@@ -32,7 +32,6 @@ Script :: struct {
 	pos:          [2]f32,
 	reset_mods:   bool,
 	native_open:  string,
-	dock_menu:    string,
 	activates:    bool,
 }
 
@@ -45,10 +44,41 @@ RESIZE_SETTLE_SECONDS :: 0.1
 SWEEP_HZ :: 120
 SCROLLBAR_INSET :: 6
 
-script_load :: proc(script: ^Script) {
-	source := os.get_env("DUI_DO", context.temp_allocator)
+// Builds with -define:DUI_TEST=true compile in the harness; it runs when the app is started
+// with --dui-do=STEPS. Other builds leave it out.
+DUI_TEST :: #config(DUI_TEST, false)
 
-	size_spec := os.get_env("DUI_SIZE", context.temp_allocator)
+// The harness setup from the command line: --dui-do=STEPS, --dui-size=WxH, --dui-pasteboard=NAME
+// (a named pasteboard that outlives the app), --dui-state=DIR (the saved state folder), --dui-show.
+Script_Args :: struct {
+	steps:      string,
+	size:       string,
+	pasteboard: string,
+	state:      string,
+	show:       bool,
+}
+
+script_args: Script_Args
+
+script_load :: proc(script: ^Script) {
+	for arg in os.args[1:] {
+		name, _, value := strings.partition(arg, "=")
+		switch name {
+		case "--dui-do":
+			script_args.steps = value
+		case "--dui-size":
+			script_args.size = value
+		case "--dui-pasteboard":
+			script_args.pasteboard = value
+		case "--dui-state":
+			script_args.state = value
+		case "--dui-show":
+			script_args.show = true
+		}
+	}
+	source := script_args.steps
+
+	size_spec := script_args.size
 	if len(size_spec) > 0 {
 		parts := strings.split(size_spec, "x", context.temp_allocator)
 		if len(parts) == 2 {
@@ -103,7 +133,6 @@ script_free :: proc(script: ^Script) {
 	}
 	delete(script.steps)
 	delete(script.queue)
-	delete(script.dock_menu)
 
 	for kept in script.keep {
 		delete(kept)
@@ -426,9 +455,6 @@ snapshot :: proc(host: ^Sdl_Host) {
 @(private)
 check :: proc(host: ^Sdl_Host, want: string, negate: bool) {
 	dump := a11y_dump(host.out.a11y, context.temp_allocator)
-	if host.script.dock_menu != "" {
-		dump = strings.concatenate({dump, host.script.dock_menu}, context.temp_allocator)
-	}
 	found := strings.contains(dump, want)
 
 	suffix := ""

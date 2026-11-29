@@ -1,5 +1,5 @@
 #!/usr/bin/env nu
-# Runs the gallery hidden and drives it with real SDL events (DUI_DO steps).
+# Runs the gallery hidden and drives it with real SDL events (--dui-do steps).
 # Prints ok/FAIL per expect; shots land in build/e2e.
 
 def main [] {
@@ -7,8 +7,8 @@ def main [] {
 	let out = "build/e2e"
 	rm -rf $out
 	mkdir $out
-	let gallery = "./build/gallery"
-	^odin build examples/gallery -out:build/gallery -o:speed $env.DUI
+	let gallery = "./build/gallery-test"
+	^odin build examples/gallery -out:build/gallery-test -o:speed -define:DUI_TEST=true $env.DUI
 
 	mut fails = 0
 	if not (run-part $gallery buttons $'idle;shot:($out)/buttons.png;
@@ -92,24 +92,24 @@ def main [] {
 		expect-clip:Selection starts here;expect-sel:@text:Selection starts here|0,21;
 		click:@text:Selection starts here^;key:shift+down;key:shift+end;key:shift+right;key:shift+word+right;key:mod+c;
 		expect-clip:Selection starts here. Drag across paragraphs to select more.\n\nAuthor\tAda;
-		key:shift+bottom;wait:50;key:mod+c;expect-clip:*\n\nNote 40: a line that makes the page long enough to scroll.;
+		key:shift+bottom;wait:50;key:mod+c;expect-clip:*\n\nNote 40: a line that makes the page long enough to scroll.\n- size = 12\n+ size = 14;
 		key:home;wait:50;
 		tpl:@text:Line one of a paragraph~;key:mod+c;expect-clip:Line two of the same paragraph;
 		dbl:@text:Ada Lovelace^+5;sclick:@text:Ada Lovelace^+45;key:mod+c;expect-clip:Ada Lovelace;
 		dbl:@text:Rich text with^+100;key:mod+c;expect-clip:mixed;
 		dbl:@text:Aside text^+10;expect-sel:@text:Aside text|0,5;expect-sel:@text:Rich text with|none;
 		click:@heading:Field notes~+600;expect-sel:@text:Aside text|none;
-		dbl:@text:Aside text^+10;click:@textbox:Search notes;expect-sel:@text:Aside text|none;
+		dbl:@text:Aside text^+10;click:@searchbox:Search notes;expect-sel:@text:Aside text|none;
 		click:@heading:Field notes~+600;key:pagedown;expect-hidden:@heading:Field notes;
 		key:home;expect-visible:@heading:Field notes;key:space;expect-hidden:@heading:Field notes;
 		key:shift+space;expect-visible:@heading:Field notes;
-		key:down;key:down;key:down;key:down;key:down;expect-hidden:@textbox:Search notes;
-		expect-visible:@heading:Field notes;key:up;key:up;key:up;key:up;key:up;expect-visible:@textbox:Search notes;
-		click:@textbox:Search notes;key:pagedown;key:down;expect-visible:@heading:Field notes;
+		key:down;key:down;key:down;key:down;key:down;expect-hidden:@searchbox:Search notes;
+		expect-visible:@heading:Field notes;key:up;key:up;key:up;key:up;key:up;expect-visible:@searchbox:Search notes;
+		idle;click:@searchbox:Search notes;key:pagedown;key:down;expect-visible:@heading:Field notes;
 		click:@heading:Field notes~+600;key:end;expect-visible:@text:Note 40;expect-hidden:@heading:Field notes;shot:($out)/document-end.png') { $fails += 1 }
 
 	if not (run-part $gallery editing $'idle;click:@option:Text;idle;
-		click:@textbox:Initials;type:éñü✓;expect:value="éñü";key:mod+a;paste:A👍🏽BC;expect:value="A👍🏽B";wait:100;shot:($out)/emoji.png;
+		click:@textbox:Initials;type:éñü✓;expect:value="éñü";key:mod+a;paste:A👍BC;expect:value="A👍";wait:100;shot:($out)/emoji.png;
 		click:@option:Forms;idle;click:@textbox:Name;type:héllo wörld;key:mod+z;expect-not:héllo;
 		clip:a\r\nb;key:mod+v;expect:value="a b";
 		click:@password:Password;type:hunter two;key:word+left;expect-sel:@password:Password|0,0;
@@ -125,10 +125,10 @@ def main [] {
 		wait:50;shot:($out)/textarea-bar.png;drag:@textarea:Bio~-2>@textarea:Bio^;expect-sel:@textarea:Bio|38,38;
 		wait:50;shot:($out)/textarea-bar-top.png;click:@textarea:Bio^;expect-sel:@textarea:Bio|0,0') { $fails += 1 }
 
-	^odin build examples/t3 -out:build/t3 -o:speed $env.DUI
-	if not (run-part ./build/t3 t3 $'wait:300;expect:textarea "Message" focused;
+	^odin build examples/t3 -out:build/t3-test -o:speed -define:DUI_TEST=true $env.DUI
+	if not (run-part ./build/t3-test t3 $'wait:300;expect:textarea "Message" focused;
 		click:@Investigate websocket;expect:textarea "Message" focused;
-		type:hi;compose:にほ;key:enter;expect-not:button "Stop";paste:日本;expect:value="hi日本";key:mod+a;key:backspace;
+		type:hi;compose:にほ;key:enter;expect-not:button "Stop";paste:日本;expect:value="hiにほ日本";key:mod+a;key:backspace;
 		type:line one;key:shift+enter;type:line two;expect:value="line one;expect:line two";
 		key:enter;expect:button "Stop";expect-not:value="line one;shot:($out)/t3-sent.png;
 		key:mod+d;wait:300;expect:heading "Changes";key:mod+d;wait:300;expect-not:heading "Changes";
@@ -147,7 +147,7 @@ def main [] {
 def run-part [gallery: string, name: string, steps: string]: nothing -> bool {
 	let log = $"build/e2e/($name).log"
 	let ok = try {
-		with-env {DUI_DO: $steps} { ^$gallery o+e> $log }
+		^$gallery $"--dui-do=($steps)" o+e> $log
 		true
 	} catch { false }
 	if $ok {

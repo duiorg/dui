@@ -25,9 +25,6 @@ Config :: struct {
 	// Remember the window frame, full screen, scroll positions and keep_text text across
 	// launches, saved per window title.
 	restore:            bool,
-	// Allow more than one copy of the app at a time; by default a second launch hands its
-	// files to the running one and quits, as macOS apps do.
-	multiple_instances: bool,
 	// macOS: boxes with a material show the system material (vibrancy) behind the window,
 	// turning solid while Reduce Transparency is on.
 	vibrancy:           bool,
@@ -94,15 +91,13 @@ run_raw :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 	host.app = app
 	host.data = data
 	if !host_open(host, config) {
-		exit_code := 1
-		if host.handed_off do exit_code = 0
-		return exit_code
+		return 1
 	}
 	defer host_close(host)
 
-	trace_work_start(host)
+	when DUI_TRACE do trace_work_start(host)
 	frame(host)
-	trace_work_end(host)
+	when DUI_TRACE do trace_work_end(host)
 
 	// Activating before the app has pumped events can leave it half active on recent macOS:
 	// the window opens behind the terminal or ignores clicks until you switch away and back.
@@ -129,18 +124,20 @@ run_raw :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 			}
 		}
 
-		if host.script.active {
-			script_wait := script_timeout(host)
-			if timeout < 0 {
-				timeout = script_wait
-			} else {
-				timeout = min(timeout, script_wait)
+		when DUI_TEST {
+			if host.script.active {
+				script_wait := script_timeout(host)
+				if timeout < 0 {
+					timeout = script_wait
+				} else {
+					timeout = min(timeout, script_wait)
+				}
 			}
 		}
 
 		timeout = extra_timeout(host, timeout)
 		got_event := sdl.WaitEventTimeout(&event, timeout)
-		trace_work_start(host)
+		when DUI_TRACE do trace_work_start(host)
 		if got_event {
 			dispatch(host, &event)
 			for sdl.PollEvent(&event) {
@@ -152,8 +149,10 @@ run_raw :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 
 		frame(host)
 		extra_frames(host)
-		trace_work_end(host)
-		if host.script.active do script_step(host)
+		when DUI_TRACE do trace_work_end(host)
+		when DUI_TEST {
+			if host.script.active do script_step(host)
+		}
 		free_all(context.temp_allocator)
 	}
 

@@ -7,8 +7,8 @@ import "core:os"
 import "core:strings"
 import sdl "libs/sdl3"
 
-// Where the window's saved state lives: $DUI_STATE, else the app's folder in Application
-// Support, one file per window title.
+// Where the window's saved state lives: the app's folder in Application Support (in test
+// builds --dui-state=DIR), one file per window title.
 saved_path :: proc(config: Config) -> string {
 	dir := state_dir()
 	if dir == "" do return ""
@@ -30,8 +30,9 @@ saved_path :: proc(config: Config) -> string {
 }
 
 state_dir :: proc() -> string {
-	dir := os.get_env("DUI_STATE", context.temp_allocator)
-	if dir != "" do return dir
+	when DUI_TEST {
+		if script_args.state != "" do return script_args.state
+	}
 
 	base, err := os.user_data_dir(context.temp_allocator)
 	if err != nil do return ""
@@ -39,36 +40,6 @@ state_dir :: proc() -> string {
 	exe, _ := os.get_executable_path(context.temp_allocator)
 	_, name := os.split_path(exe)
 	return fmt.tprintf("%s/%s", base, name)
-}
-
-// Recent documents live next to the saved state, whether or not the app restores it.
-recent_sync :: proc(host: ^Sdl_Host) {
-	shell := &host.ui.shell
-	path := fmt.tprintf("%s/recent.list", state_dir())
-	if !shell.recent_loaded {
-		shell.recent_loaded = true
-		data, err := os.read_entire_file(path, context.temp_allocator)
-		if err == nil {
-			text := string(data)
-			for line in strings.split_lines_iterator(&text) {
-				if line != "" {
-					append(&shell.recent, strings.clone(line, host.ui.allocator))
-				}
-			}
-		}
-	}
-
-	if !shell.recent_changed do return
-
-	shell.recent_changed = false
-	if len(shell.recent) == 0 {
-		_ = os.remove(path)
-		return
-	}
-	dir, _ := os.split_path(path)
-	_ = os.make_directory_all(dir)
-	recent_text := strings.join(shell.recent[:], "\n", context.temp_allocator)
-	_ = os.write_entire_file(path, recent_text)
 }
 
 // Reads the saved state before the window opens; returns the size to open it at.
@@ -146,7 +117,6 @@ on_some_display :: proc(x, y, w, h: i32) -> bool {
 
 // After each frame: tracks the windowed frame and saves kept text as it changes.
 saved_frame :: proc(host: ^Sdl_Host) {
-	recent_sync(host)
 	saved := &host.ui.saved
 	if !saved.on do return
 

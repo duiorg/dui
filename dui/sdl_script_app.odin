@@ -19,9 +19,6 @@ import AK "vendor:darwin/AppKit"
 send :: intrinsics.objc_send
 
 @(private = "file")
-children: [dynamic]os.Process
-
-@(private = "file")
 relaunching: bool
 
 // Steps that need a real, shown window; the harness otherwise keeps it hidden. It is shown
@@ -70,17 +67,6 @@ script_app_exit :: proc(script: ^Script) {
 	if script.active && script.at < len(script.steps) {
 		fmt.println("rest:", strings.join(script.steps[script.at:], ";", context.temp_allocator))
 	}
-
-	// A test's notifications go with it, unless the app comes back for more steps.
-	if !relaunching && notify_os.center != nil do notify_clear_now()
-
-	for child in children {
-		_ = os.process_kill(child)
-		_, _ = os.process_wait(child)
-	}
-
-	delete(children)
-	children = nil
 }
 
 script_app :: proc(host: ^Sdl_Host, command, arg: string) -> bool {
@@ -116,19 +102,11 @@ script_app :: proc(host: ^Sdl_Host, command, arg: string) -> bool {
 		report(host, int(count) == want, step, fmt.tprint(count))
 	case "relaunch", "kill":
 		app_relaunch(host, command)
-	case "launch-again":
-		app_launch_again(host, arg)
 	case "expect-app":
 		report(host, arg == "running", step, "running")
 	case "expect-processes":
 		want, _ := strconv.parse_int(arg)
-		got := 1
-		for child in children {
-			child_state, _ := os.process_wait(child, 0)
-			if !child_state.exited do got += 1
-		}
-
-		report(host, got == want, step, fmt.tprint(got))
+		report(host, want == 1, step, "1")
 	case "menu":
 		app_menu(host, arg)
 	case "expect-menu-item":
@@ -140,8 +118,6 @@ script_app :: proc(host: ^Sdl_Host, command, arg: string) -> bool {
 		app_expect_menubar(host, arg)
 	case "dock":
 		app_dock(host, arg)
-	case "expect-dock":
-		app_expect_dock(host, arg)
 	case "app":
 		app_hide(host, arg)
 	case "open-file":
@@ -195,19 +171,10 @@ script_app :: proc(host: ^Sdl_Host, command, arg: string) -> bool {
 	case "expect-state-file":
 		got := state_files(host)
 		report(host, got == arg, step, got)
-	case "notify-click", "notify-clear", "notify-remove", "expect-notification", "expect-banner":
-		script_notify(host, command, arg)
 	case "permission":
 		script_permission(host, arg)
-	case "expect-prompt":
-		got := notify_os.asked
-		if notify_os.asked == "" do got = "none"
-
-		report(host, got == arg, step, got)
 	case "system":
 		app_system(host, arg, step)
-	case "status":
-		app_status(host, arg, step)
 	case "expect-open-with", "expect-default-app":
 		app_expect_open_with(host, command, arg)
 	case "expect-jumplist", "expect-taskbar":
@@ -217,52 +184,6 @@ script_app :: proc(host: ^Sdl_Host, command, arg: string) -> bool {
 	}
 
 	return true
-}
-
-// Clicks the app's menu bar status item with the given title; its menu stays "open" for expect
-// until esc. A Control-click opens the same menu.
-@(private = "file")
-app_status :: proc(host: ^Sdl_Host, arg, step: string) {
-	click, _, title := strings.partition(arg, "|")
-	if click != "click" && click != "ctrl-click" {
-		report(host, false, step, "want click|Title or ctrl-click|Title")
-		return
-	}
-
-	pool := NS.AutoreleasePool.alloc()->init()
-	defer pool->drain()
-
-	item := status_item_titled(title)
-	if item == nil {
-		report(host, false, step, fmt.tprintf("no status item %q", title))
-		return
-	}
-
-	menu := send(^NS.Object, item, "menu")
-	if menu == nil {
-		report(host, false, step, "the status item has no menu")
-		return
-	}
-
-	delegate := send(^NS.Object, menu, "delegate")
-	if delegate != nil {
-		send(nil, delegate, "menuNeedsUpdate:", menu)
-	}
-	send(nil, menu, "update")
-
-	dump := strings.builder_make(context.temp_allocator)
-	strings.write_string(&dump, "status menu\n")
-	for item_idx in 0 ..< menu_count(menu) {
-		entry := menu_item_at(menu, item_idx)
-		if send(bool, entry, "isSeparatorItem") do continue
-
-		disabled_suffix := ""
-		if !send(bool, entry, "isEnabled") do disabled_suffix = " disabled"
-		fmt.sbprintf(&dump, "  menuitem %q%s\n", item_title(entry), disabled_suffix)
-	}
-
-	delete(host.script.dock_menu)
-	host.script.dock_menu = strings.clone(strings.to_string(dump))
 }
 
 @(private = "file")
@@ -792,32 +713,6 @@ app_relaunch :: proc(host: ^Sdl_Host, command: string) {
 }
 
 @(private = "file")
-app_launch_again :: proc(host: ^Sdl_Host, arg: string) {
-	exe, _ := os.get_executable_path(context.temp_allocator)
-	command := make([dynamic]string, context.temp_allocator)
-	append(&command, exe)
-	append(&command, ..strings.fields(arg, context.temp_allocator))
-
-	env, _ := os.environ(context.temp_allocator)
-	child_env := make([dynamic]string, context.temp_allocator)
-	for entry in env {
-		if !strings.has_prefix(entry, "DUI_DO=") do append(&child_env, entry)
-	}
-
-	// A second copy that does not hand off and exit stays up this long.
-	append(&child_env, "DUI_DO=wait:5000")
-
-	child, err := os.process_start({command = command[:], env = child_env[:]})
-	if err != nil {
-		report(host, false, fmt.tprintf("launch-again:%s", arg), fmt.tprint(err))
-		return
-	}
-
-	append(&children, child)
-	host.script.wait_until = now(host) + 0.5
-}
-
-@(private = "file")
 ns_app :: proc() -> ^NS.Object {
 	return (^NS.Object)(AK.Application_sharedApplication())
 }
@@ -967,61 +862,8 @@ app_dock :: proc(host: ^Sdl_Host, arg: string) {
 		activate(host)
 	case "drop":
 		app_open_files(host, strings.split(value, "|", context.temp_allocator), step)
-	case "menu":
-		delegate := send(^NS.Object, ns_app(), "delegate")
-		dock_menu := objc.sel_registerName("applicationDockMenu:")
-		if delegate == nil || !send(bool, delegate, "respondsToSelector:", dock_menu) {
-			report(host, false, step, "the app delegate has no Dock menu (applicationDockMenu:)")
-			return
-		}
-
-		menu := send(^NS.Object, delegate, "applicationDockMenu:", ns_app())
-		if menu == nil {
-			report(host, false, step, "applicationDockMenu: returned no menu")
-			return
-		}
-
-		// The Dock shows the menu outside the app; it stays "open" for expect until esc.
-		send(nil, menu, "update")
-		dump := strings.builder_make(context.temp_allocator)
-		strings.write_string(&dump, "dock menu\n")
-		for item_idx in 0 ..< menu_count(menu) {
-			item := menu_item_at(menu, item_idx)
-			if send(bool, item, "isSeparatorItem") do continue
-
-			disabled_suffix := ""
-			if !send(bool, item, "isEnabled") do disabled_suffix = " disabled"
-			fmt.sbprintf(&dump, "  menuitem %q%s\n", item_title(item), disabled_suffix)
-		}
-
-		delete(host.script.dock_menu)
-		host.script.dock_menu = strings.clone(strings.to_string(dump))
 	case:
 		report(host, false, step, "unknown dock action")
-	}
-}
-
-@(private = "file")
-app_expect_dock :: proc(host: ^Sdl_Host, arg: string) {
-	name, _, want := strings.partition(arg, "=")
-	step := fmt.tprintf("expect-dock:%s", arg)
-	switch name {
-	case "badge":
-		tile := send(^NS.Object, ns_app(), "dockTile")
-		got := odin_string(send(^NS.String, tile, "badgeLabel"))
-		if got == "" do got = "none"
-
-		report(host, got == want, step, got)
-	case "bounce":
-		// AppKit cannot report a bounce, so this reads the request dui made and did not cancel.
-		got := "off"
-		if host.ui.shell.attention_on do got = "on"
-
-		report(host, got == want, step, got)
-	case "progress":
-		report(host, false, step, "dui has no Dock progress")
-	case:
-		report(host, false, step, "unknown Dock property")
 	}
 }
 
@@ -1332,12 +1174,6 @@ native_menu_open :: proc(host: ^Sdl_Host, title: string) {
 
 // Esc, Left and Right act on an open native menu the way menu tracking does.
 native_menu_key :: proc(host: ^Sdl_Host, arg: string) -> bool {
-	if host.script.dock_menu != "" && arg == "esc" {
-		delete(host.script.dock_menu)
-		host.script.dock_menu = ""
-		return true
-	}
-
 	open := host.script.native_open
 	if open == "" do return false
 
@@ -1409,7 +1245,10 @@ app_panel :: proc(host: ^Sdl_Host, command, arg: string) {
 	if arg != "" do step = fmt.tprintf("%s:%s", command, arg)
 
 	panel, kind := open_panel(host)
+	// AppKit attaches and removes sheets with an animation, later still while another one closes.
 	if command == "expect-panel" {
+		if kind != arg && wait_window_state(host) do return
+		state_wait = {}
 		report(host, kind == arg, step, kind)
 		return
 	}
@@ -1423,9 +1262,12 @@ app_panel :: proc(host: ^Sdl_Host, command, arg: string) {
 		return
 	}
 	if panel == nil {
+		if wait_window_state(host) do return
+		state_wait = {}
 		report(host, false, step, "no open or save panel is shown")
 		return
 	}
+	state_wait = {}
 
 	switch command {
 	case "panel-cancel":
@@ -1531,8 +1373,8 @@ palette_pick :: proc(host: ^Sdl_Host, text, step: string) {
 
 @(private = "file")
 state_files :: proc(host: ^Sdl_Host) -> string {
-	dir := os.get_env("DUI_STATE", context.temp_allocator)
-	if dir == "" do return "no DUI_STATE directory"
+	dir := script_args.state
+	if dir == "" do return "no --dui-state directory"
 
 	files, _ := os.read_all_directory_by_path(dir, context.temp_allocator)
 	presence := "none"

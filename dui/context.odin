@@ -11,31 +11,16 @@ Host :: struct {
 	// The X11/Wayland PRIMARY selection, used on linux.
 	primary_get:        proc(user: rawptr, allocator: mem.Allocator) -> string,
 	primary_set:        proc(user: rawptr, text: string),
-	// Spell checking: misspelled byte ranges, guesses for a word, and accepting a word.
-	misspelled:         proc(text: string, allocator: mem.Allocator) -> [][2]int,
-	spell_guesses:      proc(word: string, allocator: mem.Allocator) -> []string,
-	spell_accept:       proc(word: string, learn: bool),
 	clipboard_set_html: proc(user: rawptr, text, html: string),
 	clipboard_files:    proc(user: rawptr, allocator: mem.Allocator) -> []string,
 	clipboard_count:    proc(user: rawptr) -> int,
 	file_panel:         proc(user: rawptr, panel: File_Panel),
 	image:              proc(user: rawptr, src: string) -> Image_Info,
 	wake:               proc(user: rawptr),
-	// Mac text services in a field's context menu, on text at rect; name picks a Service.
-	text_service:       proc(user: rawptr, service: Text_Service, name, text: string, rect: Rect),
-	// Titles of the system Services that take the selected text.
-	services:           proc(user: rawptr, selected: string, allocator: mem.Allocator) -> []string,
+	// Opens the Mac Substitutions panel from a field's context menu.
+	substitutions_panel: proc(user: rawptr),
 	native_menus:       bool,
 	number:             Number_Format,
-}
-
-Text_Service :: enum u8 {
-	Look_Up,
-	Speak,
-	Stop_Speaking,
-	Spelling_Panel,
-	Substitutions_Panel,
-	Service,
 }
 
 Cluster :: struct {

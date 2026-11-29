@@ -3,6 +3,7 @@
 package dui
 
 import "base:intrinsics"
+import "core:fmt"
 import "core:strings"
 import "core:sync"
 import NS "core:sys/darwin/Foundation"
@@ -201,4 +202,20 @@ panel_pick_file :: proc(name: string) -> (running: bool, error: string) {
 
 	sync.atomic_store(&pick.state, 0)
 	return false, pick.error
+}
+
+script_permission :: proc(host: ^Sdl_Host, arg: string) {
+	step := fmt.tprintf("permission:%s", arg)
+	name, _, state := strings.partition(arg, "=")
+	if state != "deny" && state != "allow" {
+		report(host, false, step, "want name=deny or name=allow")
+		return
+	}
+
+	switch name {
+	case "files":
+		file_panel_denied = state == "deny"
+	case:
+		report(host, false, step, fmt.tprintf("dui has no %s permission", name))
+	}
 }

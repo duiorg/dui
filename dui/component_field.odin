@@ -42,8 +42,6 @@ Field :: struct {
 	no_drag:          bool,
 	// Smart quotes and dashes. Default: on for mac text areas, off for passwords and mono fields.
 	substitutions:    Toggle,
-	// Underlines misspelled words and offers guesses in the context menu. Default: on for mac text areas.
-	spell_check:      Toggle,
 	// Sees each key before the field acts on it; returning true suppresses the field's default.
 	key_hook:         proc(data: rawptr, key: Key, mods: Mods) -> bool,
 	// Sees pasted text first. handled: false pastes as usual; true inserts replacement, if any.
@@ -124,10 +122,6 @@ Edit_State :: struct {
 	text_len:    int,
 	view_at_end: bool,
 	primary:     [2]int,
-	spell:       [dynamic][2]int,
-	spell_hash:  u64,
-	guesses:     [dynamic]string,
-	guess_word:  [2]int,
 	// Smart quotes and dashes as the user set them from the context menu: 1 on, -1 off.
 	smart:       i8,
 }
@@ -148,12 +142,6 @@ edit_destroy :: proc(ui: ^Context, data: rawptr) {
 	delete(edit_state.compose)
 	delete(edit_state.original)
 	delete(edit_state.committed)
-	delete(edit_state.spell)
-	for guess in edit_state.guesses {
-		delete(guess, ui.allocator)
-	}
-
-	delete(edit_state.guesses)
 }
 
 @(private)
@@ -1178,17 +1166,8 @@ Edit_Action :: enum u8 {
 	Upper,
 	Lower,
 	Capitalize,
-	Guess,
-	Ignore_Spelling,
-	Learn_Spelling,
-	Look_Up,
-	Speak,
-	Stop_Speaking,
-	Spelling_Panel,
-	Check_Spelling,
 	Substitutions_Panel,
 	Smart,
-	Service,
 }
 
 // Commands an app's Edit menu sends to the text field being edited.
@@ -1319,12 +1298,8 @@ Text_Menu :: struct {
 	paste:    bool,
 	delete:   bool,
 	all:      bool,
-	// Set when the selection is a misspelled word.
-	spelling: bool,
-	guesses:  []string,
-	// A field on a Mac: Look Up, Spelling, Substitutions, Speech, Services.
-	services: bool,
-	selected: string,
+	// A field on a Mac that offers Substitutions.
+	substitutions: bool,
 	smart:    bool,
 }
 
@@ -1338,43 +1313,12 @@ key_hint :: proc(ui: ^Context, key: string) -> string {
 }
 
 @(private)
-text_menu :: proc(ui: ^Context, can: Text_Menu) -> (action: Edit_Action, open: bool, guess: int) {
+text_menu :: proc(ui: ^Context, can: Text_Menu) -> (action: Edit_Action, open: bool) {
 	editable := can.editable
 
 	if context_menu(ui, {key = u64(ui.last_id)}) {
 		open = true
-		mac := ui.host.platform == .Mac && can.services && ui.host.text_service != nil
-
-		if mac {
-			word := menu_word(ui, can.selected)
-			look_up := "Look Up"
-			if word != "" {
-				look_up = strings.concatenate({"Look Up “", word, "”"}, ui.temp)
-			}
-			if menu_item(ui, look_up, {disabled = word == ""}) {
-				action = .Look_Up
-			}
-
-			menu_separator(ui)
-		}
-
-		if can.spelling && editable {
-			for text, i in can.guesses {
-				if menu_item(ui, text, {key = u64(i)}) {
-					action = .Guess
-					guess = i
-				}
-			}
-
-			if len(can.guesses) == 0 {
-				menu_item(ui, "No Guesses Found", {disabled = true})
-			}
-
-			menu_separator(ui)
-			if menu_item(ui, "Ignore Spelling") do action = .Ignore_Spelling
-			if menu_item(ui, "Learn Spelling") do action = .Learn_Spelling
-			menu_separator(ui)
-		}
+		mac := ui.host.platform == .Mac && can.substitutions && ui.host.substitutions_panel != nil
 
 		if editable {
 			if menu_item(ui, "Undo", {shortcut = key_hint(ui, "Z"), disabled = !can.undo}) {
@@ -1414,14 +1358,6 @@ text_menu :: proc(ui: ^Context, can: Text_Menu) -> (action: Edit_Action, open: b
 		if editable && ui.host.platform == .Mac {
 			menu_separator(ui)
 			if mac {
-				if submenu(ui, "Spelling and Grammar") {
-					if menu_item(ui, "Show Spelling and Grammar") {
-						action = .Spelling_Panel
-					}
-					if menu_item(ui, "Check Document Now", {disabled = ui.host.misspelled == nil}) {
-						action = .Check_Spelling
-					}
-				}
 				if submenu(ui, "Substitutions") {
 					if menu_item(ui, "Show Substitutions") {
 						action = .Substitutions_Panel
@@ -1440,55 +1376,9 @@ text_menu :: proc(ui: ^Context, can: Text_Menu) -> (action: Edit_Action, open: b
 				if menu_item(ui, "Capitalize") do action = .Capitalize
 			}
 		}
-		if mac {
-			if !editable do menu_separator(ui)
-			if submenu(ui, "Speech") {
-				if menu_item(ui, "Start Speaking") do action = .Speak
-				if menu_item(ui, "Stop Speaking") do action = .Stop_Speaking
-			}
-
-			menu_separator(ui)
-			if submenu(ui, "Services") {
-				names: []string
-				if ui.host.services != nil {
-					names = ui.host.services(ui.host.user, can.selected, ui.temp)
-				}
-				if len(names) == 0 {
-					menu_item(ui, "No Services Apply", {disabled = true})
-				}
-
-				for name, name_idx in names {
-					// A service titled App/Action shows as its action.
-					action_start := strings.last_index_byte(name, '/') + 1
-					shown := name[action_start:]
-					if menu_item(ui, shown, {key = u64(name_idx)}) {
-						action = .Service
-						guess = name_idx
-					}
-				}
-			}
-		}
 	}
 
-	return action, open, guess
-}
-
-// The selection as a Look Up item names it: one line, cut short like AppKit does.
-@(private)
-menu_word :: proc(ui: ^Context, text: string) -> string {
-	MAX_RUNES :: 24
-	line := strings.trim_space(text)
-	newline_idx := strings.index_byte(line, '\n')
-	if newline_idx >= 0 do line = line[:newline_idx]
-	if strings.rune_count(line) <= MAX_RUNES do return line
-
-	cut := 0
-	for _, byte_idx in line {
-		if cut == MAX_RUNES do return strings.concatenate({line[:byte_idx], "…"}, ui.temp)
-		cut += 1
-	}
-
-	return line
+	return action, open
 }
 
 @(private)
@@ -1510,15 +1400,7 @@ ec_act :: proc(edit: ^Edit_Ctx, action: Edit_Action) {
 	case .Delete:
 		lo, hi := sel_range(edit.state)
 		ec_replace(edit, lo, hi, "", .Other)
-	case .Guess, .Ignore_Spelling, .Learn_Spelling:
-	case .Look_Up,
-	     .Speak,
-	     .Stop_Speaking,
-	     .Spelling_Panel,
-	     .Check_Spelling,
-	     .Substitutions_Panel,
-	     .Smart,
-	     .Service:
+	case .Substitutions_Panel, .Smart:
 	case .Upper, .Lower, .Capitalize:
 		lo, hi := sel_range(edit.state)
 		selected := ec_text(edit)[lo:hi]
@@ -1653,7 +1535,6 @@ SEARCH_ICON_TAG :: 0x5ea7
 @(private)
 Field_Draw :: struct {
 	text_layout: ^Text_Layout,
-	misspelled:  [][2]int,
 	// Set for a visual selection of more than one logical range.
 	ranges:      [][2]int,
 	anchor:      int,
@@ -1850,17 +1731,6 @@ field_draw :: proc(ui: ^Context, node: ^Node) {
 			underline_y := origin_y + line.y + text_layout.line_h - 3
 			for span in range_spans(text_layout, line_idx, field_draw.compose_lo, field_draw.compose_hi, ui.temp) {
 				draw_rect(ui, {origin_x + span[0], underline_y, span[1] - span[0], 1.5}, node.style.color)
-			}
-		}
-	}
-
-	for word in field_draw.misspelled {
-		for line, line_idx in text_layout.lines {
-			underline_y := origin_y + line.y + text_layout.line_h - 2.5
-			for span in range_spans(text_layout, line_idx, word[0], word[1], ui.temp) {
-				for x := span[0]; x < span[1]; x += 3 {
-					draw_rect(ui, {origin_x + x, underline_y, min(2, span[1] - x), 2}, style.invalid_border)
-				}
 			}
 		}
 	}
@@ -2118,47 +1988,6 @@ field_node :: proc(ui: ^Context, node_idx: i32, open: ^Field_Open) {
 }
 
 @(private)
-field_misspelled :: proc(edit_state: ^Edit_State, lo, hi: int) -> bool {
-	for word in edit_state.spell {
-		if word == {lo, hi} do return true
-	}
-
-	return false
-}
-
-// Rechecks spelling when the text changed; the word at a focused caret waits until it is left.
-@(private)
-field_spell_update :: proc(ui: ^Context, edit_state: ^Edit_State, text: string, on: bool) {
-	if !on || ui.host.misspelled == nil {
-		clear(&edit_state.spell)
-		edit_state.spell_hash = 0
-		return
-	}
-
-	hash := hash_string(text) | 1
-	if hash == edit_state.spell_hash do return
-
-	edit_state.spell_hash = hash
-	clear(&edit_state.spell)
-	append(&edit_state.spell, ..ui.host.misspelled(text, ui.temp))
-}
-
-@(private)
-field_spell_guesses :: proc(ui: ^Context, edit_state: ^Edit_State, text: string, lo, hi: int) {
-	for guess in edit_state.guesses {
-		delete(guess, ui.allocator)
-	}
-
-	clear(&edit_state.guesses)
-	edit_state.guess_word = {lo, hi}
-	if ui.host.spell_guesses == nil do return
-
-	for guess in ui.host.spell_guesses(text[lo:hi], ui.temp) {
-		append(&edit_state.guesses, strings.clone(guess, ui.allocator))
-	}
-}
-
-@(private)
 field_can :: proc(edit: ^Edit_Ctx) -> Text_Menu {
 	edit_state := edit.state
 	selection_lo, selection_hi := sel_range(edit_state)
@@ -2187,73 +2016,18 @@ field_menu :: proc(ui: ^Context, open: ^Field_Open) -> bool {
 	}
 
 	can := field_can(edit)
-	lo, hi := sel_range(edit_state)
-	can.services = !edit.password
-	can.selected = ""
-	if !edit.password do can.selected = ec_text(edit)[lo:hi]
+	can.substitutions = !edit.password
 	can.smart = edit.smart
-	if lo < hi && edit_state.guess_word == {lo, hi} && field_misspelled(edit_state, lo, hi) {
-		can.spelling = true
-		can.guesses = edit_state.guesses[:]
-	}
 
-	action, menu_open, guess := text_menu(ui, can)
+	action, menu_open := text_menu(ui, can)
 	edit_state.menu_open = menu_open
 	if action == .None do return false
 
 	edit.changed = false
 	host := ui.host
 	#partial switch action {
-	case .Guess:
-		ec_replace(edit, lo, hi, can.guesses[guess], .Other)
-	case .Ignore_Spelling, .Learn_Spelling:
-		if host.spell_accept != nil {
-			host.spell_accept(ec_text(edit)[lo:hi], action == .Learn_Spelling)
-		}
-
-		edit_state.spell_hash = 0
-		edit_state.anchor = hi
-	case .Look_Up, .Speak, .Stop_Speaking, .Spelling_Panel, .Substitutions_Panel, .Service:
-		if host.text_service == nil do break
-
-		text := can.selected
-		if action == .Speak && text == "" && !edit.password {
-			text = ec_text(edit)
-		}
-		name := ""
-		if action == .Service && host.services != nil {
-			names := host.services(host.user, can.selected, ui.temp)
-			if guess < len(names) do name = names[guess]
-		}
-
-		service: Text_Service
-		#partial switch action {
-		case .Look_Up:
-			service = .Look_Up
-		case .Speak:
-			service = .Speak
-		case .Stop_Speaking:
-			service = .Stop_Speaking
-		case .Spelling_Panel:
-			service = .Spelling_Panel
-		case .Substitutions_Panel:
-			service = .Substitutions_Panel
-		case:
-			service = .Service
-		}
-
-		host.text_service(host.user, service, name, text, ui.ime.rect)
-	case .Check_Spelling:
-		if host.misspelled == nil do break
-
-		ranges := host.misspelled(ec_text(edit), ui.temp)
-		for range, range_idx in ranges {
-			if range[0] >= hi || range_idx == len(ranges) - 1 {
-				edit_state.anchor = range[0]
-				edit_state.head = range[1]
-				break
-			}
-		}
+	case .Substitutions_Panel:
+		if host.substitutions_panel != nil do host.substitutions_panel(host.user)
 	case .Smart:
 		edit_state.smart = 1
 		if edit.smart do edit_state.smart = -1
@@ -2374,14 +2148,6 @@ field_core :: proc(
 		hook_data  = options.hook_data,
 		smart      = smart,
 	}
-
-	spell := options.spell_check == .On
-	if options.spell_check == .Default {
-		spell = multiline && !options.mono && ui.host.platform == .Mac
-	}
-
-	spell = spell && !password && !edit.read_only && !options.disabled
-	field_spell_update(ui, edit_state, string(buffer[:]), spell)
 
 	submitted := false
 	committed := false
@@ -2527,17 +2293,6 @@ field_core :: proc(
 				edit_state.head = offset
 				edit_state.upstream = upstream
 				edit_state.after = false
-			}
-
-			for word in edit_state.spell {
-				if offset < word[0] || offset > word[1] || !(outside || selection_lo == selection_hi) {
-					continue
-				}
-
-				edit_state.anchor = word[0]
-				edit_state.head = word[1]
-				field_spell_guesses(ui, edit_state, ec_text(&edit), word[0], word[1])
-				break
 			}
 
 			edit_state.has_goal = false
@@ -3127,16 +2882,6 @@ field_core :: proc(
 		}
 	}
 
-	field_spell_update(ui, edit_state, string(buffer[:]), spell)
-
-	misspelled := make([dynamic][2]int, ui.temp)
-	if len(edit_state.compose) == 0 {
-		for word in edit_state.spell {
-			typing := focused && word[1] == edit_state.head && edit_state.last_kind == .Insert
-			if !typing do append(&misspelled, word)
-		}
-	}
-
 	drop := 0
 	if edit_state.drag_mode == 6 && edit_state.drop_at >= 0 {
 		drop = ec_mask(&edit, edit_state.drop_at) + 1
@@ -3147,7 +2892,6 @@ field_core :: proc(
 
 	open.draw = new(Field_Draw, ui.temp)
 	open.draw^ = {
-		misspelled  = misspelled[:],
 		text_layout = text_layout,
 		anchor      = anchor,
 		head        = caret,
@@ -3453,7 +3197,7 @@ selectable_text :: proc(ui: ^Context, node_idx: i32, result: Result, menu: bool)
 	if menu {
 		lo := min(selection.anchor, selection.head)
 		hi := max(selection.anchor, selection.head)
-		action, open, _ := text_menu(ui, {copy = lo < hi, all = len(text) > 0 && hi - lo < len(text)})
+		action, open := text_menu(ui, {copy = lo < hi, all = len(text) > 0 && hi - lo < len(text)})
 		selection.menu_open = open
 
 		#partial switch action {
