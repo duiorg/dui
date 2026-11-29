@@ -1,5 +1,7 @@
 package dui
 
+import "core:slice"
+
 Command_Kind :: enum u8 {
 	Rect,
 	Line,
@@ -11,6 +13,7 @@ Command_Kind :: enum u8 {
 	Group_End,
 	Image,
 	Svg,
+	Gpu, // a region drawn by the app's own GPU work (region_gpu)
 }
 
 Command :: struct {
@@ -32,6 +35,8 @@ Command :: struct {
 	size:         f32,
 	opacity:      f32,
 	user:         rawptr,
+	callback:     rawptr,
+	id:           Id,
 	rtl:          bool,
 }
 
@@ -139,6 +144,8 @@ draw_shadow :: proc(ui: ^Context, rect: Rect, radius: f32, shadow: Shadow) {
 	append(&ui.commands, command)
 }
 
+// Calls Config.draw_host (Renderer.draw_host) with user here in paint order, e.g. in a region's
+// draw.
 draw_host :: proc(ui: ^Context, rect: Rect, user: rawptr) {
 	append(&ui.commands, Command{kind = .Host, rect = rect, user = user})
 }
@@ -166,6 +173,51 @@ text_origin :: proc(text_layout: ^Text_Layout, line: Line, x, y: f32) -> Vec2 {
 	return {x, y + line.y + (text_layout.line_h - glyph_height) / 2}
 }
 
+@(private)
+LONG_LINE :: 4096
+
+// The part of a long left-to-right line inside the current clip, with a few ems of context on each
+// side, so a huge pasted line costs the renderer what fits on screen rather than all of it.
+@(private)
+visible_span :: proc(ui: ^Context, text_layout: ^Text_Layout, line: Line, x: f32) -> (start, end: int, start_x: f32) {
+	start, end, start_x = line.start, line.end, x
+	if line.shape == nil || line.shape.rtl do return
+
+	clip := Rect{0, 0, -1, -1}
+	for command_idx := len(ui.commands) - 1; command_idx >= 0; command_idx -= 1 {
+		if ui.commands[command_idx].kind == .Clip {
+			clip = ui.commands[command_idx].rect
+			break
+		}
+	}
+	if clip.w < 0 do return
+
+	clusters := line.shape.clusters[:]
+	rel_start := line.start - line.para_start
+	rel_end := line.end - line.para_start
+	margin := 8 * text_layout.size
+	left := clip.x - x + line.x0 - margin
+	right := clip.x + clip.w - x + line.x0 + margin
+
+	first_visible, _ := slice.binary_search_by(clusters, left, proc(cluster: Cluster, at: f32) -> slice.Ordering {
+		return .Less if cluster.x + cluster.w <= at else .Greater
+	})
+	past_visible, _ := slice.binary_search_by(clusters, right, proc(cluster: Cluster, at: f32) -> slice.Ordering {
+		return .Less if cluster.x < at else .Greater
+	})
+	// Past 2^24 em, f32 positions stop advancing and every cluster lands on the same x.
+	most := int((right - left) / (0.05 * max(text_layout.size, 1))) + 64
+	past_visible = min(past_visible, first_visible + most)
+
+	lo := rel_start
+	if first_visible < len(clusters) do lo = clamp(int(clusters[first_visible].offset), rel_start, rel_end)
+	hi := rel_end
+	if past_visible < len(clusters) do hi = clamp(int(clusters[past_visible].offset), lo, rel_end)
+
+	start_x = x + cluster_x(line.shape, lo) - line.x0
+	return line.para_start + lo, line.para_start + hi, start_x
+}
+
 draw_layout :: proc(ui: ^Context, text_layout: ^Text_Layout, x, y, w: f32, align: Align, color: Color) {
 	align_text(text_layout, w, align)
 	for line in text_layout.lines {
@@ -173,7 +225,9 @@ draw_layout :: proc(ui: ^Context, text_layout: ^Text_Layout, x, y, w: f32, align
 
 		origin := text_origin(text_layout, line, x + line.x, y)
 		if !is_bidi(line) {
-			draw_text(ui, origin, text_layout.text[line.start:line.end], text_layout.font, text_layout.size, color)
+			start, end := line.start, line.end
+			if end - start > LONG_LINE do start, end, origin.x = visible_span(ui, text_layout, line, origin.x)
+			draw_text(ui, origin, text_layout.text[start:end], text_layout.font, text_layout.size, color)
 			continue
 		}
 
@@ -638,6 +692,7 @@ hash_commands :: proc(ui: ^Context) -> u64 {
 		hash = mix(hash, u64(transmute(u32)command.uv.w) | u64(transmute(u32)command.uv.h) << 32)
 		hash = mix(hash, hash_string(command.image))
 		hash = mix(hash, u64(uintptr(command.user)))
+		hash = mix(hash, u64(uintptr(command.callback)) ~ u64(command.id))
 	}
 	return hash
 }

@@ -738,6 +738,10 @@ fn fs(v: Varyings) -> @location(0) vec4f {
 		let half_texel = 0.5 / slot_size(v.kinds.z);
 		let inside = clamp(uv, v.uv.xy + half_texel, v.uv.zw - half_texel);
 		color = sample_slot(v.kinds.z, inside, uv_dx, uv_dy) * v.color0.a;
+	} else if (kind == 6u) {
+		// An opacity layer: uv in texels, since the layer texture may grow before it is drawn.
+		let size = slot_size(v.kinds.z);
+		color = sample_slot(v.kinds.z, uv / size, uv_dx / size, uv_dy / size);
 	} else if (kind == 1u) {
 		// rect is the shadow's shape and radii its box's; uv is the box, whose inside an outer
 		// shadow leaves bare. An inset shadow's rect is the padding box and uv the hole in it.

@@ -26,25 +26,41 @@ main :: proc() {
 A container closes when its `if` ends, so `if !dui.column(ui, {}) { return }` closes the column at once and what follows lands outside it. Always put the children inside `if dui.column(...) { }`.
 
 - **Text:** `text`, `rich_text`, `select_text = true` on a box for document-style selection. Right-to-left text works everywhere.
-- **Images and SVG:** `dui.image(ui, src, ...)`, `dui.svg(ui, markup, ...)`, or `image`/`svg` on any box.
-- **Regions:** `dui.region(ui, box, draw, &state)` is a box you draw and handle input for yourself, like a canvas.
+- **Images and SVG:** `dui.image(ui, src, ...)`, `dui.svg(ui, markup, ...)`, or `image`/`svg` on any box. `Config.image_source` reads sources on a decode thread.
+- **Regions:** `dui.region(ui, box, draw, &state)` is a box you draw and handle input for yourself, like a canvas. `r.precise` is set when `r.wheel` is trackpad pixels, to pan by as is.
+  - `focusable = true` lets a click or `dui.focus` focus it; then read keys with `key_pressed` when `r.focused`.
+  - For your own text editing with IME, read keys first, then pass your text, selection, marked range and caret rect to `region_text_input(ui, r, input)` and apply each returned edit (`text_edit_apply` does it for a `[dynamic]u8`). App shortcuts then skip the keys a text field takes, as in a dui field.
+  - `region_dropped_files(ui, r)` returns files dropped on it this frame, at a point in the region, and makes file drags over it show the copy cursor.
+  - `region_gpu(ui, prepare, &state)` in a region's draw fills it with your own GPU work: before dui draws the frame, `prepare(gpu, &state)` gets dui's `SDL_GPUDevice`, the frame's command buffer and a texture the region's size in pixels (swapchain format, premultiplied alpha) to record your own passes into. dui draws it in paint order, clipped like the region. The texture is kept while its size stays, so draw when `gpu.fresh` is set or your content changed; return true to be called again next frame. Recreate your pipelines when `gpu.generation` changes: dui recreated a lost device. See `examples/gpu`; `offscreen_render` paints commands the same way without a window.
+  - `gpu_box(ui, box, prepare, &state)` is the same without a region: it draws but takes no pointer input, e.g. under a custom title bar.
+  - `draw_host(ui, rect, user)` in a draw calls `Config.draw_host` there in paint order. `draw_target(renderer)` gives it the device, command buffer and texture to record passes into, and the device `generation`.
+  - Images in your own renderer: `Image_Cache` decodes on worker threads and uploads with your `upload`/`release` procs. Set `cache.frame` and call `image_cache_ask`/`image_cache_draw` each frame, then `image_cache_poll` (or `decode_take_one` and `image_cache_arrive` for your own budget), `image_cache_end_frame`, and `image_cache_sweep` or `image_cache_forget` to evict when you choose. `image_decode`, `image_decode_file` and `Decoder` work alone too.
+  - `texture_read_later(renderer, texture, done)` reads a texture without waiting on the GPU: `done` gets the pixels a frame later.
+  - `Config.hz` (or `--dui-hz=N` in test builds) sets the frame rate instead of the display's. `frame_timing(renderer)` gives the frame's budget, start, GPU wait and time left; for your own work use the renderer's scheduler (`sched_kind`, `sched_room`, `sched_unit_begin`/`end`).
 - **Absolute boxes:** `position = .Absolute` puts a box over its parent at `offset`. `anchor` is a point on the parent and `pivot` the point on the box set there, both as fractions: `{anchor = {1, 0}, pivot = {1, 0}, offset = {-8, 8}}` sits 8 px in from the top-right corner, `{0.5, 1}` for both centres it on the bottom edge.
 - **Keys:** `shortcut(ui, mods, key)` and `key_pressed` take a key press once. `key_down(ui, .Space)` is true while a key is held, for things like hold to pan; held keys clear when the window loses focus.
 - **Pointer:** `block_pointer = true` makes a box catch the pointer and wheel, so nothing below it gets them, without making it clickable or focusable.
 - **Styles:** every component takes a `style` pointer. `ui.styles` holds the defaults for every component and the implicit parts: focus ring, text selection, scrollbars, tooltips, menus. `default_styles()` is a shadcn-like light look; set your own with `Config.styles` or by assigning `ui.styles`. dui has no themes: keep your colors in your app and build components (procs) for shared looks. `ui.prefers_dark` and `ui.prefers_reduced_motion` come from the system; the app decides what to do with them.
+- **Window:** `Config.custom_titlebar` runs the content under a transparent title bar; `titlebar_inset(ui)` gives the space beside the traffic lights and the bar's height, and `window_drag_area(ui, rect)` each frame marks where dragging moves the window (dui's own controls there still get clicks). `Config.maximize` opens it filling the screen's usable area.
+- **Quit:** call `quit_requested(ui)` every frame to be asked before Cmd-Q, the Quit menu item, the Dock or logout quit the app, then call `quit(ui)` or ignore it to cancel. Apps that never call it quit right away.
+- **Clipboard:** `clipboard_image(ui)` and `set_clipboard_image(ui, bytes, mime)` read and write images, alongside text, HTML and `clipboard_files`.
 - **Motion:** give a box a `transition` and it eases to new values. `presence` fades boxes in and out; `tween` animates your own values.
 
 **Components:**
 - Basics: `button`, `icon_button`, `link`, `text`, `rich_text`, `heading`, `label`, `muted`, `badge`, `kbd`, `card`, `divider`.
   - Buttons take `icon`, `icon_svg` or `icon_image`. `focusable = false` keeps one out of Tab order. `Button_Style.disabled` replaces the 50% fade, and a variant's `selected`/`selected_text` style `selected = true`.
-- Inputs: `field`, `text_area`, `selectable_text`, `checkbox`, `toggle_switch`, `radio_group`, `slider`, `progress`.
+- Inputs: `field`, `text_area`, `selectable_text`, `checkbox`, `toggle_switch`, `radio_group`, `slider`, `progress`, `spinner`, `color_well`.
+  - `color_editor` is the well's area, hue and alpha bars and optional swatches, to put in your own panel. `hsv_to_color`/`color_to_hsv` convert.
   - `checkbox` with `indicator = true` only shows the tick, for rows that handle the click. `Check_Style` sets the tick (`tick`, `tick_svg`) and the disabled look.
   - `Field_Style` has `hover_fill`, `hover_border` and `focus_fill`.
   - A field takes `prefix`/`suffix` text, or any content around its text with `field_begin`, `field_text` and `field_end`.
   - Give a field `id = dui.id(ui, "name")` to focus it with `dui.focus` before it is drawn.
   - `result.committed` is set on Enter, or when focus leaves after an edit. With `revert_on_escape`, Escape restores the text and sets `result.cancelled`.
+  - `clean_text` cleans text the way fields take it in (CRLF and CR to LF, no control characters), for your own text editing.
 - Lists: `listbox`/`option`, `select`, `combobox`, `tabs`, `disclosure`.
+  - `segmented` with `width` grows its segments to fill the track.
 - Overlays: `popover`, `dialog`, `tooltip`, and `layer` for any panel above everything.
+  - `popover` anchors to the last item, `anchor` (an id) or `anchor_rect`.
   - `keep_focus = true` on a `layer` or `popover` makes a non-modal panel that leaves focus, Escape and shortcuts to the app: it doesn't take focus when it opens or blur the app when clicked, and a popover then doesn't close on Escape.
   - Embedding dui: `layer_takes_keys(ui)` is true when a node has focus or a layer without `keep_focus` is open; `layer_takes_pointer(ui)` when the pointer is over a dui node or such a layer is open. `ui.open_layers` lists last frame's layers with `keep_focus`.
 - Menus: `menu`/`menu_button`, `menu_item`, `menu_check`, `submenu`, `context_menu`, `menubar`.
@@ -62,11 +78,14 @@ A container closes when its `if` ends, so `if !dui.column(ui, {}) { return }` cl
 `dui.run` owns the window, loop and renderer. To keep your own, drive the core yourself and use `dui.Window` for everything that isn't drawing: input, window focus, cursor, IME, VoiceOver and native context menus.
 
 ```odin
-dui.context_init(&ui, {shape = my_shape, clipboard_get = dui.window_clipboard_get, clipboard_set = dui.window_clipboard_set, native_menus = true})
+host := dui.Host{shape = my_shape, native_menus = true}
+dui.window_clipboard(&host) // the system clipboard: text, HTML, files, images
+dui.context_init(&ui, host)
+win.custom_titlebar = true // optional, like win.maximize; set before attaching
 dui.window_attach(&win, sdl_window, &ui)
 
 // each SDL event
-changes := dui.window_event(&win, &event) // .Density: ui.density changed, resize your renderer
+changes := dui.window_event(&win, &event) // .Density: ui.density changed, resize your renderer; .Quit: quit
 
 // each frame
 dui.frame_begin(&ui, size, time)
@@ -82,7 +101,7 @@ if dui.window_apply(&win, out) do run_again() // a native menu closed
 
 - `dui/`: the package. The core makes no draw calls; `sdl_window.odin` is the public `Window` (input, focus, IME, screen readers through [AccessKit](https://accesskit.dev), menus), `sdl_*` the rest of the native host behind `dui.run` (macOS for now), `gpu_*` its renderer, `web_host.odin` the wasm host. `libs/` holds the C bindings, `testing/` a headless harness.
 - `deps/`: builds SDL3, HarfBuzz, FreeType, SheenBidi, libunibreak and resvg from pinned sources and merges them with AccessKit into `dui/libdui.a`.
-- `examples/`: `todo` (the smallest app), `gallery` (every component), `t3` (a chat app), `7guis`, `spec` (the HTML Standard), `canvas` (an infinite canvas). One small app per feature: `styles`, `boxes`, `buttons`, `fields`, `menus`, `reorder`, `layers`, `focus`, `a11y`; run one with `mise run example styles`. They import `libs:dui` from `build/dist`, like an app.
+- `examples/`: `todo` (the smallest app), `gallery` (every component), `t3` (a chat app), `7guis`, `spec` (the HTML Standard), `canvas` (an infinite canvas). One small app per feature: `styles`, `boxes`, `buttons`, `fields`, `menus`, `reorder`, `layers`, `focus`, `a11y`, `gpu`; run one with `mise run example styles`. They import `libs:dui` from `build/dist`, like an app.
 
 Needs macOS, [mise](https://mise.jdx.dev), cmake and Rust. `mise tasks` lists everything.
 
@@ -94,4 +113,4 @@ mise run e2e           # gallery driven with real events
 mise run web:t3        # T3 example in the browser on port 8080
 ```
 
-Build with `-define:DUI_TEST=true` to script the SDL host, then run e.g. `app --dui-do='click:@Save;expect:text "Saved";shot:out.png'`; steps are in `dui/sdl_script.odin`. Build with `-define:DUI_TRACE=true` to write per-frame timings to `trace.tsv`.
+Build with `-define:DUI_TEST=true` to script the SDL host, then run e.g. `app --dui-do='click:@Save;expect:text "Saved";shot:out.png'`; steps are in `dui/sdl_script.odin`. Add `--dui-clock=virtual` to skip the waits instead of sleeping them, as the test runners do. Build with `-define:DUI_TRACE=true` to write per-frame timings to `trace.tsv`.

@@ -115,15 +115,17 @@ input_drag_over :: proc(ui: ^Context, over: bool, pos: Vec2) {
 	if over && pos != {} do ui.drag_over_pos = pos
 }
 
-input_compose :: proc(ui: ^Context, text: string, cursor: int) {
+// The IME's marked text, with the caret at byte cursor and selected bytes after it highlighted.
+input_compose :: proc(ui: ^Context, text: string, cursor: int, selected := 0) {
 	text_start := len(ui.pending_text)
 	append(&ui.pending_text, text)
 
 	compose_event := Event {
-		kind   = .Compose,
-		cursor = cursor,
-		value  = f64(len(text)),
-		target = Id(text_start),
+		kind     = .Compose,
+		cursor   = cursor,
+		value    = f64(len(text)),
+		target   = Id(text_start),
+		selected = selected,
 	}
 	append(&ui.pending, compose_event)
 }
@@ -205,7 +207,9 @@ input_pointer_cancel :: proc(ui: ^Context) {
 	ui.drag.pending = {}
 }
 
-input_wheel :: proc(ui: ^Context, delta: Vec2, pos: Vec2) {
+// precise: delta is in pixels from a trackpad or Magic Mouse, which scroll areas follow as is;
+// otherwise it comes from mouse notches, which they glide through.
+input_wheel :: proc(ui: ^Context, delta: Vec2, pos: Vec2, precise := false) {
 	input_pointer_move(ui, pos)
 	delta := delta
 	if ui.host.platform != .Mac && .Ctrl in ui.mods {
@@ -216,6 +220,7 @@ input_wheel :: proc(ui: ^Context, delta: Vec2, pos: Vec2) {
 		delta = {delta.y, 0}
 	}
 	ui.pointer.wheel += delta
+	ui.pointer.wheel_precise = precise
 }
 
 input_zoom :: proc(ui: ^Context, scale: f32, pos: Vec2) {
@@ -307,16 +312,22 @@ take_events :: proc(ui: ^Context) {
 	clear(&ui.events)
 	text := tclone(ui, string(ui.pending_text[:]))
 
+	// At most one key per frame, and never after text, so an editor that reads keys before text
+	// sees them in order.
 	split := len(ui.pending)
-	seen_key := false
+	seen_key, seen_text := false, false
 	for pending_event, pending_idx in ui.pending {
-		if pending_event.kind == .Key {
-			if seen_key {
+		#partial switch pending_event.kind {
+		case .Key:
+			if seen_key || seen_text {
 				split = pending_idx
 				break
 			}
 			seen_key = true
+		case .Text, .Compose:
+			seen_text = true
 		}
+		if split != len(ui.pending) do break
 	}
 
 	rest := make([dynamic]Event, 0, len(ui.pending) - split, ui.temp)
@@ -353,7 +364,7 @@ take_events :: proc(ui: ^Context) {
 	for event in rest {
 		kept := event
 		#partial switch event.kind {
-		case .Text, .A11y:
+		case .Text, .Drop_Text, .A11y:
 			kept.cursor = len(ui.pending_text)
 			append(&ui.pending_text, event.text)
 		case .Compose:
@@ -503,8 +514,9 @@ shortcut :: proc(ui: ^Context, mods: Mods, key: Key, repeat := true) -> bool {
 	on_button := false
 	type_select := false
 	if previous, ok := ui.previous[ui.focus]; ok {
-		in_text = .Text_Input in previous.flags
-		on_button = .Clickable in previous.flags && previous.flags & {.Text_Input, .Selectable, .Disabled} == {}
+		in_text = .Text_Input in previous.flags || (ui.focus == ui.text_region || ui.focus == ui.text_region_last)
+		on_button =
+			.Clickable in previous.flags && previous.flags & {.Text_Input, .Selectable, .Disabled, .Region} == {}
 		type_select = .Roving_Item in previous.flags
 	}
 	if behind_modal(ui) do return false

@@ -29,6 +29,7 @@ export def items [] {
 		{
 			id: "CO-174"
 			rule: "Rows animate into place on reorder (about 200 ms); rows that do not change stay still"
+			clock: "real"
 			app: "reorder"
 			steps: "idle;press:@group:Write the release notes;move:@group:Update the screenshots;wait:50;expect-moving:@group:Fix the flaky test;expect-still:@group:Tag v0.4;release;idle;expect-still:@group:Fix the flaky test;expect-still:@group:Tag v0.4"
 		}

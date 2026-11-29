@@ -15,6 +15,9 @@ RASTER_CAP :: 1024
 SUBPIXEL_MAX :: 48
 SUBPIXEL_BINS :: 4
 NO_CELL :: max(u16)
+// While zooming, a cached raster within this scale of the wanted size is drawn scaled instead of
+// rasterising a new one; the exact size follows once the zoom settles.
+ZOOM_REUSE :: 1.5
 
 Shelf :: struct {
 	y, h, x: i32,
@@ -44,6 +47,7 @@ Glyph_Entry :: struct {
 Atlas :: struct {
 	pages:     [dynamic]Shelf_Page,
 	entries:   map[u64]Glyph_Entry,
+	latest:    map[u64]u64,
 	format:    i32,
 	max_pages: int,
 }
@@ -61,6 +65,7 @@ atlas_init :: proc(atlas: ^Atlas, format: i32 = TEX_R8, max_pages := MAX_PAGES) 
 	atlas.max_pages = max_pages
 	atlas.pages = make([dynamic]Shelf_Page, 0, max_pages)
 	atlas.entries = make(map[u64]Glyph_Entry, 4096)
+	atlas.latest = make(map[u64]u64, 1024)
 }
 
 atlas_pixel_bytes :: #force_inline proc(atlas: ^Atlas) -> i32 {
@@ -76,26 +81,29 @@ atlas_destroy :: proc(atlas: ^Atlas) {
 	}
 	delete(atlas.pages)
 	delete(atlas.entries)
+	delete(atlas.latest)
 }
 
-atlas_reset :: proc(atlas: ^Atlas) {
+atlas_reset :: proc(renderer: ^Renderer, atlas: ^Atlas) {
 	clear(&atlas.entries)
+	clear(&atlas.latest)
 	for &page in atlas.pages {
-		page_reset(&page)
+		page_reset(renderer, &page)
 	}
 }
 
-atlas_begin_frame :: proc(atlas: ^Atlas) {
+atlas_begin_frame :: proc(renderer: ^Renderer, atlas: ^Atlas) {
 	if len(atlas.entries) > MAX_ENTRIES {
-		atlas_reset(atlas)
+		atlas_reset(renderer, atlas)
 	}
 }
 
 @(private)
-page_reset :: proc(page: ^Shelf_Page) {
+page_reset :: proc(renderer: ^Renderer, page: ^Shelf_Page) {
 	clear(&page.shelves)
 	page.shelf_y = 0
 	page.gen += 1
+	gpu_texture_bump(renderer, page.texture)
 }
 
 @(private)
@@ -154,7 +162,7 @@ shelf_alloc :: proc(renderer: ^Renderer, atlas: ^Atlas, w, h: i32) -> (page: int
 	}
 	if oldest < 0 do return 0, 0, 0, false
 
-	page_reset(&atlas.pages[oldest])
+	page_reset(renderer, &atlas.pages[oldest])
 	x, y, ok = page_alloc(&atlas.pages[oldest], w, h)
 	return oldest, x, y, ok
 }
@@ -195,7 +203,29 @@ atlas_glyph :: proc(
 		}
 	}
 
-	if raster_budget_spent(renderer) do return {}, false
+	// The newest raster of the glyph at any size stands in, scaled, while zooming or over budget.
+	glyph_key := u64(face_idx) << 32 | u64(glyph)
+	latest: Glyph_Entry
+	has_latest := false
+	if latest_key, found := atlas.latest[glyph_key]; found {
+		cached, has_cached := atlas.entries[latest_key]
+		if has_cached && cached.page != NO_CELL && atlas.pages[cached.page].gen == cached.gen {
+			latest = cached
+			has_latest = true
+		}
+	}
+
+	zoom_reuse := renderer.zooming && size <= latest.size * ZOOM_REUSE && latest.size <= size * ZOOM_REUSE
+	if has_latest && zoom_reuse {
+		atlas.pages[latest.page].last_frame = renderer.frame
+		renderer.partial = true
+		return latest, true
+	}
+
+	if raster_budget_spent(renderer) {
+		if has_latest do atlas.pages[latest.page].last_frame = renderer.frame
+		return latest, has_latest
+	}
 
 	sched_unit_begin(&renderer.sched, UNIT_GLYPH)
 	defer sched_unit_end(&renderer.sched)
@@ -239,6 +269,7 @@ atlas_glyph :: proc(
 		size     = size,
 	}
 	atlas.entries[key] = entry
+	atlas.latest[glyph_key] = key
 	return entry, true
 }
 

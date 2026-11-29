@@ -280,6 +280,7 @@ export def items [] {
 		{
 			id: "SY-163"
 			rule: "Nothing changing means zero CPU and zero GPU: no frame loop, and no timer wakeups except real deadlines (caret blink in a focused field, a running animation)"
+			clock: "real"
 			app: "sy-108"
 			steps: 'idle;frames:mark;wait:2000;expect-frames:0..0'
 		}
@@ -291,6 +292,7 @@ export def items [] {
 		{
 			id: "SY-165"
 			rule: "An unfocused window with a blinking caret or spinner stops those timers, and hidden spinners do not animate"
+			clock: "real"
 			app: "sy-108"
 			steps: 'idle;click:@textbox:Name;window:blur;idle;expect-caret:@textbox:Name|hidden;frames:mark;wait:1000;expect-frames:0..0'
 			needs: "dui has no spinner widget, so the spinner half is not checked; expect-caret is a proposed step"
@@ -298,6 +300,7 @@ export def items [] {
 		{
 			id: "SY-166"
 			rule: "Occlusion: when a window is fully covered, minimised, on another Space, or the display sleeps, rendering stops"
+			clock: "real"
 			app: "sy-108"
 			steps: 'idle;window:minimize;wait:300;expect-window-state:minimized;frames:mark;wait:1000;expect-frames:0..0;window:restore;idle'
 			needs: "covered and Space cases are not checked here, only minimised"
@@ -305,6 +308,7 @@ export def items [] {
 		{
 			id: "SY-167"
 			rule: "Becoming visible again repaints immediately with the current state and no stale frame"
+			clock: "real"
 			app: "sy-108"
 			steps: 'idle;window:minimize;wait:300;a11y:press|@button:Primary;wait:100;window:restore;wait:30;expect:text "Clicks 1";expect-paint:100'
 		}
@@ -321,12 +325,14 @@ export def items [] {
 		{
 			id: "SY-170"
 			rule: "A mouse move over an idle window renders only if a hover change happens (hit-test diff), not for every mouse event"
+			clock: "real"
 			app: "sy-108"
 			steps: 'idle;frames:mark;flood:200|move:780,580;wait:200;expect-frames:0..0'
 		}
 		{
 			id: "SY-171"
 			rule: "Input events are coalesced to one render per frame; high-rate mice (1000 Hz) do not cause more than one frame per vsync"
+			clock: "real"
 			app: "sy-108"
 			steps: 'idle;frames:mark;flood:200|wheel:@scrollarea:List|-10;expect-frames:1..2'
 		}

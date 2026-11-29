@@ -29,6 +29,7 @@ Glyph_Store :: struct {
 	bands:       [dynamic]u32,
 	glyphs:      map[u64]Vector_Glyph,
 	colors:      map[u64]Vector_Glyph,
+	gen:         u64,
 	curves_sent: int,
 	bands_sent:  int,
 	curves_cap:  int,
@@ -88,6 +89,7 @@ glyph_store_reset :: proc(store: ^Glyph_Store) {
 	clear(&store.colors)
 	store.curves_sent = 0
 	store.bands_sent = 0
+	store.gen += 1
 }
 
 glyph_store_begin_frame :: proc(store: ^Glyph_Store) {

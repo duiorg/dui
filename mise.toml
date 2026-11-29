@@ -55,7 +55,7 @@ run = 'mkdir build; odin run examples/todo -o:none -out:build/todo-dev $env.DUI'
 [tasks.example]
 description = "Run a feature example: mise run example styles"
 depends = ["dist"]
-usage = 'arg "<name>" help="styles, boxes, buttons, fields, menus, reorder, layers, focus or a11y"'
+usage = 'arg "<name>" help="styles, boxes, buttons, fields, menus, reorder, layers, focus, a11y or gpu"'
 shell = "nu -c"
 run = 'mkdir build; odin run $"examples/($env.usage_name)" -o:none $"-out:build/($env.usage_name)-dev" $env.DUI'
 
@@ -67,12 +67,23 @@ run = 'mkdir build; odin build examples/gallery -vet -o:speed -out:build/gallery
 
 [tasks.test]
 description = "Headless tests of the whole library, and a check that the Metal shader is current"
+depends = ["test:unit", "test:gpu", "test:shader"]
+
+[tasks."test:unit"]
+hide = true
 depends = ["deps"]
 shell = "nu -c"
-run = [
-  "mkdir build; odin test tests -vet -out:build/tests",
-  "scripts/msl.nu --check",
-]
+run = "mkdir build; odin test tests -vet -out:build/tests"
+
+[tasks."test:gpu"]
+hide = true
+depends = ["deps"]
+shell = "nu -c"
+run = "mkdir build; odin run tests/gpu -vet -out:build/gpu-tests"
+
+[tasks."test:shader"]
+hide = true
+run = "scripts/msl.nu --check"
 
 [tasks.shader]
 description = "Translate dui/gpu.wgsl into dui/gpu.metal"

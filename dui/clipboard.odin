@@ -20,6 +20,24 @@ clipboard_files :: proc(ui: ^Context) -> []string {
 	return ui.host.clipboard_files(ui.host.user, ui.temp)
 }
 
+// The image on the clipboard as encoded bytes, PNG first, with its MIME type; nil when none.
+clipboard_image :: proc(ui: ^Context) -> (bytes: []u8, mime: string) {
+	if ui.host.clipboard_image == nil do return nil, ""
+
+	return ui.host.clipboard_image(ui.host.user, ui.temp)
+}
+
+// Puts an encoded image on the clipboard; mime names its format, such as "image/png".
+set_clipboard_image :: proc(ui: ^Context, bytes: []u8, mime: string) {
+	host := ui.host
+	if host.clipboard_set_image == nil do return
+
+	host.clipboard_set_image(host.user, bytes, mime)
+	if host.clipboard_count != nil {
+		ui.clip_watch.own_count = host.clipboard_count(host.user)
+	}
+}
+
 // Watches the clipboard: true in the frame after another app put something new on it, with its
 // text. The text is read once per change, and the app's own copies are not reported.
 clipboard_changed :: proc(ui: ^Context) -> (text: string, changed: bool) {

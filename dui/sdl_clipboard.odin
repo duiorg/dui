@@ -12,11 +12,14 @@ import AK "vendor:darwin/AppKit"
 HTML_TYPE :: "public.html"
 FILE_URL_TYPE :: "public.file-url"
 
+// Set by scripts: the clipboard is a private pasteboard per run.
+clip_scripted: bool
+
 // The pasteboard dui uses: the general one, or the script's private one so parallel runs don't
 // share it.
-clip_board :: proc(host: ^Sdl_Host) -> ^AK.Pasteboard {
+clip_board :: proc() -> ^AK.Pasteboard {
 	when DUI_TEST {
-		if host.use_fake do return script_clip_board()
+		if clip_scripted do return script_clip_board()
 	}
 
 	return AK.Pasteboard.generalPasteboard()
@@ -190,23 +193,44 @@ board_files :: proc(board: ^AK.Pasteboard, allocator: mem.Allocator) -> []string
 	return files[:]
 }
 
-clip_set_html :: proc(user: rawptr, text, html: string) {
-	host := (^Sdl_Host)(user)
-	when DUI_TEST {
-		if host.use_fake && script_clip.fail do return
+// Clipboard image types as MIME names, with the pasteboard type of each, in the order read.
+CLIP_IMAGE_TYPES := [?][2]string {
+	{"image/png", "public.png"},
+	{"image/tiff", "public.tiff"},
+	{"image/jpeg", "public.jpeg"},
+	{"image/gif", "com.compuserve.gif"},
+	{"image/webp", "org.webmproject.webp"},
+	{"image/heic", "public.heic"},
+}
+
+board_image :: proc(board: ^AK.Pasteboard, allocator: mem.Allocator) -> (bytes: []u8, mime: string) {
+	pool := NS.AutoreleasePool.alloc()->init()
+	defer pool->drain()
+
+	for type in CLIP_IMAGE_TYPES {
+		data := board->dataForType(pb_str(type[1]))
+		if data == nil || data->length() == 0 do continue
+
+		bytes = make([]u8, int(data->length()), allocator)
+		copy(bytes, ([^]u8)(data->bytes())[:len(bytes)])
+		return bytes, type[0]
 	}
-
-	board_write(clip_board(host), text, html)
+	return nil, ""
 }
 
-clip_files :: proc(user: rawptr, allocator: mem.Allocator) -> []string {
-	host := (^Sdl_Host)(user)
-	return board_files(clip_board(host), allocator)
-}
+// Writes the image under its type; mime is a MIME name or a pasteboard type.
+board_write_image :: proc(board: ^AK.Pasteboard, bytes: []u8, mime: string) {
+	pool := NS.AutoreleasePool.alloc()->init()
+	defer pool->drain()
 
-clip_count :: proc(user: rawptr) -> int {
-	host := (^Sdl_Host)(user)
-	return int(clip_board(host)->changeCount())
+	type := mime
+	for known in CLIP_IMAGE_TYPES {
+		if known[0] == mime do type = known[1]
+	}
+	board->clearContents()
+	clip_promise_free()
+	data := NS.Data.dataWithBytes(raw_data(bytes), NS.UInteger(len(bytes)))
+	board->setData(data, pb_str(type))
 }
 
 // The text of an HTML fragment: tags dropped, entities decoded, blocks on their own lines.

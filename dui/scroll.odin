@@ -154,6 +154,12 @@ scroll_begin :: proc(
 		}
 		scroll_state.pending.y -= wheel.y
 		clamp_pending(scroll_state)
+		// Pixel deltas from a trackpad keep the content under the fingers; only notches glide.
+		if ui.pointer.wheel_precise {
+			scroll_state.offset += scroll_state.pending
+			scroll_state.pending = {}
+			scroll_state.vel = {}
+		}
 		scroll_state.last_active = ui.time
 		scroll_busy(ui)
 
@@ -1055,6 +1061,7 @@ pick_wheel_target :: proc(ui: ^Context) {
 	if ui.pointer.pressed != {} do ui.wheel_latch = 0
 	if ui.wheel_passed != {} {
 		ui.pointer.wheel += ui.wheel_passed
+		ui.pointer.wheel_precise = ui.wheel_passed_precise
 		ui.wheel_target = wheel_target_under(ui, ui.pointer.wheel, ui.wheel_passed_by)
 		ui.wheel_latch = ui.wheel_target
 		ui.wheel_latch_until = ui.time + WHEEL_LATCH_IDLE
@@ -1069,7 +1076,10 @@ pick_wheel_target :: proc(ui: ^Context) {
 	fresh := ui.wheel_latch == 0 || !latch_alive || ui.time >= ui.wheel_latch_until
 	if fresh {
 		ui.wheel_axis = -1
-		if abs(wheel.x) > 2 * abs(wheel.y) {
+		// A region pans in both axes; only scroll areas keep a gesture to its first axis.
+		under, known := ui.previous[wheel_target_under(ui, wheel)]
+		if known && .Region in under.flags {
+		} else if abs(wheel.x) > 2 * abs(wheel.y) {
 			ui.wheel_axis = 0
 		} else if abs(wheel.y) > 2 * abs(wheel.x) {
 			ui.wheel_axis = 1

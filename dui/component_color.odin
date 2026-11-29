@@ -29,20 +29,38 @@ Color_Well :: struct {
 	key:      u64,
 }
 
+// Area, hue and alpha bars, and an optional swatch row, to embed in your own panel.
+Color_Editor :: struct {
+	no_alpha:    bool,
+	// nil shows no swatch row.
+	swatches:    []Swatch,
+	// The area's size; 0 is 224 by 150.
+	width:       f32,
+	height:      f32,
+	alpha_label: string,
+	key:         u64,
+}
+
+// Hue, saturation and brightness live here, so hue survives greys and saturation survives black.
+@(private)
+Color_Editor_State :: struct {
+	hue:        f32,
+	saturation: f32,
+	brightness: f32,
+	alpha:      f32,
+	last:       Color,
+	synced:     bool,
+	tip:        Id,
+	dragging:   bool,
+	grab:       Vec2,
+}
+
 @(private)
 Color_Well_State :: struct {
-	hue:         f32,
-	saturation:  f32,
-	brightness:  f32,
-	alpha:       f32,
-	last:        Color,
-	synced:      bool,
-	open:        bool,
-	hex:         strings.Builder,
-	tip:         Id,
-	hex_focused: bool,
-	dragging:    bool,
-	grab:        Vec2,
+	using editor: Color_Editor_State,
+	open:         bool,
+	hex:          strings.Builder,
+	hex_focused:  bool,
 }
 
 @(private = "file")
@@ -245,6 +263,7 @@ Bar :: struct {
 	fraction: f32,
 	segments: []Gradient,
 	thumb:    Color,
+	width:    f32,
 }
 
 @(private = "file")
@@ -255,10 +274,10 @@ bar :: proc(ui: ^Context, id: Id, options: Bar) -> Result {
 		id,
 		{
 			dir = .Row,
-			width = fixed(AREA_W),
+			width = fixed(options.width),
 			height = fixed(BAR_H),
 			radius = BAR_H / 2,
-			clip = true,
+			padding = {left = BAR_H / 2, right = BAR_H / 2},
 			clickable = true,
 			focusable = true,
 			role = .Slider,
@@ -273,6 +292,26 @@ bar :: proc(ui: ^Context, id: Id, options: Bar) -> Result {
 	bar_node.a11y.value = tclone(ui, options.text)
 	bar_node.a11y.num = f64(options.fraction)
 	bar_node.a11y.max = 1
+
+	// Clips are square, so round caps in the end colours sit under the segments' ends.
+	if len(options.segments) > 0 {
+		first := options.segments[0]
+		last := options.segments[len(options.segments) - 1]
+		caps := [2]Color{first.stops[0].color, last.stops[last.count - 1].color}
+		for cap_color, cap_idx in caps {
+			side := f32(cap_idx)
+			cap_box := Box {
+				position = .Absolute,
+				anchor   = {side, 0.5},
+				pivot    = {side, 0.5},
+				width    = fixed(BAR_H),
+				height   = fixed(BAR_H),
+				radius   = BAR_H / 2,
+				fill     = cap_color,
+			}
+			add_node(ui, sub_id(id, 0xca9 + u64(cap_idx)), .Box, cap_box)
+		}
+	}
 
 	for gradient, segment_idx in options.segments {
 		add_node(ui, sub_id(id, 0x6a + u64(segment_idx)), .Box, {width = grow(), height = grow(), gradient = gradient})
@@ -305,19 +344,331 @@ pointer_fraction :: proc(ui: ^Context, rect: Rect, grab: Vec2 = {}) -> Vec2 {
 	return {clamp((pos.x - rect.x) / rect.w, 0, 1), clamp((pos.y - rect.y) / rect.h, 0, 1)}
 }
 
+
+@(private = "file")
+editor_sync :: proc(state: ^Color_Editor_State, color: Color) {
+	hue, saturation, brightness := color_to_hsv(color)
+	fresh := !state.synced
+	if fresh || (saturation > 0 && brightness > 0) do state.hue = hue
+	if fresh || brightness > 0 do state.saturation = saturation
+	state.brightness = brightness
+	state.alpha = f32(color.a) / 255
+	state.last = color
+	state.synced = true
+}
+
+// The colour's area, hue and alpha bars and swatch row, for apps that build their own picker
+// panel. `changed` is set while editing, `committed` when a drag ends or a swatch is picked.
+color_editor :: proc(ui: ^Context, value: ^Color, options: Color_Editor = {}, loc := #caller_location) -> Result {
+	id := make_id(ui, loc, options.key)
+	editor_state, _ := get_state(ui, sub_id(id, 0xc01), Color_Editor_State)
+
+	width := options.width > 0 ? options.width : AREA_W
+	enter_node(ui, id, {dir = .Column, gap = ui.styles.popover.gap, width = fixed(width)})
+	result := color_editor_parts(ui, id, editor_state, value, options)
+	if options.swatches != nil && swatch_row(ui, id, editor_state, value, options.swatches, width) {
+		result.changed = true
+		result.committed = true
+	}
+	leave(ui)
+
+	if result.changed do ui.dirty = true
+	return result
+}
+
+@(private = "file")
+color_editor_parts :: proc(
+	ui: ^Context,
+	id: Id,
+	state: ^Color_Editor_State,
+	value: ^Color,
+	options: Color_Editor,
+) -> (
+	result: Result,
+) {
+	if !state.synced || value^ != state.last do editor_sync(state, value^)
+
+	width := options.width > 0 ? options.width : AREA_W
+	height := options.height > 0 ? options.height : AREA_H
+	area_id := sub_id(id, 0xa4ea)
+	sat_id := sub_id(id, 0x5a7)
+	bright_id := sub_id(id, 0xb41)
+	hue_id := sub_id(id, 0x40e)
+	alpha_id := sub_id(id, 0xa1f)
+
+	edited := false
+	area_rect := rect_of(ui, area_id)
+	on_area := ui.active == area_id || ui.active == sat_id || ui.active == bright_id
+	if on_area && ui.pointer.down[.Left] {
+		if ui.active == area_id && ui.focus != sat_id {
+			set_focus(ui, sat_id, false)
+		}
+		if !state.dragging {
+			state.grab = {}
+			if ui.active != area_id {
+				thumb := Vec2 {
+					area_rect.x + state.saturation * area_rect.w,
+					area_rect.y + (1 - state.brightness) * area_rect.h,
+				}
+				state.grab = ui.pointer.pos - thumb
+			}
+		}
+		pointer_at := pointer_fraction(ui, area_rect, state.grab)
+		state.saturation = round_step(pointer_at.x)
+		state.brightness = round_step(1 - pointer_at.y)
+		state.dragging = true
+		edited = true
+	} else if state.dragging {
+		state.dragging = false
+		result.committed = true
+	}
+
+	// Each axis is its own slider; a key on the other axis moves focus to it, so Home and End act on the last axis used.
+	handover := [2][]Key{{.Up, .Down, .Page_Up, .Page_Down}, {.Left, .Right}}
+	for channel_ids, axis in ([2][2]Id{{sat_id, bright_id}, {bright_id, sat_id}}) {
+		if ui.focus != channel_ids[0] do continue
+
+		for key in handover[axis] {
+			if key_peek(ui, key) || key_peek(ui, key, {.Shift}) {
+				set_focus(ui, channel_ids[1], ui.focus_visible)
+				break
+			}
+		}
+		break
+	}
+
+	if ui.focus == sat_id && bar_keys(ui, &state.saturation, 0.01, 0.1, 0, 1) {
+		edited = true
+	}
+	if ui.focus == bright_id && bar_keys(ui, &state.brightness, 0.01, 0.1, 0, 1) {
+		edited = true
+	}
+
+	hue_color := hsv_to_color(state.hue, 1, 1)
+	enter_node(
+		ui,
+		area_id,
+		{
+			width = fixed(width),
+			height = fixed(height),
+			radius = 6,
+			clickable = true,
+			cursor = .Pointer,
+			gradient = linear_gradient(90, {255, 255, 255, 255}, hue_color),
+		},
+	)
+	add_node(
+		ui,
+		sub_id(area_id, 1),
+		.Box,
+		{
+			position = .Absolute,
+			width = fixed(width),
+			height = fixed(height),
+			radius = 6,
+			gradient = linear_gradient(180, {0, 0, 0, 0}, {0, 0, 0, 255}),
+		},
+	)
+	// Both axes sit on the thumb, so a click on it keeps the colour.
+	channel :: proc(
+		ui: ^Context,
+		id: Id,
+		label: string,
+		amount: f32,
+		thumb_pos: Vec2,
+		fill: Color,
+		extra: Node_Flags,
+	) {
+		channel_idx := add_node(
+			ui,
+			id,
+			.Box,
+			{
+				position = .Absolute,
+				anchor = thumb_pos,
+				pivot = {0.5, 0.5},
+				width = fixed(THUMB),
+				height = fixed(THUMB),
+				radius = THUMB / 2,
+				clickable = true,
+				focusable = true,
+				role = .Slider,
+				label = label,
+				cursor = .Pointer,
+				fill = fill,
+				border = {255, 255, 255, 255},
+				border_width = 2,
+				shadow = {color = {0, 0, 0, 120}, blur = 3},
+			},
+			extra,
+		)
+		channel_node := &ui.nodes[channel_idx]
+		channel_node.a11y.value = percent_text(amount)
+		channel_node.a11y.num = f64(amount)
+		channel_node.a11y.max = 1
+	}
+
+	thumb_at := Vec2{state.saturation, 1 - state.brightness}
+	thumb_fill := hsv_to_color(state.hue, state.saturation, state.brightness)
+	channel(ui, bright_id, "Brightness", state.brightness, thumb_at, thumb_fill, {.No_Tab})
+	channel(ui, sat_id, "Saturation", state.saturation, thumb_at, thumb_fill, {})
+	leave(ui)
+
+	if ui.focus == hue_id && bar_keys(ui, &state.hue, 1, 10, 0, 360) {
+		state.tip = hue_id
+		edited = true
+	}
+
+	if ui.active == hue_id && ui.pointer.down[.Left] {
+		hue_pointer := pointer_fraction(ui, rect_of(ui, hue_id))
+		state.hue = math.round(hue_pointer.x * 360)
+		state.tip = hue_id
+		edited = true
+	}
+
+	hue_segments := make([]Gradient, 6, ui.temp)
+	for segment_idx in 0 ..< 6 {
+		hue_segments[segment_idx] = linear_gradient(
+			90,
+			hsv_to_color(f32(segment_idx) * 60, 1, 1),
+			hsv_to_color(f32(segment_idx + 1) * 60, 1, 1),
+		)
+	}
+
+	hue_text := fmt.tprintf("%d°", int(math.round(state.hue)))
+	bar(
+		ui,
+		hue_id,
+		{
+			label = "Hue",
+			text = hue_text,
+			fraction = state.hue / 360,
+			segments = hue_segments,
+			thumb = hue_color,
+			width = width,
+		},
+	)
+	if state.tip == hue_id && (ui.focus == hue_id || ui.active == hue_id) {
+		value_tip(ui, sub_id(hue_id, 0x717), hue_id, hue_text)
+	}
+
+	if !options.no_alpha {
+		if ui.focus == alpha_id && bar_keys(ui, &state.alpha, 0.01, 0.1, 0, 1) {
+			state.tip = alpha_id
+			edited = true
+		}
+
+		if ui.active == alpha_id && ui.pointer.down[.Left] {
+			alpha_pointer := pointer_fraction(ui, rect_of(ui, alpha_id))
+			state.alpha = round_step(alpha_pointer.x)
+			state.tip = alpha_id
+			edited = true
+		}
+
+		opaque := hsv_to_color(state.hue, state.saturation, state.brightness)
+		alpha_text := percent_text(state.alpha)
+		alpha_label := options.alpha_label != "" ? options.alpha_label : "Alpha"
+		bar(
+			ui,
+			alpha_id,
+			{
+				label = alpha_label,
+				text = alpha_text,
+				fraction = state.alpha,
+				segments = {linear_gradient(90, with_alpha(opaque, 0), opaque)},
+				thumb = opaque,
+				width = width,
+			},
+		)
+		if state.tip == alpha_id && (ui.focus == alpha_id || ui.active == alpha_id) {
+			value_tip(ui, sub_id(alpha_id, 0x717), alpha_id, alpha_text)
+		}
+	}
+
+	if ui.focus != hue_id && ui.focus != alpha_id && ui.active != hue_id && ui.active != alpha_id {
+		state.tip = 0
+	}
+
+	if edited {
+		alpha := options.no_alpha ? f32(value^.a) / 255 : state.alpha
+		next_color := hsv_to_color(state.hue, state.saturation, state.brightness, alpha)
+		state.last = next_color
+		if next_color != value^ {
+			value^ = next_color
+			result.changed = true
+		}
+	}
+
+	return result
+}
+
+@(private = "file")
+swatch_row :: proc(
+	ui: ^Context,
+	id: Id,
+	state: ^Color_Editor_State,
+	value: ^Color,
+	swatches: []Swatch,
+	width: f32,
+) -> (
+	picked: bool,
+) {
+	list_id := sub_id(id, 0x5a1c)
+	enter_node(
+		ui,
+		list_id,
+		{dir = .Row, gap = 6, wrap = true, width = fixed(width), role = .Listbox, label = "Swatches"},
+	)
+	roving_begin(ui, list_id)
+	for swatch, swatch_idx in swatches {
+		swatch_id := sub_id(list_id, u64(swatch_idx) + 1)
+		swatch_result := interact(ui, swatch_id)
+		if swatch_result.clicked && value^ != swatch.color {
+			value^ = swatch.color
+			editor_sync(state, swatch.color)
+			picked = true
+			ui.dirty = true
+		}
+
+		selected := value^ == swatch.color
+		swatch_box := Box {
+			width        = fixed(22),
+			height       = fixed(22),
+			radius       = 11,
+			fill         = swatch.color,
+			clickable    = true,
+			focusable    = true,
+			role         = .Option,
+			label        = swatch.name,
+			cursor       = .Pointer,
+			border       = with_alpha(ui.styles.text.color, 40),
+			border_width = 1,
+		}
+		if selected {
+			swatch_box.border = ui.styles.text.color
+			swatch_box.border_width = 2
+		}
+
+		swatch_node_idx := enter_node(ui, swatch_id, swatch_box, {.Roving_Item})
+		if selected {
+			ui.nodes[swatch_node_idx].a11y.states += {.Selected}
+			mark_stop(ui, swatch_id)
+			icon_child(ui, swatch_id, 1, .Check, 14, {255, 255, 255, 255})
+		}
+		leave(ui)
+	}
+
+	roving_end(ui, list_id, {horizontal = true, home_end = true})
+	leave(ui)
+	return picked
+}
+
 // A button showing a colour; it opens a panel with a saturation and brightness area,
 // hue and alpha sliders, a hex field and swatches.
 color_well :: proc(ui: ^Context, value: ^Color, options: Color_Well = {}, loc := #caller_location) -> Result {
 	id := make_id(ui, loc, options.key)
 	result := interact(ui, id)
 	well_state, _ := get_state(ui, sub_id(id, 0xc01), Color_Well_State, color_well_destroy)
-
-	if !well_state.synced || value^ != well_state.last {
-		well_state.hue, well_state.saturation, well_state.brightness = color_to_hsv(value^)
-		well_state.alpha = f32(value^.a) / 255
-		well_state.last = value^
-		well_state.synced = true
-	}
 
 	box := button_box(ui, {variant = .Outline, width = fixed(44), disabled = options.disabled, label = options.label})
 	box.padding = all(4)
@@ -350,217 +701,11 @@ color_well :: proc(ui: ^Context, value: ^Color, options: Color_Well = {}, loc :=
 	}
 
 	changed := false
-	apply := proc(well_state: ^Color_Well_State, value: ^Color) -> bool {
-		next_color := hsv_to_color(well_state.hue, well_state.saturation, well_state.brightness, well_state.alpha)
-		well_state.last = next_color
-		if next_color == value^ do return false
-
-		value^ = next_color
-
-		return true
-	}
-
 	push_scope(ui, u64(id))
 	if popover(ui, &well_state.open, {label = options.label, anchor = id}) {
-		area_id := sub_id(id, 0xa4ea)
-		sat_id := sub_id(id, 0x5a7)
-		bright_id := sub_id(id, 0xb41)
-		hue_id := sub_id(id, 0x40e)
-		alpha_id := sub_id(id, 0xa1f)
-
-		edited := false
-		area_rect := rect_of(ui, area_id)
-		on_area := ui.active == area_id || ui.active == sat_id || ui.active == bright_id
-		if on_area && ui.pointer.down[.Left] {
-			if ui.active == area_id && ui.focus != sat_id {
-				set_focus(ui, sat_id, false)
-			}
-			if !well_state.dragging {
-				well_state.grab = {}
-				if ui.active != area_id {
-					thumb := Vec2 {
-						area_rect.x + well_state.saturation * area_rect.w,
-						area_rect.y + (1 - well_state.brightness) * area_rect.h,
-					}
-					well_state.grab = ui.pointer.pos - thumb
-				}
-			}
-			pointer_at := pointer_fraction(ui, area_rect, well_state.grab)
-			well_state.saturation = round_step(pointer_at.x)
-			well_state.brightness = round_step(1 - pointer_at.y)
-			well_state.dragging = true
-			edited = true
-		} else if well_state.dragging {
-			well_state.dragging = false
-			result.committed = true
-		}
-
-		// Each axis is its own slider; a key on the other axis moves focus to it, so Home and End act on the last axis used.
-		handover := [2][]Key{{.Up, .Down, .Page_Up, .Page_Down}, {.Left, .Right}}
-		for channel_ids, axis in ([2][2]Id{{sat_id, bright_id}, {bright_id, sat_id}}) {
-			if ui.focus != channel_ids[0] do continue
-
-			for key in handover[axis] {
-				if key_peek(ui, key) || key_peek(ui, key, {.Shift}) {
-					set_focus(ui, channel_ids[1], ui.focus_visible)
-					break
-				}
-			}
-			break
-		}
-
-		if ui.focus == sat_id && bar_keys(ui, &well_state.saturation, 0.01, 0.1, 0, 1) {
-			edited = true
-		}
-		if ui.focus == bright_id && bar_keys(ui, &well_state.brightness, 0.01, 0.1, 0, 1) {
-			edited = true
-		}
-
-		hue_color := hsv_to_color(well_state.hue, 1, 1)
-		enter_node(
-			ui,
-			area_id,
-			{
-				width = fixed(AREA_W),
-				height = fixed(AREA_H),
-				radius = 6,
-				clickable = true,
-				cursor = .Pointer,
-				gradient = linear_gradient(90, {255, 255, 255, 255}, hue_color),
-			},
-		)
-		add_node(
-			ui,
-			sub_id(area_id, 1),
-			.Box,
-			{
-				position = .Absolute,
-				width = fixed(AREA_W),
-				height = fixed(AREA_H),
-				radius = 6,
-				gradient = linear_gradient(180, {0, 0, 0, 0}, {0, 0, 0, 255}),
-			},
-		)
-		// Both axes sit on the thumb, so a click on it keeps the colour.
-		channel :: proc(
-			ui: ^Context,
-			id: Id,
-			label: string,
-			amount: f32,
-			thumb_pos: Vec2,
-			fill: Color,
-			extra: Node_Flags,
-		) {
-			channel_idx := add_node(
-				ui,
-				id,
-				.Box,
-				{
-					position = .Absolute,
-					anchor = thumb_pos,
-					pivot = {0.5, 0.5},
-					width = fixed(THUMB),
-					height = fixed(THUMB),
-					radius = THUMB / 2,
-					clickable = true,
-					focusable = true,
-					role = .Slider,
-					label = label,
-					cursor = .Pointer,
-					fill = fill,
-					border = {255, 255, 255, 255},
-					border_width = 2,
-					shadow = {color = {0, 0, 0, 120}, blur = 3},
-				},
-				extra,
-			)
-			channel_node := &ui.nodes[channel_idx]
-			channel_node.a11y.value = percent_text(amount)
-			channel_node.a11y.num = f64(amount)
-			channel_node.a11y.max = 1
-		}
-
-		thumb_at := Vec2{well_state.saturation, 1 - well_state.brightness}
-		thumb_fill := hsv_to_color(well_state.hue, well_state.saturation, well_state.brightness)
-		channel(ui, bright_id, "Brightness", well_state.brightness, thumb_at, thumb_fill, {.No_Tab})
-		channel(ui, sat_id, "Saturation", well_state.saturation, thumb_at, thumb_fill, {})
-		leave(ui)
-
-		if ui.focus == hue_id && bar_keys(ui, &well_state.hue, 1, 10, 0, 360) {
-			well_state.tip = hue_id
-			edited = true
-		}
-
-		if ui.active == hue_id && ui.pointer.down[.Left] {
-			hue_pointer := pointer_fraction(ui, rect_of(ui, hue_id))
-			well_state.hue = math.round(hue_pointer.x * 360)
-			well_state.tip = hue_id
-			edited = true
-		}
-
-		hue_segments := make([]Gradient, 6, ui.temp)
-		for segment_idx in 0 ..< 6 {
-			hue_segments[segment_idx] = linear_gradient(
-				90,
-				hsv_to_color(f32(segment_idx) * 60, 1, 1),
-				hsv_to_color(f32(segment_idx + 1) * 60, 1, 1),
-			)
-		}
-
-		hue_text := fmt.tprintf("%d°", int(math.round(well_state.hue)))
-		bar(
-			ui,
-			hue_id,
-			{
-				label = "Hue",
-				text = hue_text,
-				fraction = well_state.hue / 360,
-				segments = hue_segments,
-				thumb = hue_color,
-			},
-		)
-		if well_state.tip == hue_id && (ui.focus == hue_id || ui.active == hue_id) {
-			value_tip(ui, sub_id(hue_id, 0x717), hue_id, hue_text)
-		}
-
-		if !options.no_alpha {
-			if ui.focus == alpha_id && bar_keys(ui, &well_state.alpha, 0.01, 0.1, 0, 1) {
-				well_state.tip = alpha_id
-				edited = true
-			}
-
-			if ui.active == alpha_id && ui.pointer.down[.Left] {
-				alpha_pointer := pointer_fraction(ui, rect_of(ui, alpha_id))
-				well_state.alpha = round_step(alpha_pointer.x)
-				well_state.tip = alpha_id
-				edited = true
-			}
-
-			opaque := hsv_to_color(well_state.hue, well_state.saturation, well_state.brightness)
-			alpha_text := percent_text(well_state.alpha)
-			bar(
-				ui,
-				alpha_id,
-				{
-					label = "Alpha",
-					text = alpha_text,
-					fraction = well_state.alpha,
-					segments = {linear_gradient(90, with_alpha(opaque, 0), opaque)},
-					thumb = opaque,
-				},
-			)
-			if well_state.tip == alpha_id && (ui.focus == alpha_id || ui.active == alpha_id) {
-				value_tip(ui, sub_id(alpha_id, 0x717), alpha_id, alpha_text)
-			}
-		}
-
-		if ui.focus != hue_id && ui.focus != alpha_id && ui.active != hue_id && ui.active != alpha_id {
-			well_state.tip = 0
-		}
-
-		if edited && apply(well_state, value) {
-			changed = true
-		}
+		parts := color_editor_parts(ui, id, &well_state.editor, value, {no_alpha = options.no_alpha})
+		if parts.changed do changed = true
+		if parts.committed do result.committed = true
 
 		hex_now := color_hex(value^)
 		hex_field_id := sub_id(id, 0x4e8)
@@ -575,9 +720,7 @@ color_well :: proc(ui: ^Context, value: ^Color, options: Color_Well = {}, loc :=
 		if hex.committed {
 			if parsed, ok := parse_color_hex(strings.to_string(well_state.hex)); ok {
 				value^ = parsed
-				well_state.hue, well_state.saturation, well_state.brightness = color_to_hsv(parsed)
-				well_state.alpha = f32(parsed.a) / 255
-				well_state.last = parsed
+				editor_sync(&well_state.editor, parsed)
 				changed = true
 				result.committed = true
 			}
@@ -588,57 +731,10 @@ color_well :: proc(ui: ^Context, value: ^Color, options: Color_Well = {}, loc :=
 
 		swatches := options.swatches
 		if swatches == nil do swatches = DEFAULT_SWATCHES[:]
-
-		list_id := sub_id(id, 0x5a1c)
-		enter_node(
-			ui,
-			list_id,
-			{dir = .Row, gap = 6, wrap = true, width = fixed(AREA_W), role = .Listbox, label = "Swatches"},
-		)
-		roving_begin(ui, list_id)
-		for swatch, swatch_idx in swatches {
-			swatch_id := sub_id(list_id, u64(swatch_idx) + 1)
-			swatch_result := interact(ui, swatch_id)
-			if swatch_result.clicked && value^ != swatch.color {
-				value^ = swatch.color
-				well_state.hue, well_state.saturation, well_state.brightness = color_to_hsv(swatch.color)
-				well_state.alpha = 1
-				well_state.last = swatch.color
-				changed = true
-				result.committed = true
-				ui.dirty = true
-			}
-
-			selected := value^ == swatch.color
-			swatch_box := Box {
-				width        = fixed(22),
-				height       = fixed(22),
-				radius       = 11,
-				fill         = swatch.color,
-				clickable    = true,
-				focusable    = true,
-				role         = .Option,
-				label        = swatch.name,
-				cursor       = .Pointer,
-				border       = with_alpha(ui.styles.text.color, 40),
-				border_width = 1,
-			}
-			if selected {
-				swatch_box.border = ui.styles.text.color
-				swatch_box.border_width = 2
-			}
-
-			swatch_node_idx := enter_node(ui, swatch_id, swatch_box, {.Roving_Item})
-			if selected {
-				ui.nodes[swatch_node_idx].a11y.states += {.Selected}
-				mark_stop(ui, swatch_id)
-				icon_child(ui, swatch_id, 1, .Check, 14, {255, 255, 255, 255})
-			}
-			leave(ui)
+		if swatch_row(ui, id, &well_state.editor, value, swatches, AREA_W) {
+			changed = true
+			result.committed = true
 		}
-
-		roving_end(ui, list_id, {horizontal = true, home_end = true})
-		leave(ui)
 
 		enter_node(ui, sub_id(id, 0xc105), {dir = .Row, width = fixed(AREA_W), justify = .End})
 		if button(ui, "Close", {size = .Small, key = u64(id) ~ 0xc105}).clicked {

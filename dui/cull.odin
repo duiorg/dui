@@ -24,7 +24,7 @@ within :: proc(ui: ^Context, node_id, id: Id) -> bool {
 
 @(private)
 try_cull :: proc(ui: ^Context, id: Id, box: Box) -> bool {
-	if ui.cull_disabled || ui.no_cull || box.position == .Absolute {
+	if ui.cull_disabled || ui.no_cull || box.position == .Absolute || box.position == .Sticky {
 		return false
 	}
 

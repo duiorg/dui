@@ -17,6 +17,11 @@ Shell :: struct {
 	shown_edited:    bool,
 	close_requested: bool,
 	close_now:       bool,
+	quit_watch:      bool,
+	quit_requested:  bool,
+	quit_now:        bool,
+	drag_areas:      [dynamic]Rect,
+	titlebar:        Vec2,
 	panel_open:      bool,
 	panel_done:      bool,
 	panel_closed:    bool,
@@ -55,6 +60,18 @@ opened_urls :: proc(ui: ^Context) -> []string {
 dropped_files :: proc(ui: ^Context) -> (paths: []string, at: Vec2) {
 	ui.shell.drop.files_read = true
 	return ui.shell.dropped[:], ui.shell.drop_at
+}
+
+// Files dropped on the window at pos, as one drop, for hosts without SDL's drop events.
+input_drop_files :: proc(ui: ^Context, paths: []string, pos: Vec2) {
+	for path in paths do shell_receive(ui, path, true, pos)
+	shell_complete(ui)
+}
+
+// Files the OS asked the app to open (the Finder, the Dock), for hosts without SDL's events.
+input_open_files :: proc(ui: ^Context, paths: []string) {
+	for path in paths do shell_receive(ui, path, false, {})
+	shell_complete(ui)
 }
 
 // A URL has a scheme before "://"; anything else the OS hands over is a path.
@@ -167,6 +184,7 @@ shell_destroy :: proc(ui: ^Context) {
 	delete(shell.opened)
 	delete(shell.urls)
 	delete(shell.dropped)
+	delete(shell.drag_areas)
 	drag_out_destroy(ui)
 }
 

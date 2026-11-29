@@ -383,7 +383,7 @@ a11y_walk :: proc(ui: ^Context, node_idx: i32, parent: i32, folded: bool, inheri
 		if node.kind == .Text && len(node.text) > 0 {
 			role = .Static_Text
 		} else if node.kind == .Box && .Text_Input not_in node.flags {
-			if node.flags & {.Clickable, .Focusable, .Selectable} == {.Clickable, .Focusable} {
+			if .Region not_in node.flags && node.flags & {.Clickable, .Focusable, .Selectable} == {.Clickable, .Focusable} {
 				role = .Button
 			} else if len(node.box.label) > 0 || .Busy in node.a11y.states || node.a11y.current != .None {
 				role = .Group

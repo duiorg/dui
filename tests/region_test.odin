@@ -23,6 +23,7 @@ Rg_App :: struct {
 }
 
 rg_draw :: proc(ui: ^dui.Context, rect: dui.Rect, data: ^int) {
+	if data^ != 0 do dui.draw_host(ui, rect, data)
 	dui.draw_rect(ui, {rect.x, rect.y, 10, 10}, REGION_MARK)
 }
 
@@ -272,12 +273,18 @@ region_focusable_takes_keys :: proc(t: ^testing.T) {
 }
 
 @(test)
-region_emits_host_command :: proc(t: ^testing.T) {
+region_emits_host_command_when_asked :: proc(t: ^testing.T) {
 	state: Rg_App
 	harness: dt.Harness
 	rg_setup(&harness, &state)
 	defer dt.stop(&harness)
 
+	for command in harness.out.commands {
+		testing.expect(t, command.kind != .Host, "a region alone calls no draw_host")
+	}
+
+	state.data = 1
+	dt.frame(&harness)
 	host_idx := -1
 	mark_idx := -1
 	for command, command_idx in harness.out.commands {
@@ -308,4 +315,18 @@ region_drag_includes_release_movement :: proc(t: ^testing.T) {
 	dt.release(&harness, {120, 60})
 	testing.expect_value(t, state.dragged, dui.Vec2{50, 10})
 	testing.expect_value(t, state.ups[.Left], 1)
+}
+
+@(test)
+region_wheel_keeps_both_axes :: proc(t: ^testing.T) {
+	state: Rg_App
+	harness: dt.Harness
+	rg_setup(&harness, &state)
+	defer dt.stop(&harness)
+
+	dt.move(&harness, {70, 50})
+	rg_reset(&state)
+	dt.wheel(&harness, {70, 50}, {3, -40})
+	dt.wheel(&harness, {70, 50}, {5, -2})
+	testing.expect_value(t, state.wheel, dui.Vec2{8, -42})
 }

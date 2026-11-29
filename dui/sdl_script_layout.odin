@@ -639,6 +639,10 @@ view_state :: proc(host: ^Sdl_Host, spec: string) -> string {
 	if !found {
 		node, found = find_behind_modal(host, strings.trim_prefix(spec, "@"))
 	}
+	if !found {
+		app_node, on_screen := find_app_target(host, strings.trim_prefix(spec, "@"))
+		if on_screen && app_node.rect.w >= 1 && app_node.rect.h >= 1 do return "visible"
+	}
 	if !found || node.rect.w < 1 || node.rect.h < 1 do return "hidden"
 
 	full := layout_rect(host, node)

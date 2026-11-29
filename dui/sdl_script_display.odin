@@ -55,8 +55,8 @@ script_display :: proc(host: ^Sdl_Host, command, arg: string) -> bool {
 		expect_scheme(host, arg, step)
 	case "expect-scale":
 		want, _ := strconv.parse_f32(arg)
-		got := fmt.tprintf("gpu %g, ui %g", host.gpu.density, host.ui.density)
-		report(host, abs(host.gpu.density - want) < 0.01 && abs(host.ui.density - want) < 0.01, step, got)
+		got := fmt.tprintf("gpu %g, ui %g", host.win.gpu.density, host.ui.density)
+		report(host, abs(host.win.gpu.density - want) < 0.01 && abs(host.ui.density - want) < 0.01, step, got)
 	case "expect-layer":
 		expect_layer(host, arg, step)
 	case "expect-hue":
@@ -93,10 +93,10 @@ script_display :: proc(host: ^Sdl_Host, command, arg: string) -> bool {
 		ago := (now(host) - host.paint_at) * 1000
 		report(host, host.paints > 0 && ago <= ms, step, fmt.tprintf("last paint %.0f ms ago", ago))
 	case "textures-mark":
-		display_script.textures[strings.clone(arg)] = live_textures(&host.gpu)
+		display_script.textures[strings.clone(arg)] = live_textures(&host.win.gpu)
 	case "expect-textures":
 		saved, ok := display_script.textures[arg]
-		live := live_textures(&host.gpu)
+		live := live_textures(&host.win.gpu)
 		if !ok {
 			report(host, false, step, "no textures-mark with that name")
 			return true
@@ -167,7 +167,7 @@ display_set :: proc(host: ^Sdl_Host, arg, step: string) {
 		}
 
 		host.win.scale = scale
-		host.gpu.scale = scale
+		host.win.gpu.scale = scale
 		push_window_event(host, .WINDOW_DISPLAY_SCALE_CHANGED)
 	case "changed":
 		push_window_event(host, .WINDOW_DISPLAY_CHANGED)
@@ -178,7 +178,7 @@ display_set :: proc(host: ^Sdl_Host, arg, step: string) {
 			return
 		}
 
-		host.detached = !attached
+		host.win.detached = !attached
 		event: sdl.Event
 		event.type = .DISPLAY_REMOVED
 		if attached do event.type = .DISPLAY_ADDED
@@ -453,15 +453,15 @@ gpu_step :: proc(host: ^Sdl_Host, arg, step: string) {
 	switch arg {
 	case "lose":
 		// What the renderer notes when the device stops answering; the next frame recreates it.
-		host.gpu.lost = true
-		host.painted = false
+		host.win.gpu.lost = true
+		host.win.painted = false
 		wake_frame(host)
 	case "oom":
-		renderer := &host.gpu
+		renderer := &host.win.gpu
 		renderer.oom = true
 		gpu_delete_texture(renderer, renderer.main.texture)
 		renderer.main.texture = 0
-		host.painted = false
+		host.win.painted = false
 		wake_frame(host)
 	case:
 		report(host, false, step, "want gpu:lose or gpu:oom")
@@ -475,7 +475,7 @@ expect_layer :: proc(host: ^Sdl_Host, arg, step: string) {
 		return
 	}
 
-	renderer := &host.gpu
+	renderer := &host.win.gpu
 	width, height: i32
 	_ = sdl.GetWindowSizeInPixels(host.window, &width, &height)
 	if renderer.scale > 0 {
@@ -510,7 +510,7 @@ RGB :: [3]u8
 // Renders the current draw list offscreen and reads it back, as the next paint would show it.
 @(private = "file")
 capture_frame :: proc(host: ^Sdl_Host) -> (Capture, bool) {
-	renderer := &host.gpu
+	renderer := &host.win.gpu
 	if host.out == nil do return {}, false
 
 	for _ in 0 ..< CAPTURE_TRIES {
@@ -1322,7 +1322,7 @@ expect_weight :: proc(host: ^Sdl_Host, arg, step: string) {
 	node, found := find_node(host, parts[0], step)
 	if !found do return
 
-	fonts := &host.gpu.fonts
+	fonts := &host.win.gpu.fonts
 	inside := make([dynamic]Text_Span, context.temp_allocator)
 	for span in spans_in(text_spans(host)[:], node.rect) {
 		if !span.icon do append(&inside, span)
@@ -1338,8 +1338,8 @@ expect_weight :: proc(host: ^Sdl_Host, arg, step: string) {
 	for span, span_idx in inside {
 		weight: u16
 		emboldened := false
-		if int(span.font) < len(fonts.fonts) {
-			face := fonts.faces[fonts.fonts[span.font]]
+		if face_idx := primary_face(fonts, span.font); face_idx != NO_FACE {
+			face := fonts.faces[face_idx]
 			weight = face.weight
 			emboldened = face.embolden > 0
 		}
@@ -1529,4 +1529,8 @@ expect_focus_ring :: proc(host: ^Sdl_Host, arg, step: string) {
 	}
 
 	report(host, passed, step, strings.to_string(builder))
+}
+
+display_reset :: proc() {
+	display_script = {}
 }

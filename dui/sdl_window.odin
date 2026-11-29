@@ -1,6 +1,8 @@
 #+build !js
 package dui
 
+import "base:runtime"
+import "core:math"
 import "core:mem"
 import "core:strings"
 import sdl "libs/sdl3"
@@ -33,6 +35,28 @@ Window :: struct {
 	// listeners stay with the first one.
 	extra:           bool,
 	closed:          bool,
+	// Set before window_attach. custom_titlebar: the content runs up under a transparent title
+	// bar, which the app draws itself (see titlebar_inset and window_drag_area). maximize: the
+	// window fills the screen's usable area, without the menu bar and the Dock.
+	custom_titlebar: bool,
+	maximize:        bool,
+	// Set before window_gpu_open: frames per second instead of the display's refresh rate, for
+	// the scheduler's budget and window_frame_wait. 0 follows the display.
+	hz:              f64,
+	native_cursors:  [Cursor]rawptr,
+	hit_test:        bool,
+	// The device and renderer of window_gpu_open (sdl_window_gpu.odin).
+	gpu_device:      ^sdl.GPUDevice,
+	gpu:             Renderer,
+	gpu_setup:       Gpu_Setup,
+	gpu_user:        rawptr,
+	painted:         bool,
+	// No display is attached (a closed lid, a headless Mac): nothing is painted.
+	headless:        bool,
+	// Scripts simulate the last display going away.
+	detached:        bool,
+	// Runs between rendering and presenting, e.g. to take a screenshot.
+	on_rendered:     proc(win: ^Window),
 }
 
 Window_Change :: enum u8 {
@@ -48,6 +72,9 @@ Window_Changes :: bit_set[Window_Change;u8]
 window_attach :: proc(win: ^Window, window: ^sdl.Window, ui: ^Context) {
 	win.window = window
 	win.ui = ui
+	// Trackpad momentum comes as wheel events, and a click on an inactive window acts at once.
+	_ = sdl.SetHint(sdl.HINT_MAC_SCROLL_MOMENTUM, "1")
+	_ = sdl.SetHint(sdl.HINT_MOUSE_FOCUS_CLICKTHROUGH, "1")
 	for cursor in Cursor {
 		win.cursors[cursor] = sdl.CreateSystemCursor(sdl_cursor(cursor))
 	}
@@ -75,6 +102,7 @@ window_attach :: proc(win: ^Window, window: ^sdl.Window, ui: ^Context) {
 	}
 
 	ui.app_menu.native_toolbar = NATIVE_TOOLBAR
+	window_platform_attach(win)
 	ui.density = window_density(win)
 	a11y_attach(win)
 }
@@ -88,10 +116,13 @@ window_density :: proc(win: ^Window) -> f32 {
 }
 
 window_detach :: proc(win: ^Window) {
+	window_gpu_close(win)
 	if win.secure_input do system_secure_input(false)
 	drop_forget(win)
 	if win.extra do menubar_forget(win)
 	a11y_detach(win)
+	window_platform_detach(win)
+	if win.hit_test do _ = sdl.SetWindowHitTest(win.window, nil, nil)
 
 	for cursor in win.cursors {
 		if cursor != nil do sdl.DestroyCursor(cursor)
@@ -110,6 +141,13 @@ window_wake :: proc(win: ^Window) {
 }
 
 window_event :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
+	changes := window_input(win, event)
+	window_gpu_changes(win, changes)
+	return changes
+}
+
+@(private)
+window_input :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 	ui := win.ui
 	if u32(event.type) == win.wake_event {
 		if event.user.code == PANEL_CLOSED_CODE {
@@ -117,6 +155,7 @@ window_event :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 			shell_panel_closed(ui, closed.paths, closed.error)
 			panel_closed_free(closed)
 		}
+		if event.user.code == QUIT_CODE do return {.Wake, .Quit}
 		return {.Wake}
 	}
 
@@ -127,7 +166,7 @@ window_event :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 
 	#partial switch event.type {
 	case .QUIT:
-		return {.Quit}
+		return window_quit(win)
 
 	// On macOS closing the last window leaves the app running; the Dock icon reopens it.
 	// An edited document asks the app first (close_requested).
@@ -171,15 +210,18 @@ window_event :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 		input_pointer_button(ui, button, is_down, {event.button.x, event.button.y})
 
 	case .MOUSE_WHEEL:
+		// AppKit's deltas already follow natural scrolling; FLIPPED only says they were turned.
 		delta_x := -event.wheel.x
 		delta_y := event.wheel.y
-		if event.wheel.direction == .FLIPPED {
-			delta_x = -delta_x
-			delta_y = -delta_y
-		}
 
-		delta := Vec2{delta_x * WHEEL_STEP, delta_y * WHEEL_STEP}
-		input_wheel(ui, delta, {event.wheel.mouse_x, event.wheel.mouse_y})
+		delta := Vec2{delta_x, delta_y} * WHEEL_STEP
+		note, noted := wheel_note_take()
+		precise := noted && note.precise
+		// SDL's direction, AppKit's pixels.
+		if precise {
+			delta = {abs(f32(note.delta.x)) * math.sign(delta_x), abs(f32(note.delta.y)) * math.sign(delta_y)}
+		}
+		input_wheel(ui, delta, {event.wheel.mouse_x, event.wheel.mouse_y}, precise)
 
 	case .PINCH_BEGIN:
 		input_pinch(ui, .Began)
@@ -237,7 +279,11 @@ window_event :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 		a11y_update(win)
 		return {.Density, .Repaint}
 
-	case .WINDOW_RESIZED, .WINDOW_EXPOSED:
+	case .WINDOW_RESIZED, .WINDOW_ENTER_FULLSCREEN, .WINDOW_LEAVE_FULLSCREEN:
+		window_titlebar_measure(win)
+		return {.Repaint}
+
+	case .WINDOW_EXPOSED:
 		return {.Repaint}
 
 	case .WINDOW_DISPLAY_CHANGED, .DISPLAY_ADDED, .DISPLAY_REMOVED:
@@ -299,10 +345,12 @@ window_event :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 	case .TEXT_EDITING:
 		composition := string(event.edit.text)
 		cursor := len(composition)
+		selected := 0
 		if event.edit.start >= 0 {
 			cursor = char_to_byte(composition, int(event.edit.start))
+			selected = char_to_byte(composition, int(event.edit.start + max(event.edit.length, 0))) - cursor
 		}
-		input_compose(ui, composition, cursor)
+		input_compose(ui, composition, cursor, selected)
 	}
 
 	return {}
@@ -313,7 +361,7 @@ window_event :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 app_key_equivalent :: proc(win: ^Window, key: Key, mods: Mods) -> (Window_Changes, bool) {
 	switch {
 	case mods == {.Cmd} && key == .Q:
-		return {.Quit}, true
+		return window_quit(win), true
 	case mods == {.Cmd} && key == .H:
 		system_hide_app(false)
 		return {}, true
@@ -336,6 +384,21 @@ app_key_equivalent :: proc(win: ^Window, key: Key, mods: Mods) -> (Window_Change
 
 	return {}, false
 }
+
+// Quits, or asks the app first when it watches quit_requested; the window comes back to ask.
+@(private)
+window_quit :: proc(win: ^Window) -> Window_Changes {
+	shell := &win.ui.shell
+	if !shell.quit_watch do return {.Quit}
+
+	shell.quit_requested = true
+	win.ui.dirty = true
+	window_bring_back(win)
+	return {.Repaint}
+}
+
+@(private)
+QUIT_CODE :: 2
 
 @(private)
 window_close :: proc(win: ^Window) -> Window_Changes {
@@ -424,6 +487,19 @@ window_collect :: proc(win: ^Window, out: ^Output) {
 		}
 	}
 
+	if win.ui.shell.quit_now {
+		win.ui.shell.quit_now = false
+		event: sdl.Event
+		event.type = sdl.EventType(win.wake_event)
+		event.user.code = QUIT_CODE
+		_ = sdl.PushEvent(&event)
+	}
+
+	if len(win.ui.shell.drag_areas) > 0 && !win.hit_test {
+		win.hit_test = sdl.SetWindowHitTest(win.window, window_hit_test, win)
+		titlebar_moves_install()
+	}
+
 	for message in out.announce {
 		text := strings.clone(message.text, context.temp_allocator)
 		append(&win.announce, Announcement{text, message.assertive})
@@ -447,12 +523,10 @@ window_flush :: proc(win: ^Window) -> (again: bool) {
 		} else {
 			_ = sdl.ShowCursor()
 		}
+		if win.native_cursors[.Default] != nil do native_pointer_hide(win.hid_pointer)
 	}
 
-	if out.cursor != win.cursor {
-		win.cursor = out.cursor
-		_ = sdl.SetCursor(win.cursors[out.cursor])
-	}
+	window_sync_cursor(win, out.cursor)
 
 	want_text := out.ime.active || out.ime.text
 	if want_text != sdl.TextInputActive(win.window) {
@@ -504,6 +578,39 @@ window_flush :: proc(win: ^Window) -> (again: bool) {
 	return again
 }
 
+// On macOS the cursor is AppKit's, set while the pointer is over the window, and set again when
+// AppKit changed it (a menu, the title bar). A plain arrow is left alone, so AppKit's resize
+// cursors at the window edges stay.
+@(private)
+window_sync_cursor :: proc(win: ^Window, cursor: Cursor) {
+	native := win.native_cursors[cursor]
+	if native == nil {
+		if cursor != win.cursor {
+			win.cursor = cursor
+			_ = sdl.SetCursor(win.cursors[cursor])
+		}
+		return
+	}
+
+	if sdl.GetMouseFocus() != win.window do return
+
+	changed := cursor != win.cursor
+	if changed || (cursor != .Default && native_cursor_slipped(native)) {
+		win.cursor = cursor
+		native_cursor_set(native)
+	}
+}
+
+@(private)
+window_hit_test :: proc "c" (window: ^sdl.Window, area: ^sdl.Point, data: rawptr) -> sdl.HitTestResult {
+	context = runtime.default_context()
+	win := (^Window)(data)
+	if win.ui == nil do return .NORMAL
+
+	if window_drag_at(win.ui, {f32(area.x), f32(area.y)}) do return .DRAGGABLE
+	return .NORMAL
+}
+
 // A focused or edited password field turns on secure event input, so other apps can't read its keys, and
 // asks the OS for no autocorrect or predictions; anything else turns both off again.
 @(private)
@@ -540,24 +647,61 @@ window_sync_secure :: proc(win: ^Window, out: ^Output) {
 	_ = sdl.StartTextInputWithProperties(win.window, props)
 }
 
-window_clipboard_get :: proc(user: rawptr, allocator: mem.Allocator) -> string {
-	if !sdl.HasClipboardText() && sdl.HasClipboardData("text/html") {
-		size: uint
-		data := sdl.GetClipboardData("text/html", &size)
-		if data == nil do return ""
+// Fills the host's clipboard procs with the system clipboard (on macOS the general pasteboard):
+// text, HTML, file URLs, images and the change count. dui.run does this; apps with their own loop
+// call it before context_init.
+window_clipboard :: proc(host: ^Host) {
+	host.clipboard_get = window_clipboard_get
+	host.clipboard_set = window_clipboard_set
+	host.clipboard_set_html = window_clipboard_set_html
+	host.clipboard_files = window_clipboard_files
+	host.clipboard_count = window_clipboard_count
+	host.clipboard_image = window_clipboard_image
+	host.clipboard_set_image = window_clipboard_set_image
+	host.primary_get = window_primary_get
+	host.primary_set = window_primary_set
+}
 
-		defer sdl.free(data)
-		html_bytes := ([^]u8)(data)
-		html := string(html_bytes[:size])
-		return html_to_text(html, allocator)
+// Plain text, else the text of the HTML apps that offer only rich text put there.
+window_clipboard_get :: proc(user: rawptr, allocator: mem.Allocator) -> string {
+	when DUI_TEST {
+		if clip_scripted do return script_clip_read(true, allocator)
 	}
 
-	clipboard_text := sdl.GetClipboardText()
-	if clipboard_text == nil do return ""
+	return board_text(clip_board(), allocator)
+}
 
-	defer sdl.free(clipboard_text)
+// Promises the text; the pasteboard asks for it only when something pastes.
+window_clipboard_set :: proc(user: rawptr, text: string) {
+	window_clipboard_set_html(user, text, "")
+}
 
-	return strings.clone(string(cstring(clipboard_text)), allocator)
+window_clipboard_set_html :: proc(user: rawptr, text, html: string) {
+	when DUI_TEST {
+		if clip_scripted && script_clip.fail do return
+	}
+
+	board_write(clip_board(), text, html)
+}
+
+window_clipboard_files :: proc(user: rawptr, allocator: mem.Allocator) -> []string {
+	return board_files(clip_board(), allocator)
+}
+
+window_clipboard_count :: proc(user: rawptr) -> int {
+	return int(clip_board()->changeCount())
+}
+
+window_clipboard_image :: proc(user: rawptr, allocator: mem.Allocator) -> (bytes: []u8, mime: string) {
+	return board_image(clip_board(), allocator)
+}
+
+window_clipboard_set_image :: proc(user: rawptr, bytes: []u8, mime: string) {
+	when DUI_TEST {
+		if clip_scripted && script_clip.fail do return
+	}
+
+	board_write_image(clip_board(), bytes, mime)
 }
 
 window_primary_get :: proc(user: rawptr, allocator: mem.Allocator) -> string {
@@ -573,13 +717,9 @@ window_primary_set :: proc(user: rawptr, text: string) {
 	_ = sdl.SetPrimarySelectionText(strings.clone_to_cstring(text, context.temp_allocator))
 }
 
-window_clipboard_set :: proc(user: rawptr, text: string) {
-	text_cstring := strings.clone_to_cstring(text, context.temp_allocator)
-	_ = sdl.SetClipboardText(text_cstring)
-}
-
+// Pixels per mouse notch, as Chromium and Safari scroll on macOS.
 @(private)
-WHEEL_STEP :: 24
+WHEEL_STEP :: 40
 
 @(private)
 sdl_cursor :: proc(cursor: Cursor) -> sdl.SystemCursor {
@@ -602,6 +742,10 @@ sdl_cursor :: proc(cursor: Cursor) -> sdl.SystemCursor {
 		return .NOT_ALLOWED
 	case .Crosshair:
 		return .CROSSHAIR
+	case .Resize_NWSE:
+		return .NWSE_RESIZE
+	case .Resize_NESW:
+		return .NESW_RESIZE
 	}
 
 	return .DEFAULT

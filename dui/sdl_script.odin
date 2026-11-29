@@ -33,6 +33,15 @@ Script :: struct {
 	reset_mods:   bool,
 	native_open:  string,
 	activates:    bool,
+	insert_at:    int,
+	real_until:   u64,
+	// Before this (SDL ticks) the virtual clock doesn't skip: a step waits on the OS.
+	hold_until:   u64,
+	record:       Record,
+	// The steps ran out and Script_Hooks.done was called; script_run adds more.
+	ended:        bool,
+	fails_seen:   int,
+	aimed:        bool,
 }
 
 STEP_GAP :: 0.03
@@ -48,14 +57,18 @@ SCROLLBAR_INSET :: 6
 // with --dui-do=STEPS. Other builds leave it out.
 DUI_TEST :: #config(DUI_TEST, false)
 
-// The harness setup from the command line: --dui-do=STEPS, --dui-size=WxH, --dui-pasteboard=NAME
-// (a named pasteboard that outlives the app), --dui-state=DIR (the saved state folder), --dui-show.
+// The harness setup from the command line: --dui-do=STEPS (or @file, steps a line each or ; apart),
+// --dui-size=WxH, --dui-pasteboard=NAME
+// (a named pasteboard that outlives the app), --dui-state=DIR (the saved state folder), --dui-show,
+// --dui-hz=N (frames per second, as Config.hz), --dui-clock=virtual (see script_skip_ms).
 Script_Args :: struct {
 	steps:      string,
 	size:       string,
 	pasteboard: string,
 	state:      string,
 	show:       bool,
+	hz:         f64,
+	virtual:    bool,
 }
 
 script_args: Script_Args
@@ -74,9 +87,21 @@ script_load :: proc(script: ^Script) {
 			script_args.state = value
 		case "--dui-show":
 			script_args.show = true
+		case "--dui-hz":
+			script_args.hz, _ = strconv.parse_f64(value)
+		case "--dui-clock":
+			script_args.virtual = value == "virtual"
 		}
 	}
 	source := script_args.steps
+	if strings.has_prefix(source, "@") {
+		file_bytes, err := os.read_entire_file(source[1:], context.temp_allocator)
+		if err != nil {
+			out_println("FAIL can't read the steps in", source[1:])
+			script.fails += 1
+		}
+		source, _ = strings.replace_all(string(file_bytes), "\n", ";", context.temp_allocator)
+	}
 
 	size_spec := script_args.size
 	if len(size_spec) > 0 {
@@ -93,16 +118,51 @@ script_load :: proc(script: ^Script) {
 	script.active = true
 	layout_shifted_hook = keys_shifted
 	palette_watch()
+	script_add(script, source)
+	when ODIN_OS == .Darwin {
+		secure_input_hook = keys_secure_hold
+		keys_secure_claim(script)
+	}
+}
+
+idle_seconds :: proc() -> f64 {
+	return script_hooks.idle_max if script_hooks.idle_max > 0 else IDLE_SECONDS
+}
+
+// Adds steps, ; apart.
+script_add :: proc(script: ^Script, source: string) {
 	for part in strings.split(source, ";", context.temp_allocator) {
 		step := strings.trim_space(part)
 		if len(step) == 0 do continue
 
 		append(&script.steps, strings.clone(step))
 	}
-	when ODIN_OS == .Darwin {
-		secure_input_hook = keys_secure_hold
-		keys_secure_claim(script)
+	script.ended = false
+}
+
+// The harness's output: to Script_Hooks.print, else stdout.
+out_text :: proc(text: string) {
+	if script_hooks.print != nil {
+		script_hooks.print(text)
+	} else {
+		_, _ = os.write_string(os.stdout, text)
 	}
+}
+
+out_println :: proc(args: ..any) {
+	out_text(fmt.tprintln(..args))
+}
+
+out_printfln :: proc(format: string, args: ..any) {
+	out_text(fmt.tprintfln(format, ..args))
+}
+
+out_printf :: proc(format: string, args: ..any) {
+	out_text(fmt.tprintf(format, ..args))
+}
+
+out_print :: proc(args: ..any) {
+	out_text(fmt.tprint(..args))
 }
 
 // The folder of the file the next panel-pick picks, ending in a slash, or "" when none does. A
@@ -127,6 +187,7 @@ script_panel_folder :: proc(script: ^Script) -> string {
 }
 
 script_free :: proc(script: ^Script) {
+	record_stop(script)
 	script_app_exit(script)
 	for step in script.steps {
 		delete(step)
@@ -139,6 +200,10 @@ script_free :: proc(script: ^Script) {
 	}
 	delete(script.keep)
 	script_clip_close()
+	delete(script.record.caption)
+	for text in script.record.ticker {
+		delete(text)
+	}
 
 	if script.pending_shot != "" {
 		delete(script.pending_shot)
@@ -153,13 +218,62 @@ script_timeout :: proc(host: ^Sdl_Host) -> i32 {
 		until_next := i32((script.queue[0].at - current) * 1000)
 		return clamp(until_next, 0, 50)
 	}
+	if script.ended && script.at >= len(script.steps) do return -1
+	if script.real_until > 0 do return 10
+	if script.record.on do return 0
 	if current < script.wait_until {
 		until_wait := i32((script.wait_until - current) * 1000) + 1
 		return clamp(until_wait, 0, 1000)
 	}
-	if script.idle do return 20
+	if script.idle {
+		// Waiting out the app's timers can skip to them; a poll for a step about to run can't.
+		if !script_args.virtual || !script_busy(host) || script_hooks_busy(host) do return 20
+
+		return clamp(i32((script.idle_until - current) * 1000) + 1, 1, 1000)
+	}
 
 	return 0
+}
+
+// With --dui-clock=virtual the app's clock skips what the loop would sleep for instead of sleeping:
+// step gaps, wait:, idle, the app's timers and animations, so a run takes as long as its frames.
+// Waits on the OS, other processes, threads, a recording or the app's busy hook stay real. The
+// milliseconds to skip, or 0 to wait as usual.
+script_skip_ms :: proc(host: ^Sdl_Host, timeout: i32) -> i32 {
+	script := &host.script
+	if !script_args.virtual || !script.active do return 0
+	if script.ended && script.at >= len(script.steps) do return 0
+	if script.record.on || script.real_until > 0 || sdl.GetTicksNS() < script.hold_until do return 0
+	if host.out.rerun || host.more_frames || host.win.gpu.held || len(host.windows) > 0 do return 0
+	if momentum_running() || script_hooks_busy(host) do return 0
+	if timeout != 0 do return max(timeout, 0)
+
+	// An animation's next frame comes a display frame later on the app's clock.
+	if !host.out.next_frame do return 0
+	skip := i32(host.win.gpu.sched.period)
+	if skip <= 0 do skip = 16
+	if script_wait := script_timeout(host); script_wait >= 0 do skip = min(skip, script_wait)
+	if host.out.wake_at > 0 do skip = min(skip, i32((host.out.wake_at - now(host)) * 1000) + 1)
+	return max(skip, 0)
+}
+
+script_skip :: proc(host: ^Sdl_Host, ms: i32) {
+	host.script.record.shift += f64(ms) / 1000
+}
+
+// Waits before the next step for the OS or another process to catch up, in real time.
+script_settle :: proc(host: ^Sdl_Host, seconds: f64) {
+	host.script.wait_until = now(host) + seconds
+	host.script.hold_until = sdl.GetTicksNS() + u64(seconds * NS_PER_SECOND)
+}
+
+// Seconds since the app started on the real clock, for deadlines on the OS.
+real_now :: proc(host: ^Sdl_Host) -> f64 {
+	return f64(sdl.GetTicksNS() - host.start) / NS_PER_SECOND
+}
+
+script_hooks_busy :: proc(host: ^Sdl_Host) -> bool {
+	return script_hooks.busy != nil && script_hooks.busy(&host.ui, host.data)
 }
 
 @(private)
@@ -314,12 +428,22 @@ target :: proc(host: ^Sdl_Host, spec: string) -> ([2]f32, bool) {
 			label = label[:edge_idx]
 		}
 
-		node, ok := find_label(host.out.a11y, label)
+		node: A11y_Node
+		ok := false
+		if script_hooks.find != nil {
+			node.rect, ok = script_hooks.find(&host.ui, host.data, label)
+		}
+		if !ok {
+			node, ok = find_label(host.out.a11y, label)
+		}
 		if !ok {
 			node, ok = find_behind_modal(host, label)
 		}
 		if !ok {
-			fmt.println("FAIL target", spec, "not found")
+			node, ok = find_app_target(host, label)
+		}
+		if !ok {
+			out_println("FAIL target", spec, "not found")
 			host.script.fails += 1
 			return {}, false
 		}
@@ -434,22 +558,23 @@ snapshot :: proc(host: ^Sdl_Host) {
 		depths[node_idx] = depth
 
 		for _ in 0 ..< depth {
-			fmt.print("  ")
+			out_print("  ")
 		}
-		fmt.printf("%s", role_name(node))
+		out_printf("%s", role_name(node))
 		if len(node.label) > 0 {
-			fmt.printf(" %q", node.label)
+			out_printf(" %q", node.label)
 		}
 		if len(node.value) > 0 {
-			fmt.printf(" value=%q", node.value)
+			out_printf(" value=%q", node.value)
 		}
 		for state in A11y_State {
 			if state != .Focusable && state in node.states {
-				fmt.printf(" %s", state_name(state))
+				out_printf(" %s", state_name(state))
 			}
 		}
-		fmt.printfln(" @%.0f,%.0f", node.rect.x + node.rect.w / 2, node.rect.y + node.rect.h / 2)
+		out_printfln(" @%.0f,%.0f", node.rect.x + node.rect.w / 2, node.rect.y + node.rect.h / 2)
 	}
+	snapshot_app_targets(host)
 }
 
 @(private)
@@ -463,17 +588,26 @@ check :: proc(host: ^Sdl_Host, want: string, negate: bool) {
 	}
 
 	if found != negate {
-		fmt.printfln("ok   expect%s %s", suffix, want)
+		out_printfln("ok   expect%s %s", suffix, want)
 		host.script.passes += 1
 	} else {
-		fmt.printfln("FAIL expect%s %s\n%s", suffix, want, dump)
+		out_printfln("FAIL expect%s %s\n%s", suffix, want, dump)
 		host.script.fails += 1
 	}
 }
 
 script_step :: proc(host: ^Sdl_Host) {
 	script := &host.script
+	if script_hooks.fail_fast && script.fails > script.fails_seen {
+		script.at = len(script.steps)
+		clear(&script.queue)
+	}
+	script.fails_seen = script.fails
+	if script.ended && script.at >= len(script.steps) do return
+
 	current := now(host)
+	// Each frame of a recording is drawn, for the video and to move its clock on.
+	if script.record.on do host.win.painted = false
 
 	if len(script.queue) > 0 {
 		if script.queue[0].at <= current {
@@ -493,23 +627,36 @@ script_step :: proc(host: ^Sdl_Host) {
 		sdl.SetModState(pointer_held)
 		script.reset_mods = false
 	}
+	if script.real_until > 0 {
+		if sdl.GetTicksNS() < script.real_until do return
+
+		script.real_until = 0
+	}
 	if current < script.wait_until do return
 	if host.out.rerun || host.ui.full_next do return
 
 	if script.idle {
-		if host.out.wake_at > 0 && current < script.idle_until do return
+		if script_busy(host) && current < script.idle_until do return
 
 		script.idle = false
 	}
 
 	if script.at >= len(script.steps) {
-		fmt.printfln(
+		// A recording goes on across the batches script_run gives.
+		if script_hooks.done == nil && record_tail(host) do return
+
+		out_printfln(
 			"done: %d ok, %d failed, %d frames, %d paints",
 			script.passes,
 			script.fails,
 			host.frames,
 			host.paints,
 		)
+		if script_hooks.done != nil {
+			script.ended = true
+			script_hooks.done(&host.ui, host.data)
+			return
+		}
 		host.quit = true
 		return
 	}
@@ -517,8 +664,6 @@ script_step :: proc(host: ^Sdl_Host) {
 	if script.at == 0 && !script_app_focused(host) do return
 
 	step := script.steps[script.at]
-	script.at += 1
-
 	command := step
 	arg := ""
 	if colon_idx := strings.index_byte(step, ':'); colon_idx >= 0 {
@@ -526,11 +671,27 @@ script_step :: proc(host: ^Sdl_Host) {
 		arg = step[colon_idx + 1:]
 	}
 
+	if script_hooks.aim_wait > 0 && !script.aimed && strings.contains(arg, "@") {
+		script.aimed = true
+		script.idle = true
+		script.idle_until = current + script_hooks.aim_wait
+		return
+	}
+	script.aimed = false
+
+	script.at += 1
+	script.insert_at = script.at
+	record_step(host, step)
+	if script_hooks.on_step != nil do script_hooks.on_step(&host.ui, host.data, script.at - 1, step)
+
+	if script_app_step(host, command, arg) do return
+
 	switch command {
 	case "click", "dbl", "tpl", "sclick", "rclick", "hover", "move":
 		pos, ok := target(host, arg)
 		if !ok do return
 
+		if command != "hover" && command != "move" do record_travel(host, pos)
 		push_at(host, ev_move(host, pos), 0)
 		if command == "hover" || command == "move" do return
 
@@ -577,6 +738,7 @@ script_step :: proc(host: ^Sdl_Host) {
 			button = sdl.BUTTON_MIDDLE
 		}
 
+		record_travel(host, from)
 		push_at(host, ev_move(host, from), 0)
 		push_at(host, ev_button(host, from, button, true), STEP_GAP)
 		for step_idx in 1 ..= DRAG_STEPS {
@@ -589,18 +751,22 @@ script_step :: proc(host: ^Sdl_Host) {
 		push_sweep(host, arg)
 
 	case "wheel":
+		// wheel:target|dy[|dx]
 		parts := strings.split(arg, "|", context.temp_allocator)
-		if len(parts) != 2 do return
+		if len(parts) != 2 && len(parts) != 3 do return
 
 		pos, ok := target(host, parts[0])
 		if !ok do return
 
 		delta_y, _ := strconv.parse_f32(parts[1])
+		delta_x: f32
+		if len(parts) == 3 do delta_x, _ = strconv.parse_f32(parts[2])
 		push_at(host, ev_move(host, pos), 0)
 
 		event: sdl.Event
 		event.type = .MOUSE_WHEEL
 		event.wheel.windowID = sdl.GetWindowID(host.window)
+		event.wheel.x = -delta_x / WHEEL_STEP
 		event.wheel.y = delta_y / WHEEL_STEP
 		event.wheel.mouse_x = pos.x
 		event.wheel.mouse_y = pos.y
@@ -640,7 +806,7 @@ script_step :: proc(host: ^Sdl_Host) {
 
 		keycode, keymod, ok := parse_key(arg, host.ui.host.platform)
 		if !ok {
-			fmt.println("FAIL unknown key", arg)
+			out_println("FAIL unknown key", arg)
 			script.fails += 1
 			return
 		}
@@ -652,15 +818,17 @@ script_step :: proc(host: ^Sdl_Host) {
 		script.wait_until = current + f64(ms) / 1000
 
 	case "idle":
+		seconds := idle_seconds()
+		if arg != "" do seconds, _ = strconv.parse_f64(arg)
 		script.idle = true
-		script.idle_until = current + IDLE_SECONDS
+		script.idle_until = current + seconds
 
 	case "shot":
 		if script.pending_shot != "" {
 			delete(script.pending_shot)
 		}
 		script.pending_shot = strings.clone(arg)
-		host.painted = false
+		host.win.painted = false
 		wake_frame(host)
 
 	case "snapshot":
@@ -685,15 +853,16 @@ script_step :: proc(host: ^Sdl_Host) {
 		check_visible(host, arg, command == "expect-visible")
 
 	case "focus":
-		fmt.println("focus:", host.ui.focus)
+		out_println("focus:", host.ui.focus)
 		for node in host.out.a11y {
 			if .Focused in node.states {
-				fmt.printfln("focus: %s %q", role_name(node), node.label)
+				out_printfln("focus: %s %q", role_name(node), node.label)
 			}
 		}
 
 	case "log":
-		fmt.println("log:", arg)
+		out_println("log:", arg)
+		record_log(host, arg)
 
 	case "motion":
 		motion, _ := strconv.parse_f32(arg)
@@ -709,7 +878,7 @@ script_step :: proc(host: ^Sdl_Host) {
 			width, _ := strconv.parse_int(parts[0])
 			height, _ := strconv.parse_int(parts[1])
 			_ = sdl.SetWindowSize(host.window, i32(width), i32(height))
-			script.wait_until = current + RESIZE_SETTLE_SECONDS
+			script_settle(host, RESIZE_SETTLE_SECONDS)
 		}
 
 	case "a11y":
@@ -717,13 +886,20 @@ script_step :: proc(host: ^Sdl_Host) {
 		if len(parts) < 2 do return
 
 		label := strings.trim_prefix(parts[1], "@")
-		node, ok := find_label(host.out.a11y, label)
+		node: A11y_Node
+		ok := false
+		if script_hooks.find != nil {
+			node.rect, ok = script_hooks.find(&host.ui, host.data, label)
+		}
+		if !ok {
+			node, ok = find_label(host.out.a11y, label)
+		}
 		if !ok {
 			// An AT can hold a stale reference to a node it no longer sees; dui must refuse it.
 			node.id, ok = hidden_target(host, label)
 		}
 		if !ok {
-			fmt.println("FAIL a11y target", parts[1])
+			out_println("FAIL a11y target", parts[1])
 			script.fails += 1
 			return
 		}
@@ -759,7 +935,7 @@ script_step :: proc(host: ^Sdl_Host) {
 		case "custom":
 			action = .Custom
 		case:
-			fmt.println("FAIL unknown a11y action", parts[0])
+			out_println("FAIL unknown a11y action", parts[0])
 			script.fails += 1
 			return
 		}
@@ -780,7 +956,7 @@ script_step :: proc(host: ^Sdl_Host) {
 		case "linux":
 			host.ui.host.platform = .Linux
 		case:
-			fmt.println("FAIL unknown platform", arg)
+			out_println("FAIL unknown platform", arg)
 			script.fails += 1
 		}
 		wake_frame(host)
@@ -792,7 +968,7 @@ script_step :: proc(host: ^Sdl_Host) {
 		for family in SCRIPT_FAMILIES {
 			if family(host, command, arg) do return
 		}
-		fmt.println("FAIL unknown step", step)
+		out_println("FAIL unknown step", step)
 		script.fails += 1
 	}
 }
@@ -807,6 +983,7 @@ SCRIPT_FAMILIES := [?]proc(host: ^Sdl_Host, command, arg: string) -> bool {
 	script_access,
 	script_display,
 	script_app,
+	script_record,
 }
 
 @(private)
@@ -838,7 +1015,7 @@ utf8_encode :: proc(r: rune) -> ([4]u8, int) {
 push_sweep :: proc(host: ^Sdl_Host, arg: string) {
 	parts := strings.split(arg, "|", context.temp_allocator)
 	if len(parts) != 3 {
-		fmt.println("FAIL sweep wants @label|seconds|period")
+		out_println("FAIL sweep wants @label|seconds|period")
 		host.script.fails += 1
 		return
 	}
@@ -846,7 +1023,7 @@ push_sweep :: proc(host: ^Sdl_Host, arg: string) {
 	label := strings.trim_prefix(parts[0], "@")
 	area, found := find_label(host.out.a11y, label)
 	if !found {
-		fmt.println("FAIL sweep target", parts[0], "not found")
+		out_println("FAIL sweep target", parts[0], "not found")
 		host.script.fails += 1
 		return
 	}
@@ -906,10 +1083,10 @@ unescape :: proc(text: string) -> string {
 @(private)
 report :: proc(host: ^Sdl_Host, ok: bool, step: string, got: string) {
 	if ok {
-		fmt.printfln("ok   %s", step)
+		out_printfln("ok   %s", step)
 		host.script.passes += 1
 	} else {
-		fmt.printfln("FAIL %s, got %q", step, got)
+		out_printfln("FAIL %s, got %q", step, got)
 		host.script.fails += 1
 	}
 }
@@ -973,8 +1150,10 @@ check_sel :: proc(host: ^Sdl_Host, arg: string) {
 }
 
 @(private)
+settled_step: int
+
+@(private)
 check_visible :: proc(host: ^Sdl_Host, spec: string, want_visible: bool) {
-	@(static) settled_step: int
 	visible := view_state(host, spec) != "hidden"
 	// A scroll still gliding hasn't reached what the step checks, so it is checked once settled.
 	if visible != want_visible && host.out.wake_at > 0 && settled_step != host.script.at {

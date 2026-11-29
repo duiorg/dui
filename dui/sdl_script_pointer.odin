@@ -101,6 +101,18 @@ script_pointer :: proc(host: ^Sdl_Host, command, arg: string) -> bool {
 		push_at(host, event, STEP_GAP)
 
 	case "glide":
+		// glide:target[|ms] goes from where the pointer is, easing in and out, a move per 1/30 s.
+		if !strings.contains_rune(arg, '>') {
+			spec, _, ms_text := strings.partition(arg, "|")
+			to_pos, to_ok := pointer_at(host, spec)
+			if !to_ok do return true
+
+			ms, ms_ok := strconv.parse_f64(ms_text)
+			if !ms_ok do ms = 400
+			glide_eased(host, host.ui.pointer.pos, to_pos, ms)
+			break
+		}
+
 		from_pos, to_pos, ends_ok := pointer_ends(host, command, arg)
 		if !ends_ok do return true
 
@@ -192,13 +204,24 @@ script_pointer :: proc(host: ^Sdl_Host, command, arg: string) -> bool {
 		push_at(host, ev_move(host, pos), 0)
 
 	case "pan-by":
-		delta, ok := pair(arg)
+		// pan-by:dx|dy|ms spreads the pan over ms, a wheel delta per 1/30 s.
+		delta_text, ms_text := arg, ""
+		if parts := strings.split(arg, "|", context.temp_allocator); len(parts) == 3 {
+			delta_text = strings.join(parts[:2], "|", context.temp_allocator)
+			ms_text = parts[2]
+		}
+		delta, ok := pair(delta_text)
 		if !ok {
-			report(host, false, fmt.tprintf("pan-by:%s", arg), "want dx|dy")
+			report(host, false, fmt.tprintf("pan-by:%s", arg), "want dx|dy[|ms]")
 			return true
 		}
 
-		push_at(host, ev_wheel(host, host.ui.pointer.pos, delta), STEP_GAP)
+		ms, _ := strconv.parse_f64(ms_text)
+		steps := max(int(ms / 1000 * RECORD_FPS), 1)
+		gap := STEP_GAP if steps == 1 else 1.0 / RECORD_FPS
+		for _ in 0 ..< steps {
+			push_at(host, ev_wheel(host, host.ui.pointer.pos, delta / f32(steps)), gap)
+		}
 
 	case "pan-end":
 		velocity, ok := pair(arg)
@@ -652,7 +675,7 @@ autoclick :: proc(host: ^Sdl_Host, arg: string) {
 	}
 
 	if !on_screen || !is_inside(ui, hit, node.id) {
-		fmt.printfln("autoclick: rejected %s, not the topmost element at its centre", arg)
+		out_printfln("autoclick: rejected %s, not the topmost element at its centre", arg)
 		return
 	}
 
@@ -729,4 +752,14 @@ momentum_stop :: proc() {
 	momentum.gen += 1
 	momentum.running = false
 	sdl.UnlockMutex(momentum.lock)
+}
+
+@(private)
+momentum_running :: proc() -> bool {
+	momentum := &pointer_momentum
+	if momentum.lock == nil do return false
+
+	sdl.LockMutex(momentum.lock)
+	defer sdl.UnlockMutex(momentum.lock)
+	return momentum.running
 }

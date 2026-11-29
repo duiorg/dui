@@ -1,23 +1,36 @@
 #!/usr/bin/env nu
-# Runs the gallery hidden and drives it with real SDL events (--dui-do steps).
-# Prints ok/FAIL per expect; shots land in build/e2e.
+# Runs the gallery and a few apps hidden and drives them with real SDL events (--dui-do steps),
+# the parts in parallel. Prints ok/FAIL per expect; shots land in build/e2e.
 
-def main [] {
+def main [
+	--clock: string = "virtual" # virtual: waits and animations take no real time; real: as a user sees them
+] {
 	cd ($env.FILE_PWD | path join ..)
 	let out = "build/e2e"
 	rm -rf $out
 	mkdir $out
-	let gallery = "./build/gallery-test"
-	^odin build examples/gallery -out:build/gallery-test -o:speed -define:DUI_TEST=true $env.DUI
+	let apps = [
+		{src: examples/gallery, bin: ./build/gallery-test}
+		{src: examples/t3, bin: ./build/t3-test}
+		{src: examples/canvas, bin: ./build/canvas-test}
+		{src: tests/behaviours/apps/harness-ext, bin: ./build/harness-ext-test}
+	]
+	let built = $apps | par-each {|a|
+		let res = ^odin build $a.src $"-out:($a.bin)" -o:speed -use-separate-modules -define:DUI_TEST=true ...($env.DUI? | default "-collection:libs=build/dist" | split row " ") | complete
+		if $res.exit_code != 0 { print $"build of ($a.src) failed:\n($res.stderr)" }
+		$res.exit_code == 0
+	}
+	if not ($built | all { $in }) { exit 1 }
 
-	mut fails = 0
-	if not (run-part $gallery buttons $'idle;shot:($out)/buttons.png;
+	let gallery = "./build/gallery-test"
+	let video = $"($out)/harness.mp4"
+	let parts = [
+		{name: buttons, app: $gallery, steps: $'idle;shot:($out)/buttons.png;
 		click:@Primary;click:@Secondary;expect:text "Clicked 2 times";
 		key:tab;expect:focused;key:enter;expect:text "Clicked 3 times";
 		hover:@button:Add;wait:700;expect:tooltip "Add an item";shot:($out)/tooltip.png;
-		a11y:press|@Ghost;expect:text "Clicked 4 times"') { $fails += 1 }
-
-	if not (run-part $gallery forms $'idle;click:@option:Forms;idle;
+		a11y:press|@Ghost;expect:text "Clicked 4 times"'}
+		{name: forms, app: $gallery, steps: $'idle;click:@option:Forms;idle;
 		click:@textbox:Name;type:Ada Lovelace;expect:value="Ada Lovelace";
 		key:word+left;key:shift+end;shot:($out)/field-selection.png;
 		key:mod+c;key:end;key:mod+v;expect:value="Ada LovelaceLovelace";
@@ -31,9 +44,8 @@ def main [] {
 		click:@slider:Volume;key:home;expect:value="0";key:pageup;expect:value="10";
 		click:@combobox:Fruit;wait:100;shot:($out)/select.png;key:down;key:enter;expect:combobox "Fruit" value="Banana";
 		click:@combobox:City;type:ber;wait:100;shot:($out)/combobox.png;key:enter;expect:value="Berlin";
-		click:@Submit;expect:Submitted Ada;shot:($out)/forms.png') { $fails += 1 }
-
-	if not (run-part $gallery overlays $'idle;click:@option:Overlays;idle;
+		click:@Submit;expect:Submitted Ada;shot:($out)/forms.png'}
+		{name: overlays, app: $gallery, steps: $'idle;click:@option:Overlays;idle;
 		click:@Open popover;wait:50;expect:popover "Dimensions";shot:($out)/popover.png;
 		key:esc;expect-not:popover "Dimensions";expect:button "Open popover" focused;
 		click:@Open popover;click:600,700;expect-not:popover "Dimensions";
@@ -41,9 +53,8 @@ def main [] {
 		key:tab;key:tab;key:tab;key:tab;expect:textbox "Name" focused;shot:($out)/dialog.png;
 		key:esc;expect-not:dialog "Edit profile";expect:button "Edit profile" focused;
 		click:@Delete account;wait:50;click:20,20;expect:dialog "Are you absolutely sure?";
-		click:@button:Delete;expect-not:dialog "Are you;expect:Account deleted') { $fails += 1 }
-
-	if not (run-part $gallery menus $'idle;click:@option:Menus;idle;
+		click:@button:Delete;expect-not:dialog "Are you;expect:Account deleted'}
+		{name: menus, app: $gallery, steps: $'idle;click:@option:Menus;idle;
 		click:@Actions;key:down;expect:menuitem "Profile" focused;
 		key:down;key:down;expect:menuitem "Invite users" focused;
 		key:right;expect:menuitem "Email" focused;key:down;key:down;key:right;expect:menuitem "Link" focused;
@@ -52,42 +63,34 @@ def main [] {
 		click:@Actions;paste:l;expect:menuitem "Log out" focused;key:esc;expect-not:menuitem "Log out";
 		click:@menuitem:File;expect:menuitem "New file";hover:@menuitem:Edit;wait:50;expect:menuitem "Undo";
 		key:down;key:right;expect:menuitem "Show grid" focused;key:enter;expect:Toggle grid;shot:($out)/menubar.png;
-		rclick:@Right click area;wait:50;shot:($out)/context.png;click:@menuitem:Reload;expect:Last action: Reload') { $fails += 1 }
-
-	if not (run-part $gallery lists $'idle;click:@option:Lists;idle;
+		rclick:@Right click area;wait:50;shot:($out)/context.png;click:@menuitem:Reload;expect:Last action: Reload'}
+		{name: lists, app: $gallery, steps: $'idle;click:@option:Lists;idle;
 		click:@option:Banana;key:down;expect:option "Blueberry" focused selected;
 		paste:m;expect:option "Mango" focused selected;key:end;expect:option "Strawberry" focused selected;
 		click:@tab:Password;key:right;expect:tab "Team" focused selected;expect:Invite your team;
-		click:@Advanced settings;expect:Enable experimental features;prefers-dark:on;wait:400;shot:($out)/lists-dark.png') { $fails += 1 }
-
-	if not (run-part $gallery text $'idle;click:@option:Text;idle;dbl:@text:Immediate mode;key:mod+c;wait:50;shot:($out)/text-select.png;
+		click:@Advanced settings;expect:Enable experimental features;prefers-dark:on;wait:400;shot:($out)/lists-dark.png'}
+		{name: text, app: $gallery, steps: $'idle;click:@option:Text;idle;dbl:@text:Immediate mode;key:mod+c;wait:50;shot:($out)/text-select.png;
 		rclick:@text:Immediate mode;wait:50;expect:menuitem "Copy";expect-not:menuitem "Paste";key:esc;
 		key:shift+right;key:menu;expect:menuitem "Select All";key:esc;
 		click:@option:Forms;idle;click:@textbox:Name;key:mod+v;expect:value="data";
 		click:@option:Text;idle;click:@textbox:Notes;type:draft;click:@checkbox:Lock notes;
-		click:@textbox:Notes;key:mod+z;expect:value="draft"') { $fails += 1 }
-
-	if not (run-part $gallery password $'idle;click:@option:Forms;idle;
+		click:@textbox:Notes;key:mod+z;expect:value="draft"'}
+		{name: password, app: $gallery, steps: $'idle;click:@option:Forms;idle;
 		click:@password:Password;type:hunter2;expect-not:value="hunter2";shot:($out)/password.png;
 		key:mod+a;key:mod+x;expect:password "Password" focused;
 		rclick:@password:Password;wait:50;expect:menuitem "Cut" disabled;expect:menuitem "Copy" disabled;expect:menuitem "Paste";
 		shot:($out)/password-menu.png;key:esc;expect:password "Password" focused;
-		key:menu;expect:menuitem "Select All";key:esc;expect-not:menuitem "Select All"') { $fails += 1 }
-
-	if not (run-part $gallery layout $'idle;click:@option:Layout;idle;wheel:@scrollarea:Log|-300;wait:100;expect-not:text "Log line 1:";shot:($out)/layout.png;
-		size:700x600;wait:200;shot:($out)/layout-narrow.png') { $fails += 1 }
-
-	if not (run-part $gallery todo $'idle;click:@option:Todo;idle;
+		key:menu;expect:menuitem "Select All";key:esc;expect-not:menuitem "Select All"'}
+		{name: layout, app: $gallery, steps: $'idle;click:@option:Layout;idle;wheel:@scrollarea:Log|-300;wait:100;expect-not:text "Log line 1:";shot:($out)/layout.png;
+		size:700x600;wait:200;shot:($out)/layout-narrow.png'}
+		{name: todo, app: $gallery, steps: $'idle;click:@option:Todo;idle;
 		click:@textbox:New todo;type:Write docs;key:enter;expect:checkbox "Write docs";
 		click:@checkbox:Write the spec;expect:text "3 of 5 left";
 		drag:@group:Ship it>@group:Write the spec;wait:100;snapshot;shot:($out)/todo.png;
-		click:@button:Remove Write docs;expect-not:Write docs;expect:text "2 of 4 left"') { $fails += 1 }
-
-	if not (run-part $gallery images $'idle;click:@option:Images;idle;wait:500;expect:heading "Images";shot:($out)/images.png') { $fails += 1 }
-
-	if not (run-part $gallery icons $'idle;click:@option:Icons;idle;wait:300;expect:image "Sunset";hover:@button:Like;wait:600;shot:($out)/icons.png') { $fails += 1 }
-
-	if not (run-part $gallery document $'idle;click:@option:Document;idle;shot:($out)/document.png;
+		click:@button:Remove Write docs;expect-not:Write docs;expect:text "2 of 4 left"'}
+		{name: images, app: $gallery, steps: $'idle;click:@option:Images;idle;wait:500;expect:heading "Images";shot:($out)/images.png'}
+		{name: icons, app: $gallery, steps: $'idle;click:@option:Icons;idle;wait:300;expect:image "Sunset";hover:@button:Like;wait:600;shot:($out)/icons.png'}
+		{name: document, app: $gallery, steps: $'idle;click:@option:Document;idle;shot:($out)/document.png;
 		dbl:@text:Selection starts here^+10;key:shift+word+right;key:shift+word+right;key:mod+c;
 		expect-clip:Selection starts here;expect-sel:@text:Selection starts here|0,21;
 		click:@text:Selection starts here^;key:shift+down;key:shift+end;key:shift+right;key:shift+word+right;key:mod+c;
@@ -106,9 +109,8 @@ def main [] {
 		key:down;key:down;key:down;key:down;key:down;expect-hidden:@searchbox:Search notes;
 		expect-visible:@heading:Field notes;key:up;key:up;key:up;key:up;key:up;expect-visible:@searchbox:Search notes;
 		idle;click:@searchbox:Search notes;key:pagedown;key:down;expect-visible:@heading:Field notes;
-		click:@heading:Field notes~+600;key:end;expect-visible:@text:Note 40;expect-hidden:@heading:Field notes;shot:($out)/document-end.png') { $fails += 1 }
-
-	if not (run-part $gallery editing $'idle;click:@option:Text;idle;
+		click:@heading:Field notes~+600;key:end;expect-visible:@text:Note 40;expect-hidden:@heading:Field notes;shot:($out)/document-end.png'}
+		{name: editing, app: $gallery, steps: $'idle;click:@option:Text;idle;
 		click:@textbox:Initials;type:éñü✓;expect:value="éñü";key:mod+a;paste:A👍BC;expect:value="A👍";wait:100;shot:($out)/emoji.png;
 		click:@option:Forms;idle;click:@textbox:Name;type:héllo wörld;key:mod+z;expect-not:héllo;
 		clip:a\r\nb;key:mod+v;expect:value="a b";
@@ -123,10 +125,8 @@ def main [] {
 		key:top;key:end;wait:50;shot:($out)/wrapped-end.png;key:shift+home;expect-sel:@textarea:Bio|0,+;
 		key:mod+a;clip:l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12;key:mod+v;expect-sel:@textarea:Bio|38,38;
 		wait:50;shot:($out)/textarea-bar.png;drag:@textarea:Bio~-2>@textarea:Bio^;expect-sel:@textarea:Bio|38,38;
-		wait:50;shot:($out)/textarea-bar-top.png;click:@textarea:Bio^;expect-sel:@textarea:Bio|0,0') { $fails += 1 }
-
-	^odin build examples/t3 -out:build/t3-test -o:speed -define:DUI_TEST=true $env.DUI
-	if not (run-part ./build/t3-test t3 $'wait:300;expect:textarea "Message" focused;
+		wait:50;shot:($out)/textarea-bar-top.png;click:@textarea:Bio^;expect-sel:@textarea:Bio|0,0'}
+		{name: t3, app: ./build/t3-test, steps: $'wait:300;expect:textarea "Message" focused;
 		click:@Investigate websocket;expect:textarea "Message" focused;
 		type:hi;compose:にほ;key:enter;expect-not:button "Stop";paste:日本;expect:value="hiにほ日本";key:mod+a;key:backspace;
 		type:line one;key:shift+enter;type:line two;expect:value="line one;expect:line two";
@@ -134,7 +134,38 @@ def main [] {
 		key:mod+d;wait:300;expect:heading "Changes";key:mod+d;wait:300;expect-not:heading "Changes";
 		click:@Claude Opus 5.5;wait:100;key:down;key:down;key:enter;expect:button "Claude Sonnet 5.5";
 		key:mod+k;type:port;expect:button "Port sidebar to raylib";expect-not:button "Glyph atlas;
-		key:esc;expect:button "Glyph atlas for HiDPI text";shot:($out)/t3.png') { $fails += 1 }
+		key:esc;expect:button "Glyph atlas for HiDPI text";shot:($out)/t3.png'}
+
+		{name: canvas, app: ./build/canvas-test, steps: $'idle;dbl:100,120;expect-text-input:on;expect:group "Canvas" focused;
+		type:Plan;expect:text "Plan";compose:にほ;expect:text "Planにほ";shot:($out)/canvas-ime.png;
+		paste:日本;expect:text "Plan日本";dead:acute;key:e;expect:text "Plan日本é";key:backspace;expect:text "Plan日本";
+		key:enter;expect-text-input:off;drop-file:examples/gallery/assets/landscape.png@window;expect:text "landscape.png";
+		drag-over:file|@window;expect-drop-cursor:copy;drag-over:file|@button:Fit;expect-drop-cursor:none;drag-leave'}
+		# An app's own steps and targets (dui.script_extend), and a recording with its contact sheet.
+		{name: harness-ext, app: ./build/harness-ext-test, steps: $'idle;snapshot;click:@card:Blue;expect:Selected Blue;expect-hits:Blue|1;
+		expect-visible:@card:Green;expect-hidden:@card:Purple;twice:click:@card:Red;expect-hits:Red|2;
+		select:Green;expect:Selected Green;load:300;await-load;load-idle:300;expect:Loaded;
+		notch:@card:Red|-3;expect:Wheel -120;cmdwheel:@card:Red|30;expect:Zoomed;pan-by:0|10|200;expect:Wheel -80;
+		record:($video);caption:Clicking green;click:@card:Green;wait:300;note:clicked;wait-real:100;record-stop;
+		expect-hits:Green|1'}
+	]
+	let results = $parts | enumerate | par-each {|p| $p.item | merge {at: $p.index, ok: (run-part $p.item.app $p.item.name $p.item.steps $clock)} } | sort-by at
+	mut fails = 0
+	for r in $results {
+		let log = open --raw $"($out)/($r.name).log" | decode utf-8 | lines
+		if $r.ok {
+			print $"pass ($r.name) \(($log | where ($it | str starts-with ok) | length) checks\)"
+		} else {
+			$fails += 1
+			print $"FAIL ($r.name)"
+			$log | where ($it | str starts-with FAIL) | first 5 | each { print $in } | ignore
+		}
+	}
+	let made = [$video ($video | str replace ".mp4" "-sheet.png") ($video | str replace ".mp4" ".log")] | all { path exists }
+	if not $made {
+		$fails += 1
+		print "FAIL harness-ext: no video, sheet or log"
+	}
 
 	print ""
 	if $fails > 0 {
@@ -144,17 +175,10 @@ def main [] {
 	print $"all parts passed; shots in ($out)"
 }
 
-def run-part [gallery: string, name: string, steps: string]: nothing -> bool {
+def run-part [app: string, name: string, steps: string, clock: string]: nothing -> bool {
 	let log = $"build/e2e/($name).log"
-	let ok = try {
-		^$gallery $"--dui-do=($steps)" o+e> $log
+	try {
+		^$app $"--dui-clock=($clock)" $"--dui-do=($steps)" o+e> $log
 		true
 	} catch { false }
-	if $ok {
-		print $"pass ($name) \(((open --raw $log | decode utf-8 | lines | where ($it | str starts-with ok) | length)) checks\)"
-	} else {
-		print $"FAIL ($name)"
-		open --raw $log | decode utf-8 | lines | where ($it | str starts-with FAIL) | first 5 | each { print $in } | ignore
-	}
-	$ok
 }

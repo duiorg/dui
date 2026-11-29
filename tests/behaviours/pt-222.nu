@@ -132,6 +132,7 @@ export def items [] {
 		{
 			id: "PT-242"
 			rule: "Thumb drag follows the pointer proportionally; the pointer may stray perpendicular far away without losing the drag (win: snaps back if beyond ~200 px, manual); the thumb does not jump on press"
+			clock: "real"
 			app: "pt-222"
 			needs: "The perpendicular stray on Windows and the no-jump on press are visual checks"
 			steps: ($BARS + 'wheel:@scrollarea:Bars|-40;idle;sweep:@scrollarea:Bars|1|2;idle;expect-visible:@button:Row 40;expect-hidden:@button:Row 1')

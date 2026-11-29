@@ -52,7 +52,7 @@ defer_step :: proc(host: ^Sdl_Host, seconds: f64) -> bool {
 	}
 	access.deferred = step_idx
 	host.script.at -= 1
-	host.script.wait_until = now(host) + seconds
+	script_settle(host, seconds)
 	wake_frame(host)
 	return true
 }
@@ -964,7 +964,7 @@ looks_like_id :: proc(name: string) -> bool {
 @(private = "file")
 flag :: proc(node: A11y_Node, why: string) {
 	rect := node.rect
-	fmt.printfln(
+	out_printfln(
 		"  %x %s %q @%.0f,%.0f %.0fx%.0f: %s",
 		u64(node.id),
 		role_name(node),
@@ -1254,7 +1254,7 @@ check_ax_rule :: proc(host: ^Sdl_Host, step, rule: string) {
 		}
 		for entry in ui.focus_order {
 			if entry.tab && node_index(nodes, entry.id) < 0 {
-				fmt.printfln("  %x: in the Tab order but not in the tree", u64(entry.id))
+				out_printfln("  %x: in the Tab order but not in the tree", u64(entry.id))
 				count += 1
 			}
 		}
@@ -1365,7 +1365,7 @@ check_ax_rule :: proc(host: ^Sdl_Host, step, rule: string) {
 			}
 		}
 		if ui.focus != 0 && focused == 0 {
-			fmt.printfln("  %x: focused but not in the tree", u64(ui.focus))
+			out_printfln("  %x: focused but not in the tree", u64(ui.focus))
 			count += 1
 		}
 	case "radio-tab":
@@ -1401,7 +1401,7 @@ check_ax_rule :: proc(host: ^Sdl_Host, step, rule: string) {
 
 			for entry in tab_candidates(ui) {
 				if !node_inside(ui, entry.node, dialog_idx) {
-					fmt.printfln("  %x: reachable by Tab behind the modal dialog", u64(entry.id))
+					out_printfln("  %x: reachable by Tab behind the modal dialog", u64(entry.id))
 					count += 1
 				}
 			}
@@ -1446,7 +1446,7 @@ check_ax_rule :: proc(host: ^Sdl_Host, step, rule: string) {
 			for at in i32(hidden_idx) + 1 ..= hidden.end {
 				inner_id := ui.nodes[at].id
 				if node_index(nodes, inner_id) >= 0 && inner_id != 0 {
-					fmt.printfln("  %x: emitted inside a node hidden from AT", u64(inner_id))
+					out_printfln("  %x: emitted inside a node hidden from AT", u64(inner_id))
 					count += 1
 				}
 			}
@@ -1467,7 +1467,7 @@ check_ax_rule :: proc(host: ^Sdl_Host, step, rule: string) {
 			}
 		}
 	case:
-		fmt.println("  unknown rule")
+		out_println("  unknown rule")
 		count = -1
 	}
 }
@@ -1481,7 +1481,7 @@ gray_at :: proc(pixels: []u8, width: int, x, y: int) -> f32 {
 // Edge map of the node area in grayscale, so a change of hue alone leaves it the same.
 @(private = "file")
 capture_edges :: proc(host: ^Sdl_Host, rect: Rect) -> (edges: []u8, w, h: int, ok: bool) {
-	pixels, frame_w, frame_h, captured := gpu_capture(&host.gpu)
+	pixels, frame_w, frame_h, captured := gpu_capture(&host.win.gpu)
 	if !captured do return edges, w, h, ok
 
 	scale := f32(frame_w) / max(host.ui.size.x, 1)
@@ -1622,4 +1622,9 @@ check_state_shape :: proc(host: ^Sdl_Host, step, arg: string) {
 		ok := unmatched >= 8 && f32(unmatched) >= 0.05 * f32(max(total, 1))
 		report(host, ok, step, fmt.tprintf("%d of %d edge pixels differ in grayscale", unmatched, total))
 	}
+}
+
+access_reset :: proc() {
+	access = {}
+	a11y_described = 0
 }

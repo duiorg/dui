@@ -5,21 +5,24 @@
 def main [
 	...filters: string
 	--file: string # only this file, e.g. tk-001
-	--threads: int = 8
+	--threads: int = 12
+	--clock: string = "virtual" # virtual: waits and animations take no real time; real: as a user sees them. An item's clock wins
 	--verbose # print passes too
 	--list # print the items without running them
 	--using: string # only tests that use this step, e.g. press
 	--steps # list the steps the tests use that dui/sdl_script.odin lacks, by how many tests need them
 	--all-platforms # also run Windows and Linux checks, which are off while dui targets macOS
+	--changed # only new or edited items, those whose app binary changed, and those that didn't pass last time
+	--fresh # every test in its own process, as the reference for the served runs
 ] {
 	cd ($env.FILE_PWD | path join ..)
 	let out = "build/behaviours"
-	mkdir $"($out)/logs" $"($out)/bin"
+	mkdir $"($out)/logs" $"($out)/bin" $"($out)/serve"
 
 	let files = glob tests/behaviours/*.nu | sort | where { $file == null or ($in | path parse | get stem) == $file }
-	let all = $files | each {|f|
+	let all = $files | par-each {|f|
 		^nu -n -c $"use '($f)' items; items | to json" | from json | each { insert file ($f | path basename) }
-	} | flatten
+	} | flatten | sort-by id
 	let dupes = $all | group-by id | items {|id, g| {id: $id, n: ($g | length)} } | where n > 1 | get id
 	if ($dupes | is-not-empty) {
 		print $"duplicate ids: ($dupes | str join ', ')"
@@ -38,24 +41,67 @@ def main [
 	let later = $picked | where { $in.later? != null } | each {|b| {id: $b.id, status: "later", checks: 0, fails: [], rule: $b.rule, file: $b.file} }
 	let picked = $picked | where { $in.later? == null }
 	let runnable = $picked | where {|b| ($b.steps? | default "") != "" }
-	let built = $runnable | get -o app | each { default "gallery" } | uniq | each {|app| {app: $app, bin: (build $out $app)} }
+	let built = $runnable | get -o app | each { default "gallery" } | uniq | par-each --threads $threads {|app|
+		let bin = build $out $app
+		{app: $app, bin: $bin, sum: (if $bin == "" { "" } else { open --raw $bin | hash md5 })}
+	}
+	let runnable = $runnable | each {|b| $b | insert key ([($b | reject file | to json -r) $clock ($built | where app == ($b.app? | default "gallery") | get sum.0)] | str join | hash md5) }
+	let last = if ($"($out)/results.json" | path exists) { open $"($out)/results.json" } else { [] }
+	let runnable = if $changed {
+		let passed = $last | where status == "pass" | each { $"($in.id) ($in.key? | default '')" }
+		$runnable | where { $"($in.id) ($in.key)" not-in $passed }
+	} else { $runnable }
+	# Longest first, by the last run's times, so a slow one doesn't start last.
+	let times = if ($"($out)/times.json" | path exists) { open $"($out)/times.json" } else { {} }
+	let runnable = $runnable | sort-by -r {|b| $times | get -o $b.id | default 1000 }
 	let bundled = $runnable | where { $in.bundle? == true } | get -o app | each { default "gallery" } | uniq
 		| each {|app| {app: $app, bin: (bundle $out $app ($built | where app == $app | get bin.0))} }
 
-	let results = $runnable | where { $in.bundle? != true } | par-each --threads $threads {|b|
-		let app = $b.app? | default "gallery"
-		run-one $out $b ($built | where app == $app | get bin.0)
+	# Tests that show the window wait on AppKit's animations, and full screen and minimise take turns
+	# through a lock, so they run two at a time beside the rest instead of all at once. The rest run
+	# many to a process (see Serve in tests/behaviours/README.md), unless --fresh.
+	let free = $runnable | where { $in.bundle? != true }
+	let window = $free | where { shows-window $in }
+	let rest = $free | where { not (shows-window $in) }
+	let jobs = if $fresh {
+		$rest | each {|b| {items: [$b], serve: false} }
+	} else {
+		let served = $rest | where { servable $in }
+		let alone = $rest | where { not (servable $in) } | each {|b| {items: [$b], serve: false, est: ($times | get -o $b.id | default 1000)} }
+		batches $served $times $threads | append $alone | sort-by -r est
 	}
+	let lanes = [
+		{threads: 2, jobs: ($window | each {|b| {items: [$b], serve: false} })}
+		{threads: $threads, jobs: $jobs}
+	]
+	let results = $lanes | par-each --threads 2 {|lane|
+		$lane.jobs | par-each --threads $lane.threads {|job|
+			let app = $job.items.0.app? | default "gallery"
+			let bin = $built | where app == $app | get bin.0
+			if $job.serve { run-batch $out $job.items $clock $bin } else { [(run-one $out $job.items.0 $clock $bin)] }
+		} | flatten
+	} | flatten
 	# A bundle's tests share its OS state, like its delivered notifications, so they run in turn.
 	let results = $results | append ($runnable | where { $in.bundle? == true } | each {|b|
 		let app = $b.app? | default "gallery"
-		run-one $out $b ($bundled | where app == $app | get bin.0)
+		run-one $out $b $clock ($bundled | where app == $app | get bin.0)
 	})
 	$bundled | each {|b| unbundle $b.bin } | ignore
 	let manual = $picked | where {|b| ($b.steps? | default "") == "" } | each {|b| {id: $b.id, status: "manual", checks: 0, fails: [], rule: $b.rule, file: $b.file} }
 	let results = $results | append $manual | append $later | sort-by id
+	# Items left out by --changed keep their last result.
+	let results = if $changed {
+		let ran = $results | get id
+		let ids = $picked | get id
+		$results | append ($last | where {|r| $r.id not-in $ran and $r.id in $ids }) | sort-by id
+	} else { $results }
 	$results | to json | save -f $"($out)/results.json"
+	let ran = $results | where ms? != null | select id ms
+	if ($ran | is-not-empty) { $times | merge ($ran | transpose -r -d) | save -f $"($out)/times.json" }
 
+	for r in ($results | where served? in ["fail" "unfinished"]) {
+		print $"($r.id) failed or didn't finish in a shared process; alone it gave ($r.status)"
+	}
 	for r in ($results | where status == "fail") {
 		print $"FAIL ($r.id) ($r.rule)"
 		$r.fails | first 3 | each { print $"  ($in)" } | ignore
@@ -98,6 +144,11 @@ def mac-only [b: record]: nothing -> record {
 	$b | update steps ($kept | str join ";")
 }
 
+# Whether the app shows its window for these steps, as script_app_shows_window in dui/sdl_script_app.odin decides.
+def shows-window [b: record]: nothing -> bool {
+	$b.steps =~ '(^|;)\s*(window:(?!blur|focus)|resizelive|expect-window-state|expect-window-pos|expect-window-on-screen|expect-key-window|app:|dock:|menu:|expect-menu-item|expect-ax-attr:window\|AXMain|ax-watch:AX(Focused|Main)WindowChanged)'
+}
+
 def missing-steps [items: list]: nothing -> table {
 	let known = open --raw dui/sdl_script.odin | lines
 		| skip until { $in starts-with "script_step ::" } | take until { $in == "}" }
@@ -115,11 +166,11 @@ def build [out: string, app: string]: nothing -> string {
 	let src = if ($"examples/($app)" | path exists) { $"examples/($app)" } else { $"tests/behaviours/apps/($app)" }
 	let bin = $"($out)/bin/($app)"
 	if ($bin | path exists) {
-		let newest = glob $"{($src),build/dist/dui}/**/*.odin" | each { ls $in | get modified.0 } | math max
+		let newest = ls ...(glob $"{($src),build/dist/dui}/**/*.{odin,a}") | get modified | math max
 		if (ls $bin | get modified.0) > $newest { return $bin }
 	}
 	let tmp = $"($bin).($nu.pid)"
-	let res = ^odin build $src $"-out:($tmp)" -o:speed -define:DUI_TEST=true ...($env.DUI? | default "-collection:libs=build/dist" | split row " ") | complete
+	let res = ^odin build $src $"-out:($tmp)" -o:speed -use-separate-modules -define:DUI_TEST=true ...($env.DUI? | default "-collection:libs=build/dist" | split row " ") | complete
 	if $res.exit_code != 0 {
 		print $"build of ($app) failed:\n($res.stderr)"
 		return ""
@@ -170,20 +221,24 @@ def unbundle [bin: string] {
 	rm -rf $dir
 }
 
-def run-one [out: string, b: record, bin: string]: nothing -> record {
+def run-one [out: string, b: record, clock: string, bin: string, --served: record]: nothing -> record {
 	let log = $"($out)/logs/($b.id).log"
 	let base = {id: $b.id, rule: $b.rule, file: $b.file}
 	if $bin == "" {
 		return ($base | merge {status: "fail", checks: 0, fails: [$"FAIL app ($b.app?) does not build"]})
 	}
 	let state = $"($out)/state/($b.id)"
-	rm -rf $state
-	mkdir $state
+	if $served == null {
+		rm -rf $state
+		mkdir $state
+	}
 	let size = if ($b.size? | is-not-empty) { [$"--dui-size=($b.size)"] } else { [] }
 	let persisted = $b.steps | split row ";" | each { str trim } | where { str starts-with "expect-clip-persisted:" } | each { str substring 22.. }
 	let board = $"dui-($b.id)-(random chars -l 8)"
 	let clip = if ($persisted | is-not-empty) { [$"--dui-pasteboard=($board)"] } else { [] }
-	let res = launch $bin $b.steps [$"--dui-state=($state)" ...$size ...$clip]
+	let started = date now
+	let res = launch $bin $b.steps [$"--dui-state=($state)" $"--dui-clock=($b.clock? | default $clock)" ...$size ...$clip] $served
+	let ms = if $served != null { $served.ms } else { (date now) - $started | into int | $in // 1_000_000 }
 	let after = clip-persisted $board $persisted
 	$"($res.stdout)($res.stderr)($after | each { $in + "\n" } | str join)" | save -f $log
 	let lines = $res.stdout | lines | append $after
@@ -195,7 +250,63 @@ def run-one [out: string, b: record, bin: string]: nothing -> record {
 	if $checks == 0 and ($fails | is-empty) {
 		$fails = ["FAIL no checks ran"]
 	}
-	$base | merge {status: (if ($fails | is-empty) { "pass" } else { "fail" }), checks: $checks, fails: $fails}
+	$base | merge {status: (if ($fails | is-empty) { "pass" } else { "fail" }), checks: $checks, fails: $fails, ms: $ms, key: $b.key}
+}
+
+# Steps about the process itself, which a shared process can't give each test: it quits, relaunches
+# or is counted, or keeps OS state past the test (AX observers, panels, opened documents).
+def servable [b: record]: nothing -> bool {
+	$b.clock? != "real" and $b.steps !~ '(^|;)\s*(relaunch|kill|expect-app|expect-processes|expect-clip-persisted|ax-watch|open-file|open-url|system|panel|panel-pick)(:|;|$)' and $b.steps !~ "[\t\n]"
+}
+
+# Packs each app's tests into batches of about a quarter of a thread's share of the time, longest
+# first, so the batches spread evenly over the threads.
+def batches [items: list, times: record, threads: int]: nothing -> list {
+	let est = {|b| $times | get -o $b.id | default 1000 }
+	let budget = ($items | each $est | math sum) / $threads / 4
+	$items | group-by { $in.app? | default "gallery" } | values | each {|group|
+		$group | reduce -f [] {|b, acc|
+			let ms = do $est $b
+			let last = $acc | last 1
+			if ($last | is-not-empty) and $last.0.est + $ms <= $budget and ($last.0.items | length) < 50 {
+				$acc | drop 1 | append {items: ($last.0.items | append $b), serve: true, est: ($last.0.est + $ms)}
+			} else {
+				$acc | append {items: [$b], serve: true, est: $ms}
+			}
+		}
+	} | flatten
+}
+
+# Runs the tests in one process with --dui-serve. A test that fails there, or isn't reached because
+# one before it crashed or hung, runs again alone, and that result counts.
+def run-batch [out: string, items: list, clock: string, bin: string]: nothing -> list {
+	if $bin == "" { return ($items | each {|b| run-one $out $b $clock $bin }) }
+	let dir = $"($out)/serve"
+	let lines = $items | each {|b|
+		let state = $"($out)/state/($b.id)"
+		rm -rf $state $"($dir)/($b.id).code"
+		mkdir $state
+		let size = if ($b.size? | is-not-empty) { [$"--dui-size=($b.size)"] } else { [] }
+		[$"($dir)/($b.id)" $"--dui-state=($state)" $"--dui-clock=($b.clock? | default $clock)" ...$size $"--dui-do=($b.steps)"] | str join (char tab)
+	}
+	let batch = $"($dir)/($items.0.id).batch"
+	$lines | str join (char nl) | save -f $batch
+	^perl -e 'alarm shift; exec @ARGV' (($items | length) * 60 + 60) $bin $"--dui-serve=($batch)" | complete | ignore
+	$items | each {|b|
+		let base = $"($dir)/($b.id)"
+		if not ($"($base).code" | path exists) {
+			return (run-one $out $b $clock $bin | insert served "unfinished")
+		}
+		let code = open --raw $"($base).code" | decode utf-8 | str trim | split row " "
+		let first = {
+			stdout: (open --raw $"($base).out" | decode utf-8)
+			stderr: (open --raw $"($base).err" | decode utf-8)
+			exit_code: ($code.0 | into int)
+			ms: ($code.1 | into int)
+		}
+		let r = run-one $out $b $clock $bin --served $first
+		if $r.status == "pass" { $r | insert served "pass" } else { run-one $out $b $clock $bin | insert served "fail" }
+	}
 }
 
 # Checks the pasteboard the app wrote to still holds the text after the app exited, then frees it.
@@ -208,13 +319,16 @@ def clip-persisted [board: string, wants: list<string>]: nothing -> list<string>
 
 # Runs the app, again for each relaunch or kill step with the steps after it. When the app quits by
 # itself it prints the steps it didn't run, and the ones about the quit are checked here.
-def launch [bin: string, steps: string, args: list<string>] {
+def launch [bin: string, steps: string, args: list<string>, first?: record] {
 	mut steps = $steps
 	mut stdout = ""
 	mut stderr = ""
+	# A served run is the first launch.
+	mut first = $first
 	loop {
 		let todo = $steps
-		let res = ^perl -e 'alarm shift; exec @ARGV' 60 $bin ...$args $"--dui-do=($todo)" | complete
+		let res = if $first != null { $first } else { ^perl -e 'alarm shift; exec @ARGV' 60 $bin ...$args $"--dui-do=($todo)" | complete }
+		$first = null
 		$stdout += $res.stdout
 		$stderr += $res.stderr
 		let next = $res.stdout | lines | where { $in =~ '^(relaunch|kill): ' } | last 1

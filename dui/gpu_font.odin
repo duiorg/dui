@@ -18,9 +18,10 @@ DEFAULT_ASCENT :: 0.9
 DEFAULT_DESCENT :: 0.25
 
 Font_File :: struct {
-	path:   string,
-	data:   []u8,
-	mapped: bool,
+	path:     string,
+	data:     []u8,
+	mapped:   bool,
+	borrowed: bool, // the app's bytes, which it keeps alive
 }
 
 Face :: struct {
@@ -32,6 +33,7 @@ Face :: struct {
 	em_per_unit:   f32,
 	ascent:        f32,
 	descent:       f32,
+	line_gap:      f32,
 	space_advance: f32,
 	embolden:      f32,
 	colr:          bool,
@@ -67,7 +69,7 @@ fonts_destroy :: proc(fonts: ^Fonts) {
 	}
 	for file in fonts.files {
 		delete(file.path)
-		font_file_free(file.data, file.mapped)
+		if !file.borrowed do font_file_free(file.data, file.mapped)
 	}
 
 	delete(fonts.files)
@@ -90,6 +92,16 @@ file_intern :: proc(fonts: ^Fonts, path: cstring) -> int {
 		mapped = mapped,
 	}
 	append(&fonts.files, new_file)
+	return len(fonts.files) - 1
+}
+
+@(private)
+file_intern_bytes :: proc(fonts: ^Fonts, key: string, data: []u8) -> int {
+	for file, file_idx in fonts.files {
+		if file.path == key do return file_idx
+	}
+
+	append(&fonts.files, Font_File{path = strings.clone(key), data = data, borrowed = true})
 	return len(fonts.files) - 1
 }
 
@@ -148,6 +160,8 @@ face_open :: proc(fonts: ^Fonts, file: int, weight: u16, italic: bool) -> int {
 
 	face.ascent = f32(ft_face.ascender) * face.em_per_unit
 	face.descent = f32(-ft_face.descender) * face.em_per_unit
+	line_gap_units := i32(ft_face.height) - i32(ft_face.ascender) + i32(ft_face.descender)
+	face.line_gap = max(f32(line_gap_units) * face.em_per_unit, 0)
 	if face.ascent <= 0 && face.descent <= 0 {
 		face.ascent = DEFAULT_ASCENT
 		face.descent = DEFAULT_DESCENT
@@ -239,4 +253,12 @@ primary_face :: proc(fonts: ^Fonts, font: Font) -> int {
 	if font_idx >= len(fonts.fonts) do return NO_FACE
 
 	return fonts.fonts[font_idx]
+}
+
+// Ascent, descent and line gap in em.
+font_metrics :: proc(fonts: ^Fonts, font: Font) -> (ascent, descent, line_gap: f32) {
+	face := primary_face(fonts, font)
+	if face == NO_FACE do return DEFAULT_ASCENT, DEFAULT_DESCENT, 0
+
+	return fonts.faces[face].ascent, fonts.faces[face].descent, fonts.faces[face].line_gap
 }

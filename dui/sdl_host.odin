@@ -3,7 +3,6 @@
 package dui
 
 import "core:fmt"
-import "core:mem"
 import "core:os"
 import "core:strings"
 import sdl "libs/sdl3"
@@ -16,15 +15,13 @@ Sdl_Host :: struct {
 	stats:         Stats,
 	window:        ^sdl.Window,
 	win:           Window,
-	gpu_device:    ^sdl.GPUDevice,
-	gpu:           Renderer,
 	ui:            Context,
 	out:           ^Output,
 	use_fake:      bool,
 	quit:          bool,
 	start:         u64,
-	painted:       bool,
 	more_frames:   bool,
+	rendered_at:   u64,
 	script:        Script,
 	frames:        int,
 	paints:        int,
@@ -36,10 +33,6 @@ Sdl_Host :: struct {
 	normal_frame:  [4]i32,
 	fullscreen_at: f64,
 	config:        Config,
-	// No display is attached (a closed lid, a headless Mac); the app keeps running but draws nothing.
-	headless:      bool,
-	// Scripts simulate the last display going away.
-	detached:      bool,
 	// Windows opened with open_window; each runs the app with its own Context. main points
 	// back from them to the first window's host.
 	windows:       [dynamic]^Sdl_Host,
@@ -53,39 +46,24 @@ NS_PER_SECOND :: 1e9
 NS_PER_MS :: 1e6
 
 now :: proc(host: ^Sdl_Host) -> f64 {
-	return f64(sdl.GetTicksNS() - host.start) / NS_PER_SECOND
-}
-
-@(private)
-clip_get :: proc(user: rawptr, allocator: mem.Allocator) -> string {
-	host := (^Sdl_Host)(user)
+	real := f64(sdl.GetTicksNS() - host.start) / NS_PER_SECOND
 	when DUI_TEST {
-		if host.use_fake do return script_clip_read(true, allocator)
+		return script_now(host, real)
+	} else {
+		return real
 	}
-
-	return board_text(clip_board(host), allocator)
-}
-
-@(private)
-clip_set :: proc(user: rawptr, text: string) {
-	host := (^Sdl_Host)(user)
-	when DUI_TEST {
-		if host.use_fake && script_clip.fail do return
-	}
-
-	board_write(clip_board(host), text, "")
 }
 
 @(private)
 shape_tramp :: proc(user: rawptr, font: Font, size: f32, text: string, rtl: bool, out: ^Shaped) {
 	host := (^Sdl_Host)(user)
-	gpu_shape(&host.gpu, font, size, text, rtl, out)
+	gpu_shape(&host.win.gpu, font, size, text, rtl, out)
 }
 
 @(private)
 image_tramp :: proc(user: rawptr, src: string) -> Image_Info {
 	host := (^Sdl_Host)(user)
-	return gpu_image_info(&host.gpu, src)
+	return gpu_image_info(&host.win.gpu, src)
 }
 
 @(private)
@@ -100,8 +78,7 @@ wake_tramp :: proc(user: rawptr) {
 }
 
 host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
-	_ = sdl.SetHint(sdl.HINT_MAC_SCROLL_MOMENTUM, "1")
-	_ = sdl.SetHint(sdl.HINT_MOUSE_FOCUS_CLICKTHROUGH, "1")
+	config := config
 	if !sdl.Init({.VIDEO}) {
 		fmt.eprintln("SDL_Init:", sdl.GetError())
 		return false
@@ -116,58 +93,67 @@ host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 	when DUI_TEST {
 		script_load(&host.script)
 		host.use_fake = host.script.active
+		clip_scripted = host.use_fake
 		os_drag.scripted = host.script.active
 		if host.script.active && !script_args.show && !script_app_shows_window(&host.script) {
 			flags += {.HIDDEN}
 		}
+		if script_args.show do config.hidden = false
 		if host.script.size != {} {
 			size = host.script.size
 		}
 	}
 	size = saved_open(host, config, size)
+	maximize := config.maximize && !host.ui.saved.has_frame
+	when DUI_TEST {
+		if host.script.size != {} do maximize = false
+	}
+	// Created at the usable size, so the first frame is drawn for it.
+	if maximize {
+		usable: sdl.Rect
+		if sdl.GetDisplayUsableBounds(sdl.GetPrimaryDisplay(), &usable) {
+			size = {usable.w, usable.h}
+		}
+	}
 
+	if config.hidden do flags += {.HIDDEN}
 	host.window = sdl.CreateWindow(config.title, size.x, size.y, flags)
 	if host.window == nil {
 		fmt.eprintln("SDL_CreateWindow:", sdl.GetError())
 		return false
 	}
+	if config.min_size != {} do _ = sdl.SetWindowMinimumSize(host.window, config.min_size.x, config.min_size.y)
 	saved_place(host)
-	density := sdl.GetWindowPixelDensity(host.window)
-	if !open_gpu(host, density) do return false
-
 	host.config = config
-	fonts := host_gpu_setup(host)
 
 	dui_host := Host {
-		user               = host,
-		platform           = .Mac,
-		shape              = shape_tramp,
-		clipboard_get      = clip_get,
-		clipboard_set      = clip_set,
-		primary_get        = window_primary_get,
-		primary_set        = window_primary_set,
-		clipboard_set_html = clip_set_html,
-		clipboard_files    = clip_files,
-		clipboard_count    = clip_count,
-		file_panel         = file_panel_show,
-		image              = image_tramp,
-		wake               = wake_tramp,
+		user                = host,
+		platform            = .Mac,
+		shape               = shape_tramp,
+		file_panel          = file_panel_show,
+		image               = image_tramp,
+		wake                = wake_tramp,
 		substitutions_panel = substitutions_panel_tramp,
-		native_menus       = !host.script.active,
+		native_menus        = !host.script.active,
 	}
+	window_clipboard(&dui_host)
 	context_init(&host.ui, dui_host)
 	if styles, ok := config.styles.?; ok {
 		host.ui.styles = styles
 	}
-	host.ui.fonts = fonts
 	host.ui.vibrancy = config.vibrancy && system_vibrancy(host.window)
 
 	host.ui.title = strings.clone(string(config.title))
 	host.win.title = strings.clone(host.ui.title)
 	host.win.fixed_prefs = host.script.active
 	host.win.quit_on_close = config.quit_on_close
+	host.win.custom_titlebar = config.custom_titlebar
+	host.win.maximize = maximize
+	host.win.hz = config.hz
+	when DUI_TEST do if script_args.hz > 0 do host.win.hz = script_args.hz
 	window_attach(&host.win, host.window, &host.ui)
-	host.ui.density = host.gpu.density
+	if !window_gpu_open(&host.win, host_gpu_setup, host) do return false
+
 	when DUI_TRACE do trace_open(host)
 	return true
 }
@@ -175,11 +161,14 @@ host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 // Hands the renderer what it needs from the config and loads the fonts, in the same order
 // each time so the font handles stay valid after the GPU device is recreated.
 @(private)
-host_gpu_setup :: proc(host: ^Sdl_Host) -> Font_Set {
-	host.gpu.image_source = host.config.image_source
-	host.gpu.draw_host = host.config.draw_host
-	host.gpu.images.decoder.wake = wake_tramp
-	host.gpu.images.decoder.wake_user = host
+host_gpu_setup :: proc(renderer: ^Renderer, user: rawptr) {
+	host := (^Sdl_Host)(user)
+	renderer.image_source = host.config.image_source
+	renderer.draw_host = host.config.draw_host
+	if host.config.own_fonts {
+		if host.config.gpu_setup != nil do host.config.gpu_setup(&host.ui, renderer, host.data)
+		return
+	}
 
 	regular := first_font(default_fonts[:])
 	if host.config.font != nil {
@@ -216,17 +205,17 @@ host_gpu_setup :: proc(host: ^Sdl_Host) -> Font_Set {
 		bold_weight = AS_DESIGNED
 	}
 
-	regular_font := add_font(&host.gpu, regular, REGULAR_WEIGHT)
-	medium_font := add_font(&host.gpu, medium, medium_weight)
-	bold_font := add_font(&host.gpu, bold, bold_weight)
-	mono_font := add_font(&host.gpu, mono, REGULAR_WEIGHT)
-	italic_font := add_font(&host.gpu, italic, REGULAR_WEIGHT, host.config.font_italic == nil)
+	regular_font := add_font(renderer, regular, REGULAR_WEIGHT)
+	medium_font := add_font(renderer, medium, medium_weight)
+	bold_font := add_font(renderer, bold, bold_weight)
+	mono_font := add_font(renderer, mono, REGULAR_WEIGHT)
+	italic_font := add_font(renderer, italic, REGULAR_WEIGHT, host.config.font_italic == nil)
 
 	bold_italic_font: Font
 	if host.config.font_bold_italic != nil {
-		bold_italic_font = add_font(&host.gpu, host.config.font_bold_italic, AS_DESIGNED)
+		bold_italic_font = add_font(renderer, host.config.font_bold_italic, AS_DESIGNED)
 	} else {
-		bold_italic_font = add_font(&host.gpu, bold, bold_weight, true)
+		bold_italic_font = add_font(renderer, bold, bold_weight, true)
 	}
 
 	fallbacks := host.config.fallbacks
@@ -234,44 +223,21 @@ host_gpu_setup :: proc(host: ^Sdl_Host) -> Font_Set {
 		fallbacks = default_fallbacks[:]
 	}
 	for fallback in fallbacks {
-		add_fallback(&host.gpu, fallback)
+		add_fallback(renderer, fallback)
 	}
 	if host.config.fallbacks == nil && os.exists(string(DEFAULT_EMOJI_FONT)) {
-		add_fallback(&host.gpu, DEFAULT_EMOJI_FONT)
+		add_fallback(renderer, DEFAULT_EMOJI_FONT)
 	}
 
-	return {
-		regular = regular_font,
-		medium = medium_font,
-		bold = bold_font,
-		mono = mono_font,
-		italic = italic_font,
+	host.ui.fonts = {
+		regular     = regular_font,
+		medium      = medium_font,
+		bold        = bold_font,
+		mono        = mono_font,
+		italic      = italic_font,
 		bold_italic = bold_italic_font,
 	}
-}
-
-// After the GPU device is lost (a GPU switch, eGPU removal, a driver reset) this recreates the
-// device and every resource on it. The UI state lives in the Context, so it carries over.
-@(private)
-gpu_recover :: proc(host: ^Sdl_Host) -> bool {
-	density := host.gpu.density
-	scale := host.gpu.scale
-	device := host.gpu_device
-	renderer_destroy(&host.gpu)
-	host.gpu = {}
-	if device != nil {
-		sdl.ReleaseWindowFromGPUDevice(device, host.window)
-		sdl.DestroyGPUDevice(device)
-	}
-	host.gpu_device = nil
-	host.gpu.scale = scale
-	if !open_gpu(host, density) do return false
-
-	_ = host_gpu_setup(host)
-	clear(&host.ui.shapes)
-	host.ui.dirty = true
-	host.painted = false
-	return true
+	if host.config.gpu_setup != nil do host.config.gpu_setup(&host.ui, renderer, host.data)
 }
 
 MEDIUM_WEIGHT :: 500
@@ -285,23 +251,6 @@ default_fallbacks := [?]cstring {
 	"/System/Library/Fonts/Apple Symbols.ttf",
 }
 DEFAULT_EMOJI_FONT :: cstring("/System/Library/Fonts/Apple Color Emoji.ttc")
-
-@(private)
-open_gpu :: proc(host: ^Sdl_Host, density: f32) -> bool {
-	host.gpu_device = sdl.CreateGPUDevice(SHADER_FORMAT, false, nil)
-	if host.gpu_device == nil {
-		fmt.eprintln("SDL_CreateGPUDevice:", sdl.GetError())
-		return false
-	}
-	if !sdl.ClaimWindowForGPUDevice(host.gpu_device, host.window) {
-		fmt.eprintln("SDL_ClaimWindowForGPUDevice:", sdl.GetError())
-		return false
-	}
-
-	_ = sdl.SetGPUSwapchainParameters(host.gpu_device, host.window, .SDR, .VSYNC)
-	swapchain_format := sdl.GetGPUSwapchainTextureFormat(host.gpu_device, host.window)
-	return renderer_init(&host.gpu, host.gpu_device, host.window, swapchain_format, density)
-}
 
 @(private)
 first_font :: proc(paths: []cstring) -> cstring {
@@ -328,11 +277,6 @@ window_close_gpu :: proc(host: ^Sdl_Host) {
 	window_detach(&host.win)
 	clip_promise_resolve()
 	context_destroy(&host.ui)
-	renderer_destroy(&host.gpu)
-	if host.gpu_device != nil {
-		sdl.ReleaseWindowFromGPUDevice(host.gpu_device, host.window)
-		sdl.DestroyGPUDevice(host.gpu_device)
-	}
 	sdl.DestroyWindow(host.window)
 }
 
@@ -370,30 +314,28 @@ extra_open :: proc(host: ^Sdl_Host) -> ^Sdl_Host {
 		return nil
 	}
 	window_cascade(extra.window, from.window)
-	extra.gpu.scale = host.gpu.scale
-	if !open_gpu(extra, sdl.GetWindowPixelDensity(extra.window)) {
-		sdl.DestroyWindow(extra.window)
-		free(extra)
-		return nil
-	}
-	fonts := host_gpu_setup(extra)
 	dui_host := host.ui.host
 	dui_host.user = extra
 	context_init(&extra.ui, dui_host)
 	extra.ui.styles = host.ui.styles
-	extra.ui.fonts = fonts
 	extra.ui.title = strings.clone(host.ui.title)
 	extra.win = {
-		title          = strings.clone(host.ui.title),
-		fixed_prefs    = host.win.fixed_prefs,
-		quit_on_close  = host.win.quit_on_close,
-		scale          = host.win.scale,
-		wake_event     = host.win.wake_event,
-		settings_event = host.win.settings_event,
-		extra          = true,
+		title           = strings.clone(host.ui.title),
+		fixed_prefs     = host.win.fixed_prefs,
+		quit_on_close   = host.win.quit_on_close,
+		custom_titlebar = host.win.custom_titlebar,
+		hz              = host.win.hz,
+		scale           = host.win.scale,
+		wake_event      = host.win.wake_event,
+		settings_event  = host.win.settings_event,
+		extra           = true,
 	}
 	window_attach(&extra.win, extra.window, &extra.ui)
-	extra.ui.density = extra.gpu.density
+	if !window_gpu_open(&extra.win, host_gpu_setup, extra) {
+		window_close_gpu(extra)
+		free(extra)
+		return nil
+	}
 	append(&host.windows, extra)
 	return extra
 }
@@ -497,12 +439,17 @@ extra_frames :: proc(host: ^Sdl_Host) {
 extra_timeout :: proc(host: ^Sdl_Host, timeout: i32) -> i32 {
 	timeout := timeout
 	for extra in host.windows {
-		if extra.out == nil || extra.out.rerun || extra.more_frames || extra.want_windows > 0 {
+		if extra.out == nil || extra.out.rerun || extra.want_windows > 0 {
 			return 0
 		}
-		if extra.out.wake_at > 0 {
+		wake_ms: i32 = -1
+		if extra.more_frames || extra.out.next_frame {
+			wake_ms = window_frame_wait(&extra.win)
+		} else if extra.out.wake_at > 0 {
 			wake_in := extra.out.wake_at - now(extra)
-			wake_ms := max(i32(wake_in * 1000) + 1, 0)
+			wake_ms = max(i32(wake_in * 1000) + 1, 0)
+		}
+		if wake_ms >= 0 {
 			if timeout < 0 {
 				timeout = wake_ms
 			} else {
@@ -516,37 +463,11 @@ extra_timeout :: proc(host: ^Sdl_Host, timeout: i32) -> i32 {
 }
 
 handle :: proc(host: ^Sdl_Host, event: ^sdl.Event) {
+	if host.config.on_event != nil do host.config.on_event(&host.ui, event, host.data)
 	changes := window_event(&host.win, event)
 	if .Quit in changes {
 		host.quit = true
-	}
-	if .Density in changes {
-		set_density(&host.gpu, host.ui.density)
-		host.ui.density = host.gpu.density
-	}
-	if .Repaint in changes {
-		host.painted = false
-	}
-	if .Display in changes {
-		displays_changed(host)
-	}
-}
-
-@(private)
-displays_changed :: proc(host: ^Sdl_Host) {
-	count: i32
-	if !host.detached {
-		displays := sdl.GetDisplays(&count)
-		sdl.free(displays)
-	}
-	was_headless := host.headless
-	host.headless = count == 0
-	if host.headless do return
-
-	refresh_rate(&host.gpu)
-	if was_headless {
-		window_reattach(&host.win)
-		host.painted = false
+		if host.main != nil do host.main.quit = true
 	}
 }
 
@@ -557,16 +478,18 @@ run_app :: proc(host: ^Sdl_Host) {
 	host.app(&host.ui, host.data)
 }
 
+// Between rendering and presenting: the render time, and the scripts' screenshots.
 @(private)
-sdl_present :: proc(host: ^Sdl_Host) {
-	zone(.Present)
-	present(&host.gpu)
+host_rendered :: proc(win: ^Window) {
+	host := container_of(win, Sdl_Host, "win")
+	host.rendered_at = sdl.GetTicksNS()
+	when DUI_TEST do script_rendered(host)
+	if host.config.on_rendered != nil do host.config.on_rendered(&host.ui, &host.win.gpu, host.data)
 }
 
 frame :: proc(host: ^Sdl_Host) {
-	if renderer_frame_begin(&host.gpu) {
-		host.painted = false
-	}
+	busy := host.config.busy != nil && host.config.busy(&host.ui, host.data)
+	window_frame_begin(&host.win, busy)
 
 	window_width, window_height: i32
 	_ = sdl.GetWindowSize(host.window, &window_width, &window_height)
@@ -597,52 +520,35 @@ frame :: proc(host: ^Sdl_Host) {
 	host.stats.nodes = len(host.ui.nodes)
 	host.stats.commands = len(out.commands)
 
-	if (out.changed || !host.painted) && !host.headless {
-		render_start := sdl.GetTicksNS()
-		render(&host.gpu, out.commands, out.clear_color)
-		render_end := sdl.GetTicksNS()
-
-		when DUI_TEST {
-			if host.script.pending_shot != "" && !host.gpu.held {
-				if screenshot(&host.gpu, host.script.pending_shot) {
-					fmt.println("shot", host.script.pending_shot)
-				} else {
-					fmt.println("FAIL shot", host.script.pending_shot, sdl.GetError())
-					host.script.fails += 1
-				}
-				delete(host.script.pending_shot)
-				host.script.pending_shot = ""
-			}
-		}
-
-		sdl_present(host)
-		host.stats.render_ms = f64(render_end - render_start) / NS_PER_MS
-		host.stats.present_ms = f64(sdl.GetTicksNS() - render_end) / NS_PER_MS
+	commands := out.commands
+	when DUI_TEST do commands = script_overlay(host, commands)
+	host.win.on_rendered = host_rendered
+	render_start := sdl.GetTicksNS()
+	if window_paint(&host.win, out, commands) {
+		host.stats.render_ms = f64(host.rendered_at - render_start) / NS_PER_MS
+		host.stats.present_ms = f64(sdl.GetTicksNS() - host.rendered_at) / NS_PER_MS
 		host.stats.paints += 1
-		host.painted = true
 		host.paints += 1
 		host.paint_at = now(host)
 	}
 
-	host.more_frames = renderer_frame_end(&host.gpu)
-	if host.more_frames {
-		host.painted = false
+	more, gpu_ok := window_frame_end(&host.win)
+	host.more_frames = more
+	if !gpu_ok {
+		host.quit = true
+		return
 	}
 
 	if window_flush(&host.win) {
 		host.more_frames = true
 	}
+	if host.config.after_frame != nil {
+		host.config.after_frame(&host.ui, host.data)
+		host.out.next_frame = host.ui.next_frame
+		host.out.wake_at = host.ui.wake_at
+	}
 	if host.main == nil {
 		saved_frame(host)
-	}
-
-	if host.gpu.lost {
-		if !gpu_recover(host) {
-			fmt.eprintln("dui: could not recreate the GPU device:", sdl.GetError())
-			host.quit = true
-			return
-		}
-		host.more_frames = true
 	}
 }
 

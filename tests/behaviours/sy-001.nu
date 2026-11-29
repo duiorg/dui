@@ -90,6 +90,7 @@ export def items [] {
 		{
 			id: "SY-013"
 			rule: "Reduce Motion is read live: slides, zooms, springs and auto-playing motion become fades or instant changes within one frame"
+			clock: "real"
 			steps: "click:@option:Motion;idle;display:motion=full;click:@button:Shuffle;wait:60;expect-moving:@text:1;idle;display:motion=reduce;click:@button:Shuffle;wait:60;expect-still:@text:1"
 		}
 		{
@@ -137,6 +138,7 @@ export def items [] {
 		{
 			id: "SY-022"
 			rule: "Reduce Motion, Transparency and Contrast change notifications are coalesced into a single redraw"
+			clock: "real"
 			needs: "delivery on the main thread is not checked"
 			steps: ($FORMS + "idle;expect-paints:*;display:motion=reduce;display:transparency=reduce;display:contrast=more;idle;expect-paints:1")
 		}
@@ -215,6 +217,7 @@ export def items [] {
 		{
 			id: "SY-040"
 			rule: "Momentum after a trackpad flick continues after the fingers lift, and stops on a click"
+			clock: "real"
 			steps: ("click:@option:Layout;idle;pan-start:@scrollarea:Log;pan-by:0|-20;pan-end:0|-1500;wait:100;expect-moving:@text:Log line 10: something happened;click:@scrollarea:Log;wait:200;expect-still:@text:Log line 10: something happened")
 		}
 		{
@@ -365,6 +368,7 @@ export def items [] {
 		{
 			id: "SY-082"
 			rule: "An active-state change requests a frame only for views that read it, and none for views that do not"
+			clock: "real"
 			needs: "only the frame count after a blur is checked; a page with no active-reading views is needed for the none half"
 			steps: ($FORMS + "idle;expect-paints:*;window:blur;idle;expect-paints:1")
 		}

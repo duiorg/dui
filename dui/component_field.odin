@@ -313,7 +313,7 @@ push_undo :: proc(edit: ^Edit_Ctx, kind: Edit_Kind) {
 ec_replace :: proc(edit: ^Edit_Ctx, lo, hi: int, insert: string, kind: Edit_Kind) {
 	if edit.read_only do return
 
-	text := strip_controls(normalize_newlines(insert, edit.ui.temp), edit.ui.temp)
+	text := clean_text(insert, edit.ui.temp)
 	if !edit.multiline && strings.contains_rune(text, '\n') {
 		flattened := make([]u8, len(text), edit.ui.temp)
 		for i in 0 ..< len(text) {
@@ -3248,6 +3248,9 @@ composing :: proc(ui: ^Context) -> bool {
 			return true
 		}
 	}
+
+	region_state := peek_state(ui, sub_id(ui.focus, REGION_STATE_TAG), Region_State)
+	if region_state != nil && region_state.marked do return true
 
 	edit_state := peek_state(ui, sub_id(ui.focus, EDIT_STATE_TAG), Edit_State)
 	return edit_state != nil && len(edit_state.compose) > 0

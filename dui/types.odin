@@ -123,6 +123,8 @@ Cursor :: enum u8 {
 	Resize_NS,
 	Not_Allowed,
 	Crosshair,
+	Resize_NWSE,
+	Resize_NESW,
 }
 
 Fit :: enum u8 {
@@ -361,6 +363,8 @@ Region :: struct {
 	went_down:    [Mouse_Button]bool,
 	went_up:      [Mouse_Button]bool,
 	wheel:        Vec2,
+	// The wheel came from a trackpad or Magic Mouse in pixels, not mouse notches: pan by it as is.
+	precise:      bool,
 	zoom:         f32,
 	// The pinch gesture's phase this frame; a cancelled one's zoom undoes it.
 	pinch:        Pinch_Phase,

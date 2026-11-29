@@ -61,3 +61,42 @@ shell_sync :: proc(win: ^Window) {}
 
 @(private)
 drop_forget :: proc(win: ^Window) {}
+
+@(private)
+native_cursors :: proc() -> (cursors: [Cursor]rawptr) {
+	return
+}
+
+@(private)
+native_cursor_set :: proc(cursor: rawptr) {}
+
+@(private)
+native_cursor_slipped :: proc(cursor: rawptr) -> bool {
+	return false
+}
+
+@(private)
+native_pointer_hide :: proc(hide: bool) {}
+
+@(private)
+window_platform_attach :: proc(win: ^Window) {}
+
+@(private)
+window_platform_detach :: proc(win: ^Window) {}
+
+@(private)
+window_titlebar_measure :: proc(win: ^Window) {}
+
+@(private)
+titlebar_moves_install :: proc() {}
+
+@(private)
+Wheel_Note :: struct {
+	precise: bool,
+	delta:   [2]f64,
+}
+
+@(private)
+wheel_note_take :: proc() -> (note: Wheel_Note, ok: bool) {
+	return
+}

@@ -222,7 +222,7 @@ render :: proc(out: ^Output) {
 				rgba(command.color),
 				command.opacity,
 			)
-		case .Host:
+		case .Host, .Gpu:
 		}
 	}
 

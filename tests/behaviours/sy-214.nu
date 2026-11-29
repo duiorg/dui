@@ -297,6 +297,7 @@ export def items [] {
 		{
 			id: "SY-282"
 			rule: "The dialogs keep the app responsive: the event loop keeps running and the window repaints while the panel is open"
+			clock: "real"
 			app: "sy-214"
 			steps: "click:@button:Choose file;idle;expect-panel:sheet;frames:mark;wait:500;expect-frames:5..200;panel-cancel"
 			needs: "expect-panel: and panel-cancel are proposed"
@@ -423,6 +424,24 @@ export def items [] {
 			rule: "Missing or denied permissions (files, screen capture, accessibility) produce an explanation, not a silent failure or crash"
 			app: "sy-214"
 			steps: "permission:files=deny;click:@button:Choose file;idle;expect:Permission needed: sy-214 is not allowed to open files"
+		}
+		{
+			id: "SY-336"
+			rule: "An app that watches quit_requested is asked on Cmd-Q instead of quitting, and quits when it calls quit"
+			app: "sy-336"
+			steps: "idle;key:cmd+q;idle;expect:Asked to quit: 1;expect-app:running;click:@button:Quit now;idle;expect-app:quit"
+		}
+		{
+			id: "SY-337"
+			rule: "The Quit menu item, Dock > Quit and logout ask an app that watches quit_requested too"
+			app: "sy-336"
+			steps: "idle;menu:App|Quit sy-336;idle;expect:Asked to quit: 1;system:logout;idle;expect:Asked to quit: 2;expect-app:running"
+		}
+		{
+			id: "SY-338"
+			rule: "Images on the clipboard read and write through dui: PNG and TIFF from other apps, PNG from the app"
+			app: "sy-336"
+			steps: "idle;expect:Clipboard image: none;clip-image:examples/gallery/assets/landscape.png;idle;expect:Clipboard image: image/png;clip-other:plain;idle;click:@button:Copy image;idle;expect-pasteboard:public.png;expect:Clipboard image: image/png"
 		}
 	]
 }

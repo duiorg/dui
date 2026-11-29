@@ -319,7 +319,8 @@ sync_toolbar :: proc(win: ^Window) {
 	if nswindow == nil do return
 
 	toolbar := send(^NS.Object, nswindow, "toolbar")
-	if toolbar == nil {
+	// A custom title bar's empty toolbar gives way to dui's; the window keeps its toolbar style.
+	if toolbar == nil || toolbar_window(toolbar) == nil {
 		if len(win.ui.app_menu.toolbar) == 0 do return
 
 		toolbar = send(^NS.Object, ns_cls("NSToolbar"), "alloc")
@@ -331,6 +332,7 @@ sync_toolbar :: proc(win: ^Window) {
 		send(nil, toolbar, "setDisplayMode:", NS.UInteger(2))
 		send(nil, nswindow, "setToolbar:", toolbar)
 		send(nil, toolbar, "release")
+		window_titlebar_measure(win)
 		return
 	}
 	for {

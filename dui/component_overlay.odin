@@ -264,15 +264,17 @@ light_dismiss :: proc(ui: ^Context) {
 }
 
 Popover :: struct {
-	side:       Side,
-	align:      Align,
-	width:      Size,
-	anchor:     Id,
-	label:      string,
-	modal:      bool,
-	keep_focus: bool,
-	placement:  Placement,
-	style:      ^Popover_Style,
+	side:        Side,
+	align:       Align,
+	width:       Size,
+	anchor:      Id,
+	// Anchors to this rect, in window coordinates, instead of an id.
+	anchor_rect: Rect,
+	label:       string,
+	modal:       bool,
+	keep_focus:  bool,
+	placement:   Placement,
+	style:       ^Popover_Style,
 }
 
 @(private)
@@ -307,6 +309,7 @@ popover :: proc(ui: ^Context, open: ^bool, options: Popover = {}, loc := #caller
 
 	anchor := ui.last_id
 	if options.anchor != 0 do anchor = options.anchor
+	if options.anchor_rect != {} do anchor = 0
 
 	if open^ && layer_dismissed(ui, id) {
 		open^ = false
@@ -338,6 +341,7 @@ popover :: proc(ui: ^Context, open: ^bool, options: Popover = {}, loc := #caller
 	layer_options := Layer_Options {
 		anchor = {
 			to = anchor,
+			rect = options.anchor_rect,
 			side = options.side,
 			align = options.align,
 			offset = style.offset - style.offset * (1 - shown),

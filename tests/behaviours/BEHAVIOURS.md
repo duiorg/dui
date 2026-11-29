@@ -2365,3 +2365,6 @@ Testable behaviours for system settings, window lifecycle, menus, clipboard, fil
 - **SY-333** Every OS notification handler runs on the main/UI thread and does nothing if the app is shutting down. — MG internal/platform
 - **SY-334** The app survives with no display attached (headless sleep) and re-attaches on display connection. — AK
 - **SY-335** Missing or denied permissions (files, screen capture, accessibility) produce an explanation, not a silent failure or crash. — HIG Privacy
+- **SY-336** An app that watches quit_requested is asked on Cmd-Q instead of quitting, and quits when it calls quit. — AppKit applicationShouldTerminate
+- **SY-337** The Quit menu item, Dock > Quit and logout ask an app that watches quit_requested too. — AppKit applicationShouldTerminate
+- **SY-338** Images on the clipboard read and write through dui: PNG and TIFF from other apps, PNG from the app. — AppKit NSPasteboard

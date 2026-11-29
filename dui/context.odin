@@ -3,24 +3,27 @@ package dui
 import "core:mem"
 
 Host :: struct {
-	user:               rawptr,
-	platform:           Platform,
-	shape:              proc(user: rawptr, font: Font, size: f32, text: string, rtl: bool, out: ^Shaped),
-	clipboard_get:      proc(user: rawptr, allocator: mem.Allocator) -> string,
-	clipboard_set:      proc(user: rawptr, text: string),
+	user:                rawptr,
+	platform:            Platform,
+	shape:               proc(user: rawptr, font: Font, size: f32, text: string, rtl: bool, out: ^Shaped),
+	clipboard_get:       proc(user: rawptr, allocator: mem.Allocator) -> string,
+	clipboard_set:       proc(user: rawptr, text: string),
 	// The X11/Wayland PRIMARY selection, used on linux.
-	primary_get:        proc(user: rawptr, allocator: mem.Allocator) -> string,
-	primary_set:        proc(user: rawptr, text: string),
-	clipboard_set_html: proc(user: rawptr, text, html: string),
-	clipboard_files:    proc(user: rawptr, allocator: mem.Allocator) -> []string,
-	clipboard_count:    proc(user: rawptr) -> int,
-	file_panel:         proc(user: rawptr, panel: File_Panel),
-	image:              proc(user: rawptr, src: string) -> Image_Info,
-	wake:               proc(user: rawptr),
+	primary_get:         proc(user: rawptr, allocator: mem.Allocator) -> string,
+	primary_set:         proc(user: rawptr, text: string),
+	clipboard_set_html:  proc(user: rawptr, text, html: string),
+	clipboard_files:     proc(user: rawptr, allocator: mem.Allocator) -> []string,
+	clipboard_count:     proc(user: rawptr) -> int,
+	// Images as encoded bytes with their MIME type ("image/png", "image/tiff"...).
+	clipboard_image:     proc(user: rawptr, allocator: mem.Allocator) -> (bytes: []u8, mime: string),
+	clipboard_set_image: proc(user: rawptr, bytes: []u8, mime: string),
+	file_panel:          proc(user: rawptr, panel: File_Panel),
+	image:               proc(user: rawptr, src: string) -> Image_Info,
+	wake:                proc(user: rawptr),
 	// Opens the Mac Substitutions panel from a field's context menu.
 	substitutions_panel: proc(user: rawptr),
-	native_menus:       bool,
-	number:             Number_Format,
+	native_menus:        bool,
+	number:              Number_Format,
 }
 
 Cluster :: struct {
@@ -57,6 +60,8 @@ Output :: struct {
 	ime:          Ime,
 	wake_at:      f64,
 	rerun:        bool,
+	// next_frame was called: another frame as soon as the window can show one.
+	next_frame:   bool,
 	changed:      bool,
 	a11y:         []A11y_Node,
 	a11y_changed: bool,
@@ -212,6 +217,7 @@ Pointer :: struct {
 	ctrl_click:        bool,
 	typing:            bool,
 	wheel:             Vec2,
+	wheel_precise:     bool,
 	zoom:              f32,
 	pinch:             Pinch_Phase,
 	// Zoom since the pinch began, 0 when none is under way.
@@ -246,6 +252,8 @@ Event :: struct {
 	code:       Key,
 	// The key Shift types on the current layout, so Cmd-/ matches Cmd-Shift-7 on German.
 	shifted:    Key,
+	// Compose: bytes the IME highlights after cursor, such as the clause being converted.
+	selected:   int,
 }
 
 Focus_Entry :: struct {
@@ -404,6 +412,8 @@ Context :: struct {
 	last_hash:              u64,
 	carry_changed:          bool,
 	repaint:                bool,
+	drawing_region:         Id,
+	drawing_region_rect:    Rect,
 	carry_a11y:             bool,
 	a11y:                   [dynamic]A11y_Node,
 	a11y_hash:              u64,
@@ -430,6 +440,7 @@ Context :: struct {
 	selection_note:         Selection_Note,
 	title:                  string,
 	wake_at:                f64,
+	next_frame:             bool,
 	dirty:                  bool,
 	cursor:                 Cursor,
 	drag_over:              bool,
@@ -445,6 +456,9 @@ Context :: struct {
 	clipboard_buffer:       [dynamic]u8,
 	kill_ring:              [dynamic]u8,
 	edit_target:            Id,
+	// The focused region taking text this frame and last, which shortcuts treat as a text field.
+	text_region:            Id,
+	text_region_last:       Id,
 	edit_caps:              Edit_Commands,
 	edit_queued:            Maybe(Edit_Command),
 	focus_restore:          Id,
@@ -548,6 +562,7 @@ Context :: struct {
 	wheel_latch:            Id,
 	wheel_latch_until:      f64,
 	wheel_passed:           Vec2,
+	wheel_passed_precise:   bool,
 	wheel_passed_by:        Id,
 	wheel_axis:             int,
 	swipe_travel:           f32,
@@ -685,6 +700,11 @@ tclone :: proc(ui: ^Context, text: string) -> string {
 	cloned := make([]u8, len(text), ui.temp)
 	copy(cloned, text)
 	return string(cloned)
+}
+
+// Asks for another frame as soon as the window can show one, as for an animation of the app's.
+next_frame :: proc(ui: ^Context) {
+	ui.next_frame = true
 }
 
 wake :: proc(ui: ^Context, at: f64) {

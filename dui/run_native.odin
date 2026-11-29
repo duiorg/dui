@@ -7,27 +7,58 @@ import sdl "libs/sdl3"
 App_Proc :: proc(ui: ^Context, data: rawptr)
 
 Config :: struct {
-	title:              cstring,
-	size:               [2]i32,
-	font:               cstring,
-	font_medium:        cstring,
-	font_bold:          cstring,
-	font_mono:          cstring,
-	font_italic:        cstring,
-	font_bold_italic:   cstring,
-	fallbacks:          []cstring,
-	styles:             Maybe(Styles),
-	image_source:       proc(src: string, allocator: mem.Allocator) -> ([]u8, bool),
-	draw_host:          Draw_Host,
+	title:            cstring,
+	size:             [2]i32,
+	font:             cstring,
+	font_medium:      cstring,
+	font_bold:        cstring,
+	font_mono:        cstring,
+	font_italic:      cstring,
+	font_bold_italic: cstring,
+	fallbacks:        []cstring,
+	// The app loads every font itself in gpu_setup and sets ui.fonts; dui loads none.
+	own_fonts:        bool,
+	styles:           Maybe(Styles),
+	image_source:     proc(src: string, allocator: mem.Allocator) -> ([]u8, bool),
+	draw_host:        Draw_Host,
 	// Quit when the window closes, as single-window utilities do; macOS apps otherwise keep
 	// running and the Dock icon reopens the window.
-	quit_on_close:      bool,
+	quit_on_close:    bool,
 	// Remember the window frame, full screen, scroll positions and keep_text text across
 	// launches, saved per window title.
-	restore:            bool,
+	restore:          bool,
 	// macOS: boxes with a material show the system material (vibrancy) behind the window,
 	// turning solid while Reduce Transparency is on.
-	vibrancy:           bool,
+	vibrancy:         bool,
+	// macOS: the app draws its own title bar; see Window.custom_titlebar.
+	custom_titlebar:  bool,
+	// Open filling the screen's usable area, unless restore has a saved frame.
+	maximize:         bool,
+	// Frames per second instead of the display's refresh rate (Window.hz); --dui-hz=N in test
+	// builds.
+	hz:               f64,
+	// Open the window hidden, e.g. for a run another program drives.
+	hidden:           bool,
+	min_size:         [2]i32,
+	// Asked before each frame: true while the app animates or follows the pointer, so background
+	// work (rasters, uploads) gets less of the frame.
+	busy:             proc(ui: ^Context, data: rawptr) -> bool,
+	// Asked each time the loop wakes: true when the app has something new to show, e.g. from a
+	// thread or a file it watches. A wake with no event, rerun, animation or wake_at due skips
+	// the frame when it says no.
+	poll:             proc(ui: ^Context, data: rawptr) -> bool,
+	// With poll, the loop wakes at least this often, in seconds.
+	poll_every:       f64,
+	// Sees each event before dui does.
+	on_event:         proc(ui: ^Context, event: ^sdl.Event, data: rawptr),
+	// After a frame is drawn, before it is shown: e.g. to read it back (texture_read_later).
+	on_rendered:      proc(ui: ^Context, renderer: ^Renderer, data: rawptr),
+	// After each frame is painted and shown: the app's work between frames, e.g. taking in what
+	// the paint asked for. next_frame and wake there count as the frame's.
+	after_frame:      proc(ui: ^Context, data: rawptr),
+	// After the GPU device opens and dui's fonts load, and again when a lost device is recreated:
+	// load the app's own fonts (font_load_bytes) in the same order each time.
+	gpu_setup:        proc(ui: ^Context, renderer: ^Renderer, data: rawptr),
 }
 
 Stats :: struct {
@@ -85,6 +116,19 @@ run_plain_tramp :: proc(ui: ^Context, data: rawptr) {
 }
 
 run_raw :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
+	when DUI_TEST && ODIN_OS == .Darwin {
+		if serve.on {
+			// The code goes to the batch, so an app that exits with it doesn't end the batch.
+			serve.code = run_host(config, app, data)
+			return 0
+		}
+		if batch := serve_batch(); batch != "" do return serve_run(batch)
+	}
+	return run_host(config, app, data)
+}
+
+@(private)
+run_host :: proc(config: Config, app: App_Proc, data: rawptr) -> int {
 	host := new(Sdl_Host)
 	defer free(host)
 
@@ -101,7 +145,7 @@ run_raw :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 
 	// Activating before the app has pumped events can leave it half active on recent macOS:
 	// the window opens behind the terminal or ignores clicks until you switch away and back.
-	if !host.script.active {
+	if !host.script.active && !config.hidden {
 		sdl.PumpEvents()
 		_ = sdl.RaiseWindow(host.window)
 	}
@@ -110,8 +154,14 @@ run_raw :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 	event: sdl.Event
 	for !host.quit {
 		timeout: i32 = -1
-		if host.out.rerun || host.more_frames {
+		if host.out.rerun {
 			timeout = 0
+		} else if host.more_frames || host.out.next_frame {
+			timeout = window_frame_wait(&host.win)
+		}
+		if host.config.poll != nil && host.config.poll_every > 0 {
+			poll_ms := i32(host.config.poll_every * 1000)
+			timeout = poll_ms if timeout < 0 else min(timeout, poll_ms)
 		}
 
 		if host.out.wake_at > 0 {
@@ -129,14 +179,24 @@ run_raw :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 				script_wait := script_timeout(host)
 				if timeout < 0 {
 					timeout = script_wait
-				} else {
+				} else if script_wait >= 0 {
 					timeout = min(timeout, script_wait)
 				}
 			}
 		}
 
 		timeout = extra_timeout(host, timeout)
-		got_event := sdl.WaitEventTimeout(&event, timeout)
+		got_event: bool
+		when DUI_TEST {
+			if skip := script_skip_ms(host, timeout); skip > 0 {
+				got_event = sdl.PollEvent(&event)
+				if !got_event do script_skip(host, skip)
+			} else {
+				got_event = sdl.WaitEventTimeout(&event, timeout)
+			}
+		} else {
+			got_event = sdl.WaitEventTimeout(&event, timeout)
+		}
 		when DUI_TRACE do trace_work_start(host)
 		if got_event {
 			dispatch(host, &event)
@@ -146,6 +206,20 @@ run_raw :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {
 		}
 
 		if host.quit do break
+
+		polled := host.config.poll != nil && host.config.poll(&host.ui, host.data)
+		due := host.out.wake_at > 0 && now(host) >= host.out.wake_at
+		quiet := !got_event && !host.out.rerun && !host.more_frames && !host.out.next_frame && !due
+		when DUI_TEST {
+			if host.script.active && !(host.script.ended && host.script.at >= len(host.script.steps)) {
+				quiet = false
+			}
+		}
+		if host.config.poll != nil && quiet && !polled && len(host.windows) == 0 {
+			when DUI_TRACE do trace_work_end(host)
+			free_all(context.temp_allocator)
+			continue
+		}
 
 		frame(host)
 		extra_frames(host)

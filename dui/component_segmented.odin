@@ -5,6 +5,8 @@ Segmented :: struct {
 	disabled:      bool,
 	off:           bit_set[0 ..< 64;u64],
 	segment_width: f32,
+	// The track's width; segments grow to fill it unless segment_width is set.
+	width:         Size,
 	key:           u64,
 	style:         ^Tabs_Style,
 }
@@ -40,6 +42,7 @@ segments :: proc(
 		gap   = style.list_gap,
 		role  = track_role,
 		label = options.label,
+		width = options.width,
 	}
 	surface_box(&track, style.list)
 	enter_node(ui, id, track)
@@ -82,6 +85,8 @@ segments :: proc(
 		}
 		if options.segment_width > 0 {
 			box.width = fixed(options.segment_width)
+		} else if options.width != {} {
+			box.width = grow()
 		}
 
 		outline := style.segment_border

@@ -337,6 +337,11 @@ utf16_prefix :: proc(text: string, units: int) -> string {
 	return text[:offset]
 }
 
+// Text as dui's fields take it in: CRLF and CR become LF, other control characters except tab go.
+clean_text :: proc(text: string, allocator := context.temp_allocator) -> string {
+	return strip_controls(normalize_newlines(text, allocator), allocator)
+}
+
 // Drops NUL and other control characters; keeps tab and newline.
 @(private)
 strip_controls :: proc(text: string, allocator := context.temp_allocator) -> string {

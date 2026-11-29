@@ -120,7 +120,7 @@ interact_keys :: proc(ui: ^Context, id: Id, keys: Press_Keys) -> Result {
 
 	if result.focused && id != 0 {
 		is_button := .Clickable in previous.flags && .Focusable in previous.flags
-		takes_keys := previous.flags & {.Text_Input, .Selectable, .Disabled} != {}
+		takes_keys := previous.flags & {.Text_Input, .Selectable, .Disabled, .Region} != {}
 		if is_button && !takes_keys {
 			button_keys(ui, id, keys, &result)
 		}

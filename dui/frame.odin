@@ -31,15 +31,19 @@ frame_begin :: proc(ui: ^Context, size: Vec2, time: f64) {
 	clear(&ui.dismissed)
 	ui.dirty = false
 	ui.wake_at = 0
+	ui.next_frame = false
 	clear(&ui.culled)
 	clear(&ui.cull_items)
 	clear(&ui.grid_runs)
 	clear(&ui.sel_regions)
 	clear(&ui.sel_items)
 	clear(&ui.sel_pins)
+	clear(&ui.shell.drag_areas)
 	ui.cursor = .Default
 	ui.drag_over_cursor = .Default
 	ui.ime = {}
+	ui.text_region_last = ui.text_region
+	ui.text_region = 0
 	ui.menu_mode = false
 	ui.closes_tab = false
 	ui.layer_order = 0
@@ -302,11 +306,13 @@ frame_end :: proc(ui: ^Context) -> ^Output {
 	ui.carry_changed = out.rerun && out.changed
 	ui.carry_a11y = out.rerun && out.a11y_changed
 	out.wake_at = ui.wake_at
+	out.next_frame = ui.next_frame
 
 	pointer := &ui.pointer
 	pointer.pressed = {}
 	pointer.released = {}
 	pointer.wheel = {}
+	pointer.wheel_precise = false
 	pointer.zoom = 0
 	pointer.pinch = .None
 	pointer.moved = false

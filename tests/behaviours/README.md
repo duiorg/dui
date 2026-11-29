@@ -8,9 +8,12 @@ mise run e2e:behaviours TK-00 FO   # ID prefixes
 tests/behaviours.nu --file tk-001  # one file
 tests/behaviours.nu --steps        # steps the harness lacks
 tests/behaviours.nu --all-platforms  # also run the Windows and Linux checks
+tests/behaviours.nu --changed       # only new or edited tests, tests whose app changed, and last run's failures
+tests/behaviours.nu --clock real    # every test on the real clock
+tests/behaviours.nu --fresh         # every test in its own process
 ```
 
-A full run takes about 10 minutes on 8 threads. Results go to `build/behaviours/results.json`, with one log per ID in `build/behaviours/logs/`.
+Apps build in parallel and tests run on the virtual clock (see Clock), longest first by the last run's times. A full run takes under a minute on 12 threads, about 1.5 with the apps to build. Results go to `build/behaviours/results.json`, with one log per ID in `build/behaviours/logs/`.
 
 ## Format
 
@@ -24,6 +27,7 @@ Each `*.nu` file here exports `items`, a list of records:
 {id: "AX-200", rule: "...", manual: "Turn on VoiceOver, ..."} # needs a person
 {id: "CO-183", rule: "...", needs: "table widget", steps: "..."} # why it can't pass yet
 {id: "TK-007", rule: "...", later: "Windows and Linux only", steps: "..."} # skipped for now
+{id: "SY-163", rule: "...", clock: "real", steps: "..."} # on the real clock
 ```
 
 `app` defaults to `gallery`. It can name an example in `examples/`, or a test app in `apps/<name>/main.odin`. Tests for widgets dui doesn't have target the role and label a real one would expose, so they fail with `not found`.
@@ -32,25 +36,36 @@ dui targets macOS for now. Tests marked `later` are skipped and counted apart. I
 
 `bundle: true` runs the app from a signed `.app` with the `Info.plist` in its folder, registered with Launch Services, for document types. A bundle's tests run one at a time, since they share its OS state; the bundle is unregistered and removed after the run.
 
+## Clock
+
+The runner passes `--dui-clock=virtual`: when the app would sleep, its clock jumps ahead instead, so step gaps, `wait:`, `idle`, timers and animations take no real time. Waits on the OS stay real (window changes, Apple events, AX notifications, panels, `wait-real:`), and so does time while the app's busy hook is true, the renderer waits on glyphs or images, momentum runs or a recording runs. Tests that measure the frame loop itself have `clock: "real"`.
+
+## Serve
+
+Most tests share a process: the runner hands each app a batch with `--dui-serve=FILE`, and the app runs `main` again for each test, with the harness state reset as a fresh process has it (see `dui/sdl_script_serve.odin`). That saves a launch per test, the main cost of a test. Tests that show the window, quit, relaunch, watch AX notifications, open panels or documents, or use the real clock still get their own process. A test that fails or doesn't finish in a batch runs again alone, and that result counts; the summary names it. `--fresh` gives every test its own process; run it now and then and compare, to catch state that leaks between tests.
+
+An app run this way keeps its per-run state in `main`, not in globals or `@(static)`s.
+
 ## Steps
 
 Steps are separated by `;`. Targets are `@label` or `@role:label` (exact label, else prefix), or `x,y`. Add `^` for the left/top edge or `~` for the right/bottom edge, with an optional x offset (`@textbox:Name^+12`).
 
 | Step | Does |
 |---|---|
-| `idle` | wait until animations settle |
-| `wait:ms` | wait |
+| `idle` `idle:s` | wait until animations settle and the app isn't busy, at most 3 s or s |
+| `wait:ms` `wait-real:ms` | wait; wait real time, with a recording and its clock paused |
 | `click:` `dbl:` `tpl:` `sclick:` `rclick:` `hover:` `move:` | pointer at a target (`sclick` is Shift+click) |
 | `drag:a>b` `mdrag:a>b` | left or middle drag |
-| `wheel:target\|dy` `zoom:target\|scale` | wheel and pinch |
+| `wheel:target\|dy[\|dx]` `zoom:target\|scale` | wheel and pinch |
 | `sweep:@label\|seconds\|period` | drag a scrollbar up and down |
 | `press:target` `release` | button down and keep it down; button up where the pointer is |
 | `hold:mods` `hold:` | hold modifiers (`cmd`, `shift+alt`...) for the steps that follow; bare `hold:` releases them |
 | `mclick:` `aclick:` `bclick:N\|target` | middle click, Option+click, button N click (4 back, 5 forward) |
-| `leave` `glide:a>b` | pointer leaves the window; move from a to b in small steps, no button |
+| `leave` `glide:a>b` `glide:target[\|ms]` | pointer leaves the window; move from a to b in small steps, no button; ease from the pointer to a target over ms (400) |
 | `dragesc:a>b` `ddrag:a>b` `tdrag:a>b` `drag-out:@a>desktop` | drag cancelled by Escape before release; drag after a double or triple press; drag out of the window |
-| `hwheel:target\|dx` `ctrlwheel:target\|dy` `flood:N\|step` | horizontal wheel; wheel with Ctrl; N copies of a `move:` or `wheel:` step in one frame |
-| `pan-start:target` `pan-by:dx\|dy` `pan-end:vx\|vy` `swipe:target\|dx` | trackpad pan as pixel wheel deltas; `pan-end` with a velocity sends OS momentum, which a new touch, press or pan stops |
+| `hwheel:target\|dx` `ctrlwheel:target\|dy` `cmdwheel:target\|dy` `flood:N\|step` | horizontal wheel; wheel with Ctrl or Cmd; N copies of a `move:` or `wheel:` step in one frame |
+| `notch:target\|n[\|cmd]` | n notches of a mouse wheel (down when negative), with Cmd too |
+| `pan-start:target` `pan-by:dx\|dy[\|ms]` `pan-end:vx\|vy` `swipe:target\|dx` | trackpad pan as pixel wheel deltas; `pan-end` with a velocity sends OS momentum, which a new touch, press or pan stops |
 | `pinch-begin:` `pinch-end:` `pinch-cancel:` | pinch phases around `zoom:`; SDL has no cancel phase, so cancel sends AppKit a cancelled magnify event |
 | `touch:target` `finger:a>b` `finger-hold:target\|ms` `pen:target` | touch events only, no mouse emulation; pen events plus the mouse events SDL makes from them |
 | `autoclick:@label` | automation press; rejected with no input when the node isn't topmost at its centre |
@@ -106,6 +121,7 @@ Steps are separated by `;`. Targets are `@label` or `@role:label` (exact label, 
 | `textures-mark:name` `expect-textures:name` | live GPU texture count |
 | `gpu:oom` | GPU texture allocation fails for the next frame (`gpu:lose` fails: dui has no device-loss recovery) |
 | `snapshot` `focus` `log:text` `shot:path.png` `quit` | debug output |
+| `record:path.mp4` `record-stop` `caption:text` `ticker:on\|off` `note:text` | record a video, see below |
 | `window:blur\|focus\|close` | send the SDL window focus or close event |
 | `window:fullscreen\|windowed\|maximize\|minimize\|restore\|float` `window:move\|x,y` | change the real window state and wait for it |
 | `window:min\|W,H` `window:max\|W,H` `window:aspect\|W:H` `window:increments\|W,H` `resizelive:WxH` | resize limits, and a resize as a user drag would apply them |
@@ -141,3 +157,28 @@ In tests the clipboard is a private macOS pasteboard per run, not the system one
 `expect-clip-provider:n` counts the calls to the provider of the app's last copy, which promises its data; `clip-fail-provider:on|off` makes the provider give nothing.
 
 Unknown steps, keys and `a11y:` actions fail. `tests/behaviours.nu --steps` lists steps tests use that the harness lacks.
+
+`--dui-do=@path` reads the steps from a file, one per line or `;` apart.
+
+## Recording
+
+`record:path.mp4` records until `record-stop` or the end of the script (needs `ffmpeg`). The app runs on the video's clock, a frame per 1/30 s however long a frame takes, so animations and waits keep their pace; frames still waiting on glyphs or images are left out. The pointer glides to where a step presses, and a dot shows it. `caption:text` shows a caption (`caption:` clears it); the last steps show at the bottom unless `ticker:off`. Beside the video go `path.log` (each step and `note:` at its time in the video) and `path-sheet.png`, 12 frames to look it over without watching it.
+
+## App steps
+
+An app adds its own steps, targets and busy check before `dui.run`; [apps/harness-ext](apps/harness-ext/main.odin) does, driven by `tests/e2e.nu`.
+
+```odin
+step_select :: proc(ui: ^dui.Context, arg: string, data: rawptr) -> dui.Script_Result {
+	if !select_named((^State)(data), arg) do dui.script_fail(ui, "select: no %q", arg)
+	return .Next // .Again: run it again next frame; .Settle: the next step waits for idle
+}
+
+dui.script_extend({
+	steps   = STEPS[:], // [?]dui.Script_Step{{"select", step_select}}
+	targets = targets,  // appends dui.Script_Target{role, label, rect} for what isn't in the tree
+	busy    = busy,     // idle waits while it returns true
+})
+```
+
+App steps run before dui's, so one of the same name shadows dui's. Inside a step: `script_fail` `script_pass` `script_say` `script_later` (run a step next) `script_wait` `script_stop` `script_point` (read a target). App targets work in every pointer step, `expect-visible`/`expect-hidden` and `snapshot`, with `#n` for the nth match.

@@ -3,11 +3,8 @@
 package dui
 
 import "core:math"
-import "core:mem"
 import "core:strings"
 import sdl "libs/sdl3"
-
-Image_Source :: proc(src: string, allocator: mem.Allocator) -> ([]u8, bool)
 
 @(private)
 Group :: struct {
@@ -30,6 +27,7 @@ renderer_init :: proc(
 ) -> bool {
 	renderer.density = density
 	renderer.clip = NO_CLIP
+	if renderer.generation == 0 do renderer.generation = 1
 	gpu_device_init(renderer, device, window, format)
 	if !gpu_init(renderer) do return false
 
@@ -42,25 +40,33 @@ renderer_init :: proc(
 }
 
 refresh_rate :: proc(renderer: ^Renderer) {
-	hz: f32
-	mode := sdl.GetCurrentDisplayMode(sdl.GetDisplayForWindow(renderer.window))
-	if mode != nil do hz = mode.refresh_rate
-
-	sched_set_rate(&renderer.sched, f64(hz))
+	hz := renderer.hz
+	if hz <= 0 {
+		mode := sdl.GetCurrentDisplayMode(sdl.GetDisplayForWindow(renderer.window))
+		if mode != nil do hz = f64(mode.refresh_rate)
+	}
+	sched_set_rate(&renderer.sched, hz)
 }
 
-renderer_frame_begin :: proc(renderer: ^Renderer) -> (arrived: bool) {
-	sched_begin(&renderer.sched, false)
+renderer_frame_begin :: proc(renderer: ^Renderer, busy := false, start := -1.0) -> (arrived: bool) {
+	sched_begin(&renderer.sched, busy, start)
+	texture_read_poll(renderer)
 	return images_poll(renderer)
 }
 
 renderer_frame_end :: proc(renderer: ^Renderer) -> (more: bool) {
 	refused := sched_end(&renderer.sched)
 	renderer.oom = false
-	return refused || renderer.partial || images_waiting(renderer)
+	waiting := renderer.gpu_again || len(renderer.readbacks) > 0 || images_waiting(renderer)
+	return refused || renderer.partial || waiting
 }
 
 renderer_destroy :: proc(renderer: ^Renderer) {
+	readbacks_finish(renderer)
+	delete(renderer.scratch_buffer.commands)
+	delete(renderer.scratch_buffer.textures)
+	delete(renderer.layer_stack)
+	delete(renderer.gpu_regions)
 	images_destroy(renderer)
 	svgs_destroy(renderer)
 	gpu_device_destroy(renderer)
@@ -69,27 +75,6 @@ renderer_destroy :: proc(renderer: ^Renderer) {
 	ramps_destroy(&renderer.ramps)
 	delete(renderer.groups)
 	delete(renderer.group_textures)
-}
-
-push_instance :: proc(renderer: ^Renderer, instance: Instance) {
-	batch_push(&renderer.batch, instance)
-}
-
-push_texture :: proc(renderer: ^Renderer, texture: u32, rect: Rect, uv: [4]f32, radius, opacity: f32, clip: [4]f32) {
-	if texture == 0 || opacity <= 0 || rect.w <= 0 || rect.h <= 0 {
-		return
-	}
-
-	slot := batch_slot(&renderer.batch, texture)
-	instance := Instance {
-		rect   = {rect.x, rect.y, rect.w, rect.h},
-		radii  = radius,
-		clip   = clip,
-		uv     = uv,
-		params = {QUAD_PAD, 0, 0, opacity},
-		meta   = {u8(Instance_Kind.Rect), u8(Instance_Fill.Image), slot, 0},
-	}
-	batch_push(&renderer.batch, instance)
 }
 
 @(private)
@@ -198,13 +183,13 @@ stroke_style :: proc(command: Command) -> u16 {
 	return style
 }
 
-render :: proc(renderer: ^Renderer, commands: []Command, clear_color: Color) {
+render :: proc(renderer: ^Renderer, commands: []Command, clear_color: Color, size := [2]i32{}) {
 	zone(.Render)
 
 	density := renderer.density
-	width, height: i32
-	_ = sdl.GetWindowSizeInPixels(renderer.window, &width, &height)
-	if renderer.scale > 0 {
+	width, height := size.x, size.y
+	if renderer.window != nil do _ = sdl.GetWindowSizeInPixels(renderer.window, &width, &height)
+	if renderer.window != nil && renderer.scale > 0 {
 		_ = sdl.GetWindowSize(renderer.window, &width, &height)
 		width = i32(math.round(f32(width) * renderer.scale))
 		height = i32(math.round(f32(height) * renderer.scale))
@@ -220,6 +205,8 @@ render :: proc(renderer: ^Renderer, commands: []Command, clear_color: Color) {
 	renderer.clip = NO_CLIP
 	renderer.partial = false
 	text_begin_frame(renderer)
+	renderer.images.frame = renderer.frame
+	gpu_regions_prepare(renderer, commands)
 
 	for command in commands {
 		switch command.kind {
@@ -265,6 +252,9 @@ render :: proc(renderer: ^Renderer, commands: []Command, clear_color: Color) {
 
 		case .Host:
 			gpu_draw_host(renderer, command)
+
+		case .Gpu:
+			gpu_region_draw(renderer, command)
 		}
 	}
 
@@ -273,6 +263,7 @@ render :: proc(renderer: ^Renderer, commands: []Command, clear_color: Color) {
 	}
 	flush(renderer)
 	text_end_frame(renderer)
+	gpu_regions_end_frame(renderer)
 	images_end_frame(renderer)
 	svgs_end_frame(renderer)
 
