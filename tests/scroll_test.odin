@@ -193,3 +193,98 @@ scroll_smooth_time_constant :: proc(t: ^testing.T) {
 	dt.advance(&harness, 2)
 	testing.expect_value(t, sk_offset(&harness), 120)
 }
+
+Gutter_App :: struct {
+	rows:    int,
+	gutter:  Maybe(dui.Scrollbar_Gutter),
+	clicked: int,
+}
+
+gutter_app :: proc(ui: ^dui.Context, data: rawptr) {
+	state := (^Gutter_App)(data)
+	if dui.scroll(
+		ui,
+		{width = dui.fixed(240), height = dui.fixed(200), role = .Scroll_Area, label = "Area"},
+		gutter = state.gutter,
+	) {
+		for row_idx in 0 ..< state.rows {
+			dui.scope(ui, row_idx)
+			row := dui.leaf(
+				ui,
+				{width = dui.grow(), height = dui.fixed(30), clickable = true, role = .Button, label = "Row"},
+			)
+			if row.clicked do state.clicked = row_idx
+		}
+	}
+}
+
+gutter_row_width :: proc(harness: ^dt.Harness, state: ^Gutter_App, rows: int) -> f32 {
+	state.rows = rows
+	dt.advance(harness, 0.2)
+	return dt.find(harness, .Button, "Row").rect.w
+}
+
+@(test)
+scrollbar_gutter :: proc(t: ^testing.T) {
+	state: Gutter_App
+	harness: dt.Harness
+	dt.start(&harness, gutter_app, &state)
+	defer dt.stop(&harness)
+
+	system := &harness.ui.system
+	style := &harness.ui.styles.scrollbar
+	reserved := 240 - style.track_width
+
+	system.scrollbars = .Always
+	testing.expect_value(t, gutter_row_width(&harness, &state, 2), 240)
+	testing.expect_value(t, gutter_row_width(&harness, &state, 20), reserved)
+
+	style.gutter = .Overlay
+	testing.expect_value(t, gutter_row_width(&harness, &state, 2), 240)
+	testing.expect_value(t, gutter_row_width(&harness, &state, 20), 240)
+
+	state.gutter = .Stable
+	testing.expect_value(t, gutter_row_width(&harness, &state, 2), reserved)
+	testing.expect_value(t, gutter_row_width(&harness, &state, 20), reserved)
+
+	system.scrollbars = .When_Scrolling
+	testing.expect_value(t, gutter_row_width(&harness, &state, 2), 240)
+	testing.expect_value(t, gutter_row_width(&harness, &state, 20), 240)
+}
+
+@(test)
+scrollbar_overlay_takes_presses_on_thumb_only :: proc(t: ^testing.T) {
+	state := Gutter_App {
+		rows    = 20,
+		gutter  = .Overlay,
+		clicked = -1,
+	}
+	harness: dt.Harness
+	dt.start(&harness, gutter_app, &state)
+	defer dt.stop(&harness)
+	harness.ui.system.scrollbars = .Always
+	dt.advance(&harness, 0.5)
+
+	area := dt.find(&harness, .Scroll_Area, "Area")
+	scroll := dui.scroll_state(&harness.ui, area.id)
+	bar_x := area.rect.x + area.rect.w - 6
+
+	dt.click(&harness, {bar_x, area.rect.y + 165})
+	testing.expect_value(t, state.clicked, 5)
+	testing.expect_value(t, scroll.offset.y, 0)
+
+	state.clicked = -1
+	dt.click(&harness, {bar_x, area.rect.y + 15})
+	testing.expect_value(t, state.clicked, -1)
+
+	dt.drag(&harness, {bar_x, area.rect.y + 15}, {bar_x, area.rect.y + 300})
+	testing.expect_value(t, scroll.offset.y, scroll.content.y - scroll.view.y)
+	testing.expect_value(t, state.clicked, -1)
+
+	// The hit area follows the thumb to the bottom.
+	dt.click(&harness, {bar_x, area.rect.y + 15})
+	testing.expect(t, state.clicked >= 0, "row under the old thumb spot is clickable")
+	state.clicked = -1
+	dt.click(&harness, {bar_x, area.rect.y + 185})
+	testing.expect_value(t, state.clicked, -1)
+}

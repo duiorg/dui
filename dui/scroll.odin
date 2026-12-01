@@ -1,7 +1,6 @@
 package dui
 
 import "base:runtime"
-import "core:math"
 
 Scroll_State :: struct {
 	offset:       Vec2,
@@ -23,18 +22,14 @@ Scroll_State :: struct {
 	auto_t:       f64,
 	programmatic: bool,
 	bars:         Scroll_Bars,
+	gutter:       Scrollbar_Gutter,
 	bar_since:    [2]f64,
 	page_dir:     f32,
 	page_axis:    int,
 	page_at:      f64,
 	self_focus:   bool,
-	stretch:      Vec2,
-	stretch_t:    f64,
 	arrows:       bool,
 	arrow_at:     f64,
-	spring_t:     f64,
-	let_go:       Vec2,
-	let_go_at:    u64,
 }
 
 Scroll_Keys :: enum u8 {
@@ -51,6 +46,14 @@ Scroll_Bars :: enum u8 {
 	Hide,
 }
 
+// The layout space vertical always-shown bars take: Auto only while the content overflows, Overlay
+// never (the bar paints over the content and only its thumb takes presses), Stable always.
+Scrollbar_Gutter :: enum u8 {
+	Auto,
+	Overlay,
+	Stable,
+}
+
 SCROLL_TAG :: 0x5c011
 SCROLLBAR_ARM_TIME :: 0.15
 // Programmatic glides start gently, like an animated scroll-to.
@@ -64,7 +67,7 @@ SMOOTH_SCROLL_FIRST_STEP :: 1.0 / 120
 SMOOTH_SCROLL_REST_DISTANCE :: 0.5
 SMOOTH_SCROLL_REST_SPEED :: 20
 
-// Always-shown bars take layout space. Windows and Linux bars are classic unless the system hides
+// Always-shown bars take layout space, as Scrollbar_Gutter says. Windows and Linux bars are classic unless the system hides
 // them (Windows "Automatically hide scroll bars"); mac ones follow "Show scroll bars".
 scrollbars_always :: proc(ui: ^Context) -> bool {
 	if ui.host.platform == .Windows || ui.host.platform == .Linux {
@@ -101,6 +104,7 @@ scroll_begin :: proc(
 	contain := false,
 	follow := false,
 	bars := Scroll_Bars.Auto,
+	gutter: Maybe(Scrollbar_Gutter) = nil,
 ) -> i32 {
 	scroll_state, _ := get_state(ui, sub_id(id, SCROLL_TAG), Scroll_State)
 	scroll_state.keys = keys
@@ -108,11 +112,20 @@ scroll_begin :: proc(
 	scroll_state.contain = contain
 	scroll_state.follow = follow
 	scroll_state.bars = bars
+	scroll_state.gutter = gutter.? or_else ui.styles.scrollbar.gutter
 	scroll_state.arrows = scroll_arrows(ui, scroll_state)
 
 	clipped_box := box
 	clipped_box.clip = true
-	if bars != .Hide && scrollbars_always(ui) && scroll_state.content.y > scroll_state.view.y + 1 {
+	takes_space: bool
+	switch scroll_state.gutter {
+	case .Auto:
+		takes_space = scroll_state.content.y > scroll_state.view.y + 1
+	case .Overlay:
+	case .Stable:
+		takes_space = true
+	}
+	if takes_space && bars != .Hide && scrollbars_always(ui) {
 		clipped_box.padding.right += ui.styles.scrollbar.track_width
 	}
 
@@ -142,10 +155,6 @@ scroll_begin :: proc(
 			scroll_state.step_t = ui.time - SMOOTH_SCROLL_FIRST_STEP
 		}
 
-		if ui.host.platform == .Mac {
-			wheel = elastic_wheel(ui, scroll_state, wheel, horizontal)
-		}
-
 		if horizontal {
 			// A mirrored view starts at the right, so its offset grows leftwards.
 			wheel_x := wheel.x
@@ -170,107 +179,16 @@ scroll_begin :: proc(
 	scroll_step(ui, scroll_state)
 	auto_scroll(ui, id, scroll_state)
 	drag_thumb(ui, id, scroll_state)
-	elastic_spring(ui, scroll_state)
 	if !horizontal {
 		scroll_state.offset.x = 0
 		scroll_state.pending.x = 0
-		scroll_state.stretch.x = 0
 	}
 
-	ui.nodes[new_node_idx].scroll = scroll_state.offset + elastic_shown(scroll_state)
+	ui.nodes[new_node_idx].scroll = scroll_state.offset
 	if max_y := max_offset(scroll_state).y; max_y > 0 {
 		ui.nodes[new_node_idx].a11y.num = f64(clamp(scroll_state.offset.y / max_y, 0, 1) * 100)
 	}
 	return new_node_idx
-}
-
-// macOS rubber band: a wheel past either end stretches the content, ever less the farther it goes,
-// and it springs back once the gesture lets go.
-ELASTIC_RELEASE :: 0.12
-ELASTIC_TAU :: 0.09
-ELASTIC_PULL :: 0.55
-ELASTIC_MAX_JUMP :: 1.5
-
-@(private)
-elastic_wheel :: proc(ui: ^Context, scroll_state: ^Scroll_State, wheel: Vec2, horizontal: bool) -> Vec2 {
-	wheel := wheel
-	max_scroll := max_offset(scroll_state)
-	for axis in 0 ..= 1 {
-		if axis == 0 && !horizontal do continue
-
-		move := -wheel[axis]
-		stretch := &scroll_state.stretch[axis]
-		if stretch^ != 0 && (move > 0) != (stretch^ > 0) {
-			back := math.sign(move) * min(abs(move), abs(stretch^))
-			stretch^ += back
-			move -= back
-		}
-
-		target := scroll_state.offset[axis] + scroll_state.pending[axis] + move
-		past: f32
-		if target < 0 {
-			past = target
-		} else if target > max_scroll[axis] {
-			past = target - max_scroll[axis]
-		}
-		// A step far past the end at once is a wheel flood or a jump, not a finger: it just stops.
-		if abs(past) <= ELASTIC_MAX_JUMP * scroll_state.view[axis] {
-			stretch^ += past
-		}
-		move -= past
-		wheel[axis] = -move
-	}
-	scroll_state.stretch_t = ui.time
-	return wheel
-}
-
-@(private)
-elastic_spring :: proc(ui: ^Context, scroll_state: ^Scroll_State) {
-	if scroll_state.stretch == {} do return
-
-	release := scroll_state.stretch_t + ELASTIC_RELEASE
-	if ui.time < release {
-		wake(ui, release)
-		return
-	}
-
-	if scroll_state.spring_t < release {
-		scroll_state.spring_t = release
-		scroll_state.let_go = elastic_shown(scroll_state)
-		scroll_state.let_go_at = ui.frame
-	}
-
-	dt := ui.time - scroll_state.spring_t
-	scroll_state.spring_t = ui.time
-	if motion_speed(ui) <= 0 {
-		scroll_state.stretch = {}
-	} else {
-		scroll_state.stretch *= f32(math.exp(-dt / ELASTIC_TAU))
-		if abs(scroll_state.stretch.x) < 0.5 && abs(scroll_state.stretch.y) < 0.5 {
-			scroll_state.stretch = {}
-		}
-	}
-	ui.dirty = true
-}
-
-@(private)
-elastic_shown :: proc(scroll_state: ^Scroll_State) -> Vec2 {
-	shown: Vec2
-	for axis in 0 ..= 1 {
-		stretch := scroll_state.stretch[axis]
-		view := max(scroll_state.view[axis], 1)
-		shown[axis] = math.sign(stretch) * (1 - 1 / (abs(stretch) * ELASTIC_PULL / view + 1)) * view
-	}
-	return shown
-}
-
-// True in the frame a pull past the top of scroll area id is let go farther than threshold, as
-// pull-to-refresh wants.
-pulled :: proc(ui: ^Context, id: Id, threshold: f32 = 60) -> bool {
-	scroll_state := scroll_state(ui, id)
-	if scroll_state == nil do return false
-
-	return scroll_state.let_go_at == ui.frame && -scroll_state.let_go.y >= threshold
 }
 
 // Scrolls the scroll area id to offset, gliding unless reduced motion; it takes over from a glide
@@ -591,6 +509,7 @@ scroll_finish :: proc(ui: ^Context) {
 		bar_role := node.a11y.role
 		bars_a11y := bar_role == .None || bar_role == .Scroll_Area || bar_role == .Group
 		bar_style := &ui.styles.scrollbar
+		overlay := scroll_state.gutter == .Overlay
 		visible_until := scroll_state.last_active + f64(bar_style.visible_for)
 		recent := ui.time < visible_until
 		if recent do wake(ui, visible_until + 0.05)
@@ -623,7 +542,7 @@ scroll_finish :: proc(ui: ^Context) {
 				pointer = previous.rect.x + previous.rect.w - track.x - ui.pointer.pos.x
 			}
 			if bar.pressed && ui.pointer.pressed[.Left] {
-				on_thumb := pointer >= thumb_y && pointer <= thumb_y + thumb_h
+				on_thumb := overlay || (pointer >= thumb_y && pointer <= thumb_y + thumb_h)
 				invert := .Shift in ui.mods
 				if ui.host.platform == .Mac do invert = .Alt in ui.mods
 				if on_thumb || ui.system.scroll_jump_to_spot != invert {
@@ -694,11 +613,19 @@ scroll_finish :: proc(ui: ^Context) {
 
 			bar_flags: Node_Flags = {.Hidden_A11y}
 			if bars_a11y do bar_flags = {}
+			bar_rect := track
+			if overlay {
+				bar_rect.y += thumb_y
+				bar_rect.h = thumb_h
+				if axis == 0 {
+					bar_rect = {track.x + thumb_y, track.y, thumb_h, track.h}
+				}
+			}
 			bar_box := Box {
 				position  = .Absolute,
-				offset    = {track.x, track.y},
-				width     = fixed(track.w),
-				height    = fixed(track.h),
+				offset    = {bar_rect.x, bar_rect.y},
+				width     = fixed(bar_rect.w),
+				height    = fixed(bar_rect.h),
 				clickable = armed && scroll_state.bars != .Hide,
 				role      = .Scroll_Bar,
 			}
@@ -721,7 +648,7 @@ scroll_finish :: proc(ui: ^Context) {
 			thumb_w := bar_style.width
 			if active do thumb_w = bar_style.active_width
 
-			if active && bar_style.band.a > 0 {
+			if active && !overlay && bar_style.band.a > 0 {
 				band := Rect{track.x, 0, track.w, view}
 				if axis == 0 {
 					band = {0, track.y, view, track.h}
@@ -995,6 +922,7 @@ scroll_end :: proc(
 	contain: bool,
 	follow: bool,
 	bars: Scroll_Bars,
+	gutter: Maybe(Scrollbar_Gutter),
 	loc: runtime.Source_Code_Location,
 ) {
 	scroll_finish(ui)
@@ -1002,7 +930,7 @@ scroll_end :: proc(
 
 // contain keeps wheel gestures that reach the end from chaining to the containers around it.
 // follow keeps the view at the end as content grows, while it is at the end.
-// bars picks the policy for this area's scroll bars.
+// bars picks the policy for this area's scroll bars; gutter overrides Scrollbar_Style.gutter.
 @(require_results, deferred_in = scroll_end)
 scroll :: proc(
 	ui: ^Context,
@@ -1013,10 +941,11 @@ scroll :: proc(
 	contain := false,
 	follow := false,
 	bars := Scroll_Bars.Auto,
+	gutter: Maybe(Scrollbar_Gutter) = nil,
 	loc := #caller_location,
 ) -> bool {
 	id := make_id(ui, loc, box.key)
-	scroll_begin(ui, id, box, horizontal, keys, smooth, contain, follow, bars)
+	scroll_begin(ui, id, box, horizontal, keys, smooth, contain, follow, bars, gutter)
 	return true
 }
 

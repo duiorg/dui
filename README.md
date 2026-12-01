@@ -72,6 +72,7 @@ A container closes when its `if` ends, so `if !dui.column(ui, {}) { return }` cl
   - `reorder` on a `wrap` row or a grid finds the slot under the pointer in 2D.
   - `reorder(ui, &result, box, {threshold = 6, free = true, cancel_outside = true})`: drag start distance (4 px by default), a preview that follows the pointer outside the list, and a drop outside that cancels.
   - `scroll(..., smooth = 0)` overrides `Scrollbar_Style.smooth` for that scroll.
+  - `Scrollbar_Style.gutter`, or `scroll(..., gutter = .Overlay)` for one scroll, sets the space always-shown vertical bars take: `.Auto` only when content overflows, `.Overlay` none (the bar paints over the content and only its thumb takes presses), `.Stable` always, so the layout never shifts.
 
 ### Your own loop and renderer
 

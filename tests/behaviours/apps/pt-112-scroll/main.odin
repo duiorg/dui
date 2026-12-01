@@ -20,7 +20,6 @@ State :: struct {
 	contain:    bool,
 	scroll_a:   dui.Id,
 	page:       int,
-	refreshing: bool,
 }
 
 app :: proc(ui: ^dui.Context, state: ^State) {
@@ -233,56 +232,6 @@ app :: proc(ui: ^dui.Context, state: ^State) {
 						) {
 							dui.text(ui, name)
 						}
-					}
-				}
-			}
-
-			if dui.scroll(
-				ui,
-				{width = dui.fixed(170), height = dui.fixed(200), role = .Scroll_Area, label = "Bounce"},
-			) {
-				for i in 1 ..= 40 {
-					dui.scope(ui, i)
-					name := fmt.tprintf("Bounce %d", i)
-					if dui.box(
-						ui,
-						{
-							width = dui.grow(),
-							height = dui.fixed(40),
-							role = .Group,
-							label = name,
-							padding = dui.all(8),
-						},
-					) {
-						dui.text(ui, name)
-					}
-				}
-			}
-			if dui.pulled(ui, ui.last_id) {
-				state.refreshing = true
-			}
-			if state.refreshing {
-				dui.text(ui, "Refreshing")
-			}
-
-			if dui.scroll(
-				ui,
-				{width = dui.fixed(170), height = dui.fixed(80), role = .Scroll_Area, label = "Short bounce"},
-			) {
-				for i in 1 ..= 1 {
-					dui.scope(ui, i)
-					name := fmt.tprintf("Short row %d", i)
-					if dui.box(
-						ui,
-						{
-							width = dui.grow(),
-							height = dui.fixed(40),
-							role = .Group,
-							label = name,
-							padding = dui.all(8),
-						},
-					) {
-						dui.text(ui, name)
 					}
 				}
 			}

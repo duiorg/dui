@@ -343,24 +343,6 @@ export def items [] {
 			steps: "idle;pan-start:@Board;pan-by:-40|-40;pan-end:0|0;idle;expect-offset:@Board|40,40;pan-start:@Vertical;pan-by:-40|-40;pan-end:0|0;idle;expect-offset:@Vertical|0,40"
 		}
 		{
-			id: "PT-187"
-			rule: "Elastic overscroll (rubber band) on mac at both ends of a scroll container that overflows, and also on non-overflowing ones in the system default (apps opt out) ; it springs back on release and follows the proportion of dragging."
-			app: "pt-112-scroll"
-			steps: "platform:mac;idle;pan-start:@Bounce;pan-by:0|60;wait:50;expect-at:@Bounce 1|*,395..460;pan-end:0|0;wait:800;expect-at:@Bounce 1|*,389;pan-start:@Short bounce;pan-by:0|60;wait:50;expect-at:@Short row 1|*,395..460;pan-end:0|0;wait:800;expect-at:@Short row 1|*,389"
-		}
-		{
-			id: "PT-188"
-			rule: "Overscroll is damped (content follows the finger less and less) and springs back when lifted; with momentum it bounces once and settles."
-			app: "pt-112-scroll"
-			steps: "platform:mac;idle;pan-start:@Bounce;pan-by:0|200;wait:50;expect-at:@Bounce 1|*,395..575;pan-end:0|0;wait:800;expect-at:@Bounce 1|*,389"
-		}
-		{
-			id: "PT-189"
-			rule: "Pull-to-refresh style actions fire when overscrolled past a threshold on release only."
-			app: "pt-112-scroll"
-			steps: "platform:mac;idle;pan-start:@Bounce;pan-by:0|200;wait:50;expect-not:Refreshing;pan-end:0|0;idle;expect:Refreshing"
-		}
-		{
 			id: "PT-190"
 			rule: "Two-finger swipe sideways at the left/right end of content goes back/forward (when the system setting is on) only if the content did not take the scroll sideways; a swipe over content that scrolls down still goes back, over content that scrolls sideways stays a scroll."
 			app: "pt-112-scroll"
