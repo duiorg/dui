@@ -22,7 +22,7 @@ Rg_App :: struct {
 	data:      int,
 }
 
-rg_draw :: proc(ui: ^dui.Context, rect: dui.Rect, data: ^int) {
+rg_draw :: proc(ui: ^dui.UI, rect: dui.Rect, data: ^int) {
 	if data^ != 0 do dui.draw_host(ui, rect, data)
 	dui.draw_rect(ui, {rect.x, rect.y, 10, 10}, REGION_MARK)
 }
@@ -54,7 +54,7 @@ rg_reset :: proc(state: ^Rg_App) {
 	state.zoom = 1
 }
 
-rg_app :: proc(ui: ^dui.Context, data: rawptr) {
+rg_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Rg_App)(data)
 	region_box := dui.Box {
 		width     = dui.fixed(200),

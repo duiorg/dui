@@ -31,7 +31,7 @@ Throw_State :: struct {
 // release it glides on with the release velocity to a snap point, clamped to the first and last
 // (with paging, at most one snap from where it was caught). A press while it glides catches it where
 // it is. Returns true while it moves.
-throwable :: proc(ui: ^Context, id: Id, value: ^f32, options: Throw) -> bool {
+throwable :: proc(ui: ^UI, id: Id, value: ^f32, options: Throw) -> bool {
 	if len(options.snaps) == 0 do return false
 
 	throw, _ := get_state(ui, sub_id(id, THROW_TAG), Throw_State)

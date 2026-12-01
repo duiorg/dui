@@ -2,7 +2,7 @@ package fo_077
 
 import "libs:dui"
 
-app :: proc(ui: ^dui.Context) {
+app :: proc(ui: ^dui.UI) {
 	if dui.column(ui, {padding = dui.all(24), gap = 12, width = dui.grow(), height = dui.grow()}) {
 		dui.text(ui, "A focusable element taller than its pane")
 		if dui.scroll(

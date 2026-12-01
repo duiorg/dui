@@ -114,7 +114,7 @@ number_prefix :: proc(line_text: string) -> int {
 	return 0
 }
 
-markdown :: proc(ui: ^dui.Context, text: string) {
+markdown :: proc(ui: ^dui.UI, text: string) {
 	line_start := 0
 	text_len := len(text)
 	for line_start < text_len {
@@ -203,7 +203,7 @@ markdown :: proc(ui: ^dui.Context, text: string) {
 	}
 }
 
-draw_work :: proc(ui: ^dui.Context, message: ^Message) {
+draw_work :: proc(ui: ^dui.UI, message: ^Message) {
 	has_work := len(message.work) > 0
 
 	row_cursor := dui.Cursor.Default
@@ -307,7 +307,7 @@ draw_work :: proc(ui: ^dui.Context, message: ^Message) {
 	}
 }
 
-draw_message :: proc(ui: ^dui.Context, message: ^Message, column_width: f32) {
+draw_message :: proc(ui: ^dui.UI, message: ^Message, column_width: f32) {
 	text := string(message.text[:])
 	switch message.kind {
 	case .User:
@@ -337,7 +337,7 @@ draw_message :: proc(ui: ^dui.Context, message: ^Message, column_width: f32) {
 	}
 }
 
-draw_empty :: proc(ui: ^dui.Context, thread: ^Thread) {
+draw_empty :: proc(ui: ^dui.UI, thread: ^Thread) {
 	if dui.column(ui, {width = dui.grow(), height = dui.grow(), align = .Center, justify = .Center, gap = 12}) {
 		dui.text(ui, fmt.tprintf("What should we build in %s?", thread.project.name), {size = 22})
 
@@ -349,7 +349,7 @@ draw_empty :: proc(ui: ^dui.Context, thread: ^Thread) {
 	}
 }
 
-draw_timeline :: proc(ui: ^dui.Context, state: ^State, thread: ^Thread) {
+draw_timeline :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 	if len(thread.messages) == 0 {
 		draw_empty(ui, thread)
 		return
@@ -405,7 +405,7 @@ draw_timeline :: proc(ui: ^dui.Context, state: ^State, thread: ^Thread) {
 	}
 }
 
-draw_header :: proc(ui: ^dui.Context, state: ^State, thread: ^Thread) {
+draw_header :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 	left_padding: f32 = 18
 	right_padding: f32 = 14
 	if state.narrow {

@@ -94,7 +94,7 @@ track_focus :: proc(prev: ^bool, count: ^int, focused: bool) {
 	prev^ = focused
 }
 
-picker :: proc(ui: ^dui.Context, state: ^State) {
+picker :: proc(ui: ^dui.UI, state: ^State) {
 	labels := [Page]string {
 		.Tab       = "Show tab order",
 		.Visual    = "Show visual order",
@@ -123,7 +123,7 @@ picker :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-tab_page :: proc(ui: ^dui.Context, state: ^State) {
+tab_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Tab order")
 	if dui.row(ui, {gap = 8, wrap = true, row_gap = 8, align = .Center}) {
 		dui.field(ui, &state.text[.Alpha], {label = "Alpha", placeholder = "Alpha", width = dui.fixed(140)})
@@ -165,7 +165,7 @@ tab_page :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-zero_page :: proc(ui: ^dui.Context, state: ^State) {
+zero_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Zero size")
 	dui.field(
 		ui,
@@ -177,7 +177,7 @@ zero_page :: proc(ui: ^dui.Context, state: ^State) {
 	dui.field(ui, &state.text[.Zero_After], {label = "After zero", placeholder = "After zero", width = dui.fixed(160)})
 }
 
-visual_page :: proc(ui: ^dui.Context, state: ^State) {
+visual_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Visual order")
 	dui.field(ui, &state.text[.Start], {label = "Start", placeholder = "Start", width = dui.fixed(140)})
 	if dui.row(ui, {height = dui.fixed(60), width = dui.grow()}) {
@@ -193,7 +193,7 @@ visual_page :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-claim_page :: proc(ui: ^dui.Context, state: ^State) {
+claim_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Claimed Tab")
 	if dui.row(ui, {gap = 8, align = .Center}) {
 		result := dui.field(ui, &state.text[.Cell], {label = "Cell", placeholder = "Cell", width = dui.fixed(160)})
@@ -205,7 +205,7 @@ claim_page :: proc(ui: ^dui.Context, state: ^State) {
 	dui.text(ui, fmt.tprintf("Tab claimed: %d", state.claims))
 }
 
-tree_page :: proc(ui: ^dui.Context, state: ^State) {
+tree_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Tree changes")
 	if dui.row(ui, {gap = 8, align = .Center}) {
 		if dui.button(ui, "Insert", {focusable = false}).clicked {
@@ -225,7 +225,7 @@ tree_page :: proc(ui: ^dui.Context, state: ^State) {
 	dui.field(ui, &state.text[.After], {label = "After", placeholder = "After", width = dui.fixed(160)})
 }
 
-overlay_page :: proc(ui: ^dui.Context, state: ^State) {
+overlay_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Overlays")
 	if dui.row(ui, {gap = 8, align = .Center}) {
 		dui.field(ui, &state.text[.Before], {label = "Before", placeholder = "Before", width = dui.fixed(140)})
@@ -254,7 +254,7 @@ overlay_page :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-groups_page :: proc(ui: ^dui.Context, state: ^State) {
+groups_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Groups")
 	dui.field(
 		ui,
@@ -273,7 +273,7 @@ groups_page :: proc(ui: ^dui.Context, state: ^State) {
 	)
 }
 
-toolbar_page :: proc(ui: ^dui.Context, state: ^State) {
+toolbar_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Toolbar")
 	dui.field(
 		ui,
@@ -300,12 +300,12 @@ toolbar_page :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-lone_page :: proc(ui: ^dui.Context, state: ^State) {
+lone_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "One group")
 	dui.radio_group(ui, &state.solo, {"Yes", "No"}, {horizontal = true, label = "Solo"})
 }
 
-focus_page :: proc(ui: ^dui.Context, state: ^State) {
+focus_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Programmatic focus")
 	new_id := dui.id(ui, "New field")
 	if dui.row(ui, {gap = 8, wrap = true, row_gap = 8, align = .Center}) {
@@ -353,7 +353,7 @@ focus_page :: proc(ui: ^dui.Context, state: ^State) {
 	dui.text(ui, fmt.tprintf("Watched events: %d", state.watched_events))
 }
 
-autofocus_page :: proc(ui: ^dui.Context, state: ^State) {
+autofocus_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Autofocus")
 	dui.field(
 		ui,
@@ -377,7 +377,7 @@ autofocus_page :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-scroll_page :: proc(ui: ^dui.Context, state: ^State) {
+scroll_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Scrolling")
 	dui.field(ui, &state.text[.Above], {label = "Above", placeholder = "Above", width = dui.fixed(160)})
 	if dui.row(ui, {gap = 8, align = .Center}) {
@@ -413,7 +413,7 @@ scroll_page :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-edge_page :: proc(ui: ^dui.Context, state: ^State) {
+edge_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Edge")
 	box := dui.Box {
 		width        = dui.fixed(240),
@@ -439,7 +439,7 @@ edge_page :: proc(ui: ^dui.Context, state: ^State) {
 	)
 }
 
-nested_page :: proc(ui: ^dui.Context, state: ^State) {
+nested_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Nested scrollers")
 	dui.field(
 		ui,
@@ -483,7 +483,7 @@ nested_page :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-sticky_page :: proc(ui: ^dui.Context, state: ^State) {
+sticky_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Sticky footer")
 	dui.field(ui, &state.text[.Sticky], {label = "Sticky lead", placeholder = "Sticky lead", width = dui.fixed(160)})
 	if dui.column(ui, {width = dui.fixed(300), height = dui.fixed(200)}) {
@@ -525,7 +525,7 @@ sticky_page :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-clicks_page :: proc(ui: ^dui.Context, state: ^State) {
+clicks_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Clicks")
 	if dui.column(
 		ui,
@@ -557,7 +557,7 @@ clicks_page :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(16), gap = 10, width = dui.grow(), height = dui.grow()}) {
 		picker(ui, state)
 		switch state.page {

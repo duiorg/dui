@@ -15,7 +15,7 @@ D_App :: struct {
 	drops: int,
 }
 
-d_app :: proc(ui: ^dui.Context, data: rawptr) {
+d_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^D_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 6, width = dui.fixed(300)}) {
 		for item, item_idx in state.items {
@@ -98,7 +98,7 @@ Lay_App :: struct {
 	ids: [8]dui.Id,
 }
 
-lay_app :: proc(ui: ^dui.Context, data: rawptr) {
+lay_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Lay_App)(data)
 	if dui.column(ui, {width = dui.grow(), height = dui.grow(), padding = dui.all(10), gap = 10}) {
 		if dui.row(ui, {width = dui.grow(), gap = 10, height = dui.fixed(40)}) {
@@ -181,7 +181,7 @@ Idle_App :: struct {
 	row_count: int,
 }
 
-idle_app :: proc(ui: ^dui.Context, data: rawptr) {
+idle_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Idle_App)(data)
 	state.frames += 1
 	if dui.column(ui, {padding = dui.all(10), gap = 4}) {
@@ -221,7 +221,7 @@ idle_is_quiet :: proc(t: ^testing.T) {
 @(test)
 ids_are_stable_and_unique :: proc(t: ^testing.T) {
 	harness: dt.Harness
-	dt.start(&harness, proc(ui: ^dui.Context, data: rawptr) {
+	dt.start(&harness, proc(ui: ^dui.UI, data: rawptr) {
 			ids := (^[dynamic]dui.Id)(data)
 			clear(ids)
 			for _ in 0 ..< 3 {
@@ -288,7 +288,7 @@ Count_App :: struct {
 	clicks: int,
 }
 
-count_app :: proc(ui: ^dui.Context, data: rawptr) {
+count_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Count_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 8}) {
 		if dui.button(ui, "Add").clicked {

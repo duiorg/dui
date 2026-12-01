@@ -61,13 +61,7 @@ Listbox :: struct {
 }
 
 @(private)
-list_open :: proc(
-	ui: ^Context,
-	selected: ^int,
-	multi: ^Selection,
-	options: Listbox,
-	loc: runtime.Source_Code_Location,
-) {
+list_open :: proc(ui: ^UI, selected: ^int, multi: ^Selection, options: Listbox, loc: runtime.Source_Code_Location) {
 	style := options.style
 	if style == nil {
 		style = &ui.styles.listbox
@@ -150,7 +144,7 @@ list_open :: proc(
 }
 
 @(private)
-list_close :: proc(ui: ^Context) {
+list_close :: proc(ui: ^UI) {
 	list := &ui.lists[len(ui.lists) - 1]
 	state := list.state
 	multi := list.multi
@@ -263,25 +257,25 @@ list_close :: proc(ui: ^Context) {
 }
 
 @(private)
-listbox_end :: proc(ui: ^Context, selected: ^int, options: Listbox, loc: runtime.Source_Code_Location) {
+listbox_end :: proc(ui: ^UI, selected: ^int, options: Listbox, loc: runtime.Source_Code_Location) {
 	list_close(ui)
 }
 
 @(require_results, deferred_in = listbox_end)
-listbox :: proc(ui: ^Context, selected: ^int, options: Listbox = {}, loc := #caller_location) -> bool {
+listbox :: proc(ui: ^UI, selected: ^int, options: Listbox = {}, loc := #caller_location) -> bool {
 	list_open(ui, selected, nil, options, loc)
 	return true
 }
 
 @(private)
-listbox_multi_end :: proc(ui: ^Context, selection: ^Selection, options: Listbox, loc: runtime.Source_Code_Location) {
+listbox_multi_end :: proc(ui: ^UI, selection: ^Selection, options: Listbox, loc: runtime.Source_Code_Location) {
 	list_close(ui)
 }
 
 // A listbox where rows are chosen by key into `selection`: Cmd+click toggles, Shift+click and
 // Shift+arrows select ranges, a drag over rows selects them, Cmd+A selects all, Escape clears.
 @(require_results, deferred_in = listbox_multi_end)
-listbox_multi :: proc(ui: ^Context, selection: ^Selection, options: Listbox = {}, loc := #caller_location) -> bool {
+listbox_multi :: proc(ui: ^UI, selection: ^Selection, options: Listbox = {}, loc := #caller_location) -> bool {
 	list_open(ui, nil, selection, options, loc)
 	return true
 }
@@ -296,7 +290,7 @@ Option :: struct {
 }
 
 @(private)
-option_enter :: proc(ui: ^Context, label: string, options: Option) -> (result: Result, renaming, built: bool) {
+option_enter :: proc(ui: ^UI, label: string, options: Option) -> (result: Result, renaming, built: bool) {
 	list := &ui.lists[len(ui.lists) - 1]
 	style := list.style
 	state := list.state
@@ -510,7 +504,7 @@ option_enter :: proc(ui: ^Context, label: string, options: Option) -> (result: R
 }
 
 @(private)
-option_leave :: proc(ui: ^Context, result: Result) {
+option_leave :: proc(ui: ^UI, result: Result) {
 	list := &ui.lists[len(ui.lists) - 1]
 	if result.selected && !list.follow {
 		icon_child(ui, result.id, 4, .Check, list.style.check_size)
@@ -524,7 +518,7 @@ option_leave :: proc(ui: ^Context, result: Result) {
 }
 
 @(private)
-option_rename :: proc(ui: ^Context, list: ^List_Ctx, label: string) {
+option_rename :: proc(ui: ^UI, list: ^List_Ctx, label: string) {
 	state := list.state
 	tab :=
 		state.rename_field != 0 &&
@@ -563,7 +557,7 @@ option_rename :: proc(ui: ^Context, list: ^List_Ctx, label: string) {
 	}
 }
 
-option :: proc(ui: ^Context, label: string, options: Option = {}, loc := #caller_location) -> Result {
+option :: proc(ui: ^UI, label: string, options: Option = {}, loc := #caller_location) -> Result {
 	result, renaming, built := option_enter(ui, label, options)
 	if !built do return result
 
@@ -590,7 +584,7 @@ option :: proc(ui: ^Context, label: string, options: Option = {}, loc := #caller
 
 @(private)
 option_row_end :: proc(
-	ui: ^Context,
+	ui: ^UI,
 	label: string,
 	options: Option,
 	loc: runtime.Source_Code_Location,
@@ -602,13 +596,13 @@ option_row_end :: proc(
 
 // An option whose content the caller builds; `label` names the row for type-select and assistive tech.
 @(deferred_in_out = option_row_end)
-option_row :: proc(ui: ^Context, label: string, options: Option = {}, loc := #caller_location) -> (Result, bool) {
+option_row :: proc(ui: ^UI, label: string, options: Option = {}, loc := #caller_location) -> (Result, bool) {
 	result, _, built := option_enter(ui, label, options)
 	return result, built
 }
 
 // A section header inside a listbox that stays pinned at the top while its rows scroll under it.
-list_section :: proc(ui: ^Context, label: string, loc := #caller_location) {
+list_section :: proc(ui: ^UI, label: string, loc := #caller_location) {
 	style := &ui.styles.listbox
 	row: u64
 	if len(ui.lists) > 0 {
@@ -657,7 +651,7 @@ item_disabled :: proc(disabled_items: []int, item_idx: int) -> bool {
 }
 
 select :: proc(
-	ui: ^Context,
+	ui: ^UI,
 	value: ^int,
 	options: []string,
 	select_options: Select = {},
@@ -930,14 +924,14 @@ Combobox_State :: struct {
 }
 
 @(private)
-contains_fold :: proc(ui: ^Context, text, query: string) -> bool {
+contains_fold :: proc(ui: ^UI, text, query: string) -> bool {
 	if len(query) == 0 do return true
 
 	return strings.contains(strings.to_lower(text, ui.temp), strings.to_lower(query, ui.temp))
 }
 
 @(private)
-prefix_fold :: proc(ui: ^Context, text, query: string) -> bool {
+prefix_fold :: proc(ui: ^UI, text, query: string) -> bool {
 	return strings.has_prefix(strings.to_lower(text, ui.temp), strings.to_lower(query, ui.temp))
 }
 
@@ -954,7 +948,7 @@ combobox_step :: proc(filtered: []int, disabled_items: []int, at, step: int) -> 
 }
 
 combobox :: proc(
-	ui: ^Context,
+	ui: ^UI,
 	query: ^strings.Builder,
 	value: ^int,
 	items: []string,
@@ -1309,7 +1303,7 @@ Tabs :: struct {
 TAB_CLOSE_SIZE :: 24
 
 @(private)
-tab_close_draw :: proc(ui: ^Context, node: ^Node) {
+tab_close_draw :: proc(ui: ^UI, node: ^Node) {
 	draw_icon(ui, .Close, rect_inset(node_rect(node), 7), (^Color)(node.draw_data)^)
 }
 
@@ -1329,7 +1323,7 @@ tab_enabled :: proc(options: Tabs, tab_idx: int) -> bool {
 
 // Ctrl+Tab, Ctrl+Page Up/Down and Cmd+Shift+[ ] step through the tabs, Cmd+1 to Cmd+9 pick one.
 @(private)
-tabs_keys :: proc(ui: ^Context, id: Id, selected: ^int, shown: []int, options: Tabs) -> bool {
+tabs_keys :: proc(ui: ^UI, id: Id, selected: ^int, shown: []int, options: Tabs) -> bool {
 	count := len(shown)
 	if count == 0 do return false
 
@@ -1409,14 +1403,14 @@ tabs_neighbour :: proc(options: Tabs, shown: []int, closing: int) -> int {
 }
 
 @(private)
-tabs_end :: proc(ui: ^Context, selected: ^int, labels: []string, options: Tabs, loc: runtime.Source_Code_Location) {
+tabs_end :: proc(ui: ^UI, selected: ^int, labels: []string, options: Tabs, loc: runtime.Source_Code_Location) {
 	leave(ui)
 	leave(ui)
 }
 
 // Dragging a tab past a neighbour's middle swaps them; Escape puts the order back.
 @(private)
-tabs_drag :: proc(ui: ^Context, tabs_state: ^Tabs_State, options: Tabs, tab_ids: []Id) {
+tabs_drag :: proc(ui: ^UI, tabs_state: ^Tabs_State, options: Tabs, tab_ids: []Id) {
 	order := options.order
 	dragged := tabs_state.dragging
 	if dragged < 0 || len(order) != len(tab_ids) {
@@ -1468,7 +1462,7 @@ tabs_drag :: proc(ui: ^Context, tabs_state: ^Tabs_State, options: Tabs, tab_ids:
 }
 
 @(require_results, deferred_in = tabs_end)
-tabs :: proc(ui: ^Context, selected: ^int, labels: []string, options: Tabs = {}, loc := #caller_location) -> bool {
+tabs :: proc(ui: ^UI, selected: ^int, labels: []string, options: Tabs = {}, loc := #caller_location) -> bool {
 	style := options.style
 	if style == nil {
 		style = &ui.styles.tabs

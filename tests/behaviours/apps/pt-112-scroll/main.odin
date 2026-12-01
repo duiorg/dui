@@ -22,7 +22,7 @@ State :: struct {
 	page:       int,
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(16), gap = 12, width = dui.grow(), height = dui.grow()}) {
 		dui.heading(ui, "Scrolling")
 		dui.text(ui, "Plain note")

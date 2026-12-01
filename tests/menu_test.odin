@@ -10,7 +10,7 @@ M_App :: struct {
 	outside: int,
 }
 
-m_app :: proc(ui: ^dui.Context, data: rawptr) {
+m_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^M_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10, width = dui.grow()}) {
 		if dui.menubar(ui) {
@@ -278,7 +278,7 @@ click_handler_change_is_rerun :: proc(t: ^testing.T) {
 	App :: struct {
 		items: [dynamic]string,
 	}
-	app :: proc(ui: ^dui.Context, data: rawptr) {
+	app :: proc(ui: ^dui.UI, data: rawptr) {
 		state := (^App)(data)
 		if dui.column(ui, {}) {
 			for item, item_idx in state.items {

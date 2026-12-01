@@ -15,7 +15,7 @@ march_20_unavailable :: proc(date: dui.Date) -> bool {
 	return date == {2026, 3, 20}
 }
 
-page_pickers :: proc(ui: ^dui.Context, pickers: ^Pickers) {
+page_pickers :: proc(ui: ^dui.UI, pickers: ^Pickers) {
 	if !pickers.ready {
 		pickers^ = {
 			ready  = true,
@@ -45,7 +45,7 @@ page_pickers :: proc(ui: ^dui.Context, pickers: ^Pickers) {
 	}
 }
 
-layout_inspector :: proc(ui: ^dui.Context) {
+layout_inspector :: proc(ui: ^dui.UI) {
 	if dui.floating_panel(ui, {title = "Inspector"}) {
 		dui.muted(ui, "Drag the title bar to move this panel.")
 	}

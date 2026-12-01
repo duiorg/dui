@@ -21,7 +21,7 @@ has_children :: proc(lines: []Line, line_idx: int) -> bool {
 }
 
 // Emits lines[line_idx] and its children; returns the index after them.
-emit :: proc(ui: ^dui.Context, lines: []Line, line_idx: int) -> int {
+emit :: proc(ui: ^dui.UI, lines: []Line, line_idx: int) -> int {
 	line := lines[line_idx]
 	next_idx := line_idx + 1
 
@@ -68,7 +68,7 @@ shift :: proc(state: ^State, request: u64, by: int) {
 	}
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(24), gap = 8, width = dui.fixed(320)}) {
 		dui.heading(ui, "Outline")
 		if dui.tree(ui, &state.outline, {label = "Outline", height = dui.fixed(220), outline = true}) {

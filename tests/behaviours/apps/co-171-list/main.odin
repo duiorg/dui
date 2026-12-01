@@ -34,7 +34,7 @@ set_status :: proc(state: ^State, format: string, args: ..any) {
 	state.picked = fmt.bprintf(state.buf[:], format, ..args)
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {
 		if dui.column(ui, {padding = dui.all(20), gap = 12, width = dui.grow()}) {
 			if dui.key_pressed(ui, .Equals) {

@@ -169,7 +169,7 @@ Unknown steps, keys and `a11y:` actions fail. `tests/behaviours.nu --steps` list
 An app adds its own steps, targets and busy check before `dui.run`; [apps/harness-ext](apps/harness-ext/main.odin) does, driven by `tests/e2e.nu`.
 
 ```odin
-step_select :: proc(ui: ^dui.Context, arg: string, data: rawptr) -> dui.Script_Result {
+step_select :: proc(ui: ^dui.UI, arg: string, data: rawptr) -> dui.Script_Result {
 	if !select_named((^State)(data), arg) do dui.script_fail(ui, "select: no %q", arg)
 	return .Next // .Again: run it again next frame; .Settle: the next step waits for idle
 }

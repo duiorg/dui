@@ -9,7 +9,7 @@ Unzip `dui-macos-arm64.zip` (from `mise run dist`) into your project as `libs/du
 ## Use
 
 ```odin
-app :: proc(ui: ^dui.Context, s: ^State) {
+app :: proc(ui: ^dui.UI, s: ^State) {
 	if dui.column(ui, {padding = dui.all(16), gap = 8}) {
 		dui.field(ui, &s.name, {label = "Name"})
 		if dui.button(ui, "Save", {variant = .Primary}).clicked do save(s)
@@ -21,7 +21,7 @@ main :: proc() {
 }
 ```
 
-`app` takes a pointer to your state, or nothing: `dui.run(config, app)` with `app :: proc(ui: ^dui.Context)`. Containers are `if` blocks that close themselves. Ids come from the call site; inside loops, pass `key`. Off-screen boxes skip their body.
+`app` takes a pointer to your state, or nothing: `dui.run(config, app)` with `app :: proc(ui: ^dui.UI)`. Containers are `if` blocks that close themselves. Ids come from the call site; inside loops, pass `key`. Off-screen boxes skip their body.
 
 A container closes when its `if` ends, so `if !dui.column(ui, {}) { return }` closes the column at once and what follows lands outside it. Always put the children inside `if dui.column(...) { }`.
 
@@ -81,7 +81,7 @@ A container closes when its `if` ends, so `if !dui.column(ui, {}) { return }` cl
 ```odin
 host := dui.Host{shape = my_shape, native_menus = true}
 dui.window_clipboard(&host) // the system clipboard: text, HTML, files, images
-dui.context_init(&ui, host)
+dui.ui_init(&ui, host)
 win.custom_titlebar = true // optional, like win.maximize; set before attaching
 dui.window_attach(&win, sdl_window, &ui)
 

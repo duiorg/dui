@@ -10,7 +10,7 @@ Fold_App :: struct {
 	starred: int,
 }
 
-fold_app :: proc(ui: ^dui.Context, data: rawptr) {
+fold_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Fold_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 		card := dui.enter(

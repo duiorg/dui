@@ -10,7 +10,7 @@ Temperature :: struct {
 	celsius, fahrenheit: strings.Builder,
 }
 
-temperature :: proc(ui: ^dui.Context, temperature_state: ^Temperature) {
+temperature :: proc(ui: ^dui.UI, temperature_state: ^Temperature) {
 	if dui.row(ui, {gap = 8, align = .Center}) {
 		celsius_field := dui.field(
 			ui,

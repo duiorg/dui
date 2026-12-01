@@ -20,7 +20,7 @@ Options_App :: struct {
 	submitted: int,
 }
 
-options_app :: proc(ui: ^dui.Context, data: rawptr) {
+options_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Options_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 		target := dui.id(ui, "target")

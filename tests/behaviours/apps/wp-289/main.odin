@@ -10,7 +10,7 @@ State :: struct {
 	files: dui.Tree_State,
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(8), gap = 12, width = dui.grow(), height = dui.grow()}) {
 		if dui.row(ui, {gap = 8, width = dui.grow()}) {
 			dui.button(ui, "Top")

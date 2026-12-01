@@ -138,7 +138,7 @@ Nm_App :: struct {
 	check: bool,
 }
 
-nm_app :: proc(ui: ^dui.Context, data: rawptr) {
+nm_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Nm_App)(data)
 	dui.button(ui, "Target")
 	if dui.context_menu(ui) {

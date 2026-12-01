@@ -12,7 +12,7 @@ Composer_App :: struct {
 	id:    dui.Id,
 }
 
-composer_app :: proc(ui: ^dui.Context, data: rawptr) {
+composer_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Composer_App)(data)
 	if dui.column(ui, {padding = dui.all(20)}) {
 		focused := state.id != 0 && ui.focus == state.id

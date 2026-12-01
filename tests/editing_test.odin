@@ -14,7 +14,7 @@ Ed_App :: struct {
 	read_only: bool,
 }
 
-ed_app :: proc(ui: ^dui.Context, data: rawptr) {
+ed_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Ed_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 		dui.field(

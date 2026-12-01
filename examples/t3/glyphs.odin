@@ -28,7 +28,7 @@ Glyph_Draw :: struct {
 	color: dui.Color,
 }
 
-glyph :: proc(ui: ^dui.Context, kind: Glyph, size: f32, color: dui.Color, key: u64 = 0, loc := #caller_location) {
+glyph :: proc(ui: ^dui.UI, kind: Glyph, size: f32, color: dui.Color, key: u64 = 0, loc := #caller_location) {
 	data := new(Glyph_Draw, ui.temp)
 	data^ = {kind, color}
 	if kind == .Spinner || kind == .Pulse {
@@ -38,12 +38,12 @@ glyph :: proc(ui: ^dui.Context, kind: Glyph, size: f32, color: dui.Color, key: u
 }
 
 @(private = "file")
-line :: proc(ui: ^dui.Context, from, to: dui.Vec2, width: f32, color: dui.Color) {
+line :: proc(ui: ^dui.UI, from, to: dui.Vec2, width: f32, color: dui.Color) {
 	dui.draw_line(ui, from, to, width, color)
 }
 
 @(private = "file")
-poly :: proc(ui: ^dui.Context, points: []dui.Vec2, width: f32, color: dui.Color, closed := false) {
+poly :: proc(ui: ^dui.UI, points: []dui.Vec2, width: f32, color: dui.Color, closed := false) {
 	for i in 0 ..< len(points) - 1 {
 		line(ui, points[i], points[i + 1], width, color)
 	}
@@ -53,17 +53,17 @@ poly :: proc(ui: ^dui.Context, points: []dui.Vec2, width: f32, color: dui.Color,
 }
 
 @(private = "file")
-ring :: proc(ui: ^dui.Context, center: dui.Vec2, radius, width: f32, color: dui.Color) {
+ring :: proc(ui: ^dui.UI, center: dui.Vec2, radius, width: f32, color: dui.Color) {
 	dui.draw_rect(ui, {center.x - radius, center.y - radius, 2 * radius, 2 * radius}, {}, radius, color, width)
 }
 
 @(private = "file")
-disc :: proc(ui: ^dui.Context, center: dui.Vec2, radius: f32, color: dui.Color) {
+disc :: proc(ui: ^dui.UI, center: dui.Vec2, radius: f32, color: dui.Color) {
 	dui.draw_rect(ui, {center.x - radius, center.y - radius, 2 * radius, 2 * radius}, color, radius)
 }
 
 @(private = "file")
-arc :: proc(ui: ^dui.Context, center: dui.Vec2, radius, start_angle, end_angle, width: f32, color: dui.Color) {
+arc :: proc(ui: ^dui.UI, center: dui.Vec2, radius, start_angle, end_angle, width: f32, color: dui.Color) {
 	steps :: 12
 	prev := center + radius * dui.Vec2{math.cos(start_angle), math.sin(start_angle)}
 	for i in 1 ..= steps {
@@ -75,7 +75,7 @@ arc :: proc(ui: ^dui.Context, center: dui.Vec2, radius, start_angle, end_angle, 
 }
 
 @(private = "file")
-draw_glyph :: proc(ui: ^dui.Context, rect: dui.Rect, glyph_draw: ^Glyph_Draw) {
+draw_glyph :: proc(ui: ^dui.UI, rect: dui.Rect, glyph_draw: ^Glyph_Draw) {
 	color := glyph_draw.color
 	size := min(rect.w, rect.h)
 	center := dui.rect_center(rect)

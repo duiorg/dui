@@ -16,7 +16,7 @@ State :: struct {
 	side_on:                                                          bool,
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.shortcut(ui, {}, .Left) {
 		state.window_left += 1
 	}

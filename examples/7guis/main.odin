@@ -28,7 +28,7 @@ state_init :: proc(app_state: ^State) {
 	}
 }
 
-app :: proc(ui: ^dui.Context, app_state: ^State) {
+app :: proc(ui: ^dui.UI, app_state: ^State) {
 	if dui.row(ui, {width = dui.grow(), height = dui.grow()}) {
 		if dui.column(
 			ui,

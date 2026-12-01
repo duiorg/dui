@@ -13,7 +13,7 @@ State :: struct {
 	focused: string,
 }
 
-pane :: proc(ui: ^dui.Context, title, note: string, keys: dui.Scroll_Keys, smooth: Maybe(f32) = nil) {
+pane :: proc(ui: ^dui.UI, title, note: string, keys: dui.Scroll_Keys, smooth: Maybe(f32) = nil) {
 	if dui.column(ui, {gap = 6, width = dui.grow()}) {
 		dui.text(ui, title, {weight = .Bold})
 		dui.text(ui, note, {size = 12, color = MUTED_FG})
@@ -42,7 +42,7 @@ pane :: proc(ui: ^dui.Context, title, note: string, keys: dui.Scroll_Keys, smoot
 	}
 }
 
-form :: proc(ui: ^dui.Context, app_state: ^State) {
+form :: proc(ui: ^dui.UI, app_state: ^State) {
 	search_id := dui.id(ui, "search")
 	city_id := dui.id(ui, "city")
 
@@ -87,7 +87,7 @@ form :: proc(ui: ^dui.Context, app_state: ^State) {
 	}
 }
 
-app :: proc(ui: ^dui.Context, app_state: ^State) {
+app :: proc(ui: ^dui.UI, app_state: ^State) {
 	if dui.column(ui, {padding = dui.all(24), gap = 12, width = dui.grow(), height = dui.grow()}) {
 		dui.heading(ui, "Focus and keyboard")
 		dui.muted(

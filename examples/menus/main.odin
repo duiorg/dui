@@ -35,13 +35,13 @@ COLORS := [?]dui.Color {
 }
 COLOR_NAMES := [?]string{"Red", "Amber", "Green", "Blue", "Purple"}
 
-section :: proc(ui: ^dui.Context, title, note: string) {
+section :: proc(ui: ^dui.UI, title, note: string) {
 	dui.gap(ui, 8)
 	dui.text(ui, title, {weight = .Bold, size = 16})
 	dui.muted(ui, note)
 }
 
-menubar :: proc(ui: ^dui.Context, state: ^State) {
+menubar :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.menubar(ui) {
 		if dui.menubar_menu(ui, "File") {
 			if dui.menu_item(ui, "New", {shortcut = "⌘N", icon = .Plus}) {
@@ -68,7 +68,7 @@ menubar :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-dropdowns :: proc(ui: ^dui.Context, state: ^State) {
+dropdowns :: proc(ui: ^dui.UI, state: ^State) {
 	section(
 		ui,
 		"Item icons and custom items",
@@ -119,7 +119,7 @@ dropdowns :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-styled :: proc(ui: ^dui.Context, state: ^State) {
+styled :: proc(ui: ^dui.UI, state: ^State) {
 	if !state.styled {
 		state.styled = true
 		state.quiet = ui.styles.menu
@@ -150,7 +150,7 @@ styled :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-canvas_draw :: proc(ui: ^dui.Context, rect: dui.Rect, state: ^State) {
+canvas_draw :: proc(ui: ^dui.UI, rect: dui.Rect, state: ^State) {
 	if state.grid {
 		for x := rect.x + 20; x < rect.x + rect.w; x += 20 {
 			dui.draw_line(ui, {x, rect.y}, {x, rect.y + rect.h}, 1, dui.with_alpha(FG, 16))
@@ -170,7 +170,7 @@ canvas_draw :: proc(ui: ^dui.Context, rect: dui.Rect, state: ^State) {
 	}
 }
 
-programmatic :: proc(ui: ^dui.Context, state: ^State) {
+programmatic :: proc(ui: ^dui.UI, state: ^State) {
 	section(
 		ui,
 		"Menus without a trigger",
@@ -239,7 +239,7 @@ programmatic :: proc(ui: ^dui.Context, state: ^State) {
 	dui.muted(ui, fmt.tprintf("Left click adds a %s circle. %d shapes.", COLOR_NAMES[state.color], len(state.shapes)))
 }
 
-context_area :: proc(ui: ^dui.Context, state: ^State) {
+context_area :: proc(ui: ^dui.UI, state: ^State) {
 	section(
 		ui,
 		"Context menu",
@@ -271,7 +271,7 @@ context_area :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {width = dui.grow(), height = dui.grow()}) {
 		if dui.box(ui, {width = dui.grow(), padding = {16, 8, 16, 8}, border = BORDER, border_sides = {bottom = 1}}) {
 			menubar(ui, state)

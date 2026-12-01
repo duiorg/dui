@@ -8,7 +8,7 @@ State :: struct {
 	blocked: bool,
 }
 
-tile :: proc(ui: ^dui.Context) -> dui.Box {
+tile :: proc(ui: ^dui.UI) -> dui.Box {
 	return {
 		width = dui.fixed(160),
 		height = dui.fixed(100),
@@ -20,13 +20,13 @@ tile :: proc(ui: ^dui.Context) -> dui.Box {
 	}
 }
 
-section :: proc(ui: ^dui.Context, title, note: string) {
+section :: proc(ui: ^dui.UI, title, note: string) {
 	dui.gap(ui, 8)
 	dui.text(ui, title, {weight = .Bold, size = 16})
 	dui.muted(ui, note)
 }
 
-fills :: proc(ui: ^dui.Context) {
+fills :: proc(ui: ^dui.UI) {
 	section(
 		ui,
 		"Gradients",
@@ -82,7 +82,7 @@ fills :: proc(ui: ^dui.Context) {
 	}
 }
 
-borders :: proc(ui: ^dui.Context) {
+borders :: proc(ui: ^dui.UI) {
 	section(
 		ui,
 		"Borders",
@@ -150,7 +150,7 @@ borders :: proc(ui: ^dui.Context) {
 	}
 }
 
-pin :: proc(ui: ^dui.Context, label: string, at: dui.Vec2, offset: dui.Vec2 = {}) {
+pin :: proc(ui: ^dui.UI, label: string, at: dui.Vec2, offset: dui.Vec2 = {}) {
 	box := dui.Box {
 		position = .Absolute,
 		anchor = at,
@@ -166,7 +166,7 @@ pin :: proc(ui: ^dui.Context, label: string, at: dui.Vec2, offset: dui.Vec2 = {}
 	}
 }
 
-placement :: proc(ui: ^dui.Context) {
+placement :: proc(ui: ^dui.UI) {
 	section(
 		ui,
 		"Absolute boxes",
@@ -216,7 +216,7 @@ placement :: proc(ui: ^dui.Context) {
 	}
 }
 
-blocking :: proc(ui: ^dui.Context, app_state: ^State) {
+blocking :: proc(ui: ^dui.UI, app_state: ^State) {
 	section(
 		ui,
 		"block_pointer",
@@ -263,7 +263,7 @@ blocking :: proc(ui: ^dui.Context, app_state: ^State) {
 	}
 }
 
-gaps :: proc(ui: ^dui.Context) {
+gaps :: proc(ui: ^dui.UI) {
 	section(
 		ui,
 		"gap and row_gap",
@@ -287,7 +287,7 @@ gaps :: proc(ui: ^dui.Context) {
 	}
 }
 
-app :: proc(ui: ^dui.Context, app_state: ^State) {
+app :: proc(ui: ^dui.UI, app_state: ^State) {
 	if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {
 		if dui.column(ui, {padding = dui.all(24), gap = 10, width = dui.grow()}) {
 			dui.heading(ui, "Boxes")

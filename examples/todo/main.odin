@@ -13,7 +13,7 @@ State :: struct {
 	draft: strings.Builder,
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(24), gap = 12, width = dui.grow()}) {
 		dui.heading(ui, "Todo", 22)
 		if dui.row(ui, {gap = 8, width = dui.grow()}) {

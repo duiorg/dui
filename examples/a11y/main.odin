@@ -17,7 +17,7 @@ State :: struct {
 	announce: bool,
 }
 
-banner :: proc(ui: ^dui.Context, app_state: ^State) {
+banner :: proc(ui: ^dui.UI, app_state: ^State) {
 	bar := dui.Box {
 		dir = .Row,
 		align = .Center,
@@ -36,7 +36,7 @@ banner :: proc(ui: ^dui.Context, app_state: ^State) {
 	}
 }
 
-card :: proc(ui: ^dui.Context, app_state: ^State, product: ^Product) {
+card :: proc(ui: ^dui.UI, app_state: ^State, product: ^Product) {
 	box := dui.Box {
 		width        = dui.fixed(200),
 		padding      = dui.all(12),
@@ -88,7 +88,7 @@ card :: proc(ui: ^dui.Context, app_state: ^State, product: ^Product) {
 HEART :: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.3C1 8 3.4 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.6 0 6 3.5 4.5 7.2C19.5 16.4 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2"/></svg>`
 HEART_FULL :: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.5-9.3C1 8 3.4 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.6 0 6 3.5 4.5 7.2C19.5 16.4 12 21 12 21z" fill="currentColor"/></svg>`
 
-status :: proc(ui: ^dui.Context, app_state: ^State) {
+status :: proc(ui: ^dui.UI, app_state: ^State) {
 	message := "Your cart is empty"
 	if app_state.cart != 0 {
 		item_word := "items"
@@ -120,7 +120,7 @@ status :: proc(ui: ^dui.Context, app_state: ^State) {
 	}
 }
 
-app :: proc(ui: ^dui.Context, app_state: ^State) {
+app :: proc(ui: ^dui.UI, app_state: ^State) {
 	if dui.column(ui, {width = dui.grow(), height = dui.grow()}) {
 		banner(ui, app_state)
 

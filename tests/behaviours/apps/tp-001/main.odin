@@ -28,7 +28,7 @@ replace_paste :: proc(data: rawptr, text: string) -> (string, bool) {
 	return "HOOKED", true
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.row(ui, {padding = dui.all(24), gap = 40, width = dui.grow(), align = .Start}) {
 		if dui.column(ui, {gap = 10}) {
 			if dui.row(ui, {gap = 12, align = .Center}) {

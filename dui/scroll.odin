@@ -69,7 +69,7 @@ SMOOTH_SCROLL_REST_SPEED :: 20
 
 // Always-shown bars take layout space, as Scrollbar_Gutter says. Windows and Linux bars are classic unless the system hides
 // them (Windows "Automatically hide scroll bars"); mac ones follow "Show scroll bars".
-scrollbars_always :: proc(ui: ^Context) -> bool {
+scrollbars_always :: proc(ui: ^UI) -> bool {
 	if ui.host.platform == .Windows || ui.host.platform == .Linux {
 		return !ui.system.scrollbars_auto_hide
 	}
@@ -78,11 +78,11 @@ scrollbars_always :: proc(ui: ^Context) -> bool {
 
 // Classic Windows bars have an arrow button at each end.
 @(private)
-scroll_arrows :: proc(ui: ^Context, scroll_state: ^Scroll_State) -> bool {
+scroll_arrows :: proc(ui: ^UI, scroll_state: ^Scroll_State) -> bool {
 	return ui.host.platform == .Windows && scrollbars_always(ui) && scroll_state.bars != .Hide
 }
 
-scroll_state :: proc(ui: ^Context, id: Id) -> ^Scroll_State {
+scroll_state :: proc(ui: ^UI, id: Id) -> ^Scroll_State {
 	return peek_state(ui, sub_id(id, SCROLL_TAG), Scroll_State)
 }
 
@@ -95,7 +95,7 @@ max_offset :: proc(scroll_state: ^Scroll_State) -> Vec2 {
 
 @(private)
 scroll_begin :: proc(
-	ui: ^Context,
+	ui: ^UI,
 	id: Id,
 	box: Box,
 	horizontal: bool,
@@ -193,7 +193,7 @@ scroll_begin :: proc(
 
 // Scrolls the scroll area id to offset, gliding unless reduced motion; it takes over from a glide
 // on its way.
-scroll_to :: proc(ui: ^Context, id: Id, offset: Vec2, animate := true) {
+scroll_to :: proc(ui: ^UI, id: Id, offset: Vec2, animate := true) {
 	scroll_state := scroll_state(ui, id)
 	if scroll_state == nil do return
 
@@ -223,7 +223,7 @@ AUTO_SCROLL_MAX :: 4000
 // under the pointer that can scroll toward that edge, else the one around its source while the
 // pointer is past its end; a drag selection scrolls its own list (ui.auto_scroll_hold).
 @(private)
-pick_auto_scroll :: proc(ui: ^Context) {
+pick_auto_scroll :: proc(ui: ^UI) {
 	ui.auto_scroll = 0
 	ui.auto_scroll_speed = {}
 	hold := ui.auto_scroll_hold
@@ -266,7 +266,7 @@ pick_auto_scroll :: proc(ui: ^Context) {
 // How fast scroll area id scrolls with the pointer where it is: nonzero within AUTO_SCROLL_ZONE of
 // an edge it can scroll toward, or past it. inside wants the pointer over the area across the axis.
 @(private)
-auto_scroll_speed :: proc(ui: ^Context, id: Id, horizontal: bool, inside: bool) -> Vec2 {
+auto_scroll_speed :: proc(ui: ^UI, id: Id, horizontal: bool, inside: bool) -> Vec2 {
 	previous, ok := ui.previous[id]
 	if !ok || .Scroll_Y not_in previous.flags do return {}
 
@@ -306,7 +306,7 @@ auto_scroll_speed :: proc(ui: ^Context, id: Id, horizontal: bool, inside: bool) 
 }
 
 @(private)
-auto_scroll :: proc(ui: ^Context, id: Id, scroll_state: ^Scroll_State) {
+auto_scroll :: proc(ui: ^UI, id: Id, scroll_state: ^Scroll_State) {
 	if ui.auto_scroll != id {
 		scroll_state.auto_t = 0
 		return
@@ -337,7 +337,7 @@ clamp_pending :: proc(scroll_state: ^Scroll_State) {
 }
 
 @(private)
-scroll_step :: proc(ui: ^Context, scroll_state: ^Scroll_State) {
+scroll_step :: proc(ui: ^UI, scroll_state: ^Scroll_State) {
 	if scroll_state.pending == {} {
 		scroll_state.vel = {}
 		scroll_state.programmatic = false
@@ -390,7 +390,7 @@ SCROLL_HOVER_HOLD :: 0.1
 
 // Hover is held back while content scrolls under the pointer, and comes back once it rests.
 @(private)
-scroll_busy :: proc(ui: ^Context) {
+scroll_busy :: proc(ui: ^UI) {
 	ui.scroll_busy_until = ui.time + SCROLL_HOVER_HOLD
 	wake(ui, ui.scroll_busy_until)
 }
@@ -430,7 +430,7 @@ scrollbar_geometry :: proc(
 }
 
 @(private)
-drag_thumb :: proc(ui: ^Context, id: Id, scroll_state: ^Scroll_State) {
+drag_thumb :: proc(ui: ^UI, id: Id, scroll_state: ^Scroll_State) {
 	if !scroll_state.drag || !ui.pointer.down[.Left] do return
 
 	previous, ok := ui.previous[id]
@@ -450,7 +450,7 @@ drag_thumb :: proc(ui: ^Context, id: Id, scroll_state: ^Scroll_State) {
 }
 
 @(private)
-scroll_finish :: proc(ui: ^Context) {
+scroll_finish :: proc(ui: ^UI) {
 	node_idx := ui.stack[len(ui.stack) - 1]
 	id := ui.nodes[node_idx].id
 	scroll_state := scroll_state(ui, id)
@@ -700,7 +700,7 @@ SCROLL_ARROW_REPEAT :: 0.05
 
 // The arrow buttons at the ends of a classic bar: a press scrolls a line, and holding repeats.
 @(private)
-scroll_arrow_buttons :: proc(ui: ^Context, id: Id, scroll_state: ^Scroll_State, view: Rect, axis: int, tag: u64) {
+scroll_arrow_buttons :: proc(ui: ^UI, id: Id, scroll_state: ^Scroll_State, view: Rect, axis: int, tag: u64) {
 	size := ui.styles.scrollbar.track_width
 	color := ui.styles.scrollbar.thumb_hover
 	arrows := [2]struct {
@@ -773,13 +773,13 @@ Arrow_Draw :: struct {
 }
 
 @(private)
-arrow_draw :: proc(ui: ^Context, node: ^Node) {
+arrow_draw :: proc(ui: ^UI, node: ^Node) {
 	arrow := (^Arrow_Draw)(node.draw_data)
 	draw_icon(ui, arrow.icon, rect_inset(node_rect(node), 3), arrow.color)
 }
 
 @(private)
-page_scroll :: proc(ui: ^Context, scroll_state: ^Scroll_State, axis: int, view: f32) {
+page_scroll :: proc(ui: ^UI, scroll_state: ^Scroll_State, axis: int, view: f32) {
 	max_scroll := max_offset(scroll_state)
 	target := scroll_state.offset + scroll_state.pending
 	target[axis] = clamp(target[axis] + scroll_state.page_dir * view * SCROLL_PAGE, 0, max_scroll[axis])
@@ -804,7 +804,7 @@ SCROLL_PAGE :: 0.875
 SCROLL_FAR :: 1e9
 
 @(private)
-inside_layer :: proc(ui: ^Context) -> bool {
+inside_layer :: proc(ui: ^UI) -> bool {
 	for node_idx in ui.stack {
 		if .Layer in ui.nodes[node_idx].flags do return true
 	}
@@ -812,7 +812,7 @@ inside_layer :: proc(ui: ^Context) -> bool {
 }
 
 @(private)
-pick_key_scroll :: proc(ui: ^Context) {
+pick_key_scroll :: proc(ui: ^UI) {
 	if ui.main_scroll != 0 do ui.prev_main_scroll = ui.main_scroll
 	ui.main_scroll = 0
 	ui.main_scroll_area = 0
@@ -841,7 +841,7 @@ pick_key_scroll :: proc(ui: ^Context) {
 }
 
 @(private)
-scroll_keys_reach :: proc(ui: ^Context, id: Id, node_idx: i32, keys: Scroll_Keys) -> bool {
+scroll_keys_reach :: proc(ui: ^UI, id: Id, node_idx: i32, keys: Scroll_Keys) -> bool {
 	if keys == .None do return false
 
 	if ui.focus != 0 {
@@ -865,7 +865,7 @@ scroll_keys_reach :: proc(ui: ^Context, id: Id, node_idx: i32, keys: Scroll_Keys
 }
 
 @(private)
-scroll_key_delta :: proc(ui: ^Context, event: Event, view: Rect, horizontal: bool) -> (Vec2, bool) {
+scroll_key_delta :: proc(ui: ^UI, event: Event, view: Rect, horizontal: bool) -> (Vec2, bool) {
 	page := max(SCROLL_LINE, view.h * SCROLL_PAGE)
 	primary := primary_mod(ui)
 	mods := event.mods
@@ -905,7 +905,7 @@ scroll_key_delta :: proc(ui: ^Context, event: Event, view: Rect, horizontal: boo
 }
 
 @(private)
-node_in_subtree_open :: proc(ui: ^Context, id: Id, root: i32) -> bool {
+node_in_subtree_open :: proc(ui: ^UI, id: Id, root: i32) -> bool {
 	for node_idx in root ..< i32(len(ui.nodes)) {
 		if ui.nodes[node_idx].id == id do return true
 	}
@@ -914,7 +914,7 @@ node_in_subtree_open :: proc(ui: ^Context, id: Id, root: i32) -> bool {
 
 @(private)
 scroll_end :: proc(
-	ui: ^Context,
+	ui: ^UI,
 	box: Box,
 	horizontal: bool,
 	keys: Scroll_Keys,
@@ -933,7 +933,7 @@ scroll_end :: proc(
 // bars picks the policy for this area's scroll bars; gutter overrides Scrollbar_Style.gutter.
 @(require_results, deferred_in = scroll_end)
 scroll :: proc(
-	ui: ^Context,
+	ui: ^UI,
 	box: Box,
 	horizontal := false,
 	keys := Scroll_Keys.Click,
@@ -959,7 +959,7 @@ Near_End_State :: struct {
 
 // True once when the scroll area `id` comes within `margin` (default: one view) of its end, and
 // again after its content grows, so the app can load more.
-scroll_near_end :: proc(ui: ^Context, id: Id, margin: f32 = 0) -> bool {
+scroll_near_end :: proc(ui: ^UI, id: Id, margin: f32 = 0) -> bool {
 	area := scroll_state(ui, id)
 	if area == nil || area.content.y <= 0 do return false
 
@@ -983,7 +983,7 @@ WHEEL_LATCH_IDLE :: 0.3
 // One wheel gesture goes to the container that took its first event and keeps to the axis it
 // first went; the latch lapses after WHEEL_LATCH_IDLE without wheel events.
 @(private)
-pick_wheel_target :: proc(ui: ^Context) {
+pick_wheel_target :: proc(ui: ^UI) {
 	ui.wheel_target = 0
 	ui.swiped = 0
 	// A click ends the gesture: the next wheel goes to what is under the pointer.
@@ -1038,7 +1038,7 @@ SWIPE_NAV_DISTANCE :: 120
 // Back or forward this frame: -1 back, 1 forward, 0 none. It comes from a two-finger sideways swipe
 // no content took (macOS "Swipe between pages"), the mouse's back and forward buttons, and
 // Alt+Left / Alt+Right on Windows and Linux; the keys are taken only when the app asks.
-navigated :: proc(ui: ^Context) -> int {
+navigated :: proc(ui: ^UI) -> int {
 	if ui.swiped != 0 do return ui.swiped
 	if ui.pointer.pressed[.Back] do return -1
 	if ui.pointer.pressed[.Forward] do return 1
@@ -1051,7 +1051,7 @@ navigated :: proc(ui: ^Context) -> int {
 }
 
 @(private)
-swipe_track :: proc(ui: ^Context, wheel: Vec2) {
+swipe_track :: proc(ui: ^UI, wheel: Vec2) {
 	if ui.host.platform != .Mac || ui.wheel_axis != 0 || ui.swipe_done {
 		return
 	}
@@ -1083,7 +1083,7 @@ swipe_track :: proc(ui: ^Context, wheel: Vec2) {
 }
 
 @(private)
-wheel_target_under :: proc(ui: ^Context, wheel: Vec2, outside: Id = 0) -> Id {
+wheel_target_under :: proc(ui: ^UI, wheel: Vec2, outside: Id = 0) -> Id {
 	first: Id
 	skipping := outside != 0
 	for id in ui.chain {
@@ -1117,7 +1117,7 @@ wheel_target_under :: proc(ui: ^Context, wheel: Vec2, outside: Id = 0) -> Id {
 
 // Scrolls every scroll area around id so it shows, at once as anchor links and find-in-page do: to
 // the middle when it is far, by the least when it is near.
-scroll_into_view :: proc(ui: ^Context, id: Id) {
+scroll_into_view :: proc(ui: ^UI, id: Id) {
 	ui.reveal = id
 	ui.reveal_centre = true
 	ui.dirty = true
@@ -1125,7 +1125,7 @@ scroll_into_view :: proc(ui: ^Context, id: Id) {
 
 // How far sticky children held at the top of scroller cover it, so a reveal clears them.
 @(private)
-stuck_height :: proc(ui: ^Context, scroller: i32, target: i32) -> f32 {
+stuck_height :: proc(ui: ^UI, scroller: i32, target: i32) -> f32 {
 	top := ui.nodes[scroller].y
 	covered: f32
 	for node_idx := scroller + 1; node_idx <= ui.nodes[scroller].end; node_idx += 1 {
@@ -1142,7 +1142,7 @@ stuck_height :: proc(ui: ^Context, scroller: i32, target: i32) -> f32 {
 
 // Scrolls one axis to target for a reveal at once, as AppKit and browsers do for focus and anchors.
 @(private)
-reveal_jump :: proc(ui: ^Context, scroll_state: ^Scroll_State, axis: int, target: f32) {
+reveal_jump :: proc(ui: ^UI, scroll_state: ^Scroll_State, axis: int, target: f32) {
 	scroll_state.offset[axis] = target
 	scroll_state.pending[axis] = 0
 	scroll_state.last_active = ui.time
@@ -1152,7 +1152,7 @@ reveal_jump :: proc(ui: ^Context, scroll_state: ^Scroll_State, axis: int, target
 // Scroll anchoring: when content above the view changes size, the first row in view keeps its
 // place on screen. Nothing is anchored at offset 0.
 @(private)
-scroll_anchor :: proc(ui: ^Context, node: ^Node, scroll_state: ^Scroll_State) {
+scroll_anchor :: proc(ui: ^UI, node: ^Node, scroll_state: ^Scroll_State) {
 	if scroll_state.anchor != 0 && scroll_state.offset.y > 0 {
 		for child_idx := node.first; child_idx >= 0; child_idx = ui.nodes[child_idx].next {
 			child := &ui.nodes[child_idx]
@@ -1188,7 +1188,7 @@ scroll_anchor :: proc(ui: ^Context, node: ^Node, scroll_state: ^Scroll_State) {
 // The part of a scroller's view not covered by absolutely placed content drawn over it,
 // such as a sticky header or footer, so a revealed element lands clear of it.
 @(private)
-unobscured :: proc(ui: ^Context, scroller_idx: i32) -> (top, bottom: f32) {
+unobscured :: proc(ui: ^UI, scroller_idx: i32) -> (top, bottom: f32) {
 	scroller := &ui.nodes[scroller_idx]
 	top = scroller.y
 	bottom = scroller.y + scroller.h
@@ -1220,7 +1220,7 @@ unobscured :: proc(ui: ^Context, scroller_idx: i32) -> (top, bottom: f32) {
 }
 
 @(private)
-after_layout :: proc(ui: ^Context) {
+after_layout :: proc(ui: ^UI) {
 	zone(.After_Layout)
 
 	for &node in ui.nodes {

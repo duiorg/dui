@@ -26,7 +26,7 @@ FILE_COLUMNS := [?]dui.Column {
 }
 FILE_KEYS := [?]u64{1, 2}
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(24), gap = 12, width = dui.grow()}) {
 		if dui.row(ui, {gap = 8, align = .Center}) {
 			if dui.button(ui, fmt.tprintf("Count %d", state.count)).clicked {

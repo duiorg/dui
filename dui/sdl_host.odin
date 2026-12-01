@@ -15,7 +15,7 @@ Sdl_Host :: struct {
 	stats:         Stats,
 	window:        ^sdl.Window,
 	win:           Window,
-	ui:            Context,
+	ui:            UI,
 	out:           ^Output,
 	use_fake:      bool,
 	quit:          bool,
@@ -33,7 +33,7 @@ Sdl_Host :: struct {
 	normal_frame:  [4]i32,
 	fullscreen_at: f64,
 	config:        Config,
-	// Windows opened with open_window; each runs the app with its own Context. main points
+	// Windows opened with open_window; each runs the app with its own UI. main points
 	// back from them to the first window's host.
 	windows:       [dynamic]^Sdl_Host,
 	main:          ^Sdl_Host,
@@ -137,7 +137,7 @@ host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 		native_menus        = !host.script.active,
 	}
 	window_clipboard(&dui_host)
-	context_init(&host.ui, dui_host)
+	ui_init(&host.ui, dui_host)
 	if styles, ok := config.styles.?; ok {
 		host.ui.styles = styles
 	}
@@ -276,7 +276,7 @@ host_close :: proc(host: ^Sdl_Host) {
 window_close_gpu :: proc(host: ^Sdl_Host) {
 	window_detach(&host.win)
 	clip_promise_resolve()
-	context_destroy(&host.ui)
+	ui_destroy(&host.ui)
 	sdl.DestroyWindow(host.window)
 }
 
@@ -286,7 +286,7 @@ extra_close :: proc(extra: ^Sdl_Host) {
 	free(extra)
 }
 
-// Opens a window like the first: same app, config and size, with its own Context and GPU device,
+// Opens a window like the first: same app, config and size, with its own UI and GPU device,
 // cascaded down and right from the key window as AppKit places new document windows.
 @(private)
 extra_open :: proc(host: ^Sdl_Host) -> ^Sdl_Host {
@@ -316,7 +316,7 @@ extra_open :: proc(host: ^Sdl_Host) -> ^Sdl_Host {
 	window_cascade(extra.window, from.window)
 	dui_host := host.ui.host
 	dui_host.user = extra
-	context_init(&extra.ui, dui_host)
+	ui_init(&extra.ui, dui_host)
 	extra.ui.styles = host.ui.styles
 	extra.ui.title = strings.clone(host.ui.title)
 	extra.win = {

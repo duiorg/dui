@@ -33,13 +33,13 @@ loc_hash :: #force_inline proc "contextless" (loc: runtime.Source_Code_Location)
 	return mix(line_hash, u64(loc.column))
 }
 
-current_scope :: proc(ui: ^Context) -> Id {
+current_scope :: proc(ui: ^UI) -> Id {
 	if len(ui.scopes) == 0 do return 0
 
 	return ui.scopes[len(ui.scopes) - 1]
 }
 
-make_id :: proc(ui: ^Context, loc: runtime.Source_Code_Location, key: u64 = 0) -> Id {
+make_id :: proc(ui: ^UI, loc: runtime.Source_Code_Location, key: u64 = 0) -> Id {
 	scope_hash := mix(u64(current_scope(ui)), loc_hash(loc))
 	hash := mix(scope_hash, key)
 
@@ -58,45 +58,45 @@ sub_id :: proc(id: Id, tag: u64) -> Id {
 	return Id(mix(u64(id), tag))
 }
 
-id :: proc(ui: ^Context, name: string) -> Id {
+id :: proc(ui: ^UI, name: string) -> Id {
 	parent_scope := current_scope(ui)
 	name_hash := hash_string(name)
 	return Id(mix(u64(parent_scope), name_hash))
 }
 
 @(private)
-scope_push :: proc(ui: ^Context, key: u64) {
+scope_push :: proc(ui: ^UI, key: u64) {
 	new_scope_id := Id(mix(u64(current_scope(ui)), key))
 	append(&ui.scopes, new_scope_id)
 }
 
 @(private)
-scope_end_int :: proc(ui: ^Context, key: int) {
+scope_end_int :: proc(ui: ^UI, key: int) {
 	pop(&ui.scopes)
 }
 
 @(private)
-scope_end_string :: proc(ui: ^Context, key: string) {
+scope_end_string :: proc(ui: ^UI, key: string) {
 	pop(&ui.scopes)
 }
 
 @(private)
-scope_end_id :: proc(ui: ^Context, key: Id) {
+scope_end_id :: proc(ui: ^UI, key: Id) {
 	pop(&ui.scopes)
 }
 
 @(deferred_in = scope_end_int)
-scope_int :: proc(ui: ^Context, key: int) {
+scope_int :: proc(ui: ^UI, key: int) {
 	scope_push(ui, u64(key) + 0x51)
 }
 
 @(deferred_in = scope_end_string)
-scope_string :: proc(ui: ^Context, key: string) {
+scope_string :: proc(ui: ^UI, key: string) {
 	scope_push(ui, hash_string(key))
 }
 
 @(deferred_in = scope_end_id)
-scope_id :: proc(ui: ^Context, key: Id) {
+scope_id :: proc(ui: ^UI, key: Id) {
 	scope_push(ui, u64(key))
 }
 
@@ -106,10 +106,10 @@ scope :: proc {
 	scope_id,
 }
 
-push_scope :: proc(ui: ^Context, key: u64) {
+push_scope :: proc(ui: ^UI, key: u64) {
 	scope_push(ui, key)
 }
 
-pop_scope :: proc(ui: ^Context) {
+pop_scope :: proc(ui: ^UI) {
 	pop(&ui.scopes)
 }

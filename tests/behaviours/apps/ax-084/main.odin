@@ -7,7 +7,7 @@ State :: struct {
 	bold: bool,
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(24), gap = 16, width = dui.grow()}) {
 		dui.radio_group(ui, &state.plan, {"Free", "Pro", "Team"}, {label = "Plan"})
 		bar := dui.Box {

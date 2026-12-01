@@ -92,11 +92,11 @@ prepare :: proc(gpu: ^dui.Gpu_Region, state: ^State) -> bool {
 	return state.animate
 }
 
-draw :: proc(ui: ^dui.Context, rect: dui.Rect, state: ^State) {
+draw :: proc(ui: ^dui.UI, rect: dui.Rect, state: ^State) {
 	dui.region_gpu(ui, prepare, state)
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(24), gap = 12, width = dui.grow(), height = dui.grow()}) {
 		dui.heading(ui, "Your own GPU work in a region")
 		_ = dui.checkbox(ui, "Animate", &state.animate)

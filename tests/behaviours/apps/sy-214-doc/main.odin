@@ -27,7 +27,7 @@ open_doc :: proc(state: ^State, path: string) {
 	state.saved = string(data)
 }
 
-save :: proc(ui: ^dui.Context, state: ^State) {
+save :: proc(ui: ^dui.UI, state: ^State) {
 	text := strings.to_string(state.notes)
 	if state.path != "" && os.write_entire_file(state.path, text) != nil {
 		return
@@ -37,7 +37,7 @@ save :: proc(ui: ^dui.Context, state: ^State) {
 	state.saved = strings.clone(text)
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if !state.started {
 		dui.keep_text(ui, "notes", &state.notes)
 		state.started = true

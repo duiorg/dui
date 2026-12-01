@@ -8,7 +8,7 @@ Held_App :: struct {
 	space: bool,
 }
 
-held_app :: proc(ui: ^dui.Context, data: rawptr) {
+held_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Held_App)(data)
 	state.space = dui.key_down(ui, .Space)
 	dui.text(ui, "canvas")

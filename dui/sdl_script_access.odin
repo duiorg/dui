@@ -254,7 +254,7 @@ find_node :: proc(host: ^Sdl_Host, spec: string) -> (A11y_Node, bool) {
 }
 
 @(private = "file")
-ui_index :: proc(ui: ^Context, id: Id) -> i32 {
+ui_index :: proc(ui: ^UI, id: Id) -> i32 {
 	if id == 0 do return -1
 
 	for node, node_idx in ui.nodes {
@@ -1078,7 +1078,7 @@ has_ancestor :: proc(nodes: []A11y_Node, node: A11y_Node, roles: bit_set[Role]) 
 }
 
 @(private = "file")
-tab_reachable :: proc(ui: ^Context, id: Id) -> bool {
+tab_reachable :: proc(ui: ^UI, id: Id) -> bool {
 	candidates := tab_candidates(ui)
 	for entry in ui.focus_order {
 		if entry.id != id do continue

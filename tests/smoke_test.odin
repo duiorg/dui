@@ -10,7 +10,7 @@ Smoke :: struct {
 	on:     bool,
 }
 
-smoke_app :: proc(ui: ^dui.Context, data: rawptr) {
+smoke_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Smoke)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 		dui.heading(ui, "Hello")

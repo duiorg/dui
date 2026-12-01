@@ -36,7 +36,7 @@ violet_styles :: proc() -> dui.Styles {
 	return styles
 }
 
-follow_look :: proc(ui: ^dui.Context, state: ^State) -> Colors {
+follow_look :: proc(ui: ^dui.UI, state: ^State) -> Colors {
 	look := state.look
 	if look == 0 {
 		look = 1
@@ -65,11 +65,11 @@ follow_look :: proc(ui: ^dui.Context, state: ^State) -> Colors {
 	return colors[look]
 }
 
-tag :: proc(ui: ^dui.Context, state: ^State, label: string) -> bool {
+tag :: proc(ui: ^dui.UI, state: ^State, label: string) -> bool {
 	return dui.button(ui, label, {variant = .Secondary, size = .Small, style = &state.pill}).clicked
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	colors := follow_look(ui, state)
 	if dui.column(ui, {padding = dui.all(24), gap = 16, width = dui.grow(), height = dui.grow()}) {
 		dui.heading(ui, "Styles")

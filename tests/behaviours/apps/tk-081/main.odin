@@ -31,7 +31,7 @@ take_paste :: proc(data: rawptr, text: string) -> (string, bool) {
 	return "", true
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.row(ui, {padding = dui.all(16), gap = 24, width = dui.grow()}) {
 		if dui.column(ui, {gap = 8, width = dui.fixed(300)}) {
 			dui.text(ui, fmt.tprintf("Log: %s", state.log))

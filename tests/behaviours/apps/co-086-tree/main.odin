@@ -52,7 +52,7 @@ sort_items :: proc(items: [dynamic]^Item) {
 	}
 }
 
-emit :: proc(ui: ^dui.Context, node: ^Item, query: string) {
+emit :: proc(ui: ^dui.UI, node: ^Item, query: string) {
 	if !matches(node, query) do return
 
 	if dui.tree_item(ui, node.name, {branch = node.branch}) {
@@ -96,7 +96,7 @@ drop :: proc(state: ^State, request: dui.Tree_Drop) {
 	append(&onto.children, moved)
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.row(ui, {padding = dui.all(24), gap = 24, width = dui.grow(), height = dui.grow()}) {
 		if dui.column(ui, {gap = 8, width = dui.fixed(300)}) {
 			dui.heading(ui, "Files")

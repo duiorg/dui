@@ -15,7 +15,7 @@ State :: struct {
 	status: string,
 }
 
-shortcuts :: proc(ui: ^dui.Context, state: ^State) {
+shortcuts :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.shortcut(ui, {.Ctrl}, .F) {
 		state.status = "Find shortcut"
 	}
@@ -36,7 +36,7 @@ shortcuts :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	name_id := dui.id(ui, "name")
 	shortcuts(ui, state)
 

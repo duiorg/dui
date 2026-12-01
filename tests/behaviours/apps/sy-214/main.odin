@@ -19,7 +19,7 @@ DROP_LABELS := [?]string{"Drop 0", "Drop 1", "Drop 2", "Drop 3", "Drop many"}
 // The Tools menu gains an item this long after it first opens, as a runtime menu change.
 LATE_ITEM_AFTER :: 1.0
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	state.frames += 1
 	if len(dui.opened_files(ui)) > 0 {
 		state.last = "Open"

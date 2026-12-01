@@ -17,7 +17,7 @@ Cull_Mark :: struct {
 	v: int,
 }
 
-cull_app :: proc(ui: ^dui.Context, data: rawptr) {
+cull_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Cull_App)(data)
 	ui.cull_disabled = state.off
 	if dui.scroll(ui, {width = dui.grow(), height = dui.fixed(300), role = .Scroll_Area, label = "List"}) {

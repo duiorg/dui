@@ -7,7 +7,7 @@ State :: struct {
 	name: strings.Builder,
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(24), gap = 12, width = dui.grow(), height = dui.grow()}) {
 		dui.button(ui, "First")
 		dui.field(ui, &state.name, {label = "Name", autofocus = true, width = dui.fixed(240)})

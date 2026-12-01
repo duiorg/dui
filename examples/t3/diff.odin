@@ -6,7 +6,7 @@ import "libs:dui"
 
 DIFF_LH :: 19
 
-draw_diff_line :: proc(ui: ^dui.Context, diff_line: Diff_Line, line_idx: int) {
+draw_diff_line :: proc(ui: ^dui.UI, diff_line: Diff_Line, line_idx: int) {
 	fill: dui.Color
 	bar: dui.Color
 	sign := " "
@@ -70,7 +70,7 @@ draw_diff_line :: proc(ui: ^dui.Context, diff_line: Diff_Line, line_idx: int) {
 	}
 }
 
-draw_diff_panel :: proc(ui: ^dui.Context, state: ^State, thread: ^Thread) {
+draw_diff_panel :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 	tween_target: f32 = 0
 	if state.diff_open do tween_target = 1
 

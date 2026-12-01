@@ -9,7 +9,7 @@ Doc_App :: struct {
 	line: strings.Builder,
 }
 
-doc_app :: proc(ui: ^dui.Context, data: rawptr) {
+doc_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Doc_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 		dui.field(ui, &state.line, {label = "Line", width = dui.fixed(300)})
@@ -147,7 +147,7 @@ document_triple_click_and_shift_click :: proc(t: ^testing.T) {
 @(test)
 line_breaks_follow_punctuation_rules :: proc(t: ^testing.T) {
 	harness: dt.Harness
-	dt.start(&harness, proc(ui: ^dui.Context, data: rawptr) {})
+	dt.start(&harness, proc(ui: ^dui.UI, data: rawptr) {})
 	defer dt.stop(&harness)
 
 	style := dui.Text_Style {
@@ -187,7 +187,7 @@ Doc_Scroll_App :: struct {
 	line: strings.Builder,
 }
 
-doc_scroll_app :: proc(ui: ^dui.Context, data: rawptr) {
+doc_scroll_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Doc_Scroll_App)(data)
 	if dui.row(ui, {gap = 10}) {
 		if dui.column(ui, {}) {
@@ -255,7 +255,7 @@ keys_scroll_document_without_focus :: proc(t: ^testing.T) {
 @(test)
 selectable_text_extends_by_line :: proc(t: ^testing.T) {
 	harness: dt.Harness
-	dt.start(&harness, proc(ui: ^dui.Context, data: rawptr) {
+	dt.start(&harness, proc(ui: ^dui.UI, data: rawptr) {
 		if dui.column(ui, {padding = dui.all(20), width = dui.fixed(200)}) {
 			dui.text(ui, "first line\nsecond line\nthird line", {selectable = true})
 		}
@@ -281,7 +281,7 @@ selectable_text_extends_by_line :: proc(t: ^testing.T) {
 @(test)
 narrow_box_wraps_cjk_and_urls :: proc(t: ^testing.T) {
 	harness: dt.Harness
-	dt.start(&harness, proc(ui: ^dui.Context, data: rawptr) {
+	dt.start(&harness, proc(ui: ^dui.UI, data: rawptr) {
 		if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 			if dui.box(ui, {width = dui.fixed(100)}) {
 				dui.text(ui, "日本語の文章は、句読点で行を始めません。")
@@ -303,7 +303,7 @@ narrow_box_wraps_cjk_and_urls :: proc(t: ^testing.T) {
 @(test)
 copy_keeps_spacing_of_skipped_paragraphs :: proc(t: ^testing.T) {
 	harness: dt.Harness
-	dt.start(&harness, proc(ui: ^dui.Context, data: rawptr) {
+	dt.start(&harness, proc(ui: ^dui.UI, data: rawptr) {
 		if dui.scroll(ui, {width = dui.fixed(400), height = dui.fixed(300)}) {
 			if dui.column(ui, {gap = 16, select_text = true, width = dui.grow()}) {
 				for i in 0 ..< 300 {
@@ -326,7 +326,7 @@ copy_keeps_spacing_of_skipped_paragraphs :: proc(t: ^testing.T) {
 @(test)
 long_word_moves_to_next_line_before_breaking :: proc(t: ^testing.T) {
 	harness: dt.Harness
-	dt.start(&harness, proc(ui: ^dui.Context, data: rawptr) {})
+	dt.start(&harness, proc(ui: ^dui.UI, data: rawptr) {})
 	defer dt.stop(&harness)
 
 	style := dui.Text_Style {

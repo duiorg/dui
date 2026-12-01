@@ -29,7 +29,7 @@ Cells :: struct {
 	draft:    strings.Builder,
 }
 
-cells :: proc(ui: ^dui.Context, cells_state: ^Cells) {
+cells :: proc(ui: ^dui.UI, cells_state: ^Cells) {
 	scroll_box := dui.Box {
 		width        = dui.grow(),
 		height       = dui.grow(),
@@ -65,7 +65,7 @@ cells :: proc(ui: ^dui.Context, cells_state: ^Cells) {
 	}
 }
 
-header :: proc(ui: ^dui.Context, label: string, width: f32, key: u64 = 0) {
+header :: proc(ui: ^dui.UI, label: string, width: f32, key: u64 = 0) {
 	box := dui.Box {
 		width   = dui.fixed(width),
 		height  = dui.fixed(30),
@@ -79,7 +79,7 @@ header :: proc(ui: ^dui.Context, label: string, width: f32, key: u64 = 0) {
 	}
 }
 
-cell :: proc(ui: ^dui.Context, cells_state: ^Cells, sheet: dui.Id, row, column: int) {
+cell :: proc(ui: ^dui.UI, cells_state: ^Cells, sheet: dui.Id, row, column: int) {
 	selected := cells_state.selected == {row, column}
 
 	border := dui.Color{}
@@ -138,7 +138,7 @@ cell :: proc(ui: ^dui.Context, cells_state: ^Cells, sheet: dui.Id, row, column: 
 	}
 }
 
-sheet_keys :: proc(ui: ^dui.Context, cells_state: ^Cells) {
+sheet_keys :: proc(ui: ^dui.UI, cells_state: ^Cells) {
 	moves := [?]struct {
 		key:  dui.Key,
 		step: [2]int,

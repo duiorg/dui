@@ -124,13 +124,13 @@ title_pos :: proc(app_state: ^State, box: dui.Rect) -> dui.Vec2 {
 }
 
 // Where byte offset at of the title being edited sits, from the title's left edge.
-title_x :: proc(ui: ^dui.Context, app_state: ^State, at: int) -> f32 {
+title_x :: proc(ui: ^dui.UI, app_state: ^State, at: int) -> f32 {
 	title := app_state.input.text
 	end := clamp(at, 0, len(title))
 	return dui.shape(ui, ui.fonts.bold, TITLE_SIZE * app_state.camera.zoom, title[:end]).width
 }
 
-draw_title_edit :: proc(ui: ^dui.Context, app_state: ^State, text_pos: dui.Vec2) {
+draw_title_edit :: proc(ui: ^dui.UI, app_state: ^State, text_pos: dui.Vec2) {
 	input := app_state.input
 	line_h := TITLE_SIZE * app_state.camera.zoom * 1.25
 	lo := min(input.selection[0], input.selection[1])
@@ -152,7 +152,7 @@ draw_title_edit :: proc(ui: ^dui.Context, app_state: ^State, text_pos: dui.Vec2)
 	}
 }
 
-draw_canvas :: proc(ui: ^dui.Context, rect: dui.Rect, app_state: ^State) {
+draw_canvas :: proc(ui: ^dui.UI, rect: dui.Rect, app_state: ^State) {
 	dui.draw_host(ui, rect, app_state)
 	zoom := app_state.camera.zoom
 
@@ -180,7 +180,7 @@ draw_canvas :: proc(ui: ^dui.Context, rect: dui.Rect, app_state: ^State) {
 	}
 }
 
-canvas :: proc(ui: ^dui.Context, app_state: ^State) {
+canvas :: proc(ui: ^dui.UI, app_state: ^State) {
 	cursor := dui.Cursor.Default
 	if app_state.panning {
 		cursor = .Grabbing
@@ -290,7 +290,7 @@ start_edit :: proc(app_state: ^State, card_idx: int) {
 }
 
 // Keys first, then the IME's text, so both apply in the order they were typed.
-edit_title :: proc(ui: ^dui.Context, app_state: ^State, canvas_region: dui.Region) {
+edit_title :: proc(ui: ^dui.UI, app_state: ^State, canvas_region: dui.Region) {
 	card := &app_state.cards[app_state.editing]
 	input := &app_state.input
 	input.text = string(card.title[:])
@@ -317,7 +317,7 @@ edit_title :: proc(ui: ^dui.Context, app_state: ^State, canvas_region: dui.Regio
 	if !canvas_region.focused do app_state.editing = -1
 }
 
-title_keys :: proc(ui: ^dui.Context, app_state: ^State, card: ^Card) {
+title_keys :: proc(ui: ^dui.UI, app_state: ^State, card: ^Card) {
 	input := &app_state.input
 	title := input.text
 	lo := min(input.selection[0], input.selection[1])
@@ -363,7 +363,7 @@ next_char :: proc(text: string, at: int) -> int {
 	return at + size
 }
 
-status :: proc(ui: ^dui.Context, app_state: ^State) {
+status :: proc(ui: ^dui.UI, app_state: ^State) {
 	if app_state.selected < 0 do return
 
 	pill := dui.Box {
@@ -383,7 +383,7 @@ status :: proc(ui: ^dui.Context, app_state: ^State) {
 	}
 }
 
-toolbar :: proc(ui: ^dui.Context, app_state: ^State) {
+toolbar :: proc(ui: ^dui.UI, app_state: ^State) {
 	center := dui.Vec2{app_state.view.w / 2, app_state.view.h / 2}
 
 	if dui.box(ui, {position = .Absolute, offset = {0, 16}, width = dui.grow(), dir = .Row, justify = .Center}) {
@@ -420,7 +420,7 @@ toolbar :: proc(ui: ^dui.Context, app_state: ^State) {
 	}
 }
 
-app :: proc(ui: ^dui.Context, app_state: ^State) {
+app :: proc(ui: ^dui.UI, app_state: ^State) {
 	camera := app_state.camera
 	if dui.box(ui, {width = dui.grow(), height = dui.grow()}) {
 		canvas(ui, app_state)

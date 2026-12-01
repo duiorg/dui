@@ -12,7 +12,7 @@ MIN_TARGET :: 24
 
 // Hover as the user sees it: never on disabled elements or in an inactive window, and held on the
 // pressed element and its ancestors while a button is down.
-is_hovered :: proc(ui: ^Context, id: Id) -> bool {
+is_hovered :: proc(ui: ^UI, id: Id) -> bool {
 	if id == 0 || !ui.window_focused do return false
 
 	previous, ok := ui.previous[id]
@@ -27,7 +27,7 @@ is_hovered :: proc(ui: ^Context, id: Id) -> bool {
 }
 
 // Whether id is on the hit chain under the pointer, ignoring press capture.
-pointer_over :: proc(ui: ^Context, id: Id) -> bool {
+pointer_over :: proc(ui: ^UI, id: Id) -> bool {
 	if id == 0 do return false
 
 	for chain_id in ui.chain {
@@ -37,7 +37,7 @@ pointer_over :: proc(ui: ^Context, id: Id) -> bool {
 }
 
 // The pressed look: held by the pointer while over it, or by Space.
-press_shown :: proc(ui: ^Context, id: Id) -> bool {
+press_shown :: proc(ui: ^UI, id: Id) -> bool {
 	if id == 0 do return false
 	if ui.key_press == id do return true
 
@@ -45,13 +45,13 @@ press_shown :: proc(ui: ^Context, id: Id) -> bool {
 }
 
 // Whether id is pressed and the pointer is still over it.
-is_held :: proc(ui: ^Context, id: Id) -> bool {
+is_held :: proc(ui: ^UI, id: Id) -> bool {
 	return id != 0 && ui.active == id && ui.pointer.down[ui.active_button] && pointer_over(ui, id)
 }
 
 // A long press on the last element: fires once after LONG_PRESS_TIME of holding still, and the
 // release after it is no click.
-long_press :: proc(ui: ^Context, id: Id = 0) -> bool {
+long_press :: proc(ui: ^UI, id: Id = 0) -> bool {
 	id := id
 	if id == 0 do id = ui.last_id
 
@@ -77,11 +77,11 @@ long_press :: proc(ui: ^Context, id: Id = 0) -> bool {
 	return true
 }
 
-interact :: proc(ui: ^Context, id: Id) -> Result {
+interact :: proc(ui: ^UI, id: Id) -> Result {
 	return interact_keys(ui, id, .Enter_Space)
 }
 
-interact_keys :: proc(ui: ^Context, id: Id, keys: Press_Keys) -> Result {
+interact_keys :: proc(ui: ^UI, id: Id, keys: Press_Keys) -> Result {
 	result: Result
 	result.id = id
 	previous, has_previous := ui.previous[id]
@@ -139,7 +139,7 @@ interact_keys :: proc(ui: ^Context, id: Id, keys: Press_Keys) -> Result {
 // Enter clicks on key-down, never on repeats. Space presses on key-down and clicks on
 // key-up; focus moving or the window deactivating in between cancels it.
 @(private)
-button_keys :: proc(ui: ^Context, id: Id, keys: Press_Keys, result: ^Result) {
+button_keys :: proc(ui: ^UI, id: Id, keys: Press_Keys, result: ^Result) {
 	for &event in ui.events {
 		if event.kind != .Key || event.handled || event.mods != {} {
 			continue
@@ -180,7 +180,7 @@ button_keys :: proc(ui: ^Context, id: Id, keys: Press_Keys, result: ^Result) {
 }
 
 @(private)
-compute_chain :: proc(ui: ^Context) {
+compute_chain :: proc(ui: ^UI) {
 	clear(&ui.chain)
 	ui.hot = 0
 	if !ui.pointer.inside do return
@@ -240,7 +240,7 @@ in_rounded :: proc(hit: Hit, pos: Vec2) -> bool {
 }
 
 @(private)
-chain_first :: proc(ui: ^Context, want: Node_Flags) -> Id {
+chain_first :: proc(ui: ^UI, want: Node_Flags) -> Id {
 	for id in ui.chain {
 		previous := ui.previous[id]
 		if .Disabled not_in previous.flags && previous.flags & want != {} {
@@ -251,11 +251,11 @@ chain_first :: proc(ui: ^Context, want: Node_Flags) -> Id {
 	return 0
 }
 
-in_chain_or_inside :: proc(ui: ^Context, id: Id) -> bool {
+in_chain_or_inside :: proc(ui: ^UI, id: Id) -> bool {
 	return pointer_over(ui, id)
 }
 
-is_inside :: proc(ui: ^Context, id: Id, ancestor: Id) -> bool {
+is_inside :: proc(ui: ^UI, id: Id, ancestor: Id) -> bool {
 	if ancestor == 0 || id == 0 do return false
 
 	current := id
@@ -271,7 +271,7 @@ is_inside :: proc(ui: ^Context, id: Id, ancestor: Id) -> bool {
 }
 
 @(private)
-process_pointer :: proc(ui: ^Context) {
+process_pointer :: proc(ui: ^UI) {
 	pointer := &ui.pointer
 	if pointer.pressed[.Left] || pointer.pressed[.Right] {
 		dismiss_outside(ui)
@@ -353,7 +353,7 @@ process_pointer :: proc(ui: ^Context) {
 }
 
 @(private)
-inside_any_open_layer :: proc(ui: ^Context) -> bool {
+inside_any_open_layer :: proc(ui: ^UI) -> bool {
 	for layer in ui.open_layers {
 		if pointer_over(ui, layer.id) do return true
 	}
@@ -361,7 +361,7 @@ inside_any_open_layer :: proc(ui: ^Context) -> bool {
 }
 
 @(private)
-chain_has :: proc(ui: ^Context, flag: Node_Flag) -> bool {
+chain_has :: proc(ui: ^UI, flag: Node_Flag) -> bool {
 	for id in ui.chain {
 		if flag in ui.previous[id].flags do return true
 	}
@@ -370,7 +370,7 @@ chain_has :: proc(ui: ^Context, flag: Node_Flag) -> bool {
 
 // A scroll of the container under a pressed button cancels the press.
 @(private)
-cancel_scrolled_press :: proc(ui: ^Context) {
+cancel_scrolled_press :: proc(ui: ^UI) {
 	if ui.wheel_target == 0 || ui.active == 0 || ui.active == ui.wheel_target {
 		return
 	}
@@ -387,7 +387,7 @@ cancel_scrolled_press :: proc(ui: ^Context) {
 
 // A submit or an unhandled Return that came before the default button was built reaches it next frame.
 @(private)
-default_frame_end :: proc(ui: ^Context) {
+default_frame_end :: proc(ui: ^UI) {
 	defer ui.default_button = false
 	if !ui.default_button || ui.submit_carried {
 		return

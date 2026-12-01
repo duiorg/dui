@@ -33,7 +33,7 @@ thread_matches :: proc(thread: ^Thread, query: string) -> bool {
 	return strings.contains(strings.to_lower(thread.title, context.temp_allocator), query)
 }
 
-draw_search :: proc(ui: ^dui.Context, state: ^State) {
+draw_search :: proc(ui: ^dui.UI, state: ^State) {
 	focused := state.search_id != 0 && ui.focus == state.search_id
 
 	search_border := C_BORDER
@@ -76,7 +76,7 @@ draw_search :: proc(ui: ^dui.Context, state: ^State) {
 }
 
 icon_button_builtin :: proc(
-	ui: ^dui.Context,
+	ui: ^dui.UI,
 	icon: dui.Icon,
 	label: string,
 	size: f32,
@@ -90,7 +90,7 @@ icon_button_builtin :: proc(
 	return dui.icon_button(ui, icon, label, {key = key, style = &style}, loc).clicked
 }
 
-draw_thread_row :: proc(ui: ^dui.Context, state: ^State, thread: ^Thread) {
+draw_thread_row :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 	selected := thread == state.selected
 	fill: dui.Color
 	if selected do fill = C_SELECTED
@@ -145,7 +145,7 @@ draw_thread_row :: proc(ui: ^dui.Context, state: ^State, thread: ^Thread) {
 	}
 }
 
-draw_project :: proc(ui: ^dui.Context, state: ^State, project: ^Project, query: string) {
+draw_project :: proc(ui: ^dui.UI, state: ^State, project: ^Project, query: string) {
 	count := 0
 	for thread in project.threads {
 		if thread_matches(thread, query) {
@@ -201,13 +201,13 @@ draw_project :: proc(ui: ^dui.Context, state: ^State, project: ^Project, query: 
 	}
 }
 
-sidebar_width :: proc(ui: ^dui.Context, state: ^State) -> f32 {
+sidebar_width :: proc(ui: ^dui.UI, state: ^State) -> f32 {
 	if state.narrow do return min(300, ui.size.x - 48)
 
 	return state.sidebar_w
 }
 
-draw_sidebar_overlay :: proc(ui: ^dui.Context, state: ^State) {
+draw_sidebar_overlay :: proc(ui: ^dui.UI, state: ^State) {
 	tween_target: f32 = 0
 	if state.sidebar_open do tween_target = 1
 
@@ -234,7 +234,7 @@ draw_sidebar_overlay :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-draw_sidebar :: proc(ui: ^dui.Context, state: ^State) {
+draw_sidebar :: proc(ui: ^dui.UI, state: ^State) {
 	tween_target: f32 = 0
 	if state.sidebar_open do tween_target = 1
 

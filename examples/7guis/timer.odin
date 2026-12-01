@@ -9,7 +9,7 @@ Timer :: struct {
 	last:              f64,
 }
 
-timer :: proc(ui: ^dui.Context, timer_state: ^Timer) {
+timer :: proc(ui: ^dui.UI, timer_state: ^Timer) {
 	if timer_state.running {
 		timer_state.elapsed = min(timer_state.duration, timer_state.elapsed + f32(ui.time - timer_state.last))
 	}

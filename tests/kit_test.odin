@@ -31,7 +31,7 @@ Kit_Menu :: struct {
 	trailing: dui.Id,
 }
 
-kit_menu_app :: proc(ui: ^dui.Context, data: rawptr) {
+kit_menu_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Kit_Menu)(data)
 	state.menu = dui.id(ui, "kit menu")
 	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
@@ -246,7 +246,7 @@ Kit_Controls :: struct {
 	locked_box: dui.Id,
 }
 
-kit_controls_app :: proc(ui: ^dui.Context, data: rawptr) {
+kit_controls_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Kit_Controls)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 		dui.button(ui, "First")
@@ -376,7 +376,7 @@ Kit_Field :: struct {
 	id:    dui.Id,
 }
 
-kit_field_app :: proc(ui: ^dui.Context, data: rawptr) {
+kit_field_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Kit_Field)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 		state.id = dui.id(ui, "kit field")
@@ -428,7 +428,7 @@ Kit_Grid :: struct {
 	moves:  int,
 }
 
-kit_grid_app :: proc(ui: ^dui.Context, data: rawptr) {
+kit_grid_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Kit_Grid)(data)
 	if dui.column(ui, {padding = dui.all(20)}) {
 		grid := dui.Box {
@@ -517,7 +517,7 @@ Kit_Small :: struct {
 	gap:    dui.Id,
 }
 
-kit_small_app :: proc(ui: ^dui.Context, data: rawptr) {
+kit_small_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Kit_Small)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 4}) {
 		dui.text(ui, "Caption", {role_name = "caption"})

@@ -16,7 +16,7 @@ COLUMNS := [?]dui.Column {
 	{label = "Kind", width = 120},
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(24), gap = 16, width = dui.grow(), height = dui.grow()}) {
 		keys := make([]u64, ROWS, context.temp_allocator)
 		for row in 0 ..< ROWS {

@@ -12,7 +12,7 @@ COLUMNS := [?]dui.Column{{label = "Name", width = 120}, {label = "Size", width =
 KEYS := [?]u64{1, 2, 3}
 FILES := [3][3]string{{"Budget.xlsx", "24 KB", "Mar 3"}, {"Photos", "1.2 GB", "Feb 9"}, {"Music", "3.4 GB", "Jan 2"}}
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(24), gap = 12, width = dui.grow(), height = dui.grow()}) {
 		options := dui.Table {
 			label  = "Files",

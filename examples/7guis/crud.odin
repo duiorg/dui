@@ -14,7 +14,7 @@ Crud :: struct {
 	selected, picked:      int,
 }
 
-crud :: proc(ui: ^dui.Context, crud_state: ^Crud) {
+crud :: proc(ui: ^dui.UI, crud_state: ^Crud) {
 	visible := make([dynamic]int, context.temp_allocator)
 	crud_state.picked = -1
 

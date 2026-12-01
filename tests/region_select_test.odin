@@ -14,7 +14,7 @@ sel_line :: proc(para_idx: int) -> string {
 	return fmt.tprintf("Para %d has some words in it", para_idx)
 }
 
-sel_app :: proc(ui: ^dui.Context, data: rawptr) {
+sel_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Sel_App)(data)
 	if dui.scroll(ui, {width = dui.grow(), height = dui.fixed(300), role = .Scroll_Area, label = "Doc"}) {
 		if dui.column(ui, {width = dui.grow(), select_text = true}) {

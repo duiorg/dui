@@ -21,7 +21,7 @@ State :: struct {
 }
 
 
-section :: proc(ui: ^dui.Context, title, note: string) {
+section :: proc(ui: ^dui.UI, title, note: string) {
 	dui.gap(ui, 8)
 	dui.text(ui, title, {weight = .Bold, size = 16})
 	dui.muted(ui, note)
@@ -50,7 +50,7 @@ status :: proc(state: ^State, name: string, result: dui.Reorder) {
 	}
 }
 
-tasks :: proc(ui: ^dui.Context, state: ^State) {
+tasks :: proc(ui: ^dui.UI, state: ^State) {
 	section(
 		ui,
 		"List",
@@ -93,7 +93,7 @@ tasks :: proc(ui: ^dui.Context, state: ^State) {
 	dui.reorder_apply(&state.tasks, result)
 }
 
-tiles :: proc(ui: ^dui.Context, state: ^State) {
+tiles :: proc(ui: ^dui.UI, state: ^State) {
 	section(ui, "Wrapping grid", "On a wrap row or a grid, reorder finds the slot under the pointer in 2D.")
 	result: dui.Reorder
 	grid := dui.Box {
@@ -129,7 +129,7 @@ tiles :: proc(ui: ^dui.Context, state: ^State) {
 	dui.reorder_apply(&state.tiles, result)
 }
 
-queue :: proc(ui: ^dui.Context, state: ^State) {
+queue :: proc(ui: ^dui.UI, state: ^State) {
 	section(
 		ui,
 		"Options and a custom preview",
@@ -192,7 +192,7 @@ queue :: proc(ui: ^dui.Context, state: ^State) {
 	dui.reorder_apply(&state.queue, result)
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {
 		if dui.column(ui, {padding = dui.all(24), gap = 10, width = dui.grow()}) {
 			dui.heading(ui, "Reorder")

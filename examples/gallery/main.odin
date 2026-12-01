@@ -185,12 +185,12 @@ CITIES := [?]string {
 // Sorted with the locale's collation: Swedish puts Å, Ä and Ö after Z.
 PLACES := [?]string{"Zebra", "Örebro", "Oslo", "Ängelholm", "Åre", "Apple", "Malmö", "Umeå"}
 
-section :: proc(ui: ^dui.Context, title, subtitle: string) {
+section :: proc(ui: ^dui.UI, title, subtitle: string) {
 	dui.heading(ui, title, 22, 1)
 	dui.muted(ui, subtitle)
 }
 
-page_buttons :: proc(ui: ^dui.Context, state: ^State) {
+page_buttons :: proc(ui: ^dui.UI, state: ^State) {
 	section(ui, "Buttons", "Variants, sizes, icons and states.")
 	if dui.card(ui, {width = dui.grow()}) {
 		if dui.row(ui, {gap = 8, wrap = true, width = dui.grow()}) {
@@ -277,7 +277,7 @@ page_buttons :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-page_forms :: proc(ui: ^dui.Context, state: ^State) {
+page_forms :: proc(ui: ^dui.UI, state: ^State) {
 	section(ui, "Forms", "Text fields, choices and ranges.")
 	if dui.row(ui, {gap = 16, align = .Start}) {
 		forms_card(ui, state)
@@ -288,7 +288,7 @@ page_forms :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-segments_card :: proc(ui: ^dui.Context, state: ^State) {
+segments_card :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.card(ui, {width = dui.fixed(320)}) {
 		if dui.row(ui, {gap = 8, align = .Center}) {
 			dui.label(ui, "View")
@@ -309,7 +309,7 @@ segments_card :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-forms_card :: proc(ui: ^dui.Context, state: ^State) {
+forms_card :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.card(ui, {width = dui.fixed(480)}) {
 		name_help := "As it appears on your ID."
 		name_caption := dui.label(ui, "Name")
@@ -408,7 +408,7 @@ forms_card :: proc(ui: ^dui.Context, state: ^State) {
 }
 
 // A text input drawn by the app, not a dui field: it takes typing itself and tells AT its value.
-canvas_notes :: proc(ui: ^dui.Context, notes: ^strings.Builder) {
+canvas_notes :: proc(ui: ^dui.UI, notes: ^strings.Builder) {
 	@(static) last_id: dui.Id
 	focused := last_id != 0 && ui.focus == last_id
 	text := strings.to_string(notes^)
@@ -472,7 +472,7 @@ canvas_notes :: proc(ui: ^dui.Context, notes: ^strings.Builder) {
 	}
 }
 
-page_overlays :: proc(ui: ^dui.Context, state: ^State) {
+page_overlays :: proc(ui: ^dui.UI, state: ^State) {
 	section(ui, "Overlays", "Popover, dialog and tooltip, with focus handling.")
 	if dui.card(ui, {width = dui.grow()}) {
 		if dui.row(ui, {gap = 8}) {
@@ -542,7 +542,7 @@ page_overlays :: proc(ui: ^dui.Context, state: ^State) {
 	if len(state.status) > 0 do dui.text(ui, state.status)
 }
 
-page_menus :: proc(ui: ^dui.Context, state: ^State) {
+page_menus :: proc(ui: ^dui.UI, state: ^State) {
 	section(ui, "Menus", "Menubar, dropdown with submenu, and a context menu.")
 	if dui.menubar(ui) {
 		if dui.menubar_menu(ui, "File") {
@@ -653,7 +653,7 @@ page_menus :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-page_lists :: proc(ui: ^dui.Context, state: ^State) {
+page_lists :: proc(ui: ^dui.UI, state: ^State) {
 	section(ui, "Lists and tabs", "Listbox with typeahead, tabs, disclosure.")
 	if dui.row(ui, {gap = 16, width = dui.grow()}) {
 		if dui.card(ui, {width = dui.fixed(260)}) {
@@ -788,7 +788,7 @@ PAIR_COLUMNS := [?]dui.Column{{label = "Key", width = 80}, {label = "Value", wid
 TABLE_KEYS := [?]u64{1, 2, 3, 4}
 CLOSED_KEYS := [?]u64{1, 4}
 
-page_tables :: proc(ui: ^dui.Context, state: ^Tables_Demo) {
+page_tables :: proc(ui: ^dui.UI, state: ^Tables_Demo) {
 	section(ui, "Trees and tables", "Tree, table, grid and tree grid with headers, spans and sorting.")
 	if dui.row(ui, {gap = 16, wrap = true, width = dui.grow()}) {
 		if dui.card(ui, {width = dui.fixed(220)}) {
@@ -941,7 +941,7 @@ reset_tabs :: proc(state: ^State) {
 
 LOREM :: "Immediate mode UIs rebuild the tree every frame from your data. dui keeps the state that belongs to the UI, like focus, carets, scroll offsets and open menus, so the app keeps only its own data. Select this text with the mouse, double click a word, or triple click a paragraph, then copy it."
 
-page_text :: proc(ui: ^dui.Context, state: ^State) {
+page_text :: proc(ui: ^dui.UI, state: ^State) {
 	section(ui, "Text", "Wrapping, selection, mixed scripts.")
 	if dui.row(ui, {gap = 12, align = .Start, width = dui.grow()}) {
 		if dui.toolbar(ui, {label = "Formatting"}) {
@@ -1024,7 +1024,7 @@ page_text :: proc(ui: ^dui.Context, state: ^State) {
 
 DOC_ROWS := [?][2]string{{"Author", "Ada Lovelace"}, {"Year", "1843"}, {"Topic", "Analytical Engine"}}
 
-page_document :: proc(ui: ^dui.Context, state: ^State) {
+page_document :: proc(ui: ^dui.UI, state: ^State) {
 	section(
 		ui,
 		"Document",
@@ -1124,7 +1124,7 @@ page_document :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-page_images :: proc(ui: ^dui.Context, state: ^State) {
+page_images :: proc(ui: ^dui.UI, state: ^State) {
 	section(ui, "Images", "Fits, corner radius, backgrounds and a missing file.")
 
 	if dui.row(ui, {gap = 16, wrap = true}) {
@@ -1203,7 +1203,7 @@ LUCIDE_IMAGE :: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" 
 SUNSET_SVG :: `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="64" viewBox="0 0 96 64"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2a8f"/><stop offset="0.6" stop-color="#e2557a"/><stop offset="1" stop-color="#f7b267"/></linearGradient><radialGradient id="sun" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#fff6c2"/><stop offset="1" stop-color="#ffb627"/></radialGradient><clipPath id="card"><rect width="96" height="64" rx="10"/></clipPath></defs><g clip-path="url(#card)"><rect width="96" height="64" fill="url(#sky)"/><circle cx="48" cy="44" r="16" fill="url(#sun)"/><path d="M0 46 Q24 36 48 48 T96 44 V64 H0 Z" fill="#1d3557" opacity="0.9"/><path d="M0 54 Q30 46 60 56 T96 52 V64 H0 Z" fill="#0b1d33"/></g></svg>`
 LUCIDE_ICONS := [?]string{LUCIDE_SEARCH, LUCIDE_STAR, LUCIDE_FOLDER, LUCIDE_TRASH, LUCIDE_COPY, LUCIDE_IMAGE}
 
-page_icons :: proc(ui: ^dui.Context, state: ^State) {
+page_icons :: proc(ui: ^dui.UI, state: ^State) {
 	section(ui, "Icons", "SVG icons from Lucide take the text color. A multi-color SVG keeps its own.")
 
 	for size, size_idx in ([?]f32{16, 24, 48}) {
@@ -1258,7 +1258,7 @@ page_icons :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-page_layout :: proc(ui: ^dui.Context, state: ^State) {
+page_layout :: proc(ui: ^dui.UI, state: ^State) {
 	section(ui, "Layout", "Flex rows and columns, grid with auto-fill columns, scrolling.")
 	split_demo(ui, &state.split)
 
@@ -1311,7 +1311,7 @@ page_layout :: proc(ui: ^dui.Context, state: ^State) {
 	layout_inspector(ui)
 }
 
-split_demo :: proc(ui: ^dui.Context, split: ^Split_Demo) {
+split_demo :: proc(ui: ^dui.UI, split: ^Split_Demo) {
 	pane := dui.Box {
 		height  = dui.grow(),
 		padding = dui.all(12),
@@ -1380,7 +1380,7 @@ split_demo :: proc(ui: ^dui.Context, split: ^Split_Demo) {
 	}
 }
 
-page_boxes :: proc(ui: ^dui.Context) {
+page_boxes :: proc(ui: ^dui.UI) {
 	tile := dui.Box {
 		width   = dui.fixed(150),
 		height  = dui.fixed(96),
@@ -1479,7 +1479,7 @@ page_boxes :: proc(ui: ^dui.Context) {
 	}
 }
 
-page_todo :: proc(ui: ^dui.Context, state: ^State) {
+page_todo :: proc(ui: ^dui.UI, state: ^State) {
 	section(ui, "Todo", "Add, check, filter, drag to reorder.")
 	if dui.card(ui, {width = dui.fixed(480)}) {
 		if dui.row(ui, {gap = 8, width = dui.grow()}) {
@@ -1630,7 +1630,7 @@ curve_ease :: proc(curve_idx: int) -> dui.Ease {
 	return bounce_out
 }
 
-page_motion :: proc(ui: ^dui.Context, state: ^State) {
+page_motion :: proc(ui: ^dui.UI, state: ^State) {
 	demo := &state.motion
 	section(ui, "Motion", "Transitions, enter and exit, layout animation and easing curves.")
 
@@ -1833,7 +1833,7 @@ page_motion :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-follow_dark :: proc(ui: ^dui.Context, state: ^State) {
+follow_dark :: proc(ui: ^dui.UI, state: ^State) {
 	dark := state.dark.? or_else ui.prefers_dark
 	if styled, ok := state.styled.?; ok && styled == dark do return
 
@@ -1849,7 +1849,7 @@ follow_dark :: proc(ui: ^dui.Context, state: ^State) {
 	ui.styles.motion = motion
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	follow_dark(ui, state)
 	dui.set_title(ui, fmt.tprintf("%s — dui gallery", PAGES[state.page]))
 

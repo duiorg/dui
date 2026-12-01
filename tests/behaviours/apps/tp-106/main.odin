@@ -28,7 +28,7 @@ set_text :: proc(builder: ^strings.Builder, text: string) {
 	strings.write_string(builder, text)
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.shortcut(ui, {.Cmd}, .J) {
 		state.shortcuts += 1
 	}

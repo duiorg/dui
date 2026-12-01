@@ -70,14 +70,7 @@ record :: proc(state: ^State, name: string, result: dui.Result, count: int, logg
 	state.counts[name] = counts
 }
 
-probe :: proc(
-	ui: ^dui.Context,
-	state: ^State,
-	name: string,
-	box: dui.Box,
-	passive := false,
-	logged := true,
-) -> dui.Result {
+probe :: proc(ui: ^dui.UI, state: ^State, name: string, box: dui.Box, passive := false, logged := true) -> dui.Result {
 	probe_box := box
 	probe_box.label = name
 	probe_box.key = name_key(name)
@@ -93,7 +86,7 @@ probe :: proc(
 	return result
 }
 
-drag_probe :: proc(ui: ^dui.Context, state: ^State, name: string, box: dui.Box) {
+drag_probe :: proc(ui: ^dui.UI, state: ^State, name: string, box: dui.Box) {
 	probe_box := box
 	probe_box.label = name
 	probe_box.key = name_key(name)
@@ -105,7 +98,7 @@ drag_probe :: proc(ui: ^dui.Context, state: ^State, name: string, box: dui.Box) 
 	record(state, name, result, ui.pointer.clicks)
 }
 
-drop_probe :: proc(ui: ^dui.Context, state: ^State, name: string, box: dui.Box) {
+drop_probe :: proc(ui: ^dui.UI, state: ^State, name: string, box: dui.Box) {
 	probe_box := box
 	probe_box.label = name
 	probe_box.key = name_key(name)
@@ -121,7 +114,7 @@ drop_probe :: proc(ui: ^dui.Context, state: ^State, name: string, box: dui.Box) 
 	record(state, name, result, ui.pointer.clicks, true, drops)
 }
 
-log_lines :: proc(ui: ^dui.Context, state: ^State) {
+log_lines :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {position = .Absolute, offset = {1300, 20}, width = dui.fixed(490), gap = 3}) {
 		dui.text(
 			ui,
@@ -167,7 +160,7 @@ log_lines :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.key_pressed(ui, .V) do state.vanish = !state.vanish
 	if dui.key_pressed(ui, .G) do state.gone = !state.gone
 	if dui.key_pressed(ui, .T) do state.ticks += 1

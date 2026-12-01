@@ -9,7 +9,7 @@ Pw_App :: struct {
 	pass: strings.Builder,
 }
 
-pw_app :: proc(ui: ^dui.Context, data: rawptr) {
+pw_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Pw_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 		dui.field(

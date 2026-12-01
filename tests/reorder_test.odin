@@ -13,7 +13,7 @@ Ro_App :: struct {
 	options: dui.Reorder_Options,
 }
 
-ro_app :: proc(ui: ^dui.Context, data: rawptr) {
+ro_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Ro_App)(data)
 	if dui.column(ui, {padding = dui.all(20), width = dui.fixed(300)}) {
 		if dui.reorder(

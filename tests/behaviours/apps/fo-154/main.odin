@@ -29,7 +29,7 @@ State :: struct {
 	undos:        int,
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	page_id := dui.id(ui, "page-name")
 
 	if dui.shortcut(ui, {.Cmd}, .T) {

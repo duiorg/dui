@@ -10,7 +10,7 @@ Place_App :: struct {
 	rows:      int,
 }
 
-place_app :: proc(ui: ^dui.Context, data: rawptr) {
+place_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Place_App)(data)
 	if dui.column(ui, {padding = {20, 230, 20, 0}}) {
 		if dui.button(ui, "Open").clicked {

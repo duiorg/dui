@@ -26,7 +26,7 @@ LAYER_TAG :: 0x1a7e
 LAYER_ENTER_SLIDE :: 4
 
 @(private)
-layer_state_destroy :: proc(ui: ^Context, data: rawptr) {
+layer_state_destroy :: proc(ui: ^UI, data: rawptr) {
 	layer_state := (^Layer_State)(data)
 	if layer_state.restore == 0 do return
 
@@ -43,7 +43,7 @@ layer_state_destroy :: proc(ui: ^Context, data: rawptr) {
 	}
 }
 
-layer_dismissed :: proc(ui: ^Context, id: Id) -> bool {
+layer_dismissed :: proc(ui: ^UI, id: Id) -> bool {
 	for dismissed_id in ui.dismissed {
 		if dismissed_id == id do return true
 	}
@@ -51,7 +51,7 @@ layer_dismissed :: proc(ui: ^Context, id: Id) -> bool {
 	return false
 }
 
-layer_begin :: proc(ui: ^Context, id: Id, options: Layer_Options) -> i32 {
+layer_begin :: proc(ui: ^UI, id: Id, options: Layer_Options) -> i32 {
 	options := options
 	fresh := false
 	opened: u64
@@ -127,7 +127,7 @@ layer_begin :: proc(ui: ^Context, id: Id, options: Layer_Options) -> i32 {
 	return layer_idx
 }
 
-layer_end :: proc(ui: ^Context) {
+layer_end :: proc(ui: ^UI) {
 	layer_idx := ui.stack[len(ui.stack) - 1]
 	layer_flags := ui.nodes[layer_idx].flags
 	if .Modal in layer_flags && len(ui.traps) > 0 {
@@ -139,22 +139,22 @@ layer_end :: proc(ui: ^Context) {
 }
 
 @(private)
-layer_close :: proc(ui: ^Context, options: Layer_Options, key: u64, loc: runtime.Source_Code_Location, ok: bool) {
+layer_close :: proc(ui: ^UI, options: Layer_Options, key: u64, loc: runtime.Source_Code_Location, ok: bool) {
 	if ok do layer_end(ui)
 }
 
 @(require_results, deferred_in_out = layer_close)
-layer :: proc(ui: ^Context, options: Layer_Options, key: u64 = 0, loc := #caller_location) -> bool {
+layer :: proc(ui: ^UI, options: Layer_Options, key: u64 = 0, loc := #caller_location) -> bool {
 	layer_begin(ui, make_id(ui, loc, key), options)
 	return true
 }
 
-layer_forget_restore :: proc(ui: ^Context, id: Id) {
+layer_forget_restore :: proc(ui: ^UI, id: Id) {
 	layer_state := peek_state(ui, sub_id(id, LAYER_TAG), Layer_State)
 	if layer_state != nil do layer_state.restore = 0
 }
 
-layer_takes_keys :: proc(ui: ^Context) -> bool {
+layer_takes_keys :: proc(ui: ^UI) -> bool {
 	if ui.focus != 0 do return true
 
 	for layer in ui.open_layers {
@@ -164,7 +164,7 @@ layer_takes_keys :: proc(ui: ^Context) -> bool {
 	return false
 }
 
-layer_takes_pointer :: proc(ui: ^Context) -> bool {
+layer_takes_pointer :: proc(ui: ^UI) -> bool {
 	if len(ui.chain) > 0 do return true
 
 	for layer in ui.open_layers {
@@ -175,7 +175,7 @@ layer_takes_pointer :: proc(ui: ^Context) -> bool {
 }
 
 @(private)
-layer_escape :: proc(ui: ^Context, id: Id) -> bool {
+layer_escape :: proc(ui: ^UI, id: Id) -> bool {
 	if a11y_cancelled(ui) do return true
 	if top_layer(ui) != id do return false
 	if key_pressed(ui, .Escape) do return true
@@ -184,7 +184,7 @@ layer_escape :: proc(ui: ^Context, id: Id) -> bool {
 }
 
 // The open layer that gets Escape: the last opened dialog, popover or menu.
-top_layer :: proc(ui: ^Context) -> Id {
+top_layer :: proc(ui: ^UI) -> Id {
 	top: Id
 	top_opened: u64
 	for layer in ui.open_layers {
@@ -201,7 +201,7 @@ top_layer :: proc(ui: ^Context) -> Id {
 
 // Whether an AT asked to cancel this layer, the innermost one around the cancelled node.
 @(private)
-a11y_cancelled :: proc(ui: ^Context) -> bool {
+a11y_cancelled :: proc(ui: ^UI) -> bool {
 	if ui.a11y_cancel == 0 do return false
 
 	layer_idx := ui.stack[len(ui.stack) - 1]
@@ -218,7 +218,7 @@ a11y_cancelled :: proc(ui: ^Context) -> bool {
 	return false
 }
 
-dismiss_outside :: proc(ui: ^Context) {
+dismiss_outside :: proc(ui: ^UI) {
 	for layer in ui.open_layers {
 		if !layer.dismissable do continue
 		if pointer_over(ui, layer.id) do continue
@@ -232,7 +232,7 @@ dismiss_outside :: proc(ui: ^Context) {
 // Closes popovers and menus when the window deactivates, and keeps them exclusive: any open
 // one that isn't an ancestor of the newest closes.
 @(private)
-light_dismiss :: proc(ui: ^Context) {
+light_dismiss :: proc(ui: ^UI) {
 	if ui.deactivated {
 		ui.deactivated = false
 		tip_suppress(ui, ui.tooltip.target)
@@ -290,7 +290,7 @@ surface_layer_box :: proc(surface: Surface, width: Size, role: Role, label: stri
 }
 
 @(private)
-popover_end :: proc(ui: ^Context, open: ^bool, options: Popover, loc: runtime.Source_Code_Location, ok: bool) {
+popover_end :: proc(ui: ^UI, open: ^bool, options: Popover, loc: runtime.Source_Code_Location, ok: bool) {
 	if !ok do return
 
 	popover_idx := ui.stack[len(ui.stack) - 1]
@@ -304,7 +304,7 @@ popover_end :: proc(ui: ^Context, open: ^bool, options: Popover, loc: runtime.So
 }
 
 @(require_results, deferred_in_out = popover_end)
-popover :: proc(ui: ^Context, open: ^bool, options: Popover = {}, loc := #caller_location) -> bool {
+popover :: proc(ui: ^UI, open: ^bool, options: Popover = {}, loc := #caller_location) -> bool {
 	id := make_id(ui, loc)
 
 	anchor := ui.last_id
@@ -360,7 +360,7 @@ popover :: proc(ui: ^Context, open: ^bool, options: Popover = {}, loc := #caller
 }
 
 @(private)
-anchor_gone :: proc(ui: ^Context, anchor: Id) -> bool {
+anchor_gone :: proc(ui: ^UI, anchor: Id) -> bool {
 	if anchor == 0 do return false
 	if find_node_back(ui, anchor) >= 0 do return false
 
@@ -379,7 +379,7 @@ Dialog :: struct {
 }
 
 @(private)
-dialog_end :: proc(ui: ^Context, open: ^bool, options: Dialog, loc: runtime.Source_Code_Location, ok: bool) {
+dialog_end :: proc(ui: ^UI, open: ^bool, options: Dialog, loc: runtime.Source_Code_Location, ok: bool) {
 	if !ok do return
 
 	scroll_finish(ui)
@@ -395,7 +395,7 @@ dialog_end :: proc(ui: ^Context, open: ^bool, options: Dialog, loc: runtime.Sour
 }
 
 @(require_results, deferred_in_out = dialog_end)
-dialog :: proc(ui: ^Context, open: ^bool, options: Dialog = {}, loc := #caller_location) -> bool {
+dialog :: proc(ui: ^UI, open: ^bool, options: Dialog = {}, loc := #caller_location) -> bool {
 	style := options.style
 	if style == nil {
 		style = &ui.styles.dialog
@@ -505,14 +505,14 @@ Close_Draw :: struct {
 }
 
 @(private)
-close_draw :: proc(ui: ^Context, node: ^Node) {
+close_draw :: proc(ui: ^UI, node: ^Node) {
 	close := (^Close_Draw)(node.draw_data)
 	icon_rect := rect_inset(node_rect(node), close.inset)
 	draw_icon(ui, .Close, icon_rect, close.color)
 }
 
 @(private)
-set_text :: proc(ui: ^Context, node_idx: i32, content: string) {
+set_text :: proc(ui: ^UI, node_idx: i32, content: string) {
 	node := &ui.nodes[node_idx]
 	node.text = tclone(ui, content)
 	node.wrap = true
@@ -535,7 +535,7 @@ Tooltip_State :: struct {
 }
 
 @(private)
-tip_suppress :: proc(ui: ^Context, target: Id) {
+tip_suppress :: proc(ui: ^UI, target: Id) {
 	tooltip_state := &ui.tooltip
 	if tip_suppressed(ui, target) || target == 0 do return
 
@@ -544,7 +544,7 @@ tip_suppress :: proc(ui: ^Context, target: Id) {
 }
 
 @(private)
-tip_suppressed :: proc(ui: ^Context, target: Id) -> bool {
+tip_suppressed :: proc(ui: ^UI, target: Id) -> bool {
 	for id in ui.tooltip.suppressed {
 		if id == target do return true
 	}
@@ -553,7 +553,7 @@ tip_suppressed :: proc(ui: ^Context, target: Id) -> bool {
 }
 
 @(private)
-tip_unsuppress :: proc(ui: ^Context, target: Id) {
+tip_unsuppress :: proc(ui: ^UI, target: Id) {
 	for &id in ui.tooltip.suppressed {
 		if id == target do id = 0
 	}
@@ -561,7 +561,7 @@ tip_unsuppress :: proc(ui: ^Context, target: Id) {
 
 // A tooltip the pointer brought up stays while the pointer moves onto it, across the gap.
 @(private)
-over_tooltip :: proc(ui: ^Context, target: Id) -> bool {
+over_tooltip :: proc(ui: ^UI, target: Id) -> bool {
 	tooltip_state := &ui.tooltip
 	if tooltip_state.target != target || tooltip_state.layer == 0 || !tooltip_state.by_pointer || !ui.pointer.inside {
 		return false
@@ -592,7 +592,7 @@ Tooltip :: struct {
 // How long an interactive tip stays after the pointer leaves it or its target.
 TOOLTIP_KEEP :: 0.3
 
-tooltip :: proc(ui: ^Context, content: string, options: Tooltip = {}, loc := #caller_location) {
+tooltip :: proc(ui: ^UI, content: string, options: Tooltip = {}, loc := #caller_location) {
 	if tooltip_begin(ui, content, options, false, loc) {
 		layer_end(ui)
 	}
@@ -600,7 +600,7 @@ tooltip :: proc(ui: ^Context, content: string, options: Tooltip = {}, loc := #ca
 
 @(private)
 interactive_tooltip_end :: proc(
-	ui: ^Context,
+	ui: ^UI,
 	content: string,
 	options: Tooltip,
 	loc: runtime.Source_Code_Location,
@@ -611,13 +611,13 @@ interactive_tooltip_end :: proc(
 
 // A tip the pointer can move onto, for content such as links; the block adds below the text.
 @(require_results, deferred_in_out = interactive_tooltip_end)
-interactive_tooltip :: proc(ui: ^Context, content: string, options: Tooltip = {}, loc := #caller_location) -> bool {
+interactive_tooltip :: proc(ui: ^UI, content: string, options: Tooltip = {}, loc := #caller_location) -> bool {
 	return tooltip_begin(ui, content, options, true, loc)
 }
 
 @(private)
 tooltip_begin :: proc(
-	ui: ^Context,
+	ui: ^UI,
 	content: string,
 	options: Tooltip,
 	interactive: bool,
@@ -764,7 +764,7 @@ tooltip_begin :: proc(
 }
 
 @(private)
-tooltip_covered :: proc(ui: ^Context, target: Id) -> bool {
+tooltip_covered :: proc(ui: ^UI, target: Id) -> bool {
 	own: Id
 	current := target
 	for depth := 0; current != 0 && depth < MAX_CHAIN_DEPTH; depth += 1 {
@@ -817,14 +817,14 @@ HOVER_CARD_OPEN :: 0.6
 HOVER_CARD_CLOSE :: 0.3
 
 @(private)
-hover_card_end :: proc(ui: ^Context, options: Hover_Card, loc: runtime.Source_Code_Location, ok: bool) {
+hover_card_end :: proc(ui: ^UI, options: Hover_Card, loc: runtime.Source_Code_Location, ok: bool) {
 	if ok do layer_end(ui)
 }
 
 // A card that opens while the pointer rests on its anchor (the last element by default) and stays
 // while the pointer is on the anchor or the card. Escape closes it until the pointer leaves.
 @(require_results, deferred_in_out = hover_card_end)
-hover_card :: proc(ui: ^Context, options: Hover_Card = {}, loc := #caller_location) -> bool {
+hover_card :: proc(ui: ^UI, options: Hover_Card = {}, loc := #caller_location) -> bool {
 	anchor := options.anchor
 	if anchor == 0 do anchor = ui.last_id
 	if anchor == 0 do return false
@@ -890,7 +890,7 @@ hover_card :: proc(ui: ^Context, options: Hover_Card = {}, loc := #caller_locati
 
 // Escape closes every tip and hover card showing, not just the first to look.
 @(private)
-hover_escape :: proc(ui: ^Context) -> bool {
+hover_escape :: proc(ui: ^UI) -> bool {
 	if ui.tooltip.escaped == ui.frame + 1 do return true
 	if !key_pressed(ui, .Escape) do return false
 
@@ -899,7 +899,7 @@ hover_escape :: proc(ui: ^Context) -> bool {
 }
 
 @(private)
-tooltip_frame_end :: proc(ui: ^Context) {
+tooltip_frame_end :: proc(ui: ^UI) {
 	tooltip_state := &ui.tooltip
 	if !tooltip_state.claimed {
 		tooltip_state.target = 0

@@ -139,7 +139,7 @@ Node :: struct {
 	grid_column: i32,
 	sel_lo:      i32,
 	sel_hi:      i32,
-	draw:        proc(ui: ^Context, node: ^Node),
+	draw:        proc(ui: ^UI, node: ^Node),
 	draw_data:   rawptr,
 	a11y:        A11y_Info,
 	look:        Look,
@@ -354,7 +354,7 @@ Drag_Pending :: struct {
 	frame:     u64,
 }
 
-Context :: struct {
+UI :: struct {
 	host:                   Host,
 	styles:                 Styles,
 	fonts:                  Font_Set,
@@ -574,7 +574,7 @@ Context :: struct {
 	touch:                  Touch_State,
 }
 
-context_init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
+ui_init :: proc(ui: ^UI, host: Host, allocator := context.allocator) {
 	ui.host = host
 	ui.allocator = allocator
 	ui.styles = default_styles()
@@ -630,7 +630,7 @@ context_init :: proc(ui: ^Context, host: Host, allocator := context.allocator) {
 	ui.prev_order = make([dynamic]Id, 0, 64, allocator)
 }
 
-context_destroy :: proc(ui: ^Context) {
+ui_destroy :: proc(ui: ^UI) {
 	app_menu_destroy(ui)
 	shell_destroy(ui)
 	saved_destroy(ui)
@@ -694,7 +694,7 @@ context_destroy :: proc(ui: ^Context) {
 	arena_destroy(&ui.arena)
 }
 
-tclone :: proc(ui: ^Context, text: string) -> string {
+tclone :: proc(ui: ^UI, text: string) -> string {
 	if len(text) == 0 do return ""
 
 	cloned := make([]u8, len(text), ui.temp)
@@ -703,11 +703,11 @@ tclone :: proc(ui: ^Context, text: string) -> string {
 }
 
 // Asks for another frame as soon as the window can show one, as for an animation of the app's.
-next_frame :: proc(ui: ^Context) {
+next_frame :: proc(ui: ^UI) {
 	ui.next_frame = true
 }
 
-wake :: proc(ui: ^Context, at: f64) {
+wake :: proc(ui: ^UI, at: f64) {
 	if at <= ui.time do return
 
 	if ui.wake_at == 0 || at < ui.wake_at {

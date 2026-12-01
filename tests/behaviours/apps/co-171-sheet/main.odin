@@ -18,7 +18,7 @@ letters :: proc(column: int) -> string {
 	return fmt.tprintf("%c%c", 'A' + column / 26 - 1, 'A' + column % 26)
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(24), gap = 8}) {
 		keys := make([]u64, ROWS, context.temp_allocator)
 		for row in 0 ..< ROWS {

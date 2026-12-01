@@ -7,7 +7,7 @@ State :: struct {
 	picked: int,
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(24), width = dui.grow(), height = dui.grow()}) {
 		if dui.listbox(ui, &state.picked, {label = "Items", height = dui.grow()}) {
 			for i in 0 ..< 500 {

@@ -9,7 +9,7 @@ State :: struct {
 
 PNG := [?]u8{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.quit_requested(ui) {
 		state.asked += 1
 	}

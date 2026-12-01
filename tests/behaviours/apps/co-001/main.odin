@@ -53,7 +53,7 @@ State :: struct {
 	action:  string,
 }
 
-project_tree :: proc(ui: ^dui.Context, state: ^State) {
+project_tree :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.box(ui, {position = .Absolute, offset = {1090, 24}, width = dui.fixed(260), gap = 8}) {
 		dui.heading(ui, "Project")
 		if dui.tree(ui, &state.project, {label = "Project", height = dui.fixed(220)}) {
@@ -71,7 +71,7 @@ project_tree :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	// keep the scrollbar off the list corners, so a click there lands on the list's empty space
 	ui.styles.scrollbar.end_inset = 12
 	if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {
@@ -119,7 +119,7 @@ app :: proc(ui: ^dui.Context, state: ^State) {
 	project_tree(ui, state)
 }
 
-multi_fruits :: proc(ui: ^dui.Context, state: ^State) {
+multi_fruits :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.listbox_multi(ui, &state.multi, {label = "Multi fruits", height = dui.fixed(320), width = dui.fixed(760)}) {
 		for name, fruit_idx in MULTI {
 			dui.scope(ui, name)

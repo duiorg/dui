@@ -11,7 +11,7 @@ Pl_App :: struct {
 	shortcut_hits: int,
 }
 
-pl_app :: proc(ui: ^dui.Context, data: rawptr) {
+pl_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Pl_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 		dui.field(ui, &state.name, {label = "Name", width = dui.fixed(300)})

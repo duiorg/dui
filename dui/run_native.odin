@@ -4,7 +4,7 @@ package dui
 import "core:mem"
 import sdl "libs/sdl3"
 
-App_Proc :: proc(ui: ^Context, data: rawptr)
+App_Proc :: proc(ui: ^UI, data: rawptr)
 
 Config :: struct {
 	title:            cstring,
@@ -42,23 +42,23 @@ Config :: struct {
 	min_size:         [2]i32,
 	// Asked before each frame: true while the app animates or follows the pointer, so background
 	// work (rasters, uploads) gets less of the frame.
-	busy:             proc(ui: ^Context, data: rawptr) -> bool,
+	busy:             proc(ui: ^UI, data: rawptr) -> bool,
 	// Asked each time the loop wakes: true when the app has something new to show, e.g. from a
 	// thread or a file it watches. A wake with no event, rerun, animation or wake_at due skips
 	// the frame when it says no.
-	poll:             proc(ui: ^Context, data: rawptr) -> bool,
+	poll:             proc(ui: ^UI, data: rawptr) -> bool,
 	// With poll, the loop wakes at least this often, in seconds.
 	poll_every:       f64,
 	// Sees each event before dui does.
-	on_event:         proc(ui: ^Context, event: ^sdl.Event, data: rawptr),
+	on_event:         proc(ui: ^UI, event: ^sdl.Event, data: rawptr),
 	// After a frame is drawn, before it is shown: e.g. to read it back (texture_read_later).
-	on_rendered:      proc(ui: ^Context, renderer: ^Renderer, data: rawptr),
+	on_rendered:      proc(ui: ^UI, renderer: ^Renderer, data: rawptr),
 	// After each frame is painted and shown: the app's work between frames, e.g. taking in what
 	// the paint asked for. next_frame and wake there count as the frame's.
-	after_frame:      proc(ui: ^Context, data: rawptr),
+	after_frame:      proc(ui: ^UI, data: rawptr),
 	// After the GPU device opens and dui's fonts load, and again when a lost device is recreated:
 	// load the app's own fonts (font_load_bytes) in the same order each time.
-	gpu_setup:        proc(ui: ^Context, renderer: ^Renderer, data: rawptr),
+	gpu_setup:        proc(ui: ^UI, renderer: ^Renderer, data: rawptr),
 }
 
 Stats :: struct {
@@ -74,15 +74,15 @@ Stats :: struct {
 
 // Opens another window running the same app, with its own focus, scroll and field state, as
 // File > New Window does. It cascades from the key window; Cmd-W closes it.
-open_window :: proc(ui: ^Context) {
+open_window :: proc(ui: ^UI) {
 	host := (^Sdl_Host)(ui.host.user)
 	if host.main != nil do host = host.main
 	host.want_windows += 1
 	wake_frame(host)
 }
 
-// Which window of the app this Context draws: 0 for the first, then in opening order.
-window_index :: proc(ui: ^Context) -> int {
+// Which window of the app this UI draws: 0 for the first, then in opening order.
+window_index :: proc(ui: ^UI) -> int {
 	host := (^Sdl_Host)(ui.host.user)
 	if host.main == nil do return 0
 
@@ -92,7 +92,7 @@ window_index :: proc(ui: ^Context) -> int {
 	return len(host.main.windows) + 1
 }
 
-stats :: proc(ui: ^Context) -> Stats {
+stats :: proc(ui: ^UI) -> Stats {
 	host := (^Sdl_Host)(ui.host.user)
 	return host.stats
 }
@@ -102,17 +102,17 @@ run :: proc {
 	run_plain,
 }
 
-run_typed :: proc(config: Config, app: proc(ui: ^Context, data: ^$T), data: ^T) -> int {
+run_typed :: proc(config: Config, app: proc(ui: ^UI, data: ^$T), data: ^T) -> int {
 	return run_raw(config, transmute(App_Proc)app, data)
 }
 
-run_plain :: proc(config: Config, app: proc(ui: ^Context)) -> int {
+run_plain :: proc(config: Config, app: proc(ui: ^UI)) -> int {
 	return run_raw(config, run_plain_tramp, rawptr(app))
 }
 
 @(private)
-run_plain_tramp :: proc(ui: ^Context, data: rawptr) {
-	(proc(ui: ^Context))(data)(ui)
+run_plain_tramp :: proc(ui: ^UI, data: rawptr) {
+	(proc(ui: ^UI))(data)(ui)
 }
 
 run_raw :: proc(config: Config, app: App_Proc, data: rawptr = nil) -> int {

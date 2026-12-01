@@ -22,7 +22,7 @@ Rt_App :: struct {
 	cover:      dui.Rect,
 }
 
-rt_app :: proc(ui: ^dui.Context, data: rawptr) {
+rt_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Rt_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 		dui.field(ui, &state.field, {label = "Name", width = dui.fixed(200)})

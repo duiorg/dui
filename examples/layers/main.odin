@@ -37,7 +37,7 @@ COLORS := [?]dui.Color {
 	{0xa8, 0x55, 0xf7, 255},
 }
 
-canvas_draw :: proc(ui: ^dui.Context, rect: dui.Rect, state: ^State) {
+canvas_draw :: proc(ui: ^dui.UI, rect: dui.Rect, state: ^State) {
 	for mark in state.marks {
 		mark_rect := dui.Rect{rect.x + mark.at.x - 12, rect.y + mark.at.y - 12, 24, 24}
 		switch mark.tool {
@@ -51,7 +51,7 @@ canvas_draw :: proc(ui: ^dui.Context, rect: dui.Rect, state: ^State) {
 	}
 }
 
-palette :: proc(ui: ^dui.Context, state: ^State, canvas: dui.Rect) {
+palette :: proc(ui: ^dui.UI, state: ^State, canvas: dui.Rect) {
 	panel := dui.Box {
 		dir = .Column,
 		gap = 4,
@@ -118,7 +118,7 @@ palette :: proc(ui: ^dui.Context, state: ^State, canvas: dui.Rect) {
 	}
 }
 
-status :: proc(ui: ^dui.Context, state: ^State) {
+status :: proc(ui: ^dui.UI, state: ^State) {
 	lines := [?]string {
 		fmt.tprintf("Canvas focused: %v", ui.focus == state.canvas_id),
 		fmt.tprintf("layer_takes_keys: %v", dui.layer_takes_keys(ui)),
@@ -135,7 +135,7 @@ status :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.key_pressed(ui, .Escape) {
 		state.escapes += 1
 		state.swatches = false

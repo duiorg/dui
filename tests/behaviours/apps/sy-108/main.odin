@@ -9,7 +9,7 @@ State :: struct {
 	clicks: int,
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {width = dui.grow(), height = dui.grow(), role = .Group, label = "Content"}) {
 		if dui.column(ui, {width = dui.grow(), padding = dui.all(16), gap = 12}) {
 			dui.heading(ui, "Window content")

@@ -15,7 +15,7 @@ Guis_App :: struct {
 	scroll_id: dui.Id,
 }
 
-guis_app :: proc(ui: ^dui.Context, data: rawptr) {
+guis_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Guis_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10, width = dui.grow(), height = dui.grow()}) {
 		dui.field(ui, &state.text, {label = "Number", invalid = strings.builder_len(state.text) > 3})
@@ -104,7 +104,7 @@ reveal_scrolls_horizontally :: proc(t: ^testing.T) {
 }
 
 @(private)
-borderless_app :: proc(ui: ^dui.Context, data: rawptr) {
+borderless_app :: proc(ui: ^dui.UI, data: rawptr) {
 	if dui.row(ui, {padding = dui.all(20)}) {
 		dui.field(ui, (^strings.Builder)(data), {label = "Cell", borderless = true})
 	}

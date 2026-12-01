@@ -17,12 +17,12 @@ State :: struct {
 }
 
 // Keyed by item identity, so the row keeps its ID when the list is reordered.
-item_row :: proc(ui: ^dui.Context, item: ^Item) {
+item_row :: proc(ui: ^dui.UI, item: ^Item) {
 	dui.scope(ui, item.id)
 	dui.checkbox(ui, item.name, &item.done)
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(24), gap = 10, width = dui.grow()}) {
 		if dui.row(ui, {gap = 8}) {
 			if dui.button(ui, "Show banner").clicked do state.banner = !state.banner

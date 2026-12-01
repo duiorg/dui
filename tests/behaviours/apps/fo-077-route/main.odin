@@ -9,7 +9,7 @@ State :: struct {
 	name:                    strings.Builder,
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.shortcut(ui, {}, .Enter) {
 		state.enter += 1
 	}

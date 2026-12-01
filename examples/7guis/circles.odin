@@ -20,7 +20,7 @@ Circles :: struct {
 	before:     f32,
 }
 
-circles :: proc(ui: ^dui.Context, circles_state: ^Circles) {
+circles :: proc(ui: ^dui.UI, circles_state: ^Circles) {
 	if dui.column(ui, {gap = 8, width = dui.fixed(560)}) {
 		if dui.row(ui, {gap = 8, justify = .Center, width = dui.grow()}) {
 			if dui.button(ui, "Undo", {disabled = len(circles_state.undo) == 0}).clicked {
@@ -110,7 +110,7 @@ swap_history :: proc(circles_state: ^Circles, from, to: ^[dynamic][dynamic]Circl
 	circles_state.target = -1
 }
 
-draw_circles :: proc(ui: ^dui.Context, rect: dui.Rect, circles_state: ^Circles) {
+draw_circles :: proc(ui: ^dui.UI, rect: dui.Rect, circles_state: ^Circles) {
 	for circle, circle_idx in circles_state.circles {
 		radius := circle.diameter / 2
 

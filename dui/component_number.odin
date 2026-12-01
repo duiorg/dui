@@ -44,7 +44,7 @@ Spin_State :: struct {
 
 @(private)
 Spin_Ctx :: struct {
-	ui:      ^Context,
+	ui:      ^UI,
 	value:   ^f64,
 	spin:    ^Spin_State,
 	edit:    Edit_Ctx,
@@ -55,11 +55,11 @@ Spin_Ctx :: struct {
 }
 
 @(private)
-spin_destroy :: proc(ui: ^Context, data: rawptr) {
+spin_destroy :: proc(ui: ^UI, data: rawptr) {
 	strings.builder_destroy(&(^Spin_State)(data).text)
 }
 
-number_format :: proc(ui: ^Context) -> Number_Format {
+number_format :: proc(ui: ^UI) -> Number_Format {
 	if ui.host.number.decimal != "" {
 		return ui.host.number
 	}
@@ -67,7 +67,7 @@ number_format :: proc(ui: ^Context) -> Number_Format {
 	return {decimal = ui.locale.decimal, group = ui.locale.group}
 }
 
-format_number :: proc(ui: ^Context, value: f64, unit := "", allocator := context.temp_allocator) -> string {
+format_number :: proc(ui: ^UI, value: f64, unit := "", allocator := context.temp_allocator) -> string {
 	number_fmt := number_format(ui)
 	rounded := math.round(value * 1e6) / 1e6
 
@@ -99,7 +99,7 @@ format_number :: proc(ui: ^Context, value: f64, unit := "", allocator := context
 	return strings.to_string(builder)
 }
 
-parse_number :: proc(ui: ^Context, text: string, unit := "") -> (f64, bool) {
+parse_number :: proc(ui: ^UI, text: string, unit := "") -> (f64, bool) {
 	number_fmt := number_format(ui)
 	trimmed := strings.trim_space(text)
 	if unit != "" {
@@ -211,7 +211,7 @@ Stepper_Draw :: struct {
 }
 
 @(private)
-stepper_draw :: proc(ui: ^Context, node: ^Node) {
+stepper_draw :: proc(ui: ^UI, node: ^Node) {
 	stepper := (^Stepper_Draw)(node.draw_data)
 	icon_rect := rect_inset(node_rect(node), 6)
 	draw_icon(ui, stepper.icon, icon_rect, stepper.color)
@@ -346,7 +346,7 @@ spin_scrub :: proc(spin_ctx: ^Spin_Ctx, id: Id) {
 }
 
 spin_button :: proc(
-	ui: ^Context,
+	ui: ^UI,
 	value: ^f64,
 	options: Spin = {min = 0, max = 100, step = 1},
 	loc := #caller_location,

@@ -21,7 +21,7 @@ flight_init :: proc(flight_state: ^Flight) {
 	fmt.sbprint(&flight_state.back, strings.to_string(flight_state.start))
 }
 
-flight :: proc(ui: ^dui.Context, flight_state: ^Flight) {
+flight :: proc(ui: ^dui.UI, flight_state: ^Flight) {
 	start, start_ok := parse_date(strings.to_string(flight_state.start))
 	back, back_ok := parse_date(strings.to_string(flight_state.back))
 	one_way := flight_state.kind == 0

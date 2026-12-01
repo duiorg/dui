@@ -13,7 +13,7 @@ Svg_App :: struct {
 	text:    dui.Color,
 }
 
-svg_app :: proc(ui: ^dui.Context, data: rawptr) {
+svg_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Svg_App)(data)
 	if dui.column(ui, {padding = dui.all(20), text = {color = state.text}}) {
 		dui.svg(ui, state.markup, state.options)

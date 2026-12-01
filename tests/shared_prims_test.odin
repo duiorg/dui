@@ -10,7 +10,7 @@ Editor_App :: struct {
 	committed: int,
 }
 
-editor_app :: proc(ui: ^dui.Context, data: rawptr) {
+editor_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Editor_App)(data)
 	if dui.column(ui, {padding = dui.all(20)}) {
 		swatches: []dui.Swatch
@@ -63,7 +63,7 @@ color_editor_swatch_commits :: proc(t: ^testing.T) {
 	testing.expect_value(t, dt.find(&harness, .Slider, "Hue").value, "120°")
 }
 
-spinner_app :: proc(ui: ^dui.Context, data: rawptr) {
+spinner_app :: proc(ui: ^dui.UI, data: rawptr) {
 	dui.spinner(ui, {size = 20, label = "Loading fonts"})
 }
 
@@ -90,7 +90,7 @@ Rect_Popover_App :: struct {
 	open: bool,
 }
 
-rect_popover_app :: proc(ui: ^dui.Context, data: rawptr) {
+rect_popover_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Rect_Popover_App)(data)
 	_ = dui.button(ui, "Elsewhere")
 	if dui.popover(ui, &state.open, {label = "Picker", anchor_rect = {300, 200, 40, 20}}) {
@@ -117,7 +117,7 @@ popover_anchors_to_rect :: proc(t: ^testing.T) {
 	testing.expect(t, !state.open, "Escape closes it")
 }
 
-segmented_app :: proc(ui: ^dui.Context, data: rawptr) {
+segmented_app :: proc(ui: ^dui.UI, data: rawptr) {
 	if dui.column(ui, {width = dui.fixed(300)}) {
 		dui.segmented(ui, (^int)(data), {"Light", "Dark"}, {label = "Mode", width = dui.grow()})
 	}
@@ -143,7 +143,7 @@ clean_text_takes_text_as_fields_do :: proc(t: ^testing.T) {
 	testing.expect_value(t, dui.clean_text("plain"), "plain")
 }
 
-sticky_app :: proc(ui: ^dui.Context, data: rawptr) {
+sticky_app :: proc(ui: ^dui.UI, data: rawptr) {
 	if dui.scroll(ui, {width = dui.fixed(200), height = dui.fixed(200)}) {
 		if dui.column(ui, {width = dui.grow()}) {
 			if dui.row(ui, {height = dui.fixed(20), position = .Sticky, role = .Heading, label = "Head"}) {}

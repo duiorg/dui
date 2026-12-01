@@ -100,7 +100,7 @@ less :: proc(sort: []dui.Table_Sort, left, right: Person) -> bool {
 	return left.key < right.key
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(24), gap = 8, width = dui.grow(), height = dui.grow()}) {
 		dui.field(ui, &state.filter, {label = "Filter", placeholder = "Filter", width = dui.fixed(240)})
 

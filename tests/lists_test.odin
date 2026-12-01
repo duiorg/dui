@@ -29,7 +29,7 @@ L_App :: struct {
 	rows:   int,
 }
 
-l_app :: proc(ui: ^dui.Context, data: rawptr) {
+l_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^L_App)(data)
 	if dui.row(ui, {padding = dui.all(20), gap = 20, width = dui.grow(), height = dui.grow()}) {
 		if dui.column(ui, {gap = 10, width = dui.fixed(220)}) {

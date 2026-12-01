@@ -228,7 +228,7 @@ region_prepare :: proc(gpu: ^dui.Gpu_Region, app: ^Region_App) -> bool {
 	return false
 }
 
-region_draw :: proc(ui: ^dui.Context, rect: dui.Rect, app: ^Region_App) {
+region_draw :: proc(ui: ^dui.UI, rect: dui.Rect, app: ^Region_App) {
 	dui.region_gpu(ui, region_prepare, app)
 	dui.draw_host(ui, rect, app)
 	dui.draw_rect(ui, {rect.x, rect.y, 5, 5}, {0, 0, 255, 255})
@@ -240,7 +240,7 @@ region_host :: proc(renderer: ^dui.Renderer, rect_px: dui.Rect, density: f32, us
 	app.hosts += 1
 }
 
-region_app :: proc(ui: ^dui.Context, data: rawptr) {
+region_app :: proc(ui: ^dui.UI, data: rawptr) {
 	app := (^Region_App)(data)
 	clip_box := dui.Box {
 		width = dui.fixed(40),

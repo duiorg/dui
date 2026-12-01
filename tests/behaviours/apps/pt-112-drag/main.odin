@@ -47,8 +47,8 @@ State :: struct {
 
 PICKS :: [?]string{"Pick 1", "Pick 2", "Pick 3"}
 
-app :: proc(ui: ^dui.Context, state: ^State) {
-	copy_mod :: proc(ui: ^dui.Context) -> bool {
+app :: proc(ui: ^dui.UI, state: ^State) {
+	copy_mod :: proc(ui: ^dui.UI) -> bool {
 		is_copy := .Ctrl in ui.mods
 		if ui.host.platform == .Mac {
 			is_copy = .Alt in ui.mods

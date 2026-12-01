@@ -7,7 +7,7 @@ State :: struct {
 	last: string,
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {width = dui.grow(), height = dui.grow()}) {
 		if dui.menubar(ui) {
 			if dui.menubar_menu(ui, "File") {

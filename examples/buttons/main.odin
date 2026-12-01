@@ -36,7 +36,7 @@ State :: struct {
 	styled:   bool,
 }
 
-styles :: proc(ui: ^dui.Context, app_state: ^State) {
+styles :: proc(ui: ^dui.UI, app_state: ^State) {
 	if app_state.styled do return
 
 	app_state.styled = true
@@ -64,13 +64,13 @@ styles :: proc(ui: ^dui.Context, app_state: ^State) {
 	app_state.profile.sizes[.Large] = {56, 12}
 }
 
-section :: proc(ui: ^dui.Context, title, note: string) {
+section :: proc(ui: ^dui.UI, title, note: string) {
 	dui.gap(ui, 8)
 	dui.text(ui, title, {weight = .Bold, size = 16})
 	dui.muted(ui, note)
 }
 
-variants :: proc(ui: ^dui.Context, app_state: ^State) {
+variants :: proc(ui: ^dui.UI, app_state: ^State) {
 	section(ui, "Variants and sizes", "Every variant at Small, Medium and Large.")
 	for size in SIZES {
 		dui.scope(ui, int(size))
@@ -85,7 +85,7 @@ variants :: proc(ui: ^dui.Context, app_state: ^State) {
 	}
 }
 
-icons :: proc(ui: ^dui.Context, app_state: ^State) {
+icons :: proc(ui: ^dui.UI, app_state: ^State) {
 	section(
 		ui,
 		"Icons",
@@ -116,7 +116,7 @@ icons :: proc(ui: ^dui.Context, app_state: ^State) {
 	}
 }
 
-toolbar :: proc(ui: ^dui.Context, app_state: ^State) {
+toolbar :: proc(ui: ^dui.UI, app_state: ^State) {
 	section(
 		ui,
 		"Selected and focusable",
@@ -180,7 +180,7 @@ toolbar :: proc(ui: ^dui.Context, app_state: ^State) {
 	)
 }
 
-disabled :: proc(ui: ^dui.Context, app_state: ^State) {
+disabled :: proc(ui: ^dui.UI, app_state: ^State) {
 	section(
 		ui,
 		"Disabled look",
@@ -194,7 +194,7 @@ disabled :: proc(ui: ^dui.Context, app_state: ^State) {
 	}
 }
 
-custom :: proc(ui: ^dui.Context, app_state: ^State) {
+custom :: proc(ui: ^dui.UI, app_state: ^State) {
 	section(
 		ui,
 		"Any content",
@@ -230,7 +230,7 @@ custom :: proc(ui: ^dui.Context, app_state: ^State) {
 	}
 }
 
-checks :: proc(ui: ^dui.Context, app_state: ^State) {
+checks :: proc(ui: ^dui.UI, app_state: ^State) {
 	section(
 		ui,
 		"Checkboxes",
@@ -296,7 +296,7 @@ checks :: proc(ui: ^dui.Context, app_state: ^State) {
 	}
 }
 
-app :: proc(ui: ^dui.Context, app_state: ^State) {
+app :: proc(ui: ^dui.UI, app_state: ^State) {
 	styles(ui, app_state)
 
 	if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {

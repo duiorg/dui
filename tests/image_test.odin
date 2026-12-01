@@ -11,7 +11,7 @@ Img_App :: struct {
 	disabled: bool,
 }
 
-img_app :: proc(ui: ^dui.Context, data: rawptr) {
+img_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Img_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10, disabled = state.disabled}) {
 		if state.boxed {
@@ -222,7 +222,7 @@ image_fades_when_disabled :: proc(t: ^testing.T) {
 	testing.expect_value(t, command.opacity, 0.5)
 }
 
-img_narrow_app :: proc(ui: ^dui.Context, data: rawptr) {
+img_narrow_app :: proc(ui: ^dui.UI, data: rawptr) {
 	if dui.column(ui, {width = dui.fixed(100)}) {
 		dui.image(ui, "wide.png", {alt = "Wide"})
 	}

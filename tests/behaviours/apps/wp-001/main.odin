@@ -42,7 +42,7 @@ State :: struct {
 	locked_switch:   bool,
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {gap = 10, padding = dui.all(16), width = dui.grow()}) {
 		dui.heading(ui, "Fixtures", 18)
 

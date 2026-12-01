@@ -24,7 +24,7 @@ PANEL_TITLE_H :: 32
 PANEL_WIDTH :: 240
 
 @(private)
-floating_panel_end :: proc(ui: ^Context, options: Floating_Panel, loc: runtime.Source_Code_Location, ok: bool) {
+floating_panel_end :: proc(ui: ^UI, options: Floating_Panel, loc: runtime.Source_Code_Location, ok: bool) {
 	if !ok do return
 
 	leave(ui)
@@ -33,7 +33,7 @@ floating_panel_end :: proc(ui: ^Context, options: Floating_Panel, loc: runtime.S
 
 // A non-modal panel over the window, dragged by its title bar. The title bar never leaves the window.
 @(require_results, deferred_in_out = floating_panel_end)
-floating_panel :: proc(ui: ^Context, options: Floating_Panel, loc := #caller_location) -> bool {
+floating_panel :: proc(ui: ^UI, options: Floating_Panel, loc := #caller_location) -> bool {
 	id := make_id(ui, loc, options.key)
 	panel_state, fresh := get_state(ui, sub_id(id, 0xf1), Floating_Panel_State)
 	if fresh {

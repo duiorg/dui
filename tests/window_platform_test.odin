@@ -10,7 +10,7 @@ Wp_App :: struct {
 	precise: bool,
 }
 
-wp_scroll_app :: proc(ui: ^dui.Context, data: rawptr) {
+wp_scroll_app :: proc(ui: ^dui.UI, data: rawptr) {
 	if dui.scroll(ui, {width = dui.fixed(240), height = dui.fixed(200), role = .Scroll_Area, label = "List"}) {
 		for row_idx in 0 ..< 60 {
 			dui.scope(ui, row_idx)
@@ -46,7 +46,7 @@ precise_wheel_follows_fingers_notches_glide :: proc(t: ^testing.T) {
 	testing.expect_value(t, wp_offset(&harness), 70)
 }
 
-wp_region_app :: proc(ui: ^dui.Context, data: rawptr) {
+wp_region_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Wp_App)(data)
 	region := dui.region(ui, {width = dui.fixed(300), height = dui.fixed(300), label = "Canvas"})
 	if region.wheel != {} {
@@ -77,7 +77,7 @@ Wp_Drag :: struct {
 	mark: bool,
 }
 
-wp_drag_app :: proc(ui: ^dui.Context, data: rawptr) {
+wp_drag_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Wp_Drag)(data)
 	if state.mark do dui.window_drag_area(ui, {0, 0, 800, 52})
 	if dui.row(ui, {width = dui.grow(), height = dui.fixed(52), padding = {left = 80}}) {
@@ -131,7 +131,7 @@ wp_count :: proc(user: rawptr) -> int {
 	return (^Wp_Image_Clip)(user).count
 }
 
-wp_empty_app :: proc(ui: ^dui.Context, data: rawptr) {}
+wp_empty_app :: proc(ui: ^dui.UI, data: rawptr) {}
 
 @(test)
 clipboard_images_round_trip :: proc(t: ^testing.T) {

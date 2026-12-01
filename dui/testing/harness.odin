@@ -6,10 +6,10 @@ import "core:mem"
 import "core:strings"
 import "core:unicode/utf8"
 
-App :: proc(ui: ^dui.Context, data: rawptr)
+App :: proc(ui: ^dui.UI, data: rawptr)
 
 Harness :: struct {
-	ui:     dui.Context,
+	ui:     dui.UI,
 	clip:   [dynamic]u8,
 	time:   f64,
 	size:   dui.Vec2,
@@ -97,14 +97,14 @@ start :: proc(
 		clipboard_set = fake_clip_set,
 		image         = fake_image,
 	}
-	dui.context_init(&harness.ui, host)
+	dui.ui_init(&harness.ui, host)
 	harness.ui.styles.motion = 0
 
 	frame(harness)
 }
 
 stop :: proc(harness: ^Harness) {
-	dui.context_destroy(&harness.ui)
+	dui.ui_destroy(&harness.ui)
 	delete(harness.clip)
 	delete(harness.images)
 }

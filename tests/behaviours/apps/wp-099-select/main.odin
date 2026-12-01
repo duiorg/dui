@@ -50,7 +50,7 @@ State :: struct {
 	changes: int,
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(24), gap = 16, width = dui.grow()}) {
 		dui.field(ui, &state.name, {label = "Name", width = dui.fixed(300)})
 		if dui.select(ui, &state.fruit, FRUITS[:], {label = "Fruit", placeholder = "Pick a fruit", width = dui.fixed(220)}).changed {

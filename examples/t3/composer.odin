@@ -12,17 +12,17 @@ toolbar_box :: proc(label: string) -> dui.Box {
 	return box
 }
 
-separator :: proc(ui: ^dui.Context, key: u64) {
+separator :: proc(ui: ^dui.UI, key: u64) {
 	dui.leaf(ui, {key = key, width = dui.fixed(1), height = dui.fixed(16), fill = C_BORDER})
 }
 
-composer_send :: proc(ui: ^dui.Context, state: ^State, thread: ^Thread) {
+composer_send :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 	if send_message(state, thread, strings.to_string(state.composer), ui.time) {
 		strings.builder_reset(&state.composer)
 	}
 }
 
-draw_composer :: proc(ui: ^dui.Context, state: ^State, thread: ^Thread) {
+draw_composer :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 	if dui.column(ui, {width = dui.grow(), align = .Center, padding = {side_pad(state), 4, side_pad(state), 12}}) {
 		if dui.column(ui, {width = dui.grow(max = COL_MAX), gap = 6}) {
 			focused := state.composer_id != 0 && ui.focus == state.composer_id
@@ -59,7 +59,7 @@ draw_composer :: proc(ui: ^dui.Context, state: ^State, thread: ^Thread) {
 	}
 }
 
-draw_toolbar :: proc(ui: ^dui.Context, state: ^State, thread: ^Thread) {
+draw_toolbar :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 	if dui.row(ui, {width = dui.grow(), align = .Center, gap = 4, padding = {0, 0, 0, 0}}) {
 		if dui.box(ui, toolbar_box(MODELS[state.model])) {
 			model_color := C_TEXT_DIM
@@ -196,7 +196,7 @@ draw_toolbar :: proc(ui: ^dui.Context, state: ^State, thread: ^Thread) {
 	}
 }
 
-draw_below :: proc(ui: ^dui.Context, state: ^State) {
+draw_below :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.row(ui, {width = dui.grow(), align = .Center}) {
 		env := "Local"
 		if state.worktree do env = "Worktree"

@@ -19,7 +19,7 @@ A_App :: struct {
 GREY :: dui.Color{200, 200, 200, 255}
 BLUE :: dui.Color{0, 0, 255, 255}
 
-a_app :: proc(ui: ^dui.Context, data: rawptr) {
+a_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^A_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 		fill := GREY

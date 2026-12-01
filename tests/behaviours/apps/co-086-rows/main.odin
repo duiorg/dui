@@ -81,7 +81,7 @@ undo_delete :: proc(state: ^State) {
 	clear(&state.undo)
 }
 
-dropped :: proc(ui: ^dui.Context, state: ^State, name, into: string) {
+dropped :: proc(ui: ^dui.UI, state: ^State, name, into: string) {
 	is_file := false
 	picked := false
 	for file in state.files {
@@ -100,7 +100,7 @@ dropped :: proc(ui: ^dui.Context, state: ^State, name, into: string) {
 	}
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.key_pressed(ui, .Z) {
 		state.late = !state.late
 	}

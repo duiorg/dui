@@ -8,7 +8,7 @@ Anchor_App :: struct {
 	ids: [4]dui.Id,
 }
 
-anchor_app :: proc(ui: ^dui.Context, data: rawptr) {
+anchor_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Anchor_App)(data)
 	if dui.box(ui, {width = dui.fixed(400), height = dui.fixed(300)}) {
 		if dui.box(
@@ -53,7 +53,7 @@ Block_App :: struct {
 	pressed: int,
 }
 
-block_app :: proc(ui: ^dui.Context, data: rawptr) {
+block_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Block_App)(data)
 	if dui.box(ui, {width = dui.fixed(400), height = dui.fixed(300)}) {
 		canvas := dui.region(ui, {width = dui.grow(), height = dui.grow()})

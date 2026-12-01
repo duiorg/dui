@@ -8,7 +8,7 @@ import "core:strings"
 
 Web_Host :: struct {
 	ctx:      runtime.Context,
-	ui:       Context,
+	ui:       UI,
 	out:      ^Output,
 	app:      App_Proc,
 	data:     rawptr,

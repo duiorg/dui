@@ -11,7 +11,7 @@ Shape_Entry :: struct {
 	frame:  u64,
 }
 
-shape :: proc(ui: ^Context, font: Font, size: f32, text: string, rtl := false) -> ^Shaped {
+shape :: proc(ui: ^UI, font: Font, size: f32, text: string, rtl := false) -> ^Shaped {
 	font_size_hash := mix(u64(font) + 7, u64(transmute(u32)size))
 	key := mix(font_size_hash, hash_string(text)) ~ u64(len(text))
 	if rtl do key = mix(key, 0x7a1)
@@ -70,7 +70,7 @@ fallback_shape :: proc(size: f32, text: string, out: ^Shaped, rtl := false) {
 }
 
 @(private)
-evict_shapes :: proc(ui: ^Context) {
+evict_shapes :: proc(ui: ^UI) {
 	if len(ui.shapes) < SHAPE_CACHE_LIMIT || ui.frame % SHAPE_EVICT_EVERY != 0 do return
 
 	dead_keys := make([dynamic]u64, 0, 64, ui.temp)
@@ -217,7 +217,7 @@ can_break_between :: proc(before, after: rune) -> bool {
 }
 
 layout_text :: proc(
-	ui: ^Context,
+	ui: ^UI,
 	text: string,
 	style: Text_Style,
 	max_w: f32,

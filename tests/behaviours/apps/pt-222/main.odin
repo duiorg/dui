@@ -29,7 +29,7 @@ State :: struct {
 	contacts: [len(SECTIONS)][6]dui.Id,
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.row(ui, {padding = dui.all(16), gap = 16, width = dui.grow(), height = dui.grow()}) {
 		if dui.listbox(ui, &state.scenario, {label = "Scenario", width = dui.fixed(150), height = dui.grow()}) {
 			for name in SCENARIOS {
@@ -61,7 +61,7 @@ app :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-rows :: proc(ui: ^dui.Context, state: ^State) {
+rows :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.scroll(
 		ui,
 		{
@@ -93,7 +93,7 @@ rows :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-sections :: proc(ui: ^dui.Context, state: ^State) {
+sections :: proc(ui: ^dui.UI, state: ^State) {
 	jump := dui.link(ui, "Jump to Section D").clicked
 	find_id := dui.id(ui, "find")
 	if dui.shortcut(ui, {dui.primary_mod(ui)}, .F) {
@@ -155,7 +155,7 @@ sections :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-shrink :: proc(ui: ^dui.Context, state: ^State) {
+shrink :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.scroll(
 		ui,
 		{
@@ -177,7 +177,7 @@ shrink :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-bars :: proc(ui: ^dui.Context, state: ^State) {
+bars :: proc(ui: ^dui.UI, state: ^State) {
 	dui.field(ui, &state.note, {label = "Filter", width = dui.fixed(300)})
 	dui.text(ui, fmt.tprintf("Clicked row %d", state.last_row))
 	if dui.scroll(ui, {width = dui.fixed(300), height = dui.fixed(200), role = .Scroll_Area, label = "Bars"}) {
@@ -225,7 +225,7 @@ bars :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-wide :: proc(ui: ^dui.Context) {
+wide :: proc(ui: ^dui.UI) {
 	if dui.scroll(ui, {width = dui.fixed(300), height = dui.fixed(120), role = .Scroll_Area, label = "Wide"}, true) {
 		if dui.row(ui, {gap = 16}) {
 			for i in 0 ..< 40 {
@@ -236,7 +236,7 @@ wide :: proc(ui: ^dui.Context) {
 	}
 }
 
-nested :: proc(ui: ^dui.Context) {
+nested :: proc(ui: ^dui.UI) {
 	if dui.scroll(
 		ui,
 		{
@@ -262,7 +262,7 @@ nested :: proc(ui: ^dui.Context) {
 	}
 }
 
-shift :: proc(ui: ^dui.Context, state: ^State) {
+shift :: proc(ui: ^dui.UI, state: ^State) {
 	dui.field(ui, &state.note, {label = "Note", width = dui.fixed(240)})
 	if strings.builder_len(state.note) > 0 || state.shifted {
 		replacement_result := dui.button(ui, "Replacement", {width = dui.fixed(200)})
@@ -294,7 +294,7 @@ shift :: proc(ui: ^dui.Context, state: ^State) {
 	dui.text(ui, fmt.tprintf("Doubles: %d", state.doubles))
 }
 
-tips :: proc(ui: ^dui.Context, state: ^State) {
+tips :: proc(ui: ^dui.UI, state: ^State) {
 	dui.button(ui, "Edge")
 	dui.tooltip(ui, "Edge tip")
 	if dui.row(ui, {gap = 12, padding = {top = 50}}) {
@@ -327,7 +327,7 @@ tips :: proc(ui: ^dui.Context, state: ^State) {
 	dui.text(ui, fmt.tprintf("Last: %s", state.last))
 }
 
-zoom :: proc(ui: ^dui.Context, state: ^State) {
+zoom :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.scroll(
 		ui,
 		{

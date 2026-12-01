@@ -11,7 +11,7 @@ import sdl "libs/sdl3"
 // drawing or a loop. dui.run uses it; apps with their own loop and renderer can too.
 Window :: struct {
 	window:          ^sdl.Window,
-	ui:              ^Context,
+	ui:              ^UI,
 	out:             ^Output,
 	fixed_prefs:     bool,
 	scale:           f32,
@@ -69,7 +69,7 @@ Window_Change :: enum u8 {
 
 Window_Changes :: bit_set[Window_Change;u8]
 
-window_attach :: proc(win: ^Window, window: ^sdl.Window, ui: ^Context) {
+window_attach :: proc(win: ^Window, window: ^sdl.Window, ui: ^UI) {
 	win.window = window
 	win.ui = ui
 	// Trackpad momentum comes as wheel events, and a click on an inactive window acts at once.
@@ -650,7 +650,7 @@ window_sync_secure :: proc(win: ^Window, out: ^Output) {
 
 // Fills the host's clipboard procs with the system clipboard (on macOS the general pasteboard):
 // text, HTML, file URLs, images and the change count. dui.run does this; apps with their own loop
-// call it before context_init.
+// call it before ui_init.
 window_clipboard :: proc(host: ^Host) {
 	host.clipboard_get = window_clipboard_get
 	host.clipboard_set = window_clipboard_set

@@ -32,13 +32,13 @@ card_rect :: proc(state: ^State, card: Card) -> dui.Rect {
 	return {state.view.x + card.pos.x, state.view.y + card.pos.y, CARD_SIZE.x, CARD_SIZE.y}
 }
 
-draw_cards :: proc(ui: ^dui.Context, rect: dui.Rect, state: ^State) {
+draw_cards :: proc(ui: ^dui.UI, rect: dui.Rect, state: ^State) {
 	for card in state.cards {
 		dui.draw_rect(ui, card_rect(state, card), card.color, 8)
 	}
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if state.load_until > 0 && ui.time >= state.load_until {
 		state.load_until = 0
 		state.loaded = true
@@ -75,7 +75,7 @@ app :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-targets :: proc(ui: ^dui.Context, data: rawptr, out: ^[dynamic]dui.Script_Target) {
+targets :: proc(ui: ^dui.UI, data: rawptr, out: ^[dynamic]dui.Script_Target) {
 	state := (^State)(data)
 	for card in state.cards {
 		rect := card_rect(state, card)
@@ -86,7 +86,7 @@ targets :: proc(ui: ^dui.Context, data: rawptr, out: ^[dynamic]dui.Script_Target
 	}
 }
 
-busy :: proc(ui: ^dui.Context, data: rawptr) -> bool {
+busy :: proc(ui: ^dui.UI, data: rawptr) -> bool {
 	return (^State)(data).load_until > 0
 }
 
@@ -98,7 +98,7 @@ find_card :: proc(state: ^State, name: string) -> ^Card {
 }
 
 // select:Name picks a card without the pointer.
-step_select :: proc(ui: ^dui.Context, arg: string, data: rawptr) -> dui.Script_Result {
+step_select :: proc(ui: ^dui.UI, arg: string, data: rawptr) -> dui.Script_Result {
 	state := (^State)(data)
 	card := find_card(state, arg)
 	if card == nil {
@@ -110,7 +110,7 @@ step_select :: proc(ui: ^dui.Context, arg: string, data: rawptr) -> dui.Script_R
 }
 
 // expect-hits:Name|n checks how often a card was clicked.
-step_expect_hits :: proc(ui: ^dui.Context, arg: string, data: rawptr) -> dui.Script_Result {
+step_expect_hits :: proc(ui: ^dui.UI, arg: string, data: rawptr) -> dui.Script_Result {
 	name, _, want_text := strings.partition(arg, "|")
 	want, _ := strconv.parse_int(want_text)
 	card := find_card((^State)(data), name)
@@ -125,14 +125,14 @@ step_expect_hits :: proc(ui: ^dui.Context, arg: string, data: rawptr) -> dui.Scr
 }
 
 // twice:STEP runs a step two times.
-step_twice :: proc(ui: ^dui.Context, arg: string, data: rawptr) -> dui.Script_Result {
+step_twice :: proc(ui: ^dui.UI, arg: string, data: rawptr) -> dui.Script_Result {
 	dui.script_later(ui, arg)
 	dui.script_later(ui, arg)
 	return .Next
 }
 
 // load:ms starts work that ends ms later; load-idle:ms also waits for it, through busy.
-step_load :: proc(ui: ^dui.Context, arg: string, data: rawptr) -> dui.Script_Result {
+step_load :: proc(ui: ^dui.UI, arg: string, data: rawptr) -> dui.Script_Result {
 	state := (^State)(data)
 	ms, _ := strconv.parse_f64(arg)
 	state.loaded = false
@@ -141,13 +141,13 @@ step_load :: proc(ui: ^dui.Context, arg: string, data: rawptr) -> dui.Script_Res
 	return .Next
 }
 
-step_load_idle :: proc(ui: ^dui.Context, arg: string, data: rawptr) -> dui.Script_Result {
+step_load_idle :: proc(ui: ^dui.UI, arg: string, data: rawptr) -> dui.Script_Result {
 	step_load(ui, arg, data)
 	return .Settle
 }
 
 // await-load runs again each frame until the load is done.
-step_await_load :: proc(ui: ^dui.Context, arg: string, data: rawptr) -> dui.Script_Result {
+step_await_load :: proc(ui: ^dui.UI, arg: string, data: rawptr) -> dui.Script_Result {
 	if !(^State)(data).loaded do return .Again
 
 	dui.script_pass(ui, "await-load")

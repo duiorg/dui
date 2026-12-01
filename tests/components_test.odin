@@ -14,7 +14,7 @@ W_App :: struct {
 	open:   bool,
 }
 
-w_app :: proc(ui: ^dui.Context, data: rawptr) {
+w_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^W_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10, width = dui.grow()}) {
 		if dui.button(ui, "Save", {variant = .Primary}).clicked {
@@ -211,7 +211,7 @@ disclosure_toggle :: proc(t: ^testing.T) {
 @(test)
 text_divider_icon_styles :: proc(t: ^testing.T) {
 	harness: dt.Harness
-	dt.start(&harness, proc(ui: ^dui.Context, data: rawptr) {
+	dt.start(&harness, proc(ui: ^dui.UI, data: rawptr) {
 		if dui.column(ui, {padding = dui.all(20), gap = 10, width = dui.fixed(300)}) {
 			dui.heading(ui, "Title")
 			dui.label(ui, "Name")

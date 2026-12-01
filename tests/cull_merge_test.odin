@@ -18,7 +18,7 @@ merge_width :: proc(item_idx: int) -> f32 {
 	return f32(40 + (item_idx * 29) % 120)
 }
 
-merge_item :: proc(ui: ^dui.Context, section: string, item_idx: int, box: dui.Box) {
+merge_item :: proc(ui: ^dui.UI, section: string, item_idx: int, box: dui.Box) {
 	item_box := box
 	item_box.key = u64(item_idx)
 	item_box.role = .Group
@@ -37,7 +37,7 @@ merge_item :: proc(ui: ^dui.Context, section: string, item_idx: int, box: dui.Bo
 
 GRID_COLUMNS := [3]dui.Size{{kind = .Fit}, {kind = .Fit}, {kind = .Fit}}
 
-merge_app :: proc(ui: ^dui.Context, data: rawptr) {
+merge_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Merge_App)(data)
 	ui.cull_disabled = state.off
 	if dui.scroll(ui, {width = dui.grow(), height = dui.fixed(400), role = .Scroll_Area, label = "Doc"}) {

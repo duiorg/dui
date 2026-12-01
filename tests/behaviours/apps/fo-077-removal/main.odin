@@ -18,7 +18,7 @@ State :: struct {
 	order:              [3]int,
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.shortcut(ui, {.Cmd}, .R) {
 		state.order = {state.order[1], state.order[2], state.order[0]}
 	}

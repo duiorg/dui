@@ -10,7 +10,7 @@ Sk_App :: struct {
 	rows:   int,
 }
 
-sk_app :: proc(ui: ^dui.Context, data: rawptr) {
+sk_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Sk_App)(data)
 	if dui.row(ui, {padding = dui.all(20), gap = 20}) {
 		if dui.scroll(
@@ -200,7 +200,7 @@ Gutter_App :: struct {
 	clicked: int,
 }
 
-gutter_app :: proc(ui: ^dui.Context, data: rawptr) {
+gutter_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Gutter_App)(data)
 	if dui.scroll(
 		ui,

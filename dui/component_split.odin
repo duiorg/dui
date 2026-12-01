@@ -32,7 +32,7 @@ Splitter_Draw :: struct {
 }
 
 @(private)
-splitter_draw :: proc(ui: ^Context, node: ^Node) {
+splitter_draw :: proc(ui: ^UI, node: ^Node) {
 	data := (^Splitter_Draw)(node.draw_data)
 	rect := node_rect(node)
 
@@ -50,7 +50,7 @@ splitter_draw :: proc(ui: ^Context, node: ^Node) {
 	}
 }
 
-splitter :: proc(ui: ^Context, size: ^f32, options: Splitter, loc := #caller_location) -> Result {
+splitter :: proc(ui: ^UI, size: ^f32, options: Splitter, loc := #caller_location) -> Result {
 	id := make_id(ui, loc, options.key)
 	entered := ui.focus == id && options.collapsed != nil && key_pressed(ui, .Enter)
 	result := interact(ui, id)

@@ -59,7 +59,7 @@ State :: struct {
 	toast_at:       f64,
 }
 
-toast :: proc(ui: ^dui.Context, state: ^State, text: string) {
+toast :: proc(ui: ^dui.UI, state: ^State, text: string) {
 	delete(state.toast)
 	state.toast = strings.clone(text)
 	state.toast_at = ui.time
@@ -101,7 +101,7 @@ button_box :: proc(label: string, active := false, ghost := false, key: u64 = 0)
 }
 
 icon_button :: proc(
-	ui: ^dui.Context,
+	ui: ^dui.UI,
 	kind: Glyph,
 	label: string,
 	size: f32 = 28,
@@ -133,7 +133,7 @@ plural :: proc(count: int, word: string) -> string {
 	return fmt.tprintf("%d %s%s", count, word, suffix)
 }
 
-handle_shortcuts :: proc(ui: ^dui.Context, state: ^State) {
+handle_shortcuts :: proc(ui: ^dui.UI, state: ^State) {
 	cmd := dui.primary_mod(ui)
 	if dui.shortcut(ui, {cmd}, .N) {
 		new_thread(state, state.selected.project)
@@ -165,7 +165,7 @@ handle_shortcuts :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-update_sims :: proc(ui: ^dui.Context, state: ^State) {
+update_sims :: proc(ui: ^dui.UI, state: ^State) {
 	for project in state.projects {
 		for thread in project.threads {
 			wake_at := update_sim(state, thread, ui.time)
@@ -178,7 +178,7 @@ update_sims :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-draw_toast :: proc(ui: ^dui.Context, state: ^State) {
+draw_toast :: proc(ui: ^dui.UI, state: ^State) {
 	age := ui.time - state.toast_at
 	visible := len(state.toast) > 0 && age < 2.6
 	if visible do dui.wake(ui, state.toast_at + 2.6)
@@ -212,7 +212,7 @@ draw_toast :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	narrow := ui.size.x < NARROW_W
 	if narrow != state.narrow {
 		state.narrow = narrow

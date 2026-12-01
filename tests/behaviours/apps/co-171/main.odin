@@ -33,7 +33,7 @@ move :: proc(list: ^[dynamic]$T, result: dui.Reorder) {
 	inject_at(list, result.to, item)
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {
 		if dui.column(ui, {padding = dui.all(24), gap = 12, width = dui.grow()}) {
 			dui.heading(ui, "Drag")

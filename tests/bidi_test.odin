@@ -19,7 +19,7 @@ bidi_layout :: proc(harness: ^dt.Harness, text: string, max_w: f32 = 0, dir := d
 	return dui.layout_text(&harness.ui, text, style, max_w, context.temp_allocator)
 }
 
-bidi_empty_app :: proc(ui: ^dui.Context, data: rawptr) {}
+bidi_empty_app :: proc(ui: ^dui.UI, data: rawptr) {}
 
 @(test)
 bidi_levels_follow_uax9 :: proc(t: ^testing.T) {
@@ -81,7 +81,7 @@ pure_rtl_is_reversed_and_right_aligned :: proc(t: ^testing.T) {
 @(test)
 rtl_text_node_draws_right_aligned :: proc(t: ^testing.T) {
 	harness: dt.Harness
-	dt.start(&harness, proc(ui: ^dui.Context, data: rawptr) {
+	dt.start(&harness, proc(ui: ^dui.UI, data: rawptr) {
 		if dui.column(ui, {width = dui.fixed(200)}) {
 			dui.text(ui, "אבג", {width = dui.fixed(120), size = 10})
 			dui.text(ui, "abc", {width = dui.fixed(120), size = 10, dir = .RTL})
@@ -225,7 +225,7 @@ Bidi_Doc :: struct {
 @(test)
 selection_rects_are_drawn_per_run :: proc(t: ^testing.T) {
 	harness: dt.Harness
-	dt.start(&harness, proc(ui: ^dui.Context, data: rawptr) {
+	dt.start(&harness, proc(ui: ^dui.UI, data: rawptr) {
 		dui.text(ui, MIXED, {selectable = true, size = 10})
 	})
 	defer dt.stop(&harness)
@@ -251,7 +251,7 @@ arrow_keys_move_visually :: proc(t: ^testing.T) {
 	defer strings.builder_destroy(&doc.field)
 
 	harness: dt.Harness
-	dt.start(&harness, proc(ui: ^dui.Context, data: rawptr) {
+	dt.start(&harness, proc(ui: ^dui.UI, data: rawptr) {
 			doc := (^Bidi_Doc)(data)
 			dui.field(ui, &doc.field, {label = "Bidi", width = dui.fixed(300)})
 		}, &doc)
@@ -331,7 +331,7 @@ rtl_field_caret_starts_at_right :: proc(t: ^testing.T) {
 	defer strings.builder_destroy(&doc.field)
 
 	harness: dt.Harness
-	dt.start(&harness, proc(ui: ^dui.Context, data: rawptr) {
+	dt.start(&harness, proc(ui: ^dui.UI, data: rawptr) {
 			doc := (^Bidi_Doc)(data)
 			dui.field(ui, &doc.field, {label = "Rtl", width = dui.fixed(200), dir = .RTL})
 		}, &doc)

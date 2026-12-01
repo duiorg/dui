@@ -14,7 +14,7 @@ Bs_App :: struct {
 	box: dui.Box,
 }
 
-bs_app :: proc(ui: ^dui.Context, data: rawptr) {
+bs_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Bs_App)(data)
 	if dui.column(ui, {padding = dui.all(20)}) {
 		box := state.box

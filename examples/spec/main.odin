@@ -283,7 +283,7 @@ load :: proc(doc: ^Doc, path: string) -> bool {
 	return len(doc.items) > 0
 }
 
-render :: proc(ui: ^dui.Context, doc: ^Doc, item_idx: int) -> int {
+render :: proc(ui: ^dui.UI, doc: ^Doc, item_idx: int) -> int {
 	item := &doc.items[item_idx]
 	switch item.kind {
 	case .Text:
@@ -323,14 +323,14 @@ render :: proc(ui: ^dui.Context, doc: ^Doc, item_idx: int) -> int {
 	return item_idx + 1
 }
 
-render_range :: proc(ui: ^dui.Context, doc: ^Doc, from, to: int) {
+render_range :: proc(ui: ^dui.UI, doc: ^Doc, from, to: int) {
 	item_idx := from
 	for item_idx < to {
 		item_idx = render(ui, doc, item_idx)
 	}
 }
 
-update_stats :: proc(ui: ^dui.Context, state: ^State) {
+update_stats :: proc(ui: ^dui.UI, state: ^State) {
 	stats := dui.stats(ui)
 	timings := [4]f64{stats.build_ms, stats.end_ms, stats.render_ms, stats.present_ms}
 
@@ -348,7 +348,7 @@ update_stats :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-auto_scroll :: proc(ui: ^dui.Context, state: ^State) {
+auto_scroll :: proc(ui: ^dui.UI, state: ^State) {
 	elapsed := f32(ui.time - state.last_t)
 	state.last_t = ui.time
 	if !state.auto || state.scroll_id == 0 do return
@@ -364,14 +364,14 @@ auto_scroll :: proc(ui: ^dui.Context, state: ^State) {
 	}
 }
 
-stat :: proc(ui: ^dui.Context, name, value: string) {
+stat :: proc(ui: ^dui.UI, name, value: string) {
 	if dui.row(ui, {gap = 4, align = .Center}) {
 		dui.text(ui, name, {color = MUTED_FG, size = 12})
 		dui.text(ui, value, {mono = true, size = 12})
 	}
 }
 
-toolbar :: proc(ui: ^dui.Context, state: ^State) {
+toolbar :: proc(ui: ^dui.UI, state: ^State) {
 	doc := &state.doc
 	stats := dui.stats(ui)
 	if dui.column(ui, {width = dui.grow(), padding = dui.pad(12, 8), gap = 8, fill = MUTED, text = {size = 13}}) {
@@ -422,7 +422,7 @@ cull_off := false
 NARROW_WINDOW :: 1600
 MAX_TEXT_WIDTH :: 1280
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if cull_off {
 		ui.cull_disabled = true
 		cull_off = false
@@ -479,7 +479,7 @@ app :: proc(ui: ^dui.Context, state: ^State) {
 	state.skipped = dui.culled_count(ui)
 }
 
-bench :: proc(ui: ^dui.Context, state: ^State) {
+bench :: proc(ui: ^dui.UI, state: ^State) {
 	if state.bench <= 0 do return
 
 	stats := dui.stats(ui)

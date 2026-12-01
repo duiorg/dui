@@ -28,13 +28,13 @@ log :: proc(app_state: ^State, line: string) {
 	}
 }
 
-section :: proc(ui: ^dui.Context, title, note: string) {
+section :: proc(ui: ^dui.UI, title, note: string) {
 	dui.gap(ui, 8)
 	dui.text(ui, title, {weight = .Bold, size = 16})
 	dui.muted(ui, note)
 }
 
-search :: proc(ui: ^dui.Context, app_state: ^State) {
+search :: proc(ui: ^dui.UI, app_state: ^State) {
 	section(
 		ui,
 		"Custom adornments",
@@ -63,7 +63,7 @@ search :: proc(ui: ^dui.Context, app_state: ^State) {
 	dui.field_end(ui)
 }
 
-adornments :: proc(ui: ^dui.Context, app_state: ^State) {
+adornments :: proc(ui: ^dui.UI, app_state: ^State) {
 	section(
 		ui,
 		"Prefix and suffix",
@@ -84,7 +84,7 @@ adornments :: proc(ui: ^dui.Context, app_state: ^State) {
 	}
 }
 
-rename :: proc(ui: ^dui.Context, app_state: ^State) {
+rename :: proc(ui: ^dui.UI, app_state: ^State) {
 	section(
 		ui,
 		"Commit and cancel",
@@ -127,7 +127,7 @@ rename :: proc(ui: ^dui.Context, app_state: ^State) {
 	}
 }
 
-validation :: proc(ui: ^dui.Context, app_state: ^State) {
+validation :: proc(ui: ^dui.UI, app_state: ^State) {
 	section(
 		ui,
 		"Invalid and password",
@@ -156,7 +156,7 @@ validation :: proc(ui: ^dui.Context, app_state: ^State) {
 	}
 }
 
-styled :: proc(ui: ^dui.Context, app_state: ^State) {
+styled :: proc(ui: ^dui.UI, app_state: ^State) {
 	if !app_state.styled {
 		app_state.styled = true
 		app_state.soft_st = ui.styles.field
@@ -181,7 +181,7 @@ styled :: proc(ui: ^dui.Context, app_state: ^State) {
 	)
 }
 
-area :: proc(ui: ^dui.Context, app_state: ^State) {
+area :: proc(ui: ^dui.UI, app_state: ^State) {
 	section(ui, "Text area", "rows sets the starting height and max_rows where it stops growing and scrolls.")
 	dui.text_area(
 		ui,
@@ -190,7 +190,7 @@ area :: proc(ui: ^dui.Context, app_state: ^State) {
 	)
 }
 
-app :: proc(ui: ^dui.Context, app_state: ^State) {
+app :: proc(ui: ^dui.UI, app_state: ^State) {
 	if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {
 		if dui.column(ui, {padding = dui.all(24), gap = 10, width = dui.grow()}) {
 			dui.heading(ui, "Fields")

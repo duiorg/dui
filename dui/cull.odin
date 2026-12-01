@@ -3,12 +3,12 @@ package dui
 import "base:runtime"
 
 @(private)
-focus_within :: proc(ui: ^Context, id: Id) -> bool {
+focus_within :: proc(ui: ^UI, id: Id) -> bool {
 	return within(ui, ui.focus, id)
 }
 
 @(private)
-within :: proc(ui: ^Context, node_id, id: Id) -> bool {
+within :: proc(ui: ^UI, node_id, id: Id) -> bool {
 	ancestor_id := node_id
 	for _ in 0 ..< 256 {
 		if ancestor_id == 0 do return false
@@ -23,7 +23,7 @@ within :: proc(ui: ^Context, node_id, id: Id) -> bool {
 }
 
 @(private)
-try_cull :: proc(ui: ^Context, id: Id, box: Box) -> bool {
+try_cull :: proc(ui: ^UI, id: Id, box: Box) -> bool {
 	if ui.cull_disabled || ui.no_cull || box.position == .Absolute || box.position == .Sticky {
 		return false
 	}
@@ -132,7 +132,7 @@ grid_run_height :: proc(run: ^Grid_Run, row_gap: f32) -> f32 {
 
 @(private)
 merge_grid_cell :: proc(
-	ui: ^Context,
+	ui: ^UI,
 	parent_idx: i32,
 	id: Id,
 	span: int,
@@ -199,7 +199,7 @@ merge_grid_cell :: proc(
 }
 
 @(private)
-split_grid_run :: proc(ui: ^Context, parent_idx: i32) {
+split_grid_run :: proc(ui: ^UI, parent_idx: i32) {
 	spacer_idx := ui.nodes[parent_idx].last
 	if spacer_idx < 0 || ui.nodes[spacer_idx].grid_run == 0 {
 		return
@@ -251,7 +251,7 @@ split_grid_run :: proc(ui: ^Context, parent_idx: i32) {
 }
 
 @(private)
-advance_grid_column :: proc(ui: ^Context, parent_idx: i32, child_idx: i32) {
+advance_grid_column :: proc(ui: ^UI, parent_idx: i32, child_idx: i32) {
 	parent_node := &ui.nodes[parent_idx]
 	column_count := grid_column_count(parent_node)
 	if column_count == 0 || !in_flow(&ui.nodes[child_idx]) {
@@ -266,7 +266,7 @@ advance_grid_column :: proc(ui: ^Context, parent_idx: i32, child_idx: i32) {
 }
 
 @(private)
-merge_culled :: proc(ui: ^Context, parent_idx: i32, width: Size, rect: Rect) -> (i32, bool) {
+merge_culled :: proc(ui: ^UI, parent_idx: i32, width: Size, rect: Rect) -> (i32, bool) {
 	parent_node := &ui.nodes[parent_idx]
 	is_grid := .Grid in parent_node.flags
 	is_plain_column := parent_node.box.dir == .Column && !parent_node.box.wrap && parent_node.box.justify != .Between
@@ -289,7 +289,7 @@ merge_culled :: proc(ui: ^Context, parent_idx: i32, width: Size, rect: Rect) -> 
 }
 
 @(private)
-current_scroller :: proc(ui: ^Context) -> (Id, Vec2) {
+current_scroller :: proc(ui: ^UI) -> (Id, Vec2) {
 	for stack_pos := len(ui.stack) - 1; stack_pos >= 0; stack_pos -= 1 {
 		node_idx := ui.stack[stack_pos]
 		node := &ui.nodes[node_idx]
@@ -299,7 +299,7 @@ current_scroller :: proc(ui: ^Context) -> (Id, Vec2) {
 }
 
 @(private)
-enter_or_cull :: proc(ui: ^Context, box: Box, loc: runtime.Source_Code_Location) -> bool {
+enter_or_cull :: proc(ui: ^UI, box: Box, loc: runtime.Source_Code_Location) -> bool {
 	id := make_id(ui, loc, box.key)
 	if try_cull(ui, id, box) do return false
 
@@ -313,7 +313,7 @@ enter_or_cull :: proc(ui: ^Context, box: Box, loc: runtime.Source_Code_Location)
 }
 
 @(private)
-check_culled :: proc(ui: ^Context) {
+check_culled :: proc(ui: ^UI) {
 	zone(.Cull_Check)
 
 	clear(&ui.uncull)
@@ -378,6 +378,6 @@ run_item_rect :: proc(
 	return item_rect
 }
 
-culled_count :: proc(ui: ^Context) -> int {
+culled_count :: proc(ui: ^UI) -> int {
 	return len(ui.culled)
 }

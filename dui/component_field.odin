@@ -127,7 +127,7 @@ Edit_State :: struct {
 }
 
 @(private)
-edit_destroy :: proc(ui: ^Context, data: rawptr) {
+edit_destroy :: proc(ui: ^UI, data: rawptr) {
 	edit_state := (^Edit_State)(data)
 	for entry in edit_state.undo {
 		delete(entry.text, ui.allocator)
@@ -146,7 +146,7 @@ edit_destroy :: proc(ui: ^Context, data: rawptr) {
 
 @(private)
 Edit_Ctx :: struct {
-	ui:         ^Context,
+	ui:         ^UI,
 	state:      ^Edit_State,
 	buffer:     ^[dynamic]u8,
 	style:      Text_Style,
@@ -1185,7 +1185,7 @@ Edit_Commands :: bit_set[Edit_Command]
 
 // What the focused text field can do now. While a menu or menu button has focus, it is the field
 // focused before, as a native Edit menu sees the first responder. Call it as the menu opens.
-edit_commands :: proc(ui: ^Context) -> Edit_Commands {
+edit_commands :: proc(ui: ^UI) -> Edit_Commands {
 	if ui.edit_target == 0 do return {}
 
 	caps := ui.edit_caps
@@ -1197,7 +1197,7 @@ edit_commands :: proc(ui: ^Context) -> Edit_Commands {
 }
 
 // Runs an Edit menu command on the field edit_commands describes, as its keyboard shortcut would.
-edit_command :: proc(ui: ^Context, command: Edit_Command) {
+edit_command :: proc(ui: ^UI, command: Edit_Command) {
 	if command not_in ui.edit_caps do return
 
 	ui.edit_queued = command
@@ -1205,7 +1205,7 @@ edit_command :: proc(ui: ^Context, command: Edit_Command) {
 }
 
 // The standard Edit menu items, enabled by edit_commands. Call inside a menu.
-edit_menu_items :: proc(ui: ^Context) {
+edit_menu_items :: proc(ui: ^UI) {
 	can := edit_commands(ui)
 	redo_hint := "Ctrl+Y"
 	if ui.host.platform == .Mac do redo_hint = "⇧⌘Z"
@@ -1240,7 +1240,7 @@ edit_menu_items :: proc(ui: ^Context) {
 }
 
 @(private)
-edit_target_update :: proc(ui: ^Context) {
+edit_target_update :: proc(ui: ^UI) {
 	if ui.edit_target == 0 || ui.focus == ui.edit_target {
 		return
 	}
@@ -1304,7 +1304,7 @@ Text_Menu :: struct {
 }
 
 @(private)
-key_hint :: proc(ui: ^Context, key: string) -> string {
+key_hint :: proc(ui: ^UI, key: string) -> string {
 	if ui.host.platform == .Mac {
 		return strings.concatenate({"⌘", key}, ui.temp)
 	}
@@ -1313,7 +1313,7 @@ key_hint :: proc(ui: ^Context, key: string) -> string {
 }
 
 @(private)
-text_menu :: proc(ui: ^Context, can: Text_Menu) -> (action: Edit_Action, open: bool) {
+text_menu :: proc(ui: ^UI, can: Text_Menu) -> (action: Edit_Action, open: bool) {
 	editable := can.editable
 
 	if context_menu(ui, {key = u64(ui.last_id)}) {
@@ -1592,7 +1592,7 @@ A11Y_LINES_MAX :: 1 << 18
 
 // One box per visual line of a field's value, with its grapheme boxes, for AT text queries.
 @(private)
-field_a11y_lines :: proc(ui: ^Context, node: ^Node, value: string) -> []A11y_Line {
+field_a11y_lines :: proc(ui: ^UI, node: ^Node, value: string) -> []A11y_Line {
 	// Huge values fall back to per-line runs, so a pasted dump does not stall every frame.
 	if node.draw != field_draw || node.draw_data == nil || len(value) > A11Y_LINES_MAX {
 		return nil
@@ -1644,7 +1644,7 @@ field_a11y_lines :: proc(ui: ^Context, node: ^Node, value: string) -> []A11y_Lin
 }
 
 @(private)
-field_draw :: proc(ui: ^Context, node: ^Node) {
+field_draw :: proc(ui: ^UI, node: ^Node) {
 	field_draw := (^Field_Draw)(node.draw_data)
 	style := field_draw.style
 	padding := field_draw.padding
@@ -1788,7 +1788,7 @@ Field_Open :: struct {
 	placed:    bool,
 }
 
-field :: proc(ui: ^Context, builder: ^strings.Builder, options: Field = {}, loc := #caller_location) -> Result {
+field :: proc(ui: ^UI, builder: ^strings.Builder, options: Field = {}, loc := #caller_location) -> Result {
 	if options.prefix == "" && options.suffix == "" {
 		return field_impl(ui, builder, options, false, loc)
 	}
@@ -1807,17 +1807,17 @@ field :: proc(ui: ^Context, builder: ^strings.Builder, options: Field = {}, loc 
 	return result
 }
 
-text_area :: proc(ui: ^Context, builder: ^strings.Builder, options: Field = {}, loc := #caller_location) -> Result {
+text_area :: proc(ui: ^UI, builder: ^strings.Builder, options: Field = {}, loc := #caller_location) -> Result {
 	return field_impl(ui, builder, options, true, loc)
 }
 
-field_begin :: proc(ui: ^Context, builder: ^strings.Builder, options: Field = {}, loc := #caller_location) -> Result {
+field_begin :: proc(ui: ^UI, builder: ^strings.Builder, options: Field = {}, loc := #caller_location) -> Result {
 	return field_begin_as(ui, builder, options, .None, loc)
 }
 
 // A search field: a magnifier at the leading edge, a clear button while it has text, and
 // Escape empties it. Enter keeps the text and sets submitted.
-search_field :: proc(ui: ^Context, builder: ^strings.Builder, options: Field = {}, loc := #caller_location) -> Result {
+search_field :: proc(ui: ^UI, builder: ^strings.Builder, options: Field = {}, loc := #caller_location) -> Result {
 	options := options
 	if options.label == "" do options.label = "Search"
 	if options.placeholder == "" do options.placeholder = "Search"
@@ -1857,7 +1857,7 @@ search_field :: proc(ui: ^Context, builder: ^strings.Builder, options: Field = {
 
 @(private)
 field_begin_as :: proc(
-	ui: ^Context,
+	ui: ^UI,
 	builder: ^strings.Builder,
 	options: Field,
 	role: Role,
@@ -1889,7 +1889,7 @@ field_begin_as :: proc(
 	return result
 }
 
-field_text :: proc(ui: ^Context) {
+field_text :: proc(ui: ^UI) {
 	frame := field_frame(ui)
 	assert(frame != nil, "dui: field_text outside field_begin")
 	open := (^Field_Open)(frame.draw_data)
@@ -1907,7 +1907,7 @@ field_text :: proc(ui: ^Context) {
 	ui.nodes[node_idx].draw_data = open.draw
 }
 
-field_end :: proc(ui: ^Context) {
+field_end :: proc(ui: ^UI) {
 	frame := field_frame(ui)
 	assert(frame != nil, "dui: field_end outside field_begin")
 	open := (^Field_Open)(frame.draw_data)
@@ -1921,7 +1921,7 @@ field_end :: proc(ui: ^Context) {
 }
 
 @(private)
-field_frame :: proc(ui: ^Context) -> ^Node {
+field_frame :: proc(ui: ^UI) -> ^Node {
 	for stack_idx := len(ui.stack) - 1; stack_idx >= 0; stack_idx -= 1 {
 		node := &ui.nodes[ui.stack[stack_idx]]
 		if node.draw_data != nil && node.draw == nil && .Text_Input in node.flags {
@@ -1934,7 +1934,7 @@ field_frame :: proc(ui: ^Context) -> ^Node {
 
 @(private)
 field_impl :: proc(
-	ui: ^Context,
+	ui: ^UI,
 	builder: ^strings.Builder,
 	options: Field,
 	multiline: bool,
@@ -1954,7 +1954,7 @@ field_impl :: proc(
 }
 
 @(private)
-field_node :: proc(ui: ^Context, node_idx: i32, open: ^Field_Open) {
+field_node :: proc(ui: ^UI, node_idx: i32, open: ^Field_Open) {
 	node := &ui.nodes[node_idx]
 	options := &open.options
 	node.box.shadow = open.ring
@@ -2007,7 +2007,7 @@ field_can :: proc(edit: ^Edit_Ctx) -> Text_Menu {
 }
 
 @(private)
-field_menu :: proc(ui: ^Context, open: ^Field_Open) -> bool {
+field_menu :: proc(ui: ^UI, open: ^Field_Open) -> bool {
 	edit := &open.edit
 	edit_state := edit.state
 	edit_state.menu_open = false
@@ -2047,7 +2047,7 @@ field_snapshot :: proc(edit_state: ^Edit_State, text: string) {
 
 @(private)
 field_core :: proc(
-	ui: ^Context,
+	ui: ^UI,
 	builder: ^strings.Builder,
 	options: Field,
 	multiline: bool,
@@ -2966,7 +2966,7 @@ field_core :: proc(
 }
 
 @(private)
-key_moved :: proc(ui: ^Context) -> bool {
+key_moved :: proc(ui: ^UI) -> bool {
 	for event in ui.events {
 		if event.kind == .Key && event.handled {
 			return true
@@ -2976,7 +2976,7 @@ key_moved :: proc(ui: ^Context) -> bool {
 	return false
 }
 
-concat3 :: proc(ui: ^Context, a, b, c: string) -> string {
+concat3 :: proc(ui: ^UI, a, b, c: string) -> string {
 	buffer := make([]u8, len(a) + len(b) + len(c), ui.temp)
 	copy(buffer, a)
 	copy(buffer[len(a):], b)
@@ -2998,7 +2998,7 @@ Sel_State :: struct {
 }
 
 @(private)
-sel_copy :: proc(ui: ^Context, text: string, selection: ^Sel_State, spans: []Span = nil) {
+sel_copy :: proc(ui: ^UI, text: string, selection: ^Sel_State, spans: []Span = nil) {
 	lo := min(selection.anchor, selection.head)
 	hi := max(selection.anchor, selection.head)
 	if lo < hi {
@@ -3007,7 +3007,7 @@ sel_copy :: proc(ui: ^Context, text: string, selection: ^Sel_State, spans: []Spa
 }
 
 @(private)
-selection_layout :: proc(ui: ^Context, node: ^Node, wrap_w: f32) -> ^Text_Layout {
+selection_layout :: proc(ui: ^UI, node: ^Node, wrap_w: f32) -> ^Text_Layout {
 	max_w: f32 = 0
 	if node.wrap do max_w = wrap_w
 
@@ -3017,7 +3017,7 @@ selection_layout :: proc(ui: ^Context, node: ^Node, wrap_w: f32) -> ^Text_Layout
 }
 
 @(private)
-sel_keys :: proc(ui: ^Context, node: ^Node, selection: ^Sel_State, wrap_w: f32) {
+sel_keys :: proc(ui: ^UI, node: ^Node, selection: ^Sel_State, wrap_w: f32) {
 	text := node.text
 	primary := primary_mod(ui)
 	word := word_mod(ui)
@@ -3083,7 +3083,7 @@ sel_keys :: proc(ui: ^Context, node: ^Node, selection: ^Sel_State, wrap_w: f32) 
 }
 
 @(private)
-selectable_text :: proc(ui: ^Context, node_idx: i32, result: Result, menu: bool) {
+selectable_text :: proc(ui: ^UI, node_idx: i32, result: Result, menu: bool) {
 	node := &ui.nodes[node_idx]
 	selection, _ := get_state(ui, sub_id(node.id, SELECTION_STATE_TAG), Sel_State)
 	text := node.text
@@ -3219,7 +3219,7 @@ selectable_text :: proc(ui: ^Context, node_idx: i32, result: Result, menu: bool)
 }
 
 @(private)
-paint_text_selection :: proc(ui: ^Context, node: ^Node, x, y: f32) {
+paint_text_selection :: proc(ui: ^UI, node: ^Node, x, y: f32) {
 	selection := peek_state(ui, sub_id(node.id, SELECTION_STATE_TAG), Sel_State)
 	if selection == nil || selection.anchor == selection.head {
 		return
@@ -3228,21 +3228,21 @@ paint_text_selection :: proc(ui: ^Context, node: ^Node, x, y: f32) {
 	draw_selection(ui, node.layout, x, y, selection.anchor, selection.head, ui.styles.selection)
 }
 
-text_selection :: proc(ui: ^Context, id: Id) -> (int, int) {
+text_selection :: proc(ui: ^UI, id: Id) -> (int, int) {
 	selection := peek_state(ui, sub_id(id, SELECTION_STATE_TAG), Sel_State)
 	if selection == nil do return 0, 0
 
 	return min(selection.anchor, selection.head), max(selection.anchor, selection.head)
 }
 
-field_selection :: proc(ui: ^Context, id: Id) -> (int, int) {
+field_selection :: proc(ui: ^UI, id: Id) -> (int, int) {
 	edit_state := peek_state(ui, sub_id(id, EDIT_STATE_TAG), Edit_State)
 	if edit_state == nil do return 0, 0
 
 	return min(edit_state.anchor, edit_state.head), max(edit_state.anchor, edit_state.head)
 }
 
-composing :: proc(ui: ^Context) -> bool {
+composing :: proc(ui: ^UI) -> bool {
 	for event in ui.events {
 		if event.kind == .Compose && !event.handled && len(event.text) > 0 {
 			return true
@@ -3256,7 +3256,7 @@ composing :: proc(ui: ^Context) -> bool {
 	return edit_state != nil && len(edit_state.compose) > 0
 }
 
-set_field_selection :: proc(ui: ^Context, id: Id, anchor, head: int) {
+set_field_selection :: proc(ui: ^UI, id: Id, anchor, head: int) {
 	edit_state := peek_state(ui, sub_id(id, EDIT_STATE_TAG), Edit_State)
 	if edit_state == nil do return
 

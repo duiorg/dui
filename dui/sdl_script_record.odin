@@ -38,7 +38,7 @@ Record :: struct {
 	quiet:   bool,
 }
 
-script_host :: proc(ui: ^Context) -> ^Sdl_Host {
+script_host :: proc(ui: ^UI) -> ^Sdl_Host {
 	host := (^Sdl_Host)(ui.host.user)
 	if host.main != nil do host = host.main
 	return host

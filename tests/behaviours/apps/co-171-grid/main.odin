@@ -22,7 +22,7 @@ TREE_COLUMNS := [?]dui.Column{{label = "Item", width = 140}, {label = "Detail", 
 
 TREE_KEYS := [?]u64{1, 2}
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.row(ui, {padding = dui.all(24), gap = 24, width = dui.grow(), height = dui.grow()}) {
 		keys := make([]u64, ROWS, context.temp_allocator)
 		for row in 0 ..< ROWS {

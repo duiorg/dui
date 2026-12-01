@@ -14,7 +14,7 @@ State :: struct {
 	height: f32,
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(24), gap = 16, width = dui.grow()}) {
 		dui.field(ui, &state.name, {label = "Name", width = dui.fixed(300)})
 		dui.slider(

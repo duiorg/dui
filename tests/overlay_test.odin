@@ -13,7 +13,7 @@ O_App :: struct {
 	name:         strings.Builder,
 }
 
-o_app :: proc(ui: ^dui.Context, data: rawptr) {
+o_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^O_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 		if dui.button(ui, "Options").clicked {
@@ -224,7 +224,7 @@ Palette_App :: struct {
 	direct: bool,
 }
 
-palette_app :: proc(ui: ^dui.Context, data: rawptr) {
+palette_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Palette_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 		dui.button(ui, "Background")
@@ -320,7 +320,7 @@ Float_App :: struct {
 	inside:       int,
 }
 
-float_app :: proc(ui: ^dui.Context, data: rawptr) {
+float_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Float_App)(data)
 	if dui.row(ui, {padding = dui.all(10), gap = 10}) {
 		canvas := dui.region(ui, {width = dui.fixed(300), height = dui.fixed(300), focusable = true, label = "Canvas"})
@@ -414,7 +414,7 @@ Takes_App :: struct {
 	kept_x: dui.Id,
 }
 
-takes_app :: proc(ui: ^dui.Context, data: rawptr) {
+takes_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Takes_App)(data)
 	if dui.column(ui, {padding = dui.all(10), width = dui.fixed(120)}) {
 		_ = dui.button(ui, "Plain")

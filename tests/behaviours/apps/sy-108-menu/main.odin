@@ -8,7 +8,7 @@ State :: struct {
 	grid: bool,
 }
 
-app :: proc(ui: ^dui.Context, state: ^State) {
+app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.help_item(ui, "Documentation") {}
 	if dui.toolbar(ui, {label = "Window toolbar", window = true}) {
 		if dui.toolbar_button(ui, "Back") {}
