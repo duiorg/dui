@@ -31,6 +31,11 @@ Scroll_State :: struct {
 	arrows:       bool,
 	arrow_at:     f64,
 	wheel_frame:  u64,
+	// For rows lists, which keep their place in f64: how far relative moves (the wheel, glides,
+	// keys, a focus reveal) took offset.y since the list last read it, exact where offset rounds far
+	// down, and whether offset was set outright since (scroll_to, the thumb), moved counting from there.
+	moved:        f32,
+	jumped:       bool,
 }
 
 Scroll_Keys :: enum u8 {
@@ -186,6 +191,7 @@ scroll_to :: proc(ui: ^UI, id: Id, offset: Vec2, animate := true) {
 		scroll_state.offset = target
 		scroll_state.pending = {}
 		scroll_state.vel = {}
+		scroll_state.moved, scroll_state.jumped = 0, true
 	}
 	scroll_state.last_active = ui.time
 	ui.dirty = true
@@ -292,8 +298,10 @@ auto_scroll :: proc(ui: ^UI, id: Id, scroll_state: ^Scroll_State) {
 	elapsed := ui.time - scroll_state.auto_t
 	if scroll_state.auto_t > 0 && elapsed > 0 && elapsed < 0.1 {
 		max_scroll := max_offset(scroll_state)
-		next := scroll_state.offset + ui.auto_scroll_speed * f32(elapsed)
+		step := ui.auto_scroll_speed * f32(elapsed)
+		next := scroll_state.offset + step
 		scroll_state.offset = {clamp(next.x, 0, max_scroll.x), clamp(next.y, 0, max_scroll.y)}
+		scroll_state.moved += step.y
 		scroll_state.pending = {}
 		scroll_state.last_active = ui.time
 	}
@@ -326,6 +334,7 @@ wheel_apply :: proc(ui: ^UI, scroll_state: ^Scroll_State, horizontal: bool) {
 	clamp_pending(scroll_state)
 	// Pixel deltas from a trackpad keep the content under the fingers; only notches glide.
 	if ui.pointer.wheel_precise {
+		scroll_state.moved += scroll_state.pending.y
 		scroll_state.offset += scroll_state.pending
 		scroll_state.pending = {}
 		scroll_state.vel = {}
@@ -354,10 +363,16 @@ wheel_before_build :: proc(ui: ^UI, had_wheel: bool) {
 @(private)
 clamp_pending :: proc(scroll_state: ^Scroll_State) {
 	max_scroll := max_offset(scroll_state)
-	target_x := clamp(scroll_state.offset.x + scroll_state.pending.x, 0, max_scroll.x)
-	target_y := clamp(scroll_state.offset.y + scroll_state.pending.y, 0, max_scroll.y)
-	scroll_state.pending.x = target_x - scroll_state.offset.x
-	scroll_state.pending.y = target_y - scroll_state.offset.y
+	for axis in 0 ..< 2 {
+		pending := scroll_state.pending[axis]
+		target := scroll_state.offset[axis] + pending
+		clamped := clamp(target, 0, max_scroll[axis])
+		scroll_state.pending[axis] = clamped - scroll_state.offset[axis]
+		// Far down a long list offset + pending rounds by whole pixels: a move within the ends keeps its size.
+		if clamped == target && abs(scroll_state.pending[axis] - pending) > 0.01 {
+			scroll_state.pending[axis] = pending
+		}
+	}
 }
 
 @(private)
@@ -374,6 +389,7 @@ scroll_step :: proc(ui: ^UI, scroll_state: ^Scroll_State) {
 		smooth_time = max(smooth_time, motion_speed(ui) * SCROLL_TO_SMOOTH)
 	}
 	if smooth_time <= 0 {
+		scroll_state.moved += scroll_state.pending.y
 		scroll_state.offset += scroll_state.pending
 		scroll_state.pending = {}
 		scroll_state.vel = {}
@@ -397,6 +413,7 @@ scroll_step :: proc(ui: ^UI, scroll_state: ^Scroll_State) {
 		abs(scroll_state.vel.x) < SMOOTH_SCROLL_REST_SPEED && abs(scroll_state.vel.y) < SMOOTH_SCROLL_REST_SPEED
 	if rest_is_small && speed_is_small do rest = {}
 
+	scroll_state.moved += scroll_state.pending.y + rest.y
 	scroll_state.offset += scroll_state.pending + rest
 	scroll_state.pending = -rest
 	scroll_state.step_t = ui.time
@@ -469,7 +486,11 @@ drag_thumb :: proc(ui: ^UI, id: Id, scroll_state: ^Scroll_State) {
 	if ui.rtl && axis == 0 {
 		pointer = previous.rect.x + previous.rect.w - geometry.track.x - pointer_pos(ui).x - scroll_state.grab
 	}
-	scroll_state.offset[axis] = clamp(pointer / geometry.span * max_scroll[axis], 0, max_scroll[axis])
+	offset := clamp(pointer / geometry.span * max_scroll[axis], 0, max_scroll[axis])
+	if offset != scroll_state.offset[axis] {
+		scroll_state.offset[axis] = offset
+		scroll_state.moved, scroll_state.jumped = 0, true
+	}
 	scroll_state.last_active = ui.time
 }
 
@@ -1258,6 +1279,11 @@ after_layout :: proc(ui: ^UI) {
 		scroll_state := scroll_state(ui, node.id)
 		if scroll_state == nil do continue
 
+		if .Rows in node.flags {
+			rows_after_layout(ui, &node, scroll_state)
+			continue
+		}
+
 		old_max := max_offset(scroll_state).y
 		at_end := scroll_state.content.y > 0 && scroll_state.offset.y + scroll_state.pending.y >= old_max - 1
 		scroll_state.content = {node.content_w, node.content_h}
@@ -1378,8 +1404,11 @@ after_layout :: proc(ui: ^UI) {
 				if delta != 0 {
 					max_scroll := max_offset(scroll_state)
 					new_offset := clamp(scroll_state.offset.y + delta, 0, max_scroll.y)
-					if new_offset != scroll_state.offset.y + scroll_state.pending.y {
+					// A rows list moves by delta exactly, where the f32 offset can't.
+					rows := .Rows in parent.flags
+					if new_offset != scroll_state.offset.y + scroll_state.pending.y || rows {
 						reveal_jump(ui, scroll_state, 1, new_offset)
+						scroll_state.moved += delta
 						rect.y -= delta
 					}
 				}

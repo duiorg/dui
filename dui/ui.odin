@@ -115,6 +115,7 @@ Node_Flag :: enum u8 {
 	Drags,
 	Truncated,
 	Default,
+	Rows,
 }
 
 Node_Flags :: bit_set[Node_Flag;u32]

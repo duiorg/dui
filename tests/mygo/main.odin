@@ -108,21 +108,19 @@ counter :: proc(ui: ^dui.UI, state: ^State) {
 	}
 }
 
-// 100,000 rows of text, scrolling 8 DIPs a frame. dui has no virtual list for plain rows: rows
-// out of view are culled, as dui does by default.
+// 100,000 rows of text, scrolling 8 DIPs a frame. dui.rows builds only the rows near the view.
 list :: proc(ui: ^dui.UI, state: ^State) {
 	if state.scroll_id != 0 do dui.scroll_to(ui, state.scroll_id, {0, state.y}, false)
 	muted := dui.rgb(0x68686f)
-	if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {
-		state.scroll_id = ui.last_id
-		for i in 0 ..< 100_000 {
+	if rows, ok := dui.rows(ui, 100_000, {estimate = 40}); ok {
+		state.scroll_id = rows.id
+		for i in dui.rows_next(ui, &rows) {
 			row := dui.Box {
 				height  = dui.fixed(40),
 				width   = dui.grow(),
 				padding = {12, 0, 12, 0},
 				gap     = 12,
 				align   = .Center,
-				key     = u64(i),
 			}
 			if dui.row(ui, row) {
 				if dui.column(ui, {width = dui.grow()}) {

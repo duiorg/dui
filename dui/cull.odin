@@ -45,7 +45,9 @@ try_cull :: proc(ui: ^UI, id: Id, box: Box) -> bool {
 	parent_resized := abs(parent_remembered.rect.w - remembered.parent_width) > 0.5
 	if parent_resized do return false
 
-	scroller, scroll_offset := current_scroller(ui)
+	scroller, scroll_offset, rows := current_scroller(ui)
+	// A rows list builds only rows near its view, and their place moves as it measures them.
+	if rows do return false
 	rect := remembered.rect
 	if remembered.scroller == scroller {
 		rect.x -= scroll_offset.x - remembered.scroll_offset.x
@@ -292,13 +294,13 @@ merge_culled :: proc(ui: ^UI, parent_idx: i32, width: Size, rect: Rect) -> (i32,
 }
 
 @(private)
-current_scroller :: proc(ui: ^UI) -> (Id, Vec2) {
+current_scroller :: proc(ui: ^UI) -> (id: Id, offset: Vec2, rows: bool) {
 	for stack_pos := len(ui.stack) - 1; stack_pos >= 0; stack_pos -= 1 {
 		node_idx := ui.stack[stack_pos]
 		node := &ui.nodes[node_idx]
-		if .Scroll_Y in node.flags do return node.id, node.scroll
+		if .Scroll_Y in node.flags do return node.id, node.scroll, .Rows in node.flags
 	}
-	return 0, {}
+	return 0, {}, false
 }
 
 @(private)

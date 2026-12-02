@@ -14,10 +14,18 @@ Saved :: struct {
 	fullscreen: bool,
 	maximized:  bool,
 	scrolls:    map[Id]Vec2,
+	rows:       map[Id]Saved_Row,
 	texts:      map[string]string,
 	applied:    map[string]bool,
 	dirty:      bool,
 	forgotten:  bool,
+}
+
+// Where a rows list was: its first row in view and how far into it, keyed as its scroll.
+@(private)
+Saved_Row :: struct {
+	row:   int,
+	inset: f64,
 }
 
 // Text that survives a relaunch or crash: the first call puts the saved text in the builder,
@@ -87,6 +95,7 @@ saved_parse :: proc(ui: ^UI, data: string) {
 	saved := &ui.saved
 	saved.on = true
 	saved.scrolls = make(map[Id]Vec2, 16)
+	saved.rows = make(map[Id]Saved_Row, 4)
 	saved.texts = make(map[string]string, 4)
 	saved.applied = make(map[string]bool, 4)
 	text := data
@@ -118,6 +127,16 @@ saved_parse :: proc(ui: ^UI, data: string) {
 			if id_ok {
 				saved.scrolls[Id(id)] = {x, y}
 			}
+		case "rows":
+			if len(fields) < 3 do continue
+
+			id, id_ok := strconv.parse_u64(fields[1], 16)
+			row_text, _, inset_text := strings.partition(fields[2], ",")
+			row, row_ok := strconv.parse_int(row_text)
+			inset, _ := strconv.parse_f64(inset_text)
+			if id_ok && row_ok {
+				saved.rows[Id(id)] = {row, inset}
+			}
 		case "text":
 			if len(fields) < 3 do continue
 
@@ -136,6 +155,12 @@ saved_format :: proc(ui: ^UI, frame: [4]i32, fullscreen, maximized: bool) -> str
 	if maximized do strings.write_string(&builder, "maximized\n")
 
 	for key, entry in ui.states {
+		if entry.type == Rows_State {
+			list := (^Rows_State)(entry.data)
+			if list.anchor != 0 || list.inset != 0 {
+				fmt.sbprintf(&builder, "rows\t%x\t%d,%v\n", u64(sub_id(list.id, SCROLL_TAG)), list.anchor, list.inset)
+			}
+		}
 		if entry.type != Scroll_State do continue
 
 		offset := (^Scroll_State)(entry.data).offset
@@ -160,6 +185,7 @@ saved_destroy :: proc(ui: ^UI) {
 		delete(key, ui.allocator)
 	}
 	delete(saved.scrolls)
+	delete(saved.rows)
 	delete(saved.texts)
 	delete(saved.applied)
 }

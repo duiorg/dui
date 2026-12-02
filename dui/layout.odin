@@ -937,6 +937,7 @@ distribute_h :: proc(ui: ^UI, node_idx: i32) {
 place :: proc(ui: ^UI, node_idx: i32) {
 	node := &ui.nodes[node_idx]
 	if node.kind == .Text do return
+	if .Rows in node.flags && rows_place(ui, node_idx) do return
 
 	padding_left := node.box.padding.left
 	padding_top := node.box.padding.top
