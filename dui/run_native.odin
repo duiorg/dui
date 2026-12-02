@@ -157,6 +157,7 @@ run_host :: proc(config: Config, app: App_Proc, data: rawptr) -> int {
 
 	event: sdl.Event
 	for !host.quit {
+		frame_pool()
 		timeout: i32 = -1
 		if host.out.rerun {
 			timeout = 0
