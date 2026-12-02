@@ -142,10 +142,43 @@ tick :: proc(harness: ^Harness) {
 	harness.time += TICK_SECONDS
 }
 
+// Every move also checks pointer_move_unseen: the frame of a move it says needs none must show
+// what the frame before it did.
 move :: proc(harness: ^Harness, pos: dui.Vec2) {
 	tick(harness)
 	dui.input_pointer_move(&harness.ui, pos)
+	out := harness.out
+	due := out.wake_at > 0 && harness.time >= out.wake_at
+	unseen := !due && dui.pointer_move_unseen(&harness.ui)
+	hash := harness.ui.last_hash
+	cursor := out.cursor
+	wake_at := out.wake_at
+	runs := harness.runs
 	frame(harness)
+	if !unseen do return
+
+	out = harness.out
+	wakes_sooner := out.wake_at != 0 && (wake_at == 0 || out.wake_at < wake_at - 1e-6)
+	what: string
+	switch {
+	case harness.runs - runs > 1:
+		what = "it built twice"
+	case harness.ui.last_hash != hash:
+		what = "the paint changed"
+	case out.a11y_changed:
+		what = "the accessibility tree changed"
+	case out.cursor != cursor:
+		what = "the cursor changed"
+	case out.next_frame:
+		what = "it asked for another frame"
+	case wakes_sooner:
+		what = "it asked to wake sooner"
+	case len(out.announce) > 0:
+		what = "it announced something"
+	case:
+		return
+	}
+	fmt.panicf("a pointer move to %v would have run no frame, but %s", pos, what)
 }
 
 press :: proc(harness: ^Harness, pos: dui.Vec2, button := dui.Mouse_Button.Left) {

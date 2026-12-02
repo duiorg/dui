@@ -235,7 +235,7 @@ default_enter :: proc(ui: ^UI) -> bool {
 		return false
 	}
 
-	previous, ok := ui.previous[ui.focus]
+	previous, ok := prev_get(ui, ui.focus)
 	if ok && .Clickable in previous.flags do return false
 
 	return key_pressed(ui, .Enter)
@@ -467,7 +467,7 @@ toggle_switch :: proc(ui: ^UI, label: string, value: ^bool, options: Switch = {}
 	if ui.active == id && !locked {
 		track := rect_of(ui, sub_id(id, 1))
 		travel := max(1, track.w - track.h)
-		dx := ui.pointer.pos.x - ui.pointer.press_pos.x
+		dx := pointer_pos(ui).x - ui.pointer.press_pos.x
 		if ui.pointer.down[.Left] && abs(dx) > SWITCH_SLOP {
 			drag.moved = true
 		}
@@ -830,7 +830,8 @@ slider :: proc(
 	}
 
 	if !options.disabled && rect.w > 0 {
-		pointer := ui.pointer.pos
+		pointer: Vec2
+		if ui.active == id do pointer = pointer_pos(ui)
 		if ui.active == id && ui.pointer.pressed[.Left] {
 			thumb_t := (new_value - lo) / (hi - lo)
 			thumb_rect := slider_thumb(rect, thumb_t, thumb, vertical)
@@ -877,7 +878,7 @@ slider :: proc(
 
 		if drag.reset && result.clicked {
 			drag.reset = false
-			moved := ui.pointer.pos - ui.pointer.press_pos
+			moved := pointer_pos(ui) - ui.pointer.press_pos
 			reset, has_default := options.default.?
 			if has_default && abs(moved.x) + abs(moved.y) < 3 {
 				new_value = reset
@@ -1134,7 +1135,7 @@ label :: proc(ui: ^UI, content: string, loc := #caller_location) -> Result {
 	node_idx := len(ui.nodes) - 1
 	if node_idx > 0 && ui.nodes[node_idx].id == result.id {
 		ui.nodes[node_idx].flags += {.Hit}
-		ui.label_focus = ui.pointer.pressed[.Left] && ui.hot == result.id
+		ui.label_focus = ui.pointer.pressed[.Left] && hot_node(ui) == result.id
 	}
 
 	return result

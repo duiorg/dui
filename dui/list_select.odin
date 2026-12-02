@@ -247,8 +247,8 @@ list_nav :: proc(ui: ^UI, list: ^List_Ctx, cursor: int) -> Id {
 
 @(private)
 list_page_target :: proc(ui: ^UI, list: ^List_Ctx, from, step: int) -> int {
-	view, has_view := ui.previous[list.id]
-	start, has_start := ui.previous[list.ids[from]]
+	view, has_view := prev_get(ui, list.id)
+	start, has_start := prev_get(ui, list.ids[from])
 	if !has_view || !has_start {
 		return clamp(from + step * 10, 0, len(list.ids) - 1)
 	}
@@ -257,7 +257,7 @@ list_page_target :: proc(ui: ^UI, list: ^List_Ctx, from, step: int) -> int {
 	target := from
 	if step > 0 {
 		for idx in from + 1 ..< len(list.ids) {
-			row, ok := ui.previous[list.ids[idx]]
+			row, ok := prev_get(ui, list.ids[idx])
 			if !ok || row.rect.y - start.rect.y > page + 0.5 {
 				break
 			}
@@ -269,7 +269,7 @@ list_page_target :: proc(ui: ^UI, list: ^List_Ctx, from, step: int) -> int {
 		}
 	} else {
 		for idx := from - 1; idx >= 0; idx -= 1 {
-			row, ok := ui.previous[list.ids[idx]]
+			row, ok := prev_get(ui, list.ids[idx])
 			if !ok || start.rect.y - row.rect.y > page + 0.5 {
 				break
 			}
@@ -285,15 +285,15 @@ list_page_target :: proc(ui: ^UI, list: ^List_Ctx, from, step: int) -> int {
 
 @(private)
 list_row_at :: proc(ui: ^UI, list: ^List_Ctx) -> int {
-	view, has_view := ui.previous[list.id]
+	view, has_view := prev_get(ui, list.id)
 	if !has_view || len(list.ids) == 0 {
 		return -1
 	}
 
-	y := clamp(ui.pointer.pos.y, view.rect.y + 1, view.rect.y + view.rect.h - 1)
+	y := clamp(pointer_pos(ui).y, view.rect.y + 1, view.rect.y + view.rect.h - 1)
 	best := -1
 	for id, idx in list.ids {
-		row, ok := ui.previous[id]
+		row, ok := prev_get(ui, id)
 		if !ok do continue
 
 		if row.rect.y <= y {

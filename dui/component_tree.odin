@@ -702,13 +702,13 @@ tree_drag :: proc(ui: ^UI, tree_ctx: ^Tree_Ctx) {
 		for row in tree_ctx.rows {
 			if ui.active == row.id {
 				memory.drag = row.key
-				memory.drag_from = pointer.pos
+				memory.drag_from = pointer_pos(ui)
 			}
 		}
 	}
 	if memory.drag == 0 do return
 
-	if !memory.dragging && pointer.down[.Left] && vlen(pointer.pos - memory.drag_from) >= TREE_DRAG_THRESHOLD {
+	if !memory.dragging && pointer.down[.Left] && vlen(pointer_pos(ui) - memory.drag_from) >= TREE_DRAG_THRESHOLD {
 		memory.dragging = true
 		ui.dirty = true
 	}
@@ -722,8 +722,8 @@ tree_drag :: proc(ui: ^UI, tree_ctx: ^Tree_Ctx) {
 	for row in tree_ctx.rows {
 		if row.node < 0 do continue
 
-		previous := ui.previous[row.id] or_continue
-		if rect_contains(previous.rect, pointer.pos) do over = row.key
+		previous := prev_get(ui, row.id) or_continue
+		if rect_contains(previous.rect, pointer_pos(ui)) do over = row.key
 	}
 
 	if over != memory.over {

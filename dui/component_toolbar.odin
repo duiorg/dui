@@ -116,7 +116,7 @@ toolbar_end :: proc(ui: ^UI, options: Toolbar, loc: runtime.Source_Code_Location
 		}
 
 		if !is_item && len(open.overflow) == 0 {
-			fixed += ui.previous[child_id].rect.w + open.gap
+			fixed += prev_get(ui, child_id).rect.w + open.gap
 		}
 	}
 
@@ -178,7 +178,7 @@ toolbar :: proc(ui: ^UI, options: Toolbar = {}, loc := #caller_location) -> bool
 		box.role = .Group
 	}
 
-	previous, ok := ui.previous[id]
+	previous, ok := prev_get(ui, id)
 	if ok && ui.toolbar == nil && !options.vertical && open.limit >= 0 {
 		right := min(previous.rect.x + previous.rect.w, previous.clip.x + previous.clip.w)
 		available := right - previous.rect.x - box.padding.left - box.padding.right - state.fixed
@@ -228,7 +228,7 @@ toolbar_fits :: proc(ui: ^UI, id: Id, label: string) -> (int, bool) {
 	}
 
 	width := state.widths[min(index, TOOLBAR_ITEMS - 1)]
-	previous, ok := ui.previous[id]
+	previous, ok := prev_get(ui, id)
 	if ok && previous.rect.w > 0 {
 		width = previous.rect.w
 	} else if width == 0 {

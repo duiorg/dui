@@ -21,6 +21,7 @@ Sdl_Host :: struct {
 	quit:          bool,
 	start:         u64,
 	more_frames:   bool,
+	check_skip:    bool,
 	rendered_at:   u64,
 	script:        Script,
 	frames:        int,
@@ -487,6 +488,45 @@ host_rendered :: proc(win: ^Window) {
 	if host.config.on_rendered != nil do host.config.on_rendered(&host.ui, &host.win.gpu, host.data)
 }
 
+// The frame of a pointer move that pointer_move_unseen said needs none must show what the frame
+// before it did.
+@(private)
+skip_check :: proc(host: ^Sdl_Host, hash: u64, cursor: Cursor, wake_at: f64, passes: int) {
+	out := host.out
+	wakes_sooner := out.wake_at != 0 && (wake_at == 0 || out.wake_at < wake_at - 1e-6)
+	what: string
+	switch {
+	case passes > 1:
+		what = "it built twice"
+	case host.ui.last_hash != hash:
+		what = "the paint changed"
+	case out.a11y_changed:
+		what = "the accessibility tree changed"
+	case out.cursor != cursor:
+		what = "the cursor changed"
+	case out.next_frame:
+		what = "it asked for another frame"
+	case wakes_sooner:
+		what = "it asked to wake sooner"
+	case len(out.announce) > 0:
+		what = "it announced something"
+	case:
+		return
+	}
+
+	host.stats.wrong_skips += 1
+	pos := host.ui.pointer.raw_pos
+	said := fmt.tprintf("FAIL a pointer move to %.0f,%.0f would have run no frame, but %s", pos.x, pos.y, what)
+	when DUI_TEST {
+		if host.script.active {
+			out_println(said)
+			host.script.fails += 1
+			return
+		}
+	}
+	fmt.eprintln(said)
+}
+
 frame :: proc(host: ^Sdl_Host) {
 	busy := host.config.busy != nil && host.config.busy(&host.ui, host.data)
 	window_frame_begin(&host.win, busy)
@@ -495,8 +535,20 @@ frame :: proc(host: ^Sdl_Host) {
 	_ = sdl.GetWindowSize(host.window, &window_width, &window_height)
 	window_size := Vec2{f32(window_width), f32(window_height)}
 
+	check_skip := host.check_skip
+	host.check_skip = false
+	hash_before := host.ui.last_hash
+	cursor_before: Cursor
+	wake_before: f64
+	if check_skip {
+		cursor_before = host.out.cursor
+		wake_before = host.out.wake_at
+	}
+
 	build_ns, end_ns: u64
+	passes := 0
 	for _ in 0 ..< SDL_MAX_RERUNS {
+		passes += 1
 		frame_begin(&host.ui, window_size, now(host))
 
 		build_start := sdl.GetTicksNS()
@@ -515,6 +567,7 @@ frame :: proc(host: ^Sdl_Host) {
 	}
 
 	out := host.out
+	if check_skip do skip_check(host, hash_before, cursor_before, wake_before, passes)
 	host.stats.build_ms = f64(build_ns) / NS_PER_MS
 	host.stats.end_ms = f64(end_ns) / NS_PER_MS
 	host.stats.nodes = len(host.ui.nodes)

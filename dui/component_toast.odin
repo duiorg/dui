@@ -20,6 +20,7 @@ Toast_Entry :: struct {
 	alert:   bool,
 	key:     u64,
 	left:    f64,
+	paused:  bool,
 }
 
 @(private)
@@ -130,8 +131,11 @@ toasts :: proc(ui: ^UI) -> (key: u64, acted: bool) {
 			remove_idx = entry_idx
 		}
 
+		// The time since the last frame passed as that frame left it: no frame runs while the
+		// pointer moves inside a card.
+		if !entry.paused do entry.left -= elapsed
+		entry.paused = paused
 		if !paused {
-			entry.left -= elapsed
 			if entry.left <= 0 && remove_idx < 0 {
 				remove_idx = entry_idx
 			}

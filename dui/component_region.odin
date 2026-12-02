@@ -89,7 +89,7 @@ region_raw :: proc(ui: ^UI, box: Box, draw: Draw_Proc = nil, data: rawptr = nil,
 	region_state, _ := get_state(ui, sub_id(id, REGION_STATE_TAG), Region_State)
 	if ui.text_region_last != id do region_state.marked = false
 	pointer := &ui.pointer
-	pos := pointer.pos
+	pos := pointer.raw_pos
 	out.pointer = pos - {out.rect.x, out.rect.y}
 
 	captured := false
@@ -110,6 +110,7 @@ region_raw :: proc(ui: ^UI, box: Box, draw: Draw_Proc = nil, data: rawptr = nil,
 
 	tracking := out.hovered || captured || out.went_up != {}
 	if tracking {
+		ui.watch.position = true
 		if region_state.tracking {
 			out.delta = pos - region_state.last
 		}

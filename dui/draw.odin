@@ -323,28 +323,24 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 		append(&ui.hits, Hit{id = node.id, rect = hit_rect, flags = node.flags, radius = node.box.radius})
 	}
 
-	ui.current[node.id] = Prev {
-		rect   = rect,
-		clip   = clip,
-		parent = parent,
-		flags  = node.flags,
-		cursor = node.box.cursor,
-	}
-
 	parent_width := node.w
 	if node.parent >= 0 {
 		parent_width = ui.nodes[node.parent].w
 	}
+	if int(node_idx) >= len(ui.current) do resize(&ui.current, len(ui.nodes))
+	ui.current[node_idx] = Prev {
+		id            = node.id,
+		rect          = rect,
+		clip          = clip,
+		parent        = parent,
+		flags         = node.flags,
+		cursor        = node.box.cursor,
+		scroll_offset = ui.paint_scroll,
+		scroller      = ui.paint_scroller,
+		parent_width  = parent_width,
+	}
 	if .Culled in node.flags {
 		remember_culled_run(ui, node, rect, clip, parent_width)
-	} else {
-		ui.remembered[node.id] = Remembered {
-			rect          = rect,
-			clip          = clip,
-			scroll_offset = ui.paint_scroll,
-			scroller      = ui.paint_scroller,
-			parent_width  = parent_width,
-		}
 	}
 
 	visible_rect := rect_intersect(rect, clip)
@@ -574,7 +570,8 @@ paint_all :: proc(ui: ^UI) {
 
 	clear(&ui.commands)
 	clear(&ui.hits)
-	clear(&ui.current)
+	resize(&ui.current, len(ui.nodes))
+	slice.zero(ui.current[:])
 
 	ui.paint_alpha = 1
 	ui.paint_scroller = 0

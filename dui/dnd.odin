@@ -17,7 +17,7 @@ drag_frame_begin :: proc(ui: ^UI) {
 	if pending.source != 0 && !drag.active {
 		if !ui.pointer.down[.Left] || drag.cancelled {
 			pending^ = {}
-		} else if vlen(ui.pointer.pos - pending.press) > pending.threshold {
+		} else if vlen(pointer_pos(ui) - pending.press) > pending.threshold {
 			drag_start(ui)
 		}
 	}
@@ -55,13 +55,13 @@ drag_frame_end :: proc(ui: ^UI) {
 	pointer_idle := !ui.pointer.down[.Left] && !ui.pointer.released[.Left]
 
 	if drag.active {
-		ui.dirty = ui.dirty || ui.pointer.moved
+		ui.dirty = ui.dirty || pointer_moved(ui)
 		if drag.dropped {
 			if drag.over == 0 {
 				ui.drag_miss = {
 					type    = drag.type,
 					payload = drag.payload,
-					at      = ui.pointer.pos,
+					at      = pointer_pos(ui),
 					frame   = ui.frame,
 					live    = true,
 				}
@@ -119,7 +119,7 @@ drag_preview_rect :: proc(ui: ^UI) -> Rect {
 	if !drag.active do return {}
 
 	rect := drag.rect
-	delta := ui.pointer.pos - ui.pointer.press_pos
+	delta := pointer_pos(ui) - ui.pointer.press_pos
 	for axis in 0 ..< 2 {
 		if drag.lock[axis] do continue
 
@@ -258,10 +258,10 @@ drag_arms :: proc(ui: ^UI, id: Id) -> bool {
 	if ui.active == id do return true
 	if !drag_handle_inside(ui, id) do return false
 
-	for chain_id in ui.chain {
+	for chain_id in hit_chain(ui) {
 		if chain_id == id do return true
 
-		if ui.previous[chain_id].flags & {.Text_Input, .Selectable, .Drags, .Region} != {} {
+		if prev_get(ui, chain_id).flags & {.Text_Input, .Selectable, .Drags, .Region} != {} {
 			return false
 		}
 	}
@@ -275,7 +275,7 @@ drag_handle_inside :: proc(ui: ^UI, id: Id) -> bool {
 		return false
 	}
 
-	previous, ok := ui.previous[ui.active]
+	previous, ok := prev_get(ui, ui.active)
 	if !ok || previous.flags & {.Text_Input, .Selectable, .Hidden_A11y, .Scroll_X, .Scroll_Y} != {} {
 		return false
 	}
@@ -315,7 +315,7 @@ mark_drop_hit :: proc(ui: ^UI, id: Id) {
 drag_over :: proc(ui: ^UI, id: Id, $T: typeid) -> bool {
 	mark_drop_hit(ui, id)
 	drag := &ui.drag
-	previous, ok := ui.previous[id]
+	previous, ok := prev_get(ui, id)
 	if ok && .Disabled in previous.flags {
 		return false
 	}
@@ -493,7 +493,7 @@ reorder_end :: proc(
 	}
 	if dragged < 0 do return
 
-	list_rect, has_rect := ui.previous[state.id]
+	list_rect, has_rect := prev_get(ui, state.id)
 	if !has_rect do return
 
 	list := &ui.nodes[state.node]
@@ -507,7 +507,7 @@ reorder_end :: proc(
 	laid_out_2d := list.box.wrap || .Grid in list.flags
 
 	insert := 0
-	if state.options.cancel_outside && !rect_contains(list_rect.rect, ui.pointer.pos) {
+	if state.options.cancel_outside && !rect_contains(list_rect.rect, pointer_pos(ui)) {
 		insert = dragged
 	} else if laid_out_2d {
 		insert = reorder_insert_2d(ui, state, dragged, payload.index, list_rect.rect)
@@ -516,7 +516,7 @@ reorder_end :: proc(
 		if list.box.dir == .Row do axis = 0
 
 		drag.lock[1 - axis] = !state.options.free
-		pointer := ui.pointer.pos[axis]
+		pointer := pointer_pos(ui)[axis]
 		gap := dragged
 		if state.last_frame + 1 == ui.frame && state.last_index == payload.index {
 			gap = state.last_insert
@@ -529,7 +529,7 @@ reorder_end :: proc(
 
 			// rows slide away from the pointer, so their shown midpoints keep the choice stable;
 			// a pointer right on a midpoint moves the gap across that row, under the pointer
-			if previous, found := ui.previous[item.id]; found {
+			if previous, found := prev_get(ui, item.id); found {
 				rect := previous.rect
 				mid := rect.y + rect.h / 2
 				if axis == 0 {
@@ -549,7 +549,7 @@ reorder_end :: proc(
 	result.dragging = payload.index
 	result.insert = insert
 	if reorder_in_group(state, -1, dragged) && !laid_out_2d {
-		outside := state.options.cancel_outside && !rect_contains(list_rect.rect, ui.pointer.pos)
+		outside := state.options.cancel_outside && !rect_contains(list_rect.rect, pointer_pos(ui))
 		if !outside {
 			reorder_drop_group(ui, state, result, dragged, insert)
 		}
@@ -797,7 +797,7 @@ reorder_insert_2d :: proc(ui: ^UI, state: ^Reorder_State, dragged, index: int, l
 
 	pick := Reorder_Pick {
 		slot     = dragged,
-		pointer  = ui.pointer.pos,
+		pointer  = pointer_pos(ui),
 		list     = list_rect,
 		distance = max(f32),
 		center   = max(f32),
@@ -830,7 +830,7 @@ Reorder_Pick :: struct {
 
 @(private)
 reorder_slot_pick :: proc(ui: ^UI, pick: ^Reorder_Pick, id: Id, slot: int) {
-	previous, found := ui.previous[id]
+	previous, found := prev_get(ui, id)
 	if !found do return
 
 	rect := previous.rect

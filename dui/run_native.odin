@@ -49,7 +49,8 @@ Config :: struct {
 	poll:             proc(ui: ^UI, data: rawptr) -> bool,
 	// With poll, the loop wakes at least this often, in seconds.
 	poll_every:       f64,
-	// Sees each event before dui does.
+	// Sees each event before dui does. A pointer move the UI cannot see runs no frame, so set
+	// ui.repaint here when a move changes what the app shows.
 	on_event:         proc(ui: ^UI, event: ^sdl.Event, data: rawptr),
 	// After a frame is drawn, before it is shown: e.g. to read it back (texture_read_later).
 	on_rendered:      proc(ui: ^UI, renderer: ^Renderer, data: rawptr),
@@ -62,14 +63,17 @@ Config :: struct {
 }
 
 Stats :: struct {
-	build_ms:   f64,
-	end_ms:     f64,
-	render_ms:  f64,
-	present_ms: f64,
-	builds:     int,
-	paints:     int,
-	nodes:      int,
-	commands:   int,
+	build_ms:    f64,
+	end_ms:      f64,
+	render_ms:   f64,
+	present_ms:  f64,
+	builds:      int,
+	paints:      int,
+	nodes:       int,
+	commands:    int,
+	// Pointer moves that needed no frame, and the ones ui.check_skips ran anyway and found wrong.
+	skipped:     int,
+	wrong_skips: int,
 }
 
 // Opens another window running the same app, with its own focus, scroll and field state, as
@@ -198,9 +202,12 @@ run_host :: proc(config: Config, app: App_Proc, data: rawptr) -> int {
 			got_event = sdl.WaitEventTimeout(&event, timeout)
 		}
 		when DUI_TRACE do trace_work_start(host)
+		only_moves := got_event
 		if got_event {
+			only_moves = event.type == .MOUSE_MOTION
 			dispatch(host, &event)
 			for sdl.PollEvent(&event) {
+				only_moves &&= event.type == .MOUSE_MOTION
 				dispatch(host, &event)
 			}
 		}
@@ -219,6 +226,21 @@ run_host :: proc(config: Config, app: App_Proc, data: rawptr) -> int {
 			when DUI_TRACE do trace_work_end(host)
 			free_all(context.temp_allocator)
 			continue
+		}
+
+		one_window := len(host.windows) == 0 && host.want_windows == 0
+		settled := !polled && !due && !host.more_frames && one_window
+		if only_moves && settled && pointer_move_unseen(&host.ui) {
+			host.stats.skipped += 1
+			check := host.ui.check_skips
+			when DUI_TEST do check ||= host.script.active
+			if !check {
+				window_sync_cursor(&host.win, host.out.cursor)
+				when DUI_TRACE do trace_work_end(host)
+				free_all(context.temp_allocator)
+				continue
+			}
+			host.check_skip = true
 		}
 
 		frame(host)

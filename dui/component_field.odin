@@ -1290,17 +1290,17 @@ EDIT_ACTIONS := [Edit_Command]Edit_Action {
 // What a field's context menu can do right now; selectable text only copies.
 @(private)
 Text_Menu :: struct {
-	editable: bool,
-	undo:     bool,
-	redo:     bool,
-	cut:      bool,
-	copy:     bool,
-	paste:    bool,
-	delete:   bool,
-	all:      bool,
+	editable:      bool,
+	undo:          bool,
+	redo:          bool,
+	cut:           bool,
+	copy:          bool,
+	paste:         bool,
+	delete:        bool,
+	all:           bool,
 	// A field on a Mac that offers Substitutions.
 	substitutions: bool,
-	smart:    bool,
+	smart:         bool,
 }
 
 @(private)
@@ -1981,7 +1981,7 @@ field_node :: proc(ui: ^UI, node_idx: i32, open: ^Field_Open) {
 			}
 		}
 
-		if ui.pointer.pressed[.Left] && ui.hot == caption && !options.disabled {
+		if ui.pointer.pressed[.Left] && hot_node(ui) == caption && !options.disabled {
 			set_focus(ui, open.id, false)
 		}
 	}
@@ -2105,10 +2105,10 @@ field_core :: proc(
 	padding := field_style.padding
 	if options.borderless do padding = {}
 
-	previous, has_previous := ui.previous[id]
+	previous, has_previous := prev_get(ui, id)
 	area: Rect
 	if adorned {
-		text_previous, has_text := ui.previous[sub_id(id, FIELD_TEXT_TAG)]
+		text_previous, has_text := prev_get(ui, sub_id(id, FIELD_TEXT_TAG))
 		has_previous = has_previous && has_text
 		area = text_previous.rect
 	} else if has_previous {
@@ -2255,10 +2255,10 @@ field_core :: proc(
 	   middle_paste &&
 	   !options.disabled &&
 	   !edit.read_only &&
-	   rect_contains(previous.rect, ui.pointer.pos) {
+	   rect_contains(previous.rect, pointer_pos(ui)) {
 		primary := ui.host.primary_get(ui.host.user, ui.temp)
 		if len(primary) > 0 {
-			at, _ := ec_hit(&edit, ui.pointer.pos - origin)
+			at, _ := ec_hit(&edit, pointer_pos(ui) - origin)
 			ec_end_compose(&edit, true)
 			ec_replace(&edit, at, at, primary, .Other)
 			if !focused {
@@ -2281,12 +2281,12 @@ field_core :: proc(
 			)
 		}
 
-		on_bar := has_bar && ui.pointer.pos.x >= bar_track.x
+		on_bar := has_bar && pointer_pos(ui).x >= bar_track.x
 
 		if result.right_clicked {
 			ec_end_compose(&edit, true)
 			selection_lo, selection_hi := sel_range(edit_state)
-			offset, upstream := ec_hit(&edit, ui.pointer.pos - origin)
+			offset, upstream := ec_hit(&edit, pointer_pos(ui) - origin)
 			outside := offset < selection_lo || offset > selection_hi
 			if selection_lo != selection_hi && outside {
 				edit_state.anchor = offset
@@ -2300,8 +2300,8 @@ field_core :: proc(
 		} else if result.pressed && ui.pointer.pressed[.Left] && on_bar {
 			edit_state.drag_mode = 4
 			edit_state.bar_grab = bar_thumb.h / 2
-			if ui.pointer.pos.y >= bar_thumb.y && ui.pointer.pos.y <= bar_thumb.y + bar_thumb.h {
-				edit_state.bar_grab = ui.pointer.pos.y - bar_thumb.y
+			if pointer_pos(ui).y >= bar_thumb.y && pointer_pos(ui).y <= bar_thumb.y + bar_thumb.h {
+				edit_state.bar_grab = pointer_pos(ui).y - bar_thumb.y
 			}
 		} else if result.pressed && ui.pointer.pressed[.Left] && gained_focus && options.select_on_focus {
 			edit_state.anchor = 0
@@ -2314,7 +2314,7 @@ field_core :: proc(
 			edit_state.blink = ui.time
 		} else if result.pressed && ui.pointer.pressed[.Left] {
 			ec_end_compose(&edit, true)
-			offset, upstream := ec_hit(&edit, ui.pointer.pos - origin)
+			offset, upstream := ec_hit(&edit, pointer_pos(ui) - origin)
 			clicks := ui.pointer.clicks
 			shift := .Shift in ui.mods
 			edit_state.upstream = false
@@ -2322,7 +2322,7 @@ field_core :: proc(
 
 			edit_state.last_kind = .None
 			can_drag := !options.no_drag && !edit.read_only && !password
-			if clicks == 1 && !shift && can_drag && ec_on_selection(&edit, ui.pointer.pos - origin) {
+			if clicks == 1 && !shift && can_drag && ec_on_selection(&edit, pointer_pos(ui) - origin) {
 				edit_state.drag_mode = 5
 				edit_state.drag_a = offset
 			} else if clicks == 2 && shift {
@@ -2371,16 +2371,16 @@ field_core :: proc(
 			edit_state.blink = ui.time
 			ui.selection_note = {id, .Unknown, .Unknown, .Discontiguous}
 		} else if ui.active == id && ui.pointer.down[.Left] && edit_state.drag_mode == 4 {
-			if ui.pointer.moved && has_bar {
+			if pointer_moved(ui) && has_bar {
 				inner_h := previous.rect.h - padding.top - padding.bottom
 				max_scroll := ec_layout(&edit).height - inner_h
 				span := max(1, bar_track.h - bar_thumb.h)
-				progress := (ui.pointer.pos.y - bar_track.y - edit_state.bar_grab) / span
+				progress := (pointer_pos(ui).y - bar_track.y - edit_state.bar_grab) / span
 				edit_state.scroll.y = clamp(progress * max_scroll, 0, max_scroll)
 				ui.dirty = true
 			}
 		} else if ui.active == id && ui.pointer.down[.Left] && edit_state.drag_mode >= 5 {
-			if edit_state.drag_mode == 5 && linalg.length(ui.pointer.pos - ui.pointer.press_pos) > TEXT_DRAG_SLOP {
+			if edit_state.drag_mode == 5 && linalg.length(pointer_pos(ui) - ui.pointer.press_pos) > TEXT_DRAG_SLOP {
 				edit_state.drag_mode = 6
 				drag_out_start(ui)
 			}
@@ -2399,15 +2399,15 @@ field_core :: proc(
 				}
 			}
 
-			pos := ui.pointer.pos
+			pos := pointer_pos(ui)
 			if edit_state.drag_mode == 6 && (pos.x < 0 || pos.y < 0 || pos.x >= ui.size.x || pos.y >= ui.size.y) {
 				lo, hi := sel_range(edit_state)
 				drag_out_leave(ui, ec_text(&edit)[lo:hi], previous.rect)
 				edit_state.drag_mode = 7
 			}
 
-			if edit_state.drag_mode == 6 && rect_contains(previous.rect, ui.pointer.pos) {
-				drop, _ := ec_hit(&edit, ui.pointer.pos - origin)
+			if edit_state.drag_mode == 6 && rect_contains(previous.rect, pointer_pos(ui)) {
+				drop, _ := ec_hit(&edit, pointer_pos(ui) - origin)
 				lo, hi := sel_range(edit_state)
 				if drop < lo || drop > hi {
 					edit_state.drop_at = drop
@@ -2416,25 +2416,25 @@ field_core :: proc(
 
 			ui.dirty = true
 		} else if ui.active == id && ui.pointer.down[.Left] && edit_state.drag_mode != 0 {
-			pointer_pos := ui.pointer.pos
+			drag_at := pointer_pos(ui)
 			field_rect := previous.rect
 
 			auto_scroll: Vec2
 			if !multiline {
 				left_edge := area.x
 				right_edge := area.x + area.w
-				if pointer_pos.x < left_edge {
-					auto_scroll.x = pointer_pos.x - left_edge
+				if drag_at.x < left_edge {
+					auto_scroll.x = drag_at.x - left_edge
 				}
-				if pointer_pos.x > right_edge {
-					auto_scroll.x = pointer_pos.x - right_edge
+				if drag_at.x > right_edge {
+					auto_scroll.x = drag_at.x - right_edge
 				}
 			} else {
-				if pointer_pos.y < field_rect.y {
-					auto_scroll.y = pointer_pos.y - field_rect.y
+				if drag_at.y < field_rect.y {
+					auto_scroll.y = drag_at.y - field_rect.y
 				}
-				if pointer_pos.y > field_rect.y + field_rect.h {
-					auto_scroll.y = pointer_pos.y - (field_rect.y + field_rect.h)
+				if drag_at.y > field_rect.y + field_rect.h {
+					auto_scroll.y = drag_at.y - (field_rect.y + field_rect.h)
 				}
 			}
 
@@ -2451,11 +2451,11 @@ field_core :: proc(
 				}
 			}
 
-			if ui.pointer.moved || auto_scroll != {} {
-				local := pointer_pos - origin
+			if pointer_moved(ui) || auto_scroll != {} {
+				local := drag_at - origin
 				if !multiline {
 					// Past the edge the head stays at the visible edge; auto-scroll moves the view.
-					local.x = clamp(pointer_pos.x, area.x, area.x + area.w) - origin.x
+					local.x = clamp(drag_at.x, area.x, area.x + area.w) - origin.x
 				}
 
 				offset, upstream := ec_hit(&edit, local)
@@ -2463,8 +2463,8 @@ field_core :: proc(
 				above := local.y < 0
 				below := local.y >= ec_layout(&edit).height
 				if !multiline {
-					above = pointer_pos.y < field_rect.y
-					below = pointer_pos.y > field_rect.y + field_rect.h
+					above = drag_at.y < field_rect.y
+					below = drag_at.y > field_rect.y + field_rect.h
 				}
 				if above {
 					offset = 0
@@ -2887,8 +2887,10 @@ field_core :: proc(
 		drop = ec_mask(&edit, edit_state.drop_at) + 1
 	}
 
-	on_bar_edge := has_previous && ui.pointer.pos.x >= previous.rect.x + previous.rect.w - 10
-	bar_active := edit_state.drag_mode == 4 || (is_hovered(ui, id) && on_bar_edge)
+	bar_active := edit_state.drag_mode == 4
+	if !bar_active && has_previous && is_hovered(ui, id) {
+		bar_active = pointer_pos(ui).x >= previous.rect.x + previous.rect.w - 10
+	}
 
 	open.draw = new(Field_Draw, ui.temp)
 	open.draw^ = {
@@ -3089,7 +3091,7 @@ selectable_text :: proc(ui: ^UI, node_idx: i32, result: Result, menu: bool) {
 	text := node.text
 	selection.anchor = min(selection.anchor, len(text))
 	selection.head = min(selection.head, len(text))
-	previous, ok := ui.previous[node.id]
+	previous, ok := prev_get(ui, node.id)
 
 	result := result
 	if result.right_clicked {
@@ -3108,14 +3110,14 @@ selectable_text :: proc(ui: ^UI, node_idx: i32, result: Result, menu: bool) {
 		if result.right_clicked {
 			lo := min(selection.anchor, selection.head)
 			hi := max(selection.anchor, selection.head)
-			offset := offset_at(selection_layout(ui, node, wrap_w), ui.pointer.pos - origin)
+			offset := offset_at(selection_layout(ui, node, wrap_w), pointer_pos(ui) - origin)
 			if offset < lo || offset > hi {
 				selection.anchor = offset
 				selection.head = offset
 			}
 		} else if result.pressed && ui.pointer.pressed[.Left] {
 			text_layout := selection_layout(ui, node, wrap_w)
-			offset := offset_at(text_layout, ui.pointer.pos - origin)
+			offset := offset_at(text_layout, pointer_pos(ui) - origin)
 			selection.has_goal = false
 			switch {
 			case ui.pointer.clicks >= 3:
@@ -3160,9 +3162,9 @@ selectable_text :: proc(ui: ^UI, node_idx: i32, result: Result, menu: bool) {
 				selection.drag_a = min(selection.anchor, selection.head)
 				selection.drag_b = max(selection.anchor, selection.head)
 			}
-		} else if ui.active == node.id && ui.pointer.down[.Left] && ui.pointer.moved && selection.drag_mode != 0 {
+		} else if ui.active == node.id && ui.pointer.down[.Left] && pointer_moved(ui) && selection.drag_mode != 0 {
 			text_layout := selection_layout(ui, node, wrap_w)
-			offset := offset_at(text_layout, ui.pointer.pos - origin)
+			offset := offset_at(text_layout, pointer_pos(ui) - origin)
 			switch selection.drag_mode {
 			case 1:
 				selection.head = offset

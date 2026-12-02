@@ -347,7 +347,7 @@ record_step :: proc(host: ^Sdl_Host, step: string) {
 record_travel :: proc(host: ^Sdl_Host, to: [2]f32) {
 	if !host.script.record.on do return
 
-	from := host.ui.pointer.pos
+	from := host.ui.pointer.raw_pos
 	delta := to - from
 	distance := abs(delta.x) + abs(delta.y)
 	if distance < TRAVEL_MIN_DISTANCE do return
@@ -444,7 +444,7 @@ script_overlay :: proc(host: ^Sdl_Host, commands: []Command) -> []Command {
 		dot_size = 30
 		dot_alpha = 150
 	}
-	pos := ui.pointer.pos
+	pos := ui.pointer.raw_pos
 	dot := Rect{pos.x - dot_size / 2, pos.y - dot_size / 2, dot_size, dot_size}
 	append(
 		&out,

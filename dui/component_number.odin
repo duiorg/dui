@@ -325,8 +325,8 @@ spin_scrub :: proc(spin_ctx: ^Spin_Ctx, id: Id) {
 		}
 		state.anchor = len(spin.text.buf)
 		state.head = state.anchor
-	} else if ui.pointer.down[.Left] && ui.pointer.moved {
-		drag_x := f64(ui.pointer.pos.x - ui.pointer.press_pos.x)
+	} else if ui.pointer.down[.Left] && pointer_moved(ui) {
+		drag_x := f64(pointer_pos(ui).x - ui.pointer.press_pos.x)
 		if spin.scrubbed || abs(drag_x) >= SPIN_SCRUB_SLOP {
 			scrub_value := spin.scrub_from + math.round(drag_x / SPIN_SCRUB_PX) * spin_ctx.step
 			next := spin_clamp(spin_ctx, scrub_value)

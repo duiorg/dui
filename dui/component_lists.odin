@@ -71,7 +71,7 @@ list_open :: proc(ui: ^UI, selected: ^int, multi: ^Selection, options: Listbox, 
 	state, _ := get_state(ui, sub_id(id, LIST_STATE_TAG), List_State, list_state_destroy)
 
 	if ui.focus == id && state.cursor != 0 {
-		previous, ok := ui.previous[state.cursor]
+		previous, ok := prev_get(ui, state.cursor)
 		if state.cursor_culled || ok && .Focusable in previous.flags {
 			set_focus(ui, state.cursor, ui.focus_visible)
 		}
@@ -370,10 +370,10 @@ option_enter :: proc(ui: ^UI, label: string, options: Option) -> (result: Result
 
 		press := &state.press
 		if press.mode != .None && press.key == item_key && ui.pointer.down[.Left] && !press.moved {
-			if vlen(ui.pointer.pos - ui.pointer.press_pos) > LIST_DRAG_THRESHOLD {
+			if vlen(pointer_pos(ui) - ui.pointer.press_pos) > LIST_DRAG_THRESHOLD {
 				press.moved = true
-				view, has_view := ui.previous[list.id]
-				inside := has_view && rect_contains(view.rect, ui.pointer.pos)
+				view, has_view := prev_get(ui, list.id)
+				inside := has_view && rect_contains(view.rect, pointer_pos(ui))
 				if press.mode == .Collapse {
 					press.mode = .Marquee
 					if state.drags {
@@ -822,7 +822,7 @@ select :: proc(
 				ui.nodes[option_node].flags += {.Autofocus}
 			}
 			if pointer_over(ui, option_result.id) && !disabled {
-				if ui.pointer.moved && ui.focus != option_result.id {
+				if pointer_moved(ui) && ui.focus != option_result.id {
 					set_focus(ui, option_result.id, false)
 				}
 				if released {
@@ -1203,7 +1203,7 @@ combobox :: proc(
 			option_id := sub_id(layer_id, u64(item_idx) + 1)
 			disabled := item_disabled(options.disabled_items, item_idx)
 			result := interact(ui, option_id)
-			if result.hovered && ui.pointer.moved && !disabled {
+			if result.hovered && pointer_moved(ui) && !disabled {
 				combobox_state.active = filtered_idx
 			}
 			if result.clicked && !disabled {
@@ -1439,8 +1439,8 @@ tabs_drag :: proc(ui: ^UI, tabs_state: ^Tabs_State, options: Tabs, tab_ids: []Id
 		if tab_idx == dragged do pos = order_idx
 	}
 
-	rect := ui.previous[tab_ids[dragged]].rect
-	centre := ui.pointer.pos.x - tabs_state.grab
+	rect := prev_get(ui, tab_ids[dragged]).rect
+	centre := pointer_pos(ui).x - tabs_state.grab
 	if !tabs_state.started {
 		if abs(centre - rect_center(rect).x) < 4 || len(order) > len(tabs_state.saved) {
 			return
@@ -1450,12 +1450,12 @@ tabs_drag :: proc(ui: ^UI, tabs_state: ^Tabs_State, options: Tabs, tab_ids: []Id
 		copy(tabs_state.saved[:], order)
 	}
 
-	if ui.pointer.moved do ui.dirty = true
+	if pointer_moved(ui) do ui.dirty = true
 
-	if pos > 0 && centre <= rect_center(ui.previous[tab_ids[order[pos - 1]]].rect).x {
+	if pos > 0 && centre <= rect_center(prev_get(ui, tab_ids[order[pos - 1]]).rect).x {
 		order[pos - 1], order[pos] = order[pos], order[pos - 1]
 		ui.dirty = true
-	} else if pos >= 0 && pos + 1 < len(order) && centre >= rect_center(ui.previous[tab_ids[order[pos + 1]]].rect).x {
+	} else if pos >= 0 && pos + 1 < len(order) && centre >= rect_center(prev_get(ui, tab_ids[order[pos + 1]]).rect).x {
 		order[pos + 1], order[pos] = order[pos], order[pos + 1]
 		ui.dirty = true
 	}
@@ -1527,7 +1527,7 @@ tabs :: proc(ui: ^UI, selected: ^int, labels: []string, options: Tabs = {}, loc 
 			tabs_state.dragging = tab_idx
 			tabs_state.started = false
 			tabs_state.cancelled = false
-			tabs_state.grab = ui.pointer.pos.x - rect_center(result.rect).x
+			tabs_state.grab = pointer_pos(ui).x - rect_center(result.rect).x
 		}
 
 		is_selected := selected^ == tab_idx
@@ -1559,7 +1559,7 @@ tabs :: proc(ui: ^UI, selected: ^int, labels: []string, options: Tabs = {}, loc 
 			tab_box.shadow = style.selected_shadow
 		}
 		if tabs_state.started && tabs_state.dragging == tab_idx {
-			tab_box.translate.x = ui.pointer.pos.x - tabs_state.grab - rect_center(result.rect).x
+			tab_box.translate.x = pointer_pos(ui).x - tabs_state.grab - rect_center(result.rect).x
 		}
 
 		if options.closed != nil {

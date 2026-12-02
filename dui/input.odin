@@ -131,12 +131,12 @@ input_compose :: proc(ui: ^UI, text: string, cursor: int, selected := 0) {
 }
 
 input_pointer_move :: proc(ui: ^UI, pos: Vec2) {
-	if pos != ui.pointer.pos {
-		ui.pointer.moved = true
+	if pos != ui.pointer.raw_pos {
+		ui.pointer.raw_moved = true
 		ui.pointer.typing = false
 	}
 
-	ui.pointer.pos = pos
+	ui.pointer.raw_pos = pos
 	ui.pointer.inside = true
 }
 
@@ -254,7 +254,7 @@ input_pinch :: proc(ui: ^UI, phase: Pinch_Phase) {
 	pointer.pinch_scale = 0
 	if phase == .Began do pointer.pinch_scale = 1
 	if phase == .Cancelled && undo > 0 && undo != 1 {
-		input_zoom(ui, 1 / undo, pointer.pos)
+		input_zoom(ui, 1 / undo, pointer.raw_pos)
 	}
 	pointer.pinch = phase
 }
@@ -297,7 +297,7 @@ has_input :: proc(ui: ^UI) -> bool {
 	return(
 		len(ui.pending) > 0 ||
 		ui.keys_changed ||
-		pointer.moved ||
+		pointer.raw_moved ||
 		pointer.wheel != {} ||
 		pointer_zoomed(pointer) ||
 		pointer.pressed != {} ||
@@ -513,7 +513,7 @@ shortcut :: proc(ui: ^UI, mods: Mods, key: Key, repeat := true) -> bool {
 	in_text := false
 	on_button := false
 	type_select := false
-	if previous, ok := ui.previous[ui.focus]; ok {
+	if previous, ok := prev_get(ui, ui.focus); ok {
 		in_text = .Text_Input in previous.flags || (ui.focus == ui.text_region || ui.focus == ui.text_region_last)
 		on_button =
 			.Clickable in previous.flags && previous.flags & {.Text_Input, .Selectable, .Disabled, .Region} == {}

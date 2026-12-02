@@ -43,8 +43,7 @@ make_id :: proc(ui: ^UI, loc: runtime.Source_Code_Location, key: u64 = 0) -> Id 
 	scope_hash := mix(u64(current_scope(ui)), loc_hash(loc))
 	hash := mix(scope_hash, key)
 
-	seen_count := ui.seen[Id(hash)]
-	ui.seen[Id(hash)] = seen_count + 1
+	seen_count := seen_bump(ui, Id(hash))
 	if seen_count > 0 {
 		hash = mix(hash, u64(seen_count))
 	}
@@ -52,6 +51,65 @@ make_id :: proc(ui: ^UI, loc: runtime.Source_Code_Location, key: u64 = 0) -> Id 
 	if hash == 0 do hash = 1
 
 	return Id(hash)
+}
+
+Seen_Slot :: struct {
+	id:    Id,
+	frame: u32,
+	count: u32,
+}
+
+// The ids made this frame, to tell repeats apart: open addressing on the id itself, which is a
+// hash already. Slots of other frames count as empty, so a new frame clears nothing.
+@(private)
+seen_bump :: proc(ui: ^UI, id: Id) -> (before: u32) {
+	if (ui.seen_used + 1) * 2 > len(ui.seen) do seen_grow(ui)
+
+	mask := len(ui.seen) - 1
+	at := int(u64(id)) & mask
+	for {
+		slot := &ui.seen[at]
+		if slot.frame != ui.seen_frame {
+			slot^ = {id, ui.seen_frame, 1}
+			ui.seen_used += 1
+			return 0
+		}
+		if slot.id == id {
+			before = slot.count
+			slot.count += 1
+			return before
+		}
+		at = (at + 1) & mask
+	}
+}
+
+@(private)
+seen_grow :: proc(ui: ^UI) {
+	old := ui.seen
+	ui.seen = make([]Seen_Slot, max(1024, 2 * len(old)), ui.allocator)
+	ui.seen_used = 0
+	mask := len(ui.seen) - 1
+	for slot in old {
+		if slot.frame != ui.seen_frame do continue
+
+		at := int(u64(slot.id)) & mask
+		for ui.seen[at].frame == ui.seen_frame {
+			at = (at + 1) & mask
+		}
+		ui.seen[at] = slot
+		ui.seen_used += 1
+	}
+	delete(old, ui.allocator)
+}
+
+@(private)
+seen_reset :: proc(ui: ^UI) {
+	ui.seen_frame += 1
+	ui.seen_used = 0
+	if ui.seen_frame == 0 {
+		for &slot in ui.seen do slot = {}
+		ui.seen_frame = 1
+	}
 }
 
 sub_id :: proc(id: Id, tag: u64) -> Id {

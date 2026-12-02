@@ -115,7 +115,8 @@ range_slider :: proc(
 	}
 
 	if !options.disabled {
-		pointer_x := ui.pointer.pos.x - result.rect.x - size / 2
+		pointer_x: f32
+		if ui.pointer.down[.Left] do pointer_x = pointer_pos(ui).x - result.rect.x - size / 2
 		if ui.pointer.pressed[.Left] {
 			for thumb_id, idx in thumb_ids {
 				if ui.active == thumb_id {

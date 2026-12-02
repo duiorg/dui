@@ -228,7 +228,7 @@ window_input :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 
 	case .PINCH_UPDATE:
 		ui.mods = mods_of(sdl.GetModState())
-		input_zoom(ui, event.pinch.scale, ui.pointer.pos)
+		input_zoom(ui, event.pinch.scale, ui.pointer.raw_pos)
 
 	case .PINCH_END:
 		pinch_phase := Pinch_Phase.Ended
@@ -257,7 +257,7 @@ window_input :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 
 	case .WINDOW_MOUSE_LEAVE:
 		ui.pointer.inside = false
-		ui.pointer.moved = true
+		ui.pointer.raw_moved = true
 
 	case .SYSTEM_THEME_CHANGED:
 		if !win.fixed_prefs do ui.prefers_dark = system_prefers_dark()
@@ -570,7 +570,7 @@ window_flush :: proc(win: ^Window) -> (again: bool) {
 		pick := menu_popup(win, out.menu)
 		input_menu_result(win.ui, pick)
 		if win.ui.pointer.down[.Right] {
-			input_pointer_button(win.ui, .Right, false, win.ui.pointer.pos)
+			input_pointer_button(win.ui, .Right, false, win.ui.pointer.raw_pos)
 		}
 		again = true
 	}

@@ -118,7 +118,12 @@ log_lines :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {position = .Absolute, offset = {1300, 20}, width = dui.fixed(490), gap = 3}) {
 		dui.text(
 			ui,
-			fmt.tprintf("Pointer: %.0f,%.0f down %v", ui.pointer.pos.x, ui.pointer.pos.y, ui.pointer.down[.Left]),
+			fmt.tprintf(
+				"Pointer: %.0f,%.0f down %v",
+				dui.pointer_pos(ui).x,
+				dui.pointer_pos(ui).y,
+				ui.pointer.down[.Left],
+			),
 		)
 		dui.text(ui, fmt.tprintf("Hovered row: %s", state.hover_row))
 		dui.text(ui, fmt.tprintf("Row clicked: %s", state.row_click))

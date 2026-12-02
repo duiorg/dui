@@ -81,6 +81,22 @@ depends = ["deps"]
 shell = "nu -c"
 run = "mkdir build; odin run tests/gpu -vet -out:build/gpu-tests"
 
+[tasks.bench]
+description = "What each kind of event costs, run in a hidden window and compared with build/bench/base.tsv"
+depends = ["deps"]
+usage = """
+flag "--base" help="Save this run as the one to compare with"
+flag "--only <name>" help="Only cases with this in their name" default=""
+"""
+shell = "nu -c"
+run = """
+mkdir build/bench
+odin build tests/bench -vet -o:speed -out:build/bench/bench
+let base = ($env.usage_base? | default 'false') == 'true'
+let save = if $base { 'base' } else { 'last' }
+./build/bench/bench $'build/bench/($save).tsv' (if $base { '' } else { 'build/bench/base.tsv' }) ($env.usage_only? | default '')
+"""
+
 [tasks."test:shader"]
 hide = true
 run = "scripts/msl.nu --check"

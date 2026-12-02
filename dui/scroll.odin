@@ -30,6 +30,7 @@ Scroll_State :: struct {
 	self_focus:   bool,
 	arrows:       bool,
 	arrow_at:     f64,
+	wheel_frame:  u64,
 }
 
 Scroll_Keys :: enum u8 {
@@ -136,7 +137,7 @@ scroll_begin :: proc(
 		flags += {.No_Tab, .No_Click_Focus}
 	}
 	new_node_idx := enter_node(ui, id, clipped_box, flags)
-	if previous, ok := ui.previous[id]; ok {
+	if previous, ok := prev_get(ui, id); ok {
 		area := previous.rect.w * previous.rect.h
 		if keys == .Page && area > ui.main_scroll_area && !inside_layer(ui) {
 			ui.main_scroll = id
@@ -145,35 +146,11 @@ scroll_begin :: proc(
 	}
 
 	if ui.wheel_target == id && ui.pointer.wheel != {} {
-		wheel := ui.pointer.wheel
-		if scroll_state.programmatic {
-			scroll_state.pending = {}
-			scroll_state.vel = {}
-			scroll_state.programmatic = false
+		if scroll_state.wheel_frame != ui.frame {
+			wheel_apply(ui, scroll_state, horizontal)
+			ui.dirty = true
 		}
-		if scroll_state.pending == {} {
-			scroll_state.step_t = ui.time - SMOOTH_SCROLL_FIRST_STEP
-		}
-
-		if horizontal {
-			// A mirrored view starts at the right, so its offset grows leftwards.
-			wheel_x := wheel.x
-			if ui.rtl do wheel_x = -wheel.x
-			scroll_state.pending.x -= wheel_x
-		}
-		scroll_state.pending.y -= wheel.y
-		clamp_pending(scroll_state)
-		// Pixel deltas from a trackpad keep the content under the fingers; only notches glide.
-		if ui.pointer.wheel_precise {
-			scroll_state.offset += scroll_state.pending
-			scroll_state.pending = {}
-			scroll_state.vel = {}
-		}
-		scroll_state.last_active = ui.time
-		scroll_busy(ui)
-
 		ui.pointer.wheel = {}
-		ui.dirty = true
 	}
 
 	scroll_step(ui, scroll_state)
@@ -238,13 +215,13 @@ pick_auto_scroll :: proc(ui: ^UI) {
 
 	if !ui.drag.active || ui.drag.dropped do return
 
-	for id in ui.chain {
+	for id in hit_chain(ui) {
 		if speed := auto_scroll_speed(ui, id, true, true); speed != {} {
 			ui.auto_scroll = id
 			ui.auto_scroll_speed = speed
 			return
 		}
-		if previous, ok := ui.previous[id]; ok && .Layer in previous.flags {
+		if previous, ok := prev_get(ui, id); ok && .Layer in previous.flags {
 			return
 		}
 	}
@@ -258,7 +235,7 @@ pick_auto_scroll :: proc(ui: ^UI) {
 			ui.auto_scroll_speed = speed
 			return
 		}
-		previous := ui.previous[id] or_break
+		previous := prev_get(ui, id) or_break
 		id = previous.parent
 	}
 }
@@ -267,14 +244,14 @@ pick_auto_scroll :: proc(ui: ^UI) {
 // an edge it can scroll toward, or past it. inside wants the pointer over the area across the axis.
 @(private)
 auto_scroll_speed :: proc(ui: ^UI, id: Id, horizontal: bool, inside: bool) -> Vec2 {
-	previous, ok := ui.previous[id]
+	previous, ok := prev_get(ui, id)
 	if !ok || .Scroll_Y not_in previous.flags do return {}
 
 	scroll_state := scroll_state(ui, id)
 	if scroll_state == nil do return {}
 
 	rect := previous.rect
-	pos := ui.pointer.pos
+	pos := pointer_pos(ui)
 	if !inside && (pos.x < rect.x || pos.x > rect.x + rect.w) {
 		return {}
 	}
@@ -325,6 +302,53 @@ auto_scroll :: proc(ui: ^UI, id: Id, scroll_state: ^Scroll_State) {
 	}
 	ui.dirty = true
 	wake(ui, ui.time + 1.0 / 60)
+}
+
+@(private)
+wheel_apply :: proc(ui: ^UI, scroll_state: ^Scroll_State, horizontal: bool) {
+	wheel := ui.pointer.wheel
+	if scroll_state.programmatic {
+		scroll_state.pending = {}
+		scroll_state.vel = {}
+		scroll_state.programmatic = false
+	}
+	if scroll_state.pending == {} {
+		scroll_state.step_t = ui.time - SMOOTH_SCROLL_FIRST_STEP
+	}
+
+	if horizontal {
+		// A mirrored view starts at the right, so its offset grows leftwards.
+		wheel_x := wheel.x
+		if ui.rtl do wheel_x = -wheel.x
+		scroll_state.pending.x -= wheel_x
+	}
+	scroll_state.pending.y -= wheel.y
+	clamp_pending(scroll_state)
+	// Pixel deltas from a trackpad keep the content under the fingers; only notches glide.
+	if ui.pointer.wheel_precise {
+		scroll_state.offset += scroll_state.pending
+		scroll_state.pending = {}
+		scroll_state.vel = {}
+	}
+	scroll_state.last_active = ui.time
+	scroll_busy(ui)
+}
+
+// A wheel over a scroll area moves it before the build, so code built ahead of the area (a
+// table's header, a shadow under a toolbar) sees the new offset and one build is enough. Any
+// other wheel builds again, as other input does.
+@(private)
+wheel_before_build :: proc(ui: ^UI, had_wheel: bool) {
+	if had_wheel do ui.reruns = 0
+	previous := prev_get(ui, ui.wheel_target)
+	scroll_state := scroll_state(ui, ui.wheel_target)
+	if ui.pointer.wheel != {} && .Scroll_Y in previous.flags && scroll_state != nil {
+		wheel_apply(ui, scroll_state, .Scroll_X in previous.flags)
+		scroll_step(ui, scroll_state)
+		scroll_state.wheel_frame = ui.frame
+		if len(ui.dismissed) == 0 do return
+	}
+	if had_wheel do ui.dirty = true
 }
 
 @(private)
@@ -433,7 +457,7 @@ scrollbar_geometry :: proc(
 drag_thumb :: proc(ui: ^UI, id: Id, scroll_state: ^Scroll_State) {
 	if !scroll_state.drag || !ui.pointer.down[.Left] do return
 
-	previous, ok := ui.previous[id]
+	previous, ok := prev_get(ui, id)
 	if !ok do return
 
 	axis := scroll_state.drag_axis
@@ -441,9 +465,9 @@ drag_thumb :: proc(ui: ^UI, id: Id, scroll_state: ^Scroll_State) {
 	max_scroll := max_offset(scroll_state)
 
 	track_start := [2]f32{previous.rect.x + geometry.track.x, previous.rect.y + geometry.track.y}
-	pointer := ui.pointer.pos[axis] - track_start[axis] - scroll_state.grab
+	pointer := pointer_pos(ui)[axis] - track_start[axis] - scroll_state.grab
 	if ui.rtl && axis == 0 {
-		pointer = previous.rect.x + previous.rect.w - geometry.track.x - ui.pointer.pos.x - scroll_state.grab
+		pointer = previous.rect.x + previous.rect.w - geometry.track.x - pointer_pos(ui).x - scroll_state.grab
 	}
 	scroll_state.offset[axis] = clamp(pointer / geometry.span * max_scroll[axis], 0, max_scroll[axis])
 	scroll_state.last_active = ui.time
@@ -454,7 +478,7 @@ scroll_finish :: proc(ui: ^UI) {
 	node_idx := ui.stack[len(ui.stack) - 1]
 	id := ui.nodes[node_idx].id
 	scroll_state := scroll_state(ui, id)
-	previous, ok := ui.previous[id]
+	previous, ok := prev_get(ui, id)
 
 	if scroll_state != nil && ok {
 		reach := scroll_keys_reach(ui, id, node_idx, scroll_state.keys)
@@ -537,9 +561,12 @@ scroll_finish :: proc(ui: ^UI) {
 			}
 
 			track_start := [2]f32{previous.rect.x + track.x, previous.rect.y + track.y}
-			pointer := ui.pointer.pos[axis] - track_start[axis]
-			if ui.rtl && axis == 0 {
-				pointer = previous.rect.x + previous.rect.w - track.x - ui.pointer.pos.x
+			pointer: f32
+			if ui.pointer.down[.Left] {
+				pointer = pointer_pos(ui)[axis] - track_start[axis]
+				if ui.rtl && axis == 0 {
+					pointer = previous.rect.x + previous.rect.w - track.x - pointer_pos(ui).x
+				}
 			}
 			if bar.pressed && ui.pointer.pressed[.Left] {
 				on_thumb := overlay || (pointer >= thumb_y && pointer <= thumb_y + thumb_h)
@@ -819,7 +846,7 @@ pick_key_scroll :: proc(ui: ^UI) {
 
 	ui.key_scroll = 0
 	ui.key_scroll_page = false
-	_, click_alive := ui.previous[ui.scroll_click]
+	_, click_alive := prev_get(ui, ui.scroll_click)
 	if click_alive && ui.scroll_click != 0 {
 		ui.key_scroll = ui.scroll_click
 		return
@@ -827,7 +854,7 @@ pick_key_scroll :: proc(ui: ^UI) {
 
 	ui.key_scroll_page = true
 	for id in ui.chain {
-		if .Scroll_Y not_in ui.previous[id].flags do continue
+		if .Scroll_Y not_in prev_get(ui, id).flags do continue
 
 		scroll_state := scroll_state(ui, id)
 		if scroll_state != nil && scroll_state.keys == .Page {
@@ -835,7 +862,7 @@ pick_key_scroll :: proc(ui: ^UI) {
 			return
 		}
 	}
-	if _, ok := ui.previous[ui.prev_main_scroll]; ok {
+	if _, ok := prev_get(ui, ui.prev_main_scroll); ok {
 		ui.key_scroll = ui.prev_main_scroll
 	}
 }
@@ -845,7 +872,7 @@ scroll_keys_reach :: proc(ui: ^UI, id: Id, node_idx: i32, keys: Scroll_Keys) -> 
 	if keys == .None do return false
 
 	if ui.focus != 0 {
-		focused, ok := ui.previous[ui.focus]
+		focused, ok := prev_get(ui, ui.focus)
 		if ok && .Text_Input in focused.flags {
 			edit_state := peek_state(ui, sub_id(ui.focus, EDIT_STATE_TAG), Edit_State)
 			if edit_state == nil || !edit_state.read_only do return false
@@ -984,6 +1011,8 @@ WHEEL_LATCH_IDLE :: 0.3
 // first went; the latch lapses after WHEEL_LATCH_IDLE without wheel events.
 @(private)
 pick_wheel_target :: proc(ui: ^UI) {
+	had_wheel := ui.pointer.wheel != {}
+	defer wheel_before_build(ui, had_wheel)
 	ui.wheel_target = 0
 	ui.swiped = 0
 	// A click ends the gesture: the next wheel goes to what is under the pointer.
@@ -1001,12 +1030,12 @@ pick_wheel_target :: proc(ui: ^UI) {
 	wheel := ui.pointer.wheel
 	if wheel == {} do return
 
-	_, latch_alive := ui.previous[ui.wheel_latch]
+	_, latch_alive := prev_get(ui, ui.wheel_latch)
 	fresh := ui.wheel_latch == 0 || !latch_alive || ui.time >= ui.wheel_latch_until
 	if fresh {
 		ui.wheel_axis = -1
 		// A region pans in both axes; only scroll areas keep a gesture to its first axis.
-		under, known := ui.previous[wheel_target_under(ui, wheel)]
+		under, known := prev_get(ui, wheel_target_under(ui, wheel))
 		if known && .Region in under.flags {
 		} else if abs(wheel.x) > 2 * abs(wheel.y) {
 			ui.wheel_axis = 0
@@ -1057,7 +1086,7 @@ swipe_track :: proc(ui: ^UI, wheel: Vec2) {
 	}
 
 	target := ui.wheel_target
-	if previous, ok := ui.previous[target]; ok {
+	if previous, ok := prev_get(ui, target); ok {
 		taken := .Region in previous.flags
 		scroll_state := scroll_state(ui, target)
 		if .Scroll_X in previous.flags && scroll_state != nil {
@@ -1086,12 +1115,12 @@ swipe_track :: proc(ui: ^UI, wheel: Vec2) {
 wheel_target_under :: proc(ui: ^UI, wheel: Vec2, outside: Id = 0) -> Id {
 	first: Id
 	skipping := outside != 0
-	for id in ui.chain {
+	for id in hit_chain(ui) {
 		if skipping {
 			skipping = id != outside
 			continue
 		}
-		previous := ui.previous[id]
+		previous := prev_get(ui, id)
 		if .Region in previous.flags do return id
 		if .Scroll_Y not_in previous.flags do continue
 

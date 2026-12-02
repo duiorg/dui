@@ -22,7 +22,7 @@ breadcrumb :: proc(ui: ^UI, items: []string, options: Breadcrumb = {}, loc := #c
 	}
 
 	collapse := false
-	previous, ok := ui.previous[id]
+	previous, ok := prev_get(ui, id)
 	if ok && len(items) > 2 {
 		rect := previous.rect
 		visible := min(rect.x + rect.w, previous.clip.x + previous.clip.w) - rect.x

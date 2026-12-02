@@ -212,7 +212,7 @@ programmatic :: proc(ui: ^dui.UI, state: ^State) {
 	)
 	if canvas.went_down[.Right] {
 		state.menu_at = canvas.pointer
-		dui.open_menu_at(ui, canvas_menu, ui.pointer.pos)
+		dui.open_menu_at(ui, canvas_menu, dui.pointer_pos(ui))
 	}
 	if canvas.went_down[.Left] {
 		append(&state.shapes, Shape{at = canvas.pointer, color = COLORS[state.color]})

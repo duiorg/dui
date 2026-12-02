@@ -354,7 +354,7 @@ draw_sidebar :: proc(ui: ^dui.UI, state: ^State) {
 			edge := dui.here(ui)
 			if edge.pressed {
 				edge_color = C_ACCENT
-				x := ui.pointer.pos.x
+				x := dui.pointer_pos(ui).x
 				if !state.resizing {
 					state.resizing = true
 					state.resize_grab = x - state.sidebar_w

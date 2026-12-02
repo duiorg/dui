@@ -48,7 +48,7 @@ set_focus :: proc(ui: ^UI, id: Id, keyboard: bool) {
 
 // Applied at frame end, and only if id is a live, enabled, focusable element.
 focus :: proc(ui: ^UI, id: Id, prevent_scroll := false) {
-	previous, known := ui.previous[id]
+	previous, known := prev_get(ui, id)
 	if !known {
 		ui.pending_focus = id
 		ui.pending_scroll = !prevent_scroll
@@ -130,14 +130,10 @@ tab_candidates :: proc(ui: ^UI) -> [dynamic]Focus_Entry {
 }
 
 // Zero-size, or inside a zero-size ancestor, as of the last layout.
-focus_hidden :: proc(ui: ^UI, id: Id, rects: ^map[Id]Prev = nil) -> bool {
-	rects := rects
-	if rects == nil {
-		rects = &ui.previous
-	}
+focus_hidden :: proc(ui: ^UI, id: Id) -> bool {
 	current := id
 	for depth := 0; current != 0 && depth < MAX_CHAIN_DEPTH; depth += 1 {
-		entry := rects[current] or_return
+		entry := prev_get(ui, current) or_return
 		if entry.rect.w <= 0 || entry.rect.h <= 0 {
 			return true
 		}
@@ -162,7 +158,7 @@ nearest_stop :: proc(ui: ^UI, gone: Id) -> Id {
 	if gone_order < 0 do return 0
 
 	candidates := tab_candidates(ui)
-	ancestor := ui.previous[gone].parent
+	ancestor := prev_get(ui, gone).parent
 	for depth := 0; ancestor != 0 && depth < MAX_CHAIN_DEPTH; depth += 1 {
 		ancestor_idx := find_node(ui, ancestor)
 		if ancestor_idx >= 0 {
@@ -191,7 +187,7 @@ nearest_stop :: proc(ui: ^UI, gone: Id) -> Id {
 			if before != 0 do return before
 			if after != 0 do return after
 		}
-		previous := ui.previous[ancestor] or_break
+		previous := prev_get(ui, ancestor) or_break
 		if .Layer in previous.flags do break
 
 		ancestor = previous.parent

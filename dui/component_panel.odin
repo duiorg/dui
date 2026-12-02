@@ -48,9 +48,9 @@ floating_panel :: proc(ui: ^UI, options: Floating_Panel, loc := #caller_location
 	if ui.active == title_id && ui.pointer.down[.Left] {
 		if !panel_state.dragging {
 			panel_state.dragging = true
-			panel_state.grab = ui.pointer.pos - panel_state.pos
+			panel_state.grab = pointer_pos(ui) - panel_state.pos
 		}
-		panel_state.pos = ui.pointer.pos - panel_state.grab
+		panel_state.pos = pointer_pos(ui) - panel_state.grab
 	} else {
 		panel_state.dragging = false
 	}

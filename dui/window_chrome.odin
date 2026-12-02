@@ -22,7 +22,7 @@ window_drag_at :: proc(ui: ^UI, point: Vec2) -> bool {
 	if !inside do return false
 
 	for layer in ui.open_layers {
-		if node, ok := ui.previous[layer.id]; ok && rect_contains(node.rect, point) {
+		if node, ok := prev_get(ui, layer.id); ok && rect_contains(node.rect, point) {
 			return false
 		}
 	}

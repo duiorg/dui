@@ -165,6 +165,7 @@ layer_takes_keys :: proc(ui: ^UI) -> bool {
 }
 
 layer_takes_pointer :: proc(ui: ^UI) -> bool {
+	ui.watch.over_any = true
 	if len(ui.chain) > 0 do return true
 
 	for layer in ui.open_layers {
@@ -364,7 +365,7 @@ anchor_gone :: proc(ui: ^UI, anchor: Id) -> bool {
 	if anchor == 0 do return false
 	if find_node_back(ui, anchor) >= 0 do return false
 
-	previous, ok := ui.previous[anchor]
+	previous, ok := prev_get(ui, anchor)
 	return !ok || previous.rect.w <= 0 || previous.rect.h <= 0
 }
 
@@ -405,7 +406,7 @@ dialog :: proc(ui: ^UI, open: ^bool, options: Dialog = {}, loc := #caller_locati
 	// On the web a click on the backdrop closes a dialog; on macOS a dialog is a sheet, which
 	// keeps the window blocked until it is answered.
 	when ODIN_OS == .JS {
-		if open^ && !options.alert && ui.pointer.pressed[.Left] && ui.hot == id {
+		if open^ && !options.alert && ui.pointer.pressed[.Left] && hot_node(ui) == id {
 			open^ = false
 			ui.dirty = true
 		}
@@ -567,10 +568,10 @@ over_tooltip :: proc(ui: ^UI, target: Id) -> bool {
 		return false
 	}
 
-	tip_rect := ui.previous[tooltip_state.layer].rect
-	target_rect := ui.previous[target].rect
+	tip_rect := prev_get(ui, tooltip_state.layer).rect
+	target_rect := prev_get(ui, target).rect
 	if tip_rect.w <= 0 do return false
-	if rect_contains(tip_rect, ui.pointer.pos) do return true
+	if pointer_in(ui, tip_rect) do return true
 
 	tip_bottom := tip_rect.y + tip_rect.h
 	gap := Rect{target_rect.x, tip_bottom, target_rect.w, target_rect.y - tip_bottom}
@@ -579,7 +580,7 @@ over_tooltip :: proc(ui: ^UI, target: Id) -> bool {
 		gap = {target_rect.x, target_bottom, target_rect.w, tip_rect.y - target_bottom}
 	}
 
-	return gap.h > 0 && rect_contains(gap, ui.pointer.pos)
+	return gap.h > 0 && pointer_in(ui, gap)
 }
 
 Tooltip :: struct {
@@ -626,7 +627,7 @@ tooltip_begin :: proc(
 	target := ui.last_id
 	if target == 0 do return false
 
-	target_flags := ui.previous[target].flags
+	target_flags := prev_get(ui, target).flags
 	if ui.last_node >= 0 && int(ui.last_node) < len(ui.nodes) && ui.nodes[ui.last_node].id == target {
 		target_flags = ui.nodes[ui.last_node].flags
 		info := &ui.nodes[ui.last_node].a11y
@@ -671,8 +672,8 @@ tooltip_begin :: proc(
 	}
 
 	// A menu, popover or dialog the target opens hides its tip until pointer and focus leave.
-	target_rect := ui.previous[target].rect
-	inside := ui.pointer.inside && rect_contains(target_rect, ui.pointer.pos)
+	target_rect := prev_get(ui, target).rect
+	inside := pointer_in(ui, target_rect)
 	if tooltip_covered(ui, target) && (inside || ui.focus == target || tooltip_state.target == target) {
 		tip_suppress(ui, target)
 	}
@@ -685,14 +686,15 @@ tooltip_begin :: proc(
 	}
 
 	// The pointer crossing from the target to an interactive tip keeps it for a moment.
-	kept := interactive && tooltip_state.target == target && ui.time < tooltip_state.kept_until
+	kept := interactive && tooltip_state.target == target && tooltip_state.layer == id
+	kept &&= tooltip_state.kept_until == 0 || ui.time < tooltip_state.kept_until
 	if kept {
-		tip_rect := ui.previous[id].rect
+		tip_rect := prev_get(ui, id).rect
 		left := min(target_rect.x, tip_rect.x)
 		top := min(target_rect.y, tip_rect.y)
 		right := max(target_rect.x + target_rect.w, tip_rect.x + tip_rect.w)
 		bottom := max(target_rect.y + target_rect.h, tip_rect.y + tip_rect.h)
-		kept = ui.pointer.inside && rect_contains({left, top, right - left, bottom - top}, ui.pointer.pos)
+		kept = pointer_in(ui, {left, top, right - left, bottom - top})
 	}
 
 	if !hovered && !keyboard && !kept do return false
@@ -706,10 +708,11 @@ tooltip_begin :: proc(
 
 	tooltip_state.claimed = true
 
+	showing := tooltip_state.layer != 0
 	if tooltip_state.target != target {
 		tooltip_state.target = target
 		tooltip_state.since = ui.time
-		in_grace := options.delay <= 0 && ui.time - tooltip_state.last_shown < style.grace
+		in_grace := options.delay <= 0 && (showing || ui.time - tooltip_state.last_shown < style.grace)
 		if keyboard || in_grace {
 			tooltip_state.since = ui.time - delay
 		}
@@ -729,11 +732,14 @@ tooltip_begin :: proc(
 	tooltip_state.last_shown = ui.time
 	tooltip_state.layer = id
 	tooltip_state.by_pointer = hovered
+	// kept_until counts from when the pointer left, and is 0 while it is on the target or the tip.
 	if interactive {
 		if hovered || keyboard {
+			tooltip_state.kept_until = 0
+		} else if tooltip_state.kept_until == 0 {
 			tooltip_state.kept_until = ui.time + TOOLTIP_KEEP
 		}
-		wake(ui, tooltip_state.kept_until)
+		if tooltip_state.kept_until != 0 do wake(ui, tooltip_state.kept_until)
 	}
 
 	side: Side = .Top
@@ -768,7 +774,7 @@ tooltip_covered :: proc(ui: ^UI, target: Id) -> bool {
 	own: Id
 	current := target
 	for depth := 0; current != 0 && depth < MAX_CHAIN_DEPTH; depth += 1 {
-		previous := ui.previous[current] or_break
+		previous := prev_get(ui, current) or_break
 		if .Layer in previous.flags {
 			own = current
 			break
@@ -785,7 +791,7 @@ tooltip_covered :: proc(ui: ^UI, target: Id) -> bool {
 		}
 		if layer.id == ui.tooltip.layer do continue
 
-		if (layer.anchor == target && layer.dismissable) || layer.menu || .Modal in ui.previous[layer.id].flags {
+		if (layer.anchor == target && layer.dismissable) || layer.menu || .Modal in prev_get(ui, layer.id).flags {
 			return true
 		}
 	}
@@ -839,15 +845,20 @@ hover_card :: proc(ui: ^UI, options: Hover_Card = {}, loc := #caller_location) -
 	if options.close_delay > 0 do close_delay = options.close_delay
 
 	over := !ui.drag.active && (is_hovered(ui, anchor) || (card.open && pointer_over(ui, id)))
+	// left is when the pointer left, not when it was last seen over: no frame runs while it
+	// moves inside.
 	if over {
 		if !card.engaged {
 			card.engaged = true
 			card.since = ui.time
 		}
-		card.left = ui.time
-	} else if card.engaged && (!card.open || ui.time - card.left >= close_delay) {
-		card^ = {}
-		ui.dirty = true
+		card.left = 0
+	} else if card.engaged {
+		if card.left == 0 do card.left = ui.time
+		if !card.open || ui.time - card.left >= close_delay {
+			card^ = {}
+			ui.dirty = true
+		}
 	}
 
 	if card.engaged && !card.open && !card.escaped {
@@ -902,8 +913,10 @@ hover_escape :: proc(ui: ^UI) -> bool {
 tooltip_frame_end :: proc(ui: ^UI) {
 	tooltip_state := &ui.tooltip
 	if !tooltip_state.claimed {
+		if tooltip_state.layer != 0 do tooltip_state.last_shown = ui.time
 		tooltip_state.target = 0
 		tooltip_state.layer = 0
+		tooltip_state.kept_until = 0
 	}
 
 	tooltip_state.claimed = false

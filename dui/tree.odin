@@ -278,7 +278,7 @@ text :: proc(ui: ^UI, content: string, options: Text_Options = {}, loc := #calle
 	node.selectable = options.selectable
 
 	// Truncated text shows its full content as a tip.
-	truncated := options.ellipsis && .Truncated in ui.previous[id].flags
+	truncated := options.ellipsis && .Truncated in prev_get(ui, id).flags
 	if options.ellipsis {
 		node.box.clip = true
 		node.flags += {.Clip}
@@ -442,7 +442,7 @@ here :: proc(ui: ^UI) -> Result {
 }
 
 rect_of :: proc(ui: ^UI, id: Id) -> Rect {
-	if previous, ok := ui.previous[id]; ok {
+	if previous, ok := prev_get(ui, id); ok {
 		return previous.rect
 	}
 
@@ -453,7 +453,7 @@ width :: proc(ui: ^UI) -> f32 {
 	node := current_node(ui)
 	if node == nil do return ui.size.x
 
-	if previous, ok := ui.previous[node.id]; ok {
+	if previous, ok := prev_get(ui, node.id); ok {
 		return previous.rect.w - node.box.padding.left - node.box.padding.right
 	}
 

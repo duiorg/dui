@@ -42,6 +42,11 @@ Shaped :: struct {
 	rtl:      bool,
 	bidi:     bool,
 	pending:  bool,
+	// Measured once, as wrapping needs them (wrap_para): the widest word, and the width the text
+	// needs on one line.
+	max_word: f32,
+	extent:   f32,
+	measured: bool,
 }
 
 // active: a field that takes composition is focused. text: something else wants typed text
@@ -162,13 +167,19 @@ Node :: struct {
 	value:       int,
 }
 
+// What a painted node was last frame (prev.odin). The last three fields are what culling
+// remembers of it (Remembered).
 Prev :: struct {
-	rect:   Rect,
-	clip:   Rect,
-	parent: Id,
-	flags:  Node_Flags,
-	layer:  Id,
-	cursor: Cursor,
+	id:            Id,
+	rect:          Rect,
+	clip:          Rect,
+	parent:        Id,
+	flags:         Node_Flags,
+	layer:         Id,
+	cursor:        Cursor,
+	scroll_offset: Vec2,
+	scroller:      Id,
+	parent_width:  f32,
 }
 
 Remembered :: struct {
@@ -201,7 +212,9 @@ Hit :: struct {
 }
 
 Pointer :: struct {
-	pos:               Vec2,
+	// Where the pointer is and whether it moved since the last frame. Read them with pointer_pos
+	// and pointer_moved, so dui knows the frame follows the pointer.
+	raw_pos:           Vec2,
 	inside:            bool,
 	down:              [Mouse_Button]bool,
 	pressed:           [Mouse_Button]bool,
@@ -222,7 +235,7 @@ Pointer :: struct {
 	pinch:             Pinch_Phase,
 	// Zoom since the pinch began, 0 when none is under way.
 	pinch_scale:       f32,
-	moved:             bool,
+	raw_moved:         bool,
 	first_mouse:       bool,
 }
 
@@ -376,12 +389,18 @@ UI :: struct {
 	nodes:                  [dynamic]Node,
 	stack:                  [dynamic]i32,
 	scopes:                 [dynamic]Id,
-	seen:                   map[Id]u32,
+	seen:                   []Seen_Slot,
+	seen_used:              int,
+	seen_frame:             u32,
 	traps:                  [dynamic]Id,
 	groups:                 [dynamic]Id,
 	layers:                 [dynamic]Layer,
-	previous:               map[Id]Prev,
-	current:                map[Id]Prev,
+	previous:               [dynamic]Prev,
+	current:                [dynamic]Prev,
+	prev_index:             map[Id]i32,
+	prev_shift:             i32,
+	prev_last:              Id,
+	prev_last_at:           i32,
 	hits:                   [dynamic]Hit,
 	prev_hits:              [dynamic]Hit,
 	states:                 map[Id]State_Entry,
@@ -394,6 +413,7 @@ UI :: struct {
 	held_text:              [dynamic]u8,
 	chain:                  [dynamic]Id,
 	hot:                    Id,
+	watch:                  Pointer_Watch,
 	active:                 Id,
 	active_button:          Mouse_Button,
 	right_target:           Id,
@@ -412,6 +432,9 @@ UI :: struct {
 	last_hash:              u64,
 	carry_changed:          bool,
 	repaint:                bool,
+	// For tests: run the frames a pointer move would have skipped, and count in
+	// Stats.wrong_skips each one that shows something else than the frame before it.
+	check_skips:            bool,
 	drawing_region:         Id,
 	drawing_region_rect:    Rect,
 	carry_a11y:             bool,
@@ -585,15 +608,16 @@ ui_init :: proc(ui: ^UI, host: Host, allocator := context.allocator) {
 	arena_init(&ui.arena)
 	arena_init(&ui.native_arena)
 	ui.temp = arena_allocator(&ui.arena)
+	ui.seen_frame = 1
 	ui.nodes = make([dynamic]Node, 0, 1024, allocator)
 	ui.stack = make([dynamic]i32, 0, 64, allocator)
 	ui.scopes = make([dynamic]Id, 0, 64, allocator)
-	ui.seen = make(map[Id]u32, 1024, allocator)
 	ui.traps = make([dynamic]Id, 0, 8, allocator)
 	ui.groups = make([dynamic]Id, 0, 8, allocator)
 	ui.layers = make([dynamic]Layer, 0, 8, allocator)
-	ui.previous = make(map[Id]Prev, 1024, allocator)
-	ui.current = make(map[Id]Prev, 1024, allocator)
+	ui.previous = make([dynamic]Prev, 0, 1024, allocator)
+	ui.current = make([dynamic]Prev, 0, 1024, allocator)
+	ui.prev_index = make(map[Id]i32, 1024, allocator)
 	ui.hits = make([dynamic]Hit, 0, 256, allocator)
 	ui.prev_hits = make([dynamic]Hit, 0, 256, allocator)
 	ui.states = make(map[Id]State_Entry, 64, allocator)
@@ -604,6 +628,9 @@ ui_init :: proc(ui: ^UI, host: Host, allocator := context.allocator) {
 	ui.held = make([dynamic]Event, 0, 8, allocator)
 	ui.held_text = make([dynamic]u8, 0, 64, allocator)
 	ui.chain = make([dynamic]Id, 0, 32, allocator)
+	ui.watch.hovers = make([dynamic]Id, 0, 64, allocator)
+	ui.watch.rects = make([dynamic]Watched_Rect, 0, 16, allocator)
+	ui.watch.old_chain = make([dynamic]Id, 0, 32, allocator)
 	ui.focus_order = make([dynamic]Focus_Entry, 0, 64, allocator)
 	ui.live_seen = make(map[Id]u64, 8, allocator)
 	ui.live_rows = make(map[u64]Id, 8, allocator)
@@ -648,12 +675,13 @@ ui_destroy :: proc(ui: ^UI) {
 	delete(ui.nodes)
 	delete(ui.stack)
 	delete(ui.scopes)
-	delete(ui.seen)
+	delete(ui.seen, ui.allocator)
 	delete(ui.traps)
 	delete(ui.groups)
 	delete(ui.layers)
 	delete(ui.previous)
 	delete(ui.current)
+	delete(ui.prev_index)
 	delete(ui.hits)
 	delete(ui.prev_hits)
 	delete(ui.states)
@@ -664,6 +692,9 @@ ui_destroy :: proc(ui: ^UI) {
 	delete(ui.held)
 	delete(ui.held_text)
 	delete(ui.chain)
+	delete(ui.watch.hovers)
+	delete(ui.watch.rects)
+	delete(ui.watch.old_chain)
 	delete(ui.focus_order)
 	delete(ui.live_seen)
 	delete(ui.live_rows)

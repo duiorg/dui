@@ -14,7 +14,7 @@ within :: proc(ui: ^UI, node_id, id: Id) -> bool {
 		if ancestor_id == 0 do return false
 		if ancestor_id == id do return true
 
-		previous, ok := ui.previous[ancestor_id]
+		previous, ok := prev_get(ui, ancestor_id)
 		if !ok do return false
 
 		ancestor_id = previous.parent
@@ -28,17 +28,18 @@ try_cull :: proc(ui: ^UI, id: Id, box: Box) -> bool {
 		return false
 	}
 
-	if previous, ok := ui.previous[id]; ok && .Layer in previous.flags {
+	painted := prev_build(ui, id)
+	if painted >= 0 && .Layer in ui.previous[painted].flags {
 		return false
 	}
 	if id in ui.uncull do return false
 
-	remembered, remembered_ok := ui.remembered[id]
+	remembered, remembered_ok := remembered_get(ui, id, painted)
 	if !remembered_ok do return false
 
 	parent_idx := ui.stack[len(ui.stack) - 1]
 	parent_id := ui.nodes[parent_idx].id
-	parent_remembered, parent_ok := ui.remembered[parent_id]
+	parent_remembered, parent_ok := remembered_get(ui, parent_id, prev_find(ui, parent_id))
 	if !parent_ok do return false
 
 	parent_resized := abs(parent_remembered.rect.w - remembered.parent_width) > 0.5
@@ -70,6 +71,8 @@ try_cull :: proc(ui: ^UI, id: Id, box: Box) -> bool {
 		width = fixed(rect.w)
 	}
 
+	// Painted last frame, so only the frame's record had it: culled, it must outlive that.
+	if painted_whole(ui, painted) do ui.remembered[id] = remembered
 	ui.culled[id] = true
 	ui.last_id = id
 

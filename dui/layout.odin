@@ -1234,7 +1234,7 @@ layout_layer :: proc(ui: ^UI, layer: Layer) {
 	if anchor.to != 0 {
 		if anchor_idx := find_node(ui, anchor.to); anchor_idx >= 0 {
 			anchor_rect = node_rect(&ui.nodes[anchor_idx])
-		} else if previous, ok := ui.previous[anchor.to]; ok {
+		} else if previous, ok := prev_get(ui, anchor.to); ok {
 			anchor_rect = previous.rect
 		}
 	}

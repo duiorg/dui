@@ -305,7 +305,7 @@ state_word :: proc(host: ^Sdl_Host, node: A11y_Node, word: string) -> (on: bool,
 		return node.orientation == .Vertical, true
 	case "hovered":
 		disabled := node_idx >= 0 && .Disabled in ui.nodes[node_idx].flags
-		return is_hovered(ui, node.id) && !disabled, true
+		return hover_shown(ui, node.id) && !disabled, true
 	case "held":
 		if press_shown(ui, node.id) do return true, true
 

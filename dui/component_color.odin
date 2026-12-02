@@ -339,7 +339,7 @@ bar :: proc(ui: ^UI, id: Id, options: Bar) -> Result {
 pointer_fraction :: proc(ui: ^UI, rect: Rect, grab: Vec2 = {}) -> Vec2 {
 	if rect.w <= 0 || rect.h <= 0 do return {}
 
-	pos := ui.pointer.pos - grab
+	pos := pointer_pos(ui) - grab
 
 	return {clamp((pos.x - rect.x) / rect.w, 0, 1), clamp((pos.y - rect.y) / rect.h, 0, 1)}
 }
@@ -410,7 +410,7 @@ color_editor_parts :: proc(
 					area_rect.x + state.saturation * area_rect.w,
 					area_rect.y + (1 - state.brightness) * area_rect.h,
 				}
-				state.grab = ui.pointer.pos - thumb
+				state.grab = pointer_pos(ui) - thumb
 			}
 		}
 		pointer_at := pointer_fraction(ui, area_rect, state.grab)

@@ -117,7 +117,7 @@ native_menu_begin :: proc(ui: ^UI, id, target: Id, by_key: bool) -> bool {
 
 	point: Vec2
 	if ui.right_target == target {
-		point = ui.pointer.pos
+		point = pointer_pos(ui)
 	} else if by_key {
 		point = rect_center(rect_of(ui, target))
 	} else {
@@ -452,7 +452,7 @@ in_safe_triangle :: proc(ui: ^UI, menu_state: ^Menu_State) -> bool {
 	top := Vec2{edge_x, submenu_rect.y - 8}
 	bottom := Vec2{edge_x, submenu_rect.y + submenu_rect.h + 8}
 
-	return in_triangle(ui.pointer.pos, menu_state.triangle_from, top, bottom)
+	return in_triangle(pointer_pos(ui), menu_state.triangle_from, top, bottom)
 }
 
 @(private)
@@ -462,7 +462,7 @@ menu_hover :: proc(ui: ^UI, menu_state: ^Menu_State, id: Id, result: Result) -> 
 		return false
 	}
 
-	if !ui.pointer.moved && menu_state.pending != id {
+	if !pointer_moved(ui) && menu_state.pending != id {
 		return false
 	}
 
@@ -744,7 +744,7 @@ menu_item_pick :: proc(ui: ^UI, id: Id, options: Menu_Item, mnemonic := Key.None
 
 	root := ui.menus[0]
 	if root.press && ui.pointer.released[.Left] && pointer_over(ui, id) && ui.active != id {
-		quick := ui.time - root.opened_at < MENU_RELEASE_GRACE && vlen(ui.pointer.pos - root.press_pos) < 4
+		quick := ui.time - root.opened_at < MENU_RELEASE_GRACE && vlen(pointer_pos(ui) - root.press_pos) < 4
 		result.clicked = !quick
 	}
 
@@ -958,7 +958,7 @@ submenu :: proc(ui: ^UI, label: string, options: Menu_Item = {}, loc := #caller_
 
 	if !options.disabled {
 		if result.hovered {
-			parent_menu.triangle_from = ui.pointer.pos
+			parent_menu.triangle_from = pointer_pos(ui)
 			parent_menu.triangle_time = ui.time
 		}
 
@@ -1147,7 +1147,7 @@ menu :: proc(ui: ^UI, trigger: Result, options: Menu = {}, loc := #caller_locati
 		menu_state.from_end = false
 		menu_state.press = pointer_press && menu_state.open
 		menu_state.opened_at = ui.time
-		menu_state.press_pos = ui.pointer.pos
+		menu_state.press_pos = pointer_pos(ui)
 		ui.dirty = true
 	}
 
@@ -1340,7 +1340,7 @@ context_menu :: proc(ui: ^UI, options: Menu = {}, loc := #caller_location) -> bo
 	if target != 0 && ui.right_target == target {
 		menu_state.open = true
 		menu_state.by_key = false
-		menu_state.point = ui.pointer.pos
+		menu_state.point = pointer_pos(ui)
 		menu_state.sub = 0
 		ui.dirty = true
 	}
@@ -1598,7 +1598,7 @@ menubar_menu :: proc(ui: ^UI, label: string, options: Menu = {}, loc := #caller_
 		ui.dirty = true
 	}
 
-	if result.hovered && ui.pointer.moved && bar.open != 0 && bar.open != id && !options.disabled {
+	if result.hovered && pointer_moved(ui) && bar.open != 0 && bar.open != id && !options.disabled {
 		bar.open = id
 		bar.by_key = false
 		set_focus(ui, id, false)

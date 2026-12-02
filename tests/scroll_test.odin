@@ -194,6 +194,40 @@ scroll_smooth_time_constant :: proc(t: ^testing.T) {
 	testing.expect_value(t, sk_offset(&harness), 120)
 }
 
+Above_App :: struct {
+	area:  dui.Id,
+	above: f32,
+}
+
+// Reads the area's offset before building it, as a table header or a toolbar shadow does.
+above_app :: proc(ui: ^dui.UI, data: rawptr) {
+	state := (^Above_App)(data)
+	if scroll := dui.scroll_state(ui, state.area); scroll != nil do state.above = scroll.offset.y
+	if dui.scroll(ui, {width = dui.fixed(240), height = dui.fixed(200), role = .Scroll_Area, label = "Layers"}) {
+		for row_idx in 0 ..< 40 {
+			dui.scope(ui, row_idx)
+			dui.text(ui, "Layer line")
+		}
+	}
+}
+
+@(test)
+scroll_wheel_takes_one_build :: proc(t: ^testing.T) {
+	state: Above_App
+	harness: dt.Harness
+	dt.start(&harness, above_app, &state)
+	defer dt.stop(&harness)
+
+	area := dt.find(&harness, .Scroll_Area, "Layers")
+	state.area = area.id
+	dt.move(&harness, dt.center(area))
+	runs := harness.runs
+	dt.wheel(&harness, dt.center(area), {0, -40})
+	testing.expect_value(t, harness.runs - runs, 1)
+	testing.expect_value(t, dui.scroll_state(&harness.ui, area.id).offset.y, 40)
+	testing.expect_value(t, state.above, 40)
+}
+
 Gutter_App :: struct {
 	rows:    int,
 	gutter:  Maybe(dui.Scrollbar_Gutter),

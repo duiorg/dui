@@ -42,7 +42,8 @@ circles :: proc(ui: ^dui.UI, circles_state: ^Circles) {
 			label        = "Canvas",
 		}
 		canvas := dui.custom(ui, canvas_box, draw_circles, circles_state)
-		mouse := ui.pointer.pos - {canvas.rect.x, canvas.rect.y}
+		mouse: dui.Vec2
+		if canvas.hovered || canvas.clicked do mouse = dui.pointer_pos(ui) - {canvas.rect.x, canvas.rect.y}
 
 		if !circles_state.menu_open && !circles_state.adjusting {
 			circles_state.hover = -1

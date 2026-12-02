@@ -133,7 +133,7 @@ sel_hit :: proc(ui: ^UI, items: []i32, pos: Vec2) -> (Sel_Pt, bool) {
 
 	for node_idx in items {
 		node_id := ui.nodes[node_idx].id
-		previous := ui.previous[node_id] or_continue
+		previous := prev_get(ui, node_id) or_continue
 		rect := previous.rect
 
 		distance_y := distance_outside(pos.y, rect.y, rect.h)
@@ -162,7 +162,7 @@ sel_hit :: proc(ui: ^UI, items: []i32, pos: Vec2) -> (Sel_Pt, bool) {
 sel_over_text :: proc(ui: ^UI, items: []i32, pos: Vec2) -> bool {
 	for node_idx in items {
 		node := &ui.nodes[node_idx]
-		previous := ui.previous[node.id] or_continue
+		previous := prev_get(ui, node.id) or_continue
 		if !rect_contains(previous.rect, pos) do continue
 
 		text_w := sel_text_w(node, previous.rect)
@@ -221,13 +221,13 @@ sel_autoscroll :: proc(ui: ^UI) -> bool {
 		node := &ui.nodes[node_idx]
 		if .Scroll_Y not_in node.flags do continue
 
-		previous, ok := ui.previous[node.id]
+		previous, ok := prev_get(ui, node.id)
 		scroll := scroll_state(ui, node.id)
 		if !ok || scroll == nil {
 			return false
 		}
 
-		pointer_y := ui.pointer.pos.y
+		pointer_y := pointer_pos(ui).y
 		overshoot: f32
 		if pointer_y < previous.rect.y {
 			overshoot = pointer_y - previous.rect.y
@@ -282,9 +282,8 @@ region_end :: proc(ui: ^UI) {
 		ui.dirty = true
 	}
 
-	pointer_pos := ui.pointer.pos
 	if result.pressed && ui.pointer.pressed[.Left] {
-		if point, ok := sel_hit(ui, items, pointer_pos); ok {
+		if point, ok := sel_hit(ui, items, pointer_pos(ui)); ok {
 			region.has_goal = false
 			switch {
 			case ui.pointer.clicks >= 2:
@@ -320,8 +319,8 @@ region_end :: proc(ui: ^UI) {
 		}
 	} else if ui.active == id && ui.pointer.down[.Left] && region.mode != 0 {
 		scrolled := sel_autoscroll(ui)
-		if ui.pointer.moved || scrolled {
-			if point, ok := sel_hit(ui, items, pointer_pos); ok {
+		if pointer_moved(ui) || scrolled {
+			if point, ok := sel_hit(ui, items, pointer_pos(ui)); ok {
 				if region.mode == SEL_MODE_CHAR {
 					region.head = point
 				} else {
@@ -344,7 +343,7 @@ region_end :: proc(ui: ^UI) {
 	region_node_ptr := &ui.nodes[region_node]
 	if region_node_ptr.box.cursor == .Default {
 		selecting := ui.active == id && region.mode != 0
-		if (selecting || result.hovered) && sel_over_text(ui, items, pointer_pos) {
+		if (selecting || result.hovered) && sel_over_text(ui, items, pointer_pos(ui)) {
 			region_node_ptr.box.cursor = .Text
 		}
 	}
@@ -527,8 +526,8 @@ sel_separator :: proc(ui: ^UI, before_idx, after_idx: i32) -> string {
 		return "\n"
 	}
 
-	before, before_ok := ui.previous[before_node.id]
-	after, after_ok := ui.previous[after_node.id]
+	before, before_ok := prev_get(ui, before_node.id)
+	after, after_ok := prev_get(ui, after_node.id)
 	if !before_ok || !after_ok {
 		return "\n"
 	}
@@ -552,7 +551,7 @@ sel_caret :: proc(ui: ^UI, items: []i32, point: Sel_Pt) -> (Vec2, f32, bool) {
 
 	node_idx := items[item_idx]
 	node := &ui.nodes[node_idx]
-	previous, has_previous := ui.previous[node.id]
+	previous, has_previous := prev_get(ui, node.id)
 	if !has_previous do return {}, 0, false
 
 	rect := previous.rect
@@ -646,7 +645,7 @@ sel_line_edge :: proc(ui: ^UI, items: []i32, point: Sel_Pt, to_end: bool) -> Sel
 
 	node_idx := items[item_idx]
 	node := &ui.nodes[node_idx]
-	rect := ui.previous[node.id].rect
+	rect := prev_get(ui, node.id).rect
 	y := caret.y + line_h / 2
 	left := sel_offset(ui, node, rect, {rect.x - 1, y})
 	right := sel_offset(ui, node, rect, {rect.x + rect.w + 1, y})
@@ -699,7 +698,7 @@ region_keys :: proc(ui: ^UI, items: []i32, region: ^Region_Sel) {
 			item_idx := sel_index(ui, items, point.id)
 			node_idx := items[item_idx]
 			node := &ui.nodes[node_idx]
-			rect := ui.previous[node.id].rect
+			rect := prev_get(ui, node.id).rect
 			inside_y := clamp(target_y, rect.y + 1, rect.y + rect.h - 1)
 			head = {point.id, sel_offset(ui, node, rect, {region.goal_x, inside_y})}
 		}

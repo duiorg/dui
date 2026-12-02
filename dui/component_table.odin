@@ -428,7 +428,7 @@ table :: proc(ui: ^UI, state: ^Table_State, columns: []Column, options: Table = 
 
 	body_id := sub_id(id, TABLE_BODY_TAG)
 	table_ctx.view_w = table_ctx.total
-	previous, ok := ui.previous[id]
+	previous, ok := prev_get(ui, id)
 	if ok && previous.rect.w > 0 {
 		table_ctx.view_w = previous.rect.w
 	}
@@ -650,7 +650,7 @@ table_header :: proc(ui: ^UI, table_ctx: ^Table_Ctx) {
 
 	if memory.resize >= 0 {
 		if ui.pointer.down[.Left] {
-			width := max(column_min(table_ctx, memory.resize), memory.resize_w + ui.pointer.pos.x - memory.resize_x)
+			width := max(column_min(table_ctx, memory.resize), memory.resize_w + pointer_pos(ui).x - memory.resize_x)
 			if width != state.widths[memory.resize] {
 				state.widths[memory.resize] = width
 				ui.dirty = true
@@ -664,13 +664,13 @@ table_header :: proc(ui: ^UI, table_ctx: ^Table_Ctx) {
 
 	if memory.move >= 0 {
 		if ui.pointer.down[.Left] {
-			if abs(ui.pointer.pos.x - memory.move_x) >= TABLE_DRAG_THRESHOLD {
+			if abs(pointer_pos(ui).x - memory.move_x) >= TABLE_DRAG_THRESHOLD {
 				memory.moving = true
 				ui.cursor = .Grabbing
 			}
 		} else {
 			if memory.moving {
-				table_drop_column(ui, table_ctx, memory.move, ui.pointer.pos.x)
+				table_drop_column(ui, table_ctx, memory.move, pointer_pos(ui).x)
 			}
 
 			memory.move = -1
@@ -709,7 +709,7 @@ table_header_cell :: proc(ui: ^UI, table_ctx: ^Table_Ctx, column: int, cell_x: f
 
 	if handle.hovered && ui.pointer.pressed[.Left] && !spec.fixed {
 		memory.resize = column
-		memory.resize_x = ui.pointer.pos.x
+		memory.resize_x = pointer_pos(ui).x
 		memory.resize_w = state.widths[column]
 	}
 	if handle.double_clicked && !spec.fixed {
@@ -721,7 +721,7 @@ table_header_cell :: proc(ui: ^UI, table_ctx: ^Table_Ctx, column: int, cell_x: f
 	if result.pressed && ui.pointer.pressed[.Left] && !handle.hovered {
 		if movable {
 			memory.move = column
-			memory.move_x = ui.pointer.pos.x
+			memory.move_x = pointer_pos(ui).x
 			memory.moving = false
 		}
 		if table_ctx.options.mode == .Rows {
@@ -757,7 +757,7 @@ table_header_cell :: proc(ui: ^UI, table_ctx: ^Table_Ctx, column: int, cell_x: f
 		focus = {border = {1, 1, 1, 0}},
 	}
 	if moving {
-		cell_box.translate = {ui.pointer.pos.x - memory.move_x, 0}
+		cell_box.translate = {pointer_pos(ui).x - memory.move_x, 0}
 		cell_box.opacity = 0.8
 	}
 
@@ -891,7 +891,7 @@ table_drop_column :: proc(ui: ^UI, table_ctx: ^Table_Ctx, column: int, pointer_x
 
 	to_pos := len(state.order)
 	for each, display in state.order {
-		previous := ui.previous[table_ctx.headers[each]] or_continue
+		previous := prev_get(ui, table_ctx.headers[each]) or_continue
 		if pointer_x < previous.rect.x + previous.rect.w / 2 {
 			to_pos = display
 			break
@@ -1642,13 +1642,13 @@ table_cell_keys :: proc(ui: ^UI, table_ctx: ^Table_Ctx) {
 @(private)
 table_drag_edge :: proc(ui: ^UI, table_ctx: ^Table_Ctx) {
 	body_id := sub_id(table_ctx.id, TABLE_BODY_TAG)
-	body, found := ui.previous[body_id]
+	body, found := prev_get(ui, body_id)
 	scroll := scroll_state(ui, body_id)
 	keys := table_ctx.options.keys
 	if !found || scroll == nil || table_ctx.cursor_row < 0 || len(keys) == 0 do return
 
 	view := body.rect
-	pointer := ui.pointer.pos
+	pointer := pointer_pos(ui)
 	press := table_ctx.memory.press_scroll
 	row := table_ctx.cursor_row
 	column := table_ctx.state.cursor.column
