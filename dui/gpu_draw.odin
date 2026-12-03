@@ -24,6 +24,8 @@ Renderer :: struct {
 	empty_storage:  ^sdl.GPUBuffer,
 	instances:      ^sdl.GPUBuffer,
 	instances_cap:  int,
+	instances_used:  int,
+	instances_frame: u64,
 	staging:        [dynamic]u8,
 	uploads:        [dynamic]Upload,
 	// Each flush of a frame writes after the last one in the same transfer buffer and cycles it

@@ -32,6 +32,7 @@ LAYER_MAX :: 8192
 Pass_Info :: struct {
 	texture: ^sdl.GPUTexture,
 	vertex:  ^sdl.GPUBuffer,
+	offset:  u32, // of this pass's instances in vertex
 	view:    [8]f32,
 }
 
@@ -627,7 +628,7 @@ bind_common :: proc(renderer: ^Renderer, pass: ^sdl.GPURenderPass, w, h: f32, ca
 @(private)
 pass_bind :: proc(renderer: ^Renderer, info: Pass_Info) {
 	if info.vertex != nil {
-		buffer_binding := sdl.GPUBufferBinding{info.vertex, 0}
+		buffer_binding := sdl.GPUBufferBinding{info.vertex, info.offset}
 		sdl.BindGPUVertexBuffers(renderer.pass, 0, &buffer_binding, 1)
 	}
 	renderer.view = info.view
@@ -683,11 +684,22 @@ gpu_pass_begin :: proc(
 ) -> bool {
 	if renderer.pipeline == nil || target.texture == 0 do return false
 
+	// The batch's instances go after those the frame's earlier passes put in the buffer, which
+	// cycles once a frame, not once a pass: SDL keeps every copy a cycle makes for good, and a
+	// frame's passes all hold the copy they drew from until it is submitted.
 	vertex: ^sdl.GPUBuffer
+	offset := 0
 	if instances != nil && size > 0 {
+		offset = (renderer.instances_used + 15) &~ 15
+		if renderer.instances_frame != renderer.frame || offset + size > renderer.instances_cap {
+			offset = 0
+		}
+
 		grow_buffer(renderer, &renderer.instances, &renderer.instances_cap, size, {.VERTEX})
 		instance_bytes := ([^]u8)(instances)[:size]
-		stage_buffer(renderer, renderer.instances, 0, instance_bytes, true)
+		stage_buffer(renderer, renderer.instances, u32(offset), instance_bytes, offset == 0)
+		renderer.instances_used = offset + size
+		renderer.instances_frame = renderer.frame
 		vertex = renderer.instances
 	}
 	flush_uploads(renderer)
@@ -701,6 +713,7 @@ gpu_pass_begin :: proc(
 	info := Pass_Info {
 		texture = target_texture.texture,
 		vertex  = vertex,
+		offset  = u32(offset),
 		view    = {f32(target_texture.w), f32(target_texture.h), 0, 0, camera[0], camera[1], camera[2], camera[3]},
 	}
 	resize(&renderer.pass_stack, 0)
@@ -732,6 +745,7 @@ gpu_draw_buffer :: proc(renderer: ^Renderer, handle: u32, camera: [4]f32, comman
 
 	saved := renderer.pass_info
 	renderer.pass_info.vertex = renderer.buffers[handle]
+	renderer.pass_info.offset = 0
 	renderer.pass_info.view[4] = camera[0]
 	renderer.pass_info.view[5] = camera[1]
 	renderer.pass_info.view[6] = camera[2]
