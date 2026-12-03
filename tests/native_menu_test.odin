@@ -192,3 +192,30 @@ native_menu_structure :: proc(t: ^testing.T) {
 	nm_pick(&harness, "Reload")
 	testing.expect_value(t, state.last, "reload")
 }
+
+@(test)
+native_menu_after_ctrl_click_leaves_left_clicks_alone :: proc(t: ^testing.T) {
+	state: Tm_App
+	harness: dt.Harness
+	tm_setup(&harness, &state, .Mac)
+	defer tm_teardown(&harness, &state)
+
+	harness.ui.host.native_menus = true
+	pos := dt.center(dt.find(&harness, .Text_Field, "Name"))
+
+	harness.ui.mods = {.Ctrl}
+	dt.press(&harness, pos)
+	testing.expect(t, harness.out.menu != nil, "ctrl+click asks for a menu")
+
+	// the menu loop eats the left release, so the window releases Right after it
+	dui.input_menu_result(&harness.ui, 0)
+	dui.input_pointer_button(&harness.ui, .Right, false, pos)
+	harness.ui.mods = {}
+	dt.frame(&harness)
+
+	away := pos + {0, 200}
+	dt.move(&harness, away)
+	dt.press(&harness, away)
+	testing.expect(t, harness.ui.pointer.down[.Left], "plain press is a left press")
+	testing.expect(t, !harness.ui.pointer.down[.Right], "plain press is not a right press")
+}
