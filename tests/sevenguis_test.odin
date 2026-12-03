@@ -57,6 +57,7 @@ guis_app :: proc(ui: ^dui.UI, data: rawptr) {
 @(test)
 field_invalid_state :: proc(t: ^testing.T) {
 	state: Guis_App
+	defer strings.builder_destroy(&state.text)
 	harness: dt.Harness
 	dt.start(&harness, guis_app, &state)
 	defer dt.stop(&harness)
