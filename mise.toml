@@ -1,6 +1,6 @@
 [tools]
 "cargo:naga-cli" = "30.0.1"
-odin = "dev-2026-11a"
+odin = "dev-2026-12"
 
 [env]
 DUI = "-collection:libs=build/dist"
