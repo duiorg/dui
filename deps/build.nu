@@ -149,7 +149,8 @@ def main [] {
 		rm -rf $objs
 		mkdir $objs
 		do { cd $objs; ^ar x $"($resvg_ffi_target)/release/libresvg_ffi.a" }
-		(^ld -r -platform_version macos 13.0 13.0 -o $"($resvg_ffi_target)/resvg_ffi.o" -exported_symbol _resvg_ffi_parse
+		# -S: without it the debug map points dsymutil at objs/, which warns once the cache moves.
+		(^ld -r -S -platform_version macos 13.0 13.0 -o $"($resvg_ffi_target)/resvg_ffi.o" -exported_symbol _resvg_ffi_parse
 			-exported_symbol _resvg_ffi_render -exported_symbol _resvg_ffi_free ...(glob $"($objs)/*.o" | sort))
 		archive $out resvg_ffi [$"($resvg_ffi_target)/resvg_ffi.o"]
 	} else {
