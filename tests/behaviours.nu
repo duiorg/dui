@@ -12,6 +12,7 @@ def main [
 	--clock: string = "virtual" # virtual: waits and animations take no real time; real: as a user sees them. An item's clock wins
 	--verbose # print passes too
 	--list # print the items without running them
+	--build-only # build the apps the picked items need, then stop (tests/mac/vm.nu runs them in a VM)
 	--using: string # only tests that use this step, e.g. press
 	--steps # list the steps the tests use that dui/sdl_script.odin lacks, by how many tests need them
 	--all-platforms # also run Windows and Linux checks, which are off while dui targets macOS
@@ -51,6 +52,10 @@ def main [
 	let built = $runnable | get -o app | each { default "gallery" } | uniq | par-each --threads $threads {|app|
 		let bin = build $out $app
 		{app: $app, bin: $bin, sum: (if $bin == "" { "" } else { open --raw $bin | hash md5 })}
+	}
+	if $build_only {
+		if ($built | any { $in.bin == "" }) { exit 1 }
+		return
 	}
 	let runnable = $runnable | each {|b| $b | insert key ([($b | reject file | to json -r) $clock ($built | where app == ($b.app? | default "gallery") | get sum.0)] | str join | hash md5) }
 	let last = if ($"($out)/results.json" | path exists) { open $"($out)/results.json" } else { [] }

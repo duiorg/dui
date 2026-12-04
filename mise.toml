@@ -125,6 +125,11 @@ run = "tests/behaviours.nu"
 description = "The behaviours on Linux, in Docker (tests/linux): mise run e2e:behaviours:linux TK-001"
 run = "tests/linux/linux.nu nu tests/linux/test.nu behaviours"
 
+[tasks."e2e:behaviours:vm"]
+description = "The behaviours in a throwaway macOS VM (tests/mac/vm.nu): mise run e2e:behaviours:vm TK-001"
+depends = ["dist"]
+run = "tests/mac/vm.nu"
+
 [tasks."e2e:a11y"]
 description = "Gallery driven through the macOS Accessibility API"
 depends = ["dist"]
