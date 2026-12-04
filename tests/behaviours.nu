@@ -1,6 +1,9 @@
 #!/usr/bin/env nu
 # Runs the behaviour tests in tests/behaviours/*.nu, each as its own app run driven with real SDL events.
-# Filters match ID prefixes: `tests/behaviours.nu TK-00 FO`. Results land in build/behaviours.
+# Filters match ID prefixes: `tests/behaviours.nu TK-00 FO`. Results land in build/behaviours, or
+# build/linux/behaviours on Linux, where each app run gets its own X display (linux/display.nu).
+
+use linux/display.nu with-display
 
 def main [
 	...filters: string
@@ -16,7 +19,8 @@ def main [
 	--fresh # every test in its own process, as the reference for the served runs
 ] {
 	cd ($env.FILE_PWD | path join ..)
-	let out = "build/behaviours"
+	let os = if $nu.os-info.name == macos { "mac" } else { "linux" }
+	let out = if $os == "mac" { "build/behaviours" } else { "build/linux/behaviours" }
 	mkdir $"($out)/logs" $"($out)/bin" $"($out)/serve"
 
 	let files = glob tests/behaviours/*.nu | sort | where { $file == null or ($in | path parse | get stem) == $file }
@@ -40,6 +44,9 @@ def main [
 
 	let later = $picked | where { $in.later? != null } | each {|b| {id: $b.id, status: "later", checks: 0, fails: [], rule: $b.rule, file: $b.file} }
 	let picked = $picked | where { $in.later? == null }
+	# Items about one OS's own features (only: mac, or a .app bundle) count apart on the other.
+	let other = $picked | where { (item-os $in) not-in [null $os] } | each {|b| {id: $b.id, status: "other", checks: 0, fails: [], rule: $b.rule, file: $b.file} }
+	let picked = $picked | where { (item-os $in) in [null $os] }
 	let runnable = $picked | where {|b| ($b.steps? | default "") != "" }
 	let built = $runnable | get -o app | each { default "gallery" } | uniq | par-each --threads $threads {|app|
 		let bin = build $out $app
@@ -74,11 +81,13 @@ def main [
 		{threads: 2, jobs: ($window | each {|b| {items: [$b], serve: false} })}
 		{threads: $threads, jobs: $jobs}
 	]
-	let results = $lanes | par-each --threads 2 {|lane|
-		$lane.jobs | par-each --threads $lane.threads {|job|
+	let results = $lanes | enumerate | par-each --threads 2 {|lane|
+		$lane.item.jobs | enumerate | par-each --threads $lane.item.threads {|j|
+			let job = $j.item
 			let app = $job.items.0.app? | default "gallery"
 			let bin = $built | where app == $app | get bin.0
-			if $job.serve { run-batch $out $job.items $clock $bin } else { [(run-one $out $job.items.0 $clock $bin)] }
+			let run = {|| if $job.serve { run-batch $out $job.items $clock $bin } else { [(run-one $out $job.items.0 $clock $bin)] } }
+			if $os == "mac" { do $run } else { with-display (100 + $lane.index * 1000 + $j.index) $run }
 		} | flatten
 	} | flatten
 	# A bundle's tests share its OS state, like its delivered notifications, so they run in turn.
@@ -88,7 +97,7 @@ def main [
 	})
 	$bundled | each {|b| unbundle $b.bin } | ignore
 	let manual = $picked | where {|b| ($b.steps? | default "") == "" } | each {|b| {id: $b.id, status: "manual", checks: 0, fails: [], rule: $b.rule, file: $b.file} }
-	let results = $results | append $manual | append $later | sort-by id
+	let results = $results | append $manual | append $later | append $other | sort-by id
 	# Items left out by --changed keep their last result.
 	let results = if $changed {
 		let ran = $results | get id
@@ -116,10 +125,11 @@ def main [
 		fail: ($g | where status == "fail" | length)
 		manual: ($g | where status == "manual" | length)
 		later: ($g | where status == "later" | length)
+		other_os: ($g | where status == "other" | length)
 	} }
 	print ($summary | table)
 	let failed = $results | where status == "fail" | length
-	print $"($results | where status == 'pass' | length) passed, ($failed) failed, ($manual | length) manual, ($later | length) later; details in ($out)/results.json"
+	print $"($results | where status == 'pass' | length) passed, ($failed) failed, ($manual | length) manual, ($later | length) later, ($other | length) for the other OS; details in ($out)/results.json"
 	if $failed > 0 { exit 1 }
 }
 
@@ -144,6 +154,11 @@ def mac-only [b: record]: nothing -> record {
 	$b | update steps ($kept | str join ";")
 }
 
+# The OS an item is about, or null for every OS.
+def item-os [b: record]: nothing -> any {
+	if $b.bundle? == true { "mac" } else { $b.only? }
+}
+
 # Whether the app shows its window for these steps, as script_app_shows_window in dui/sdl_script_app.odin decides.
 def shows-window [b: record]: nothing -> bool {
 	$b.steps =~ '(^|;)\s*(window:(?!blur|focus)|resizelive|expect-window-state|expect-window-pos|expect-window-on-screen|expect-key-window|app:|dock:|menu:|expect-menu-item|expect-ax-attr:window\|AXMain|ax-watch:AX(Focused|Main)WindowChanged)'
@@ -165,12 +180,14 @@ def missing-steps [items: list]: nothing -> table {
 def build [out: string, app: string]: nothing -> string {
 	let src = if ($"examples/($app)" | path exists) { $"examples/($app)" } else { $"tests/behaviours/apps/($app)" }
 	let bin = $"($out)/bin/($app)"
+	# On Linux the tests build dui from the source; the dist is the Mac's.
+	let libs = if $nu.os-info.name == macos { "build/dist" } else { "." }
 	if ($bin | path exists) {
-		let newest = ls ...(glob $"{($src),build/dist/dui}/**/*.{odin,a}") | get modified | math max
+		let newest = ls ...(glob $"{($src),(if $libs == "." { "dui" } else { $"($libs)/dui" })}/**/*.{odin,a}") | get modified | math max
 		if (ls $bin | get modified.0) > $newest { return $bin }
 	}
 	let tmp = $"($bin).($nu.pid)"
-	let res = ^odin build $src $"-out:($tmp)" -o:speed -use-separate-modules -define:DUI_TEST=true ...($env.DUI? | default "-collection:libs=build/dist" | split row " ") | complete
+	let res = ^odin build $src $"-out:($tmp)" -o:speed -use-separate-modules -define:DUI_TEST=true ...($env.DUI? | default $"-collection:libs=($libs)" | split row " ") | complete
 	if $res.exit_code != 0 {
 		print $"build of ($app) failed:\n($res.stderr)"
 		return ""
@@ -262,6 +279,7 @@ def servable [b: record]: nothing -> bool {
 # Packs each app's tests into batches of about a quarter of a thread's share of the time, longest
 # first, so the batches spread evenly over the threads.
 def batches [items: list, times: record, threads: int]: nothing -> list {
+	if ($items | is-empty) { return [] }
 	let est = {|b| $times | get -o $b.id | default 1000 }
 	let budget = ($items | each $est | math sum) / $threads / 4
 	$items | group-by { $in.app? | default "gallery" } | values | each {|group|
@@ -312,6 +330,7 @@ def run-batch [out: string, items: list, clock: string, bin: string]: nothing ->
 # Checks the pasteboard the app wrote to still holds the text after the app exited, then frees it.
 def clip-persisted [board: string, wants: list<string>]: nothing -> list<string> {
 	if ($wants | is-empty) { return [] }
+	if $nu.os-info.name != macos { return ($wants | each { $"FAIL expect-clip-persisted ($in), macOS only" }) }
 	let js = "ObjC.import('AppKit'); var pb = $.NSPasteboard.pasteboardWithName('" + $board + "'); var s = pb.stringForType($.NSPasteboardTypeString); pb.releaseGlobally; s.isNil() ? '' : s.js"
 	let got = ^osascript -l JavaScript -e $js | str trim --right --char "\n"
 	$wants | each {|want| if $got == $want { $"ok   expect-clip-persisted ($want)" } else { $"FAIL expect-clip-persisted ($want), got \"($got)\"" } }

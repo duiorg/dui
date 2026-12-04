@@ -437,6 +437,7 @@ export def items [] {
 		}
 		{
 			id: "TP-189"
+			only: "mac"
 			rule: "A password field shows bullets, never exposes plaintext through copy, cut, drag or accessibility, and enables secure event input"
 			app: "tp-106"
 			needs: "dui has no text drag, so the drag part of the rule is not checked"
@@ -456,6 +457,7 @@ export def items [] {
 		}
 		{
 			id: "TP-192"
+			only: "mac"
 			rule: "Secure input is disabled again on blur, so no other field keeps it"
 			app: "tp-106"
 			steps: (['idle' 'click:@password:Secret' 'expect-secure-input:on' 'click:@textbox:Name' 'expect-secure-input:off'] | str join ';')

@@ -51,8 +51,8 @@ export def items [] {
 			id: "TK-085"
 			rule: "Cmd+Backspace on a wrapped row deletes only back to that row's start (soft line); Ctrl+K kills to the paragraph end instead"
 			app: "tk-081"
-			# In the Body field, 120 a's wrap so the last visual row starts at byte 117.
-			steps: ($BODY + $"paste:($a120);key:left;key:left;key:cmd+backspace;expect-sel:@textarea:Body|117,117;key:cmd+right;expect-sel:@textarea:Body|119,119;key:mod+a;paste:($a120);key:left;key:left;key:ctrl+k;key:cmd+right;expect-sel:@textarea:Body|118,118")
+			# In the Body field 120 a's wrap over several rows, wherever the font breaks them.
+			steps: ($BODY + $"paste:($a120);key:left;key:left;key:cmd+backspace;expect-sel:@textarea:Body|row-start;expect-not:value=\"aa\";key:cmd+right;expect-sel:@textarea:Body|row-end;key:mod+a;paste:($a120);key:left;key:left;key:ctrl+k;key:cmd+right;expect-sel:@textarea:Body|118,118")
 		}
 		{
 			id: "TK-086"

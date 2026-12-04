@@ -21,6 +21,7 @@ export def items [] {
 		}
 		{
 			id: "AX-003"
+			only: "mac"
 			rule: "An input with a separate visible caption is named by that caption via a labelled-by relation, and clicking the caption focuses the input"
 			steps: 'idle;click:@option:Forms;idle;expect-ax-attr:@textbox:Name|AXTitleUIElement=Name;click:@text:Name;idle;expect:textbox "Name" focused'
 		}
@@ -70,6 +71,7 @@ export def items [] {
 		}
 		{
 			id: "AX-012"
+			only: "mac"
 			rule: "Two controls with the same name are disambiguated by a labelled-by or described-by naming their row, or by the row's group name"
 			app: "a11y"
 			steps: 'idle;expect:product "Desk lamp, 49 euros";expect-ax-attr:@button:Add to cart|AXParent=Desk lamp, 49 euros'
@@ -82,18 +84,21 @@ export def items [] {
 		}
 		{
 			id: "AX-014"
+			only: "mac"
 			rule: "Placeholder text is exposed as the placeholder attribute, not as the name, and a field with only a placeholder is flagged as unnamed"
 			app: "ax-001"
 			steps: 'idle;expect-ax-attr:@textbox:Email|AXPlaceholderValue=ada@example.com;expect-not:textbox "ada@example.com";expect-audit:unnamed'
 		}
 		{
 			id: "AX-015"
+			only: "mac"
 			rule: "Each built-in widget maps to the correct native role: button, link, checkbox, switch, radio, slider, text field, text area, combo box, popup button, tab, progress, meter, stepper"
 			steps: 'idle;click:@option:Forms;idle;expect-ax-attr:@button:Submit|AXRole=AXButton;expect-ax-attr:@checkbox:I agree to the terms|AXRole=AXCheckBox;expect-ax-attr:@switch:Email notifications|AXRole=AXCheckBox;expect-ax-attr:@switch:Email notifications|AXSubrole=AXSwitch;expect-ax-attr:@radio:Team|AXRole=AXRadioButton;expect-ax-attr:@slider:Volume|AXRole=AXSlider;expect-ax-attr:@textbox:Name|AXRole=AXTextField;expect-ax-attr:@textarea:Bio|AXRole=AXTextArea;expect-ax-attr:@combobox:City|AXRole=AXComboBox;expect-ax-attr:@combobox:Fruit|AXRole=AXPopUpButton;click:@option:Buttons;idle;expect-ax-attr:@link:A link|AXRole=AXLink;expect-ax-attr:@progressbar:Progress|AXRole=AXProgressIndicator'
 			needs: "no meter or stepper widget; progress is a slider role"
 		}
 		{
 			id: "AX-016"
+			only: "mac"
 			rule: "A custom-drawn element can be given an explicit role override and it reaches the platform"
 			app: "ax-001"
 			steps: 'idle;expect:switch "Dark mode";expect-ax-attr:@switch:Dark mode|AXRole=AXCheckBox;expect-ax-attr:@switch:Dark mode|AXSubrole=AXSwitch'
@@ -118,6 +123,7 @@ export def items [] {
 		}
 		{
 			id: "AX-020"
+			only: "mac"
 			rule: "A modal dialog node contains its buttons as descendants (parent chain reaches the dialog)"
 			steps: 'idle;click:@option:Overlays;idle;click:@button:Edit profile;idle;expect:dialog "Edit profile" modal;expect-ax-attr:@button:Save changes|AXAncestors=Edit profile;expect-ax-attr:@button:Close|AXAncestors=Edit profile'
 		}
@@ -128,6 +134,7 @@ export def items [] {
 		}
 		{
 			id: "AX-022"
+			only: "mac"
 			rule: "Role description overrides reach the platform role description"
 			app: "a11y"
 			steps: 'idle;expect:product "Desk lamp, 49 euros";expect-ax-attr:@product:Desk lamp|AXRoleDescription=product'
@@ -139,6 +146,7 @@ export def items [] {
 		}
 		{
 			id: "AX-024"
+			only: "mac"
 			rule: "Heading nodes carry a level 1-6; a heading without a level is flagged"
 			steps: 'idle;click:@option:Forms;idle;expect-ax-attr:@heading:Forms|AXHeadingLevel=1;audit:headings'
 			needs: "dui headings have no level option"
@@ -150,17 +158,20 @@ export def items [] {
 		}
 		{
 			id: "AX-026"
+			only: "mac"
 			rule: "A help text or description is exposed separately from the name and read after the name and value"
 			steps: 'idle;click:@option:Forms;idle;expect-ax-attr:@textbox:Name|AXHelp=*'
 			needs: "fields and buttons have no help text option"
 		}
 		{
 			id: "AX-027"
+			only: "mac"
 			rule: "A tooltip's text is exposed as the description of its trigger, not as a separate node in reading order"
 			steps: 'idle;click:@option:Buttons;idle;expect-ax-attr:@button:Add|AXHelp=Add an item;hover:@button:Add;wait:800;expect:tooltip "Add an item";expect-ax-attr:@tooltip:Add an item|AXRole=none'
 		}
 		{
 			id: "AX-028"
+			only: "mac"
 			rule: "A described-by relation resolves to a visible or hidden node and its text is read after the control's name and value"
 			app: "ax-001"
 			steps: 'idle;expect-ax-attr:@textbox:Email|AXDescribedBy=*'
@@ -168,6 +179,7 @@ export def items [] {
 		}
 		{
 			id: "AX-029"
+			only: "mac"
 			rule: "A described-by target hidden from AT still contributes its text as the description"
 			app: "ax-001"
 			steps: 'idle;expect-ax-attr:@textbox:Email|AXHelp=*'
@@ -175,6 +187,7 @@ export def items [] {
 		}
 		{
 			id: "AX-030"
+			only: "mac"
 			rule: "A described-by target that no longer exists in the frame is dropped silently without leaving an empty description"
 			app: "ax-001"
 			steps: 'idle;expect-ax-attr:@textbox:Email|AXDescribedBy=*;expect:textbox "Email"'
@@ -182,6 +195,7 @@ export def items [] {
 		}
 		{
 			id: "AX-031"
+			only: "mac"
 			rule: "A disabled but focusable control's explanatory description is read with it"
 			app: "ax-001"
 			steps: 'idle;a11y:focus|@button:Submit;expect-ax-attr:@button:Submit|AXHelp=*'
@@ -189,6 +203,7 @@ export def items [] {
 		}
 		{
 			id: "AX-032"
+			only: "mac"
 			rule: "Checkbox, switch, radio and toggle report checked true or false; a partially checked box reports mixed"
 			app: "ax-001"
 			steps: 'idle;expect-ax-attr:@checkbox:Agree|AXValue=0;click:@checkbox:Agree;idle;expect:checkbox "Agree" focused checked;expect:checkbox "Select all" mixed'
@@ -216,6 +231,7 @@ export def items [] {
 		}
 		{
 			id: "AX-037"
+			only: "mac"
 			rule: "Multiselectable containers set the multiselectable flag and expose the selected rows or cells"
 			steps: 'idle;click:@option:Lists;idle;expect-ax-attr:@listbox:Fruits|AXMultiSelectable=true'
 			needs: "listbox has no multi-select option"
@@ -227,16 +243,19 @@ export def items [] {
 		}
 		{
 			id: "AX-039"
+			only: "mac"
 			rule: "A disclosure button reports expanded and has a controls relation to the region it opens"
 			steps: 'idle;click:@option:Lists;idle;click:@button:Advanced settings;idle;expect:button "Advanced settings" focused expanded;expect-ax-attr:@button:Advanced settings|AXLinkedUIElements=*'
 		}
 		{
 			id: "AX-040"
+			only: "mac"
 			rule: "Disabled elements report AXEnabled false, leave the Tab order, and cannot be pressed by AT"
 			steps: 'idle;click:@option:Forms;idle;expect:button "Submit" disabled;expect-ax-attr:@button:Submit|AXEnabled=false;a11y:press|@button:Submit;idle;expect-not:Submitted'
 		}
 		{
 			id: "AX-041"
+			only: "mac"
 			rule: "An aria-disabled but focusable control reports disabled, stays focusable and in the Tab order, and AT press is refused"
 			app: "ax-001"
 			steps: 'idle;a11y:focus|@button:Submit;expect:button "Submit" focused disabled;expect-ax-attr:@button:Submit|AXEnabled=false;a11y:press|@button:Submit;expect:Hits 0'
@@ -261,6 +280,7 @@ export def items [] {
 		}
 		{
 			id: "AX-045"
+			only: "mac"
 			rule: "A required field exposes required, not only a visible asterisk"
 			app: "ax-001"
 			steps: 'idle;expect-ax-attr:@textbox:Email|AXRequired=true'
@@ -274,6 +294,7 @@ export def items [] {
 		}
 		{
 			id: "AX-047"
+			only: "mac"
 			rule: "An invalid control with an error-message relation reads the error text first; a valid control with the relation reads nothing"
 			app: "ax-001"
 			steps: 'idle;click:@button:Send;idle;expect-ax-attr:@textbox:Email|AXErrorMessage=Enter an email address'
@@ -287,6 +308,7 @@ export def items [] {
 		}
 		{
 			id: "AX-049"
+			only: "mac"
 			rule: "Busy is exposed on regions whose content is loading; a loading placeholder carries a status label"
 			app: "ax-001"
 			steps: 'idle;expect:status "Loading";expect-ax-attr:@status:Loading|AXElementBusy=true'
@@ -294,6 +316,7 @@ export def items [] {
 		}
 		{
 			id: "AX-050"
+			only: "mac"
 			rule: "Current (page, step, location, date, time, item) is exposed on the active nav link, step or date"
 			steps: 'idle;click:@option:Forms;idle;expect-ax-attr:@option:Forms|AXARIACurrent=page'
 			needs: "no current option on list options"
@@ -311,11 +334,13 @@ export def items [] {
 		}
 		{
 			id: "AX-053"
+			only: "mac"
 			rule: "Autocomplete kind (list, inline, both) is exposed on text inputs with suggestions"
 			steps: 'idle;click:@option:Forms;idle;expect-ax-attr:@combobox:City|AXAutocompleteValue=list'
 		}
 		{
 			id: "AX-054"
+			only: "mac"
 			rule: "Sort direction is exposed on the sorted column header only, and a header with sorting is a sort button"
 			app: "ax-001"
 			steps: 'idle;expect-ax-attr:@columnheader:Name|AXSortDirection=AXAscendingSortDirection;expect-ax-attr:@columnheader:Size|AXSortDirection=none'
@@ -323,6 +348,7 @@ export def items [] {
 		}
 		{
 			id: "AX-055"
+			only: "mac"
 			rule: "Orientation is exposed on sliders, separators, scroll bars, toolbars, tab lists and menus"
 			steps: 'idle;click:@option:Forms;idle;expect-ax-attr:@slider:Volume|AXOrientation=AXHorizontalOrientation;click:@option:Lists;idle;expect-ax-attr:@tablist:Settings|AXOrientation=AXHorizontalOrientation;click:@option:Text;idle;expect-ax-attr:@separator:|AXOrientation=AXHorizontalOrientation'
 		}
@@ -333,16 +359,19 @@ export def items [] {
 		}
 		{
 			id: "AX-057"
+			only: "mac"
 			rule: "Password fields are exposed as secure text fields, and the value is never exposed in clear"
 			steps: 'idle;click:@option:Forms;idle;click:@password:Password;idle;paste:hunter2;idle;expect-not:hunter2;expect:password "Password";expect-ax-attr:@password:Password|AXSubrole=AXSecureTextField'
 		}
 		{
 			id: "AX-058"
+			only: "mac"
 			rule: "Search fields expose the search subrole"
 			steps: 'idle;click:@option:Document;idle;expect-ax-attr:@searchbox:Search notes|AXSubrole=AXSearchField'
 		}
 		{
 			id: "AX-059"
+			only: "mac"
 			rule: "State changes post the corresponding notification on the same node, not a whole-tree replacement"
 			app: "ax-001"
 			steps: 'idle;ax-watch:AXValueChanged;at:on;click:@checkbox:Agree;idle;expect-ax-notified:AXValueChanged|@checkbox:Agree'
@@ -350,6 +379,7 @@ export def items [] {
 		}
 		{
 			id: "AX-060"
+			only: "mac"
 			rule: "A false state and a not-applicable state are distinguishable"
 			app: "ax-001"
 			steps: 'idle;expect-ax-attr:@checkbox:Agree|AXValue=0;expect-ax-attr:@button:Count 0|AXValue=none'
@@ -362,12 +392,14 @@ export def items [] {
 		}
 		{
 			id: "AX-062"
+			only: "mac"
 			rule: "Sliders, progress bars, meters and steppers expose min, max, value and step"
 			steps: 'idle;click:@option:Forms;idle;expect-num:@slider:Volume|0,100,40;expect-ax-attr:@slider:Volume|AXValueIncrement=1'
 			needs: "step is not exposed"
 		}
 		{
 			id: "AX-063"
+			only: "mac"
 			rule: "A slider with a human-readable value exposes value text in addition to the number"
 			steps: 'idle;click:@option:Forms;idle;expect-ax-attr:@slider:Volume|AXValueDescription=*'
 			needs: "slider has no value text option"
@@ -385,6 +417,7 @@ export def items [] {
 		}
 		{
 			id: "AX-066"
+			only: "mac"
 			rule: "Text fields expose value (the full text), not the name; empty fields expose an empty value plus placeholder"
 			steps: 'idle;click:@option:Forms;idle;expect-ax-attr:@textbox:Email|AXValue=;expect-ax-attr:@textbox:Email|AXPlaceholderValue=ada@example.com;click:@textbox:Name;paste:Ada;idle;expect:textbox "Name" value="Ada"'
 		}
@@ -405,6 +438,7 @@ export def items [] {
 		}
 		{
 			id: "AX-070"
+			only: "mac"
 			rule: "Date and time pickers expose a value a screen reader can read as a date, and segments are individually named"
 			steps: 'idle;click:@option:Forms;idle;expect:group "Due date";expect-ax-attr:@group:Due date|AXValue=2026-11-27;expect:spinbutton "Day";expect:spinbutton "Month";expect:spinbutton "Year"'
 			needs: "no date picker in dui"
@@ -416,18 +450,21 @@ export def items [] {
 		}
 		{
 			id: "AX-072"
+			only: "mac"
 			rule: "The controls relation is exposed to AT and lets VoiceOver jump to the controlled element (VO-J)"
 			steps: 'idle;click:@option:Lists;idle;click:@button:Advanced settings;idle;expect-ax-attr:@button:Advanced settings|AXLinkedUIElements=*'
 			needs: "no controls relation in the API; the VO-J jump is manual"
 		}
 		{
 			id: "AX-073"
+			only: "mac"
 			rule: "A tab controls its tab panel and the tab panel is named after its tab"
 			steps: 'idle;click:@option:Lists;idle;expect:tabpanel "Account";expect-ax-attr:@tab:Account|AXLinkedUIElements=Account'
 			needs: "no controls relation on tabs"
 		}
 		{
 			id: "AX-074"
+			only: "mac"
 			rule: "Popups drawn outside the parent geometry that belong to it are linked with an owns relation or parented to the trigger"
 			steps: 'idle;click:@option:Menus;idle;click:@button:Actions;idle;expect-ax-attr:@menu:|AXParent=Actions'
 			needs: "popup menus are children of the scroll area, not of the trigger"
@@ -439,17 +476,20 @@ export def items [] {
 		}
 		{
 			id: "AX-076"
+			only: "mac"
 			rule: "A combobox that keeps keyboard focus points its active descendant at the highlighted option"
 			steps: 'idle;click:@option:Forms;idle;click:@combobox:City;idle;type:Ber;key:down;idle;expect:combobox "City" value="Ber" focused;expect-ax-attr:@combobox:City|AXActiveDescendant=Berlin'
 		}
 		{
 			id: "AX-077"
+			only: "mac"
 			rule: "Active-descendant changes post a focus or selection notification so VoiceOver reads the new option while focus stays on the input"
 			steps: 'idle;click:@option:Forms;idle;click:@combobox:City;idle;type:B;idle;ax-watch:AXFocusedUIElementChanged;at:on;key:down;idle;expect-ax-notified:AXFocusedUIElementChanged|@option:Berlin'
 			needs: "needs the notification probe as ax-watch and expect-ax-notified"
 		}
 		{
 			id: "AX-078"
+			only: "mac"
 			rule: "Relations survive across frames by node ID; if either endpoint is recreated the relation is re-established in the same frame"
 			steps: 'idle;click:@option:Forms;idle;click:@combobox:City;idle;type:B;key:down;type:e;idle;expect-ax-attr:@combobox:City|AXActiveDescendant=Berlin'
 			needs: "active descendant is the only relation exposed"

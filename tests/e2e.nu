@@ -1,28 +1,33 @@
 #!/usr/bin/env nu
 # Runs the gallery and a few apps hidden and drives them with real SDL events (--dui-do steps),
-# the parts in parallel. Prints ok/FAIL per expect; shots land in build/e2e.
+# the parts in parallel. Prints ok/FAIL per expect; shots land in build/e2e (build/linux/e2e in the
+# Linux image, tests/linux, where each part gets its own X display).
+
+use linux/display.nu with-display
 
 def main [
 	--clock: string = "virtual" # virtual: waits and animations take no real time; real: as a user sees them
 ] {
 	cd ($env.FILE_PWD | path join ..)
-	let out = "build/e2e"
+	let mac = $nu.os-info.name == macos
+	let bin = if $mac { "./build" } else { "./build/linux" }
+	let out = $"($bin)/e2e"
 	rm -rf $out
 	mkdir $out
 	let apps = [
-		{src: examples/gallery, bin: ./build/gallery-test}
-		{src: examples/t3, bin: ./build/t3-test}
-		{src: examples/canvas, bin: ./build/canvas-test}
-		{src: tests/behaviours/apps/harness-ext, bin: ./build/harness-ext-test}
+		{src: examples/gallery, bin: $"($bin)/gallery-test"}
+		{src: examples/t3, bin: $"($bin)/t3-test"}
+		{src: examples/canvas, bin: $"($bin)/canvas-test"}
+		{src: tests/behaviours/apps/harness-ext, bin: $"($bin)/harness-ext-test"}
 	]
 	let built = $apps | par-each {|a|
-		let res = ^odin build $a.src $"-out:($a.bin)" -o:speed -use-separate-modules -define:DUI_TEST=true ...($env.DUI? | default "-collection:libs=build/dist" | split row " ") | complete
+		let res = ^odin build $a.src $"-out:($a.bin)" -o:speed -use-separate-modules -define:DUI_TEST=true ...($env.DUI? | default (if $mac { "-collection:libs=build/dist" } else { "-collection:libs=." }) | split row " ") | complete
 		if $res.exit_code != 0 { print $"build of ($a.src) failed:\n($res.stderr)" }
 		$res.exit_code == 0
 	}
 	if not ($built | all { $in }) { exit 1 }
 
-	let gallery = "./build/gallery-test"
+	let gallery = $"($bin)/gallery-test"
 	let video = $"($out)/harness.mp4"
 	let parts = [
 		{name: buttons, app: $gallery, steps: $'idle;shot:($out)/buttons.png;
@@ -126,7 +131,7 @@ def main [
 		key:mod+a;clip:l1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9\nl10\nl11\nl12;key:mod+v;expect-sel:@textarea:Bio|38,38;
 		wait:50;shot:($out)/textarea-bar.png;drag:@textarea:Bio~-2>@textarea:Bio^;expect-sel:@textarea:Bio|38,38;
 		wait:50;shot:($out)/textarea-bar-top.png;click:@textarea:Bio^;expect-sel:@textarea:Bio|0,0'}
-		{name: t3, app: ./build/t3-test, steps: $'wait:300;expect:textarea "Message" focused;
+		{name: t3, app: $"($bin)/t3-test", steps: $'wait:300;expect:textarea "Message" focused;
 		click:@Investigate websocket;expect:textarea "Message" focused;
 		type:hi;compose:にほ;key:enter;expect-not:button "Stop";paste:日本;expect:value="hiにほ日本";key:mod+a;key:backspace;
 		type:line one;key:shift+enter;type:line two;expect:value="line one;expect:line two";
@@ -136,20 +141,21 @@ def main [
 		key:mod+k;type:port;expect:button "Port sidebar to raylib";expect-not:button "Glyph atlas;
 		key:esc;expect:button "Glyph atlas for HiDPI text";shot:($out)/t3.png'}
 
-		{name: canvas, app: ./build/canvas-test, steps: $'idle;dbl:100,120;expect-text-input:on;expect:group "Canvas" focused;
+		{name: canvas, app: $"($bin)/canvas-test", steps: ($'idle;dbl:100,120;expect-text-input:on;expect:group "Canvas" focused;
 		type:Plan;expect:text "Plan";compose:にほ;expect:text "Planにほ";shot:($out)/canvas-ime.png;
 		paste:日本;expect:text "Plan日本";dead:acute;key:e;expect:text "Plan日本é";key:backspace;expect:text "Plan日本";
-		key:enter;expect-text-input:off;drop-file:examples/gallery/assets/landscape.png@window;expect:text "landscape.png";
-		drag-over:file|@window;expect-drop-cursor:copy;drag-over:file|@button:Fit;expect-drop-cursor:none;drag-leave'}
+		key:enter;expect-text-input:off;drop-file:examples/gallery/assets/landscape.png@window;expect:text "landscape.png"' + (
+		# On Linux SDL accepts every drag itself, so the app has no say in the drop cursor.
+		if $mac { ';drag-over:file|@window;expect-drop-cursor:copy;drag-over:file|@button:Fit;expect-drop-cursor:none;drag-leave' } else { '' }))}
 		# An app's own steps and targets (dui.script_extend), and a recording with its contact sheet.
-		{name: harness-ext, app: ./build/harness-ext-test, steps: $'idle;snapshot;click:@card:Blue;expect:Selected Blue;expect-hits:Blue|1;
+		{name: harness-ext, app: $"($bin)/harness-ext-test", steps: $'idle;snapshot;click:@card:Blue;expect:Selected Blue;expect-hits:Blue|1;
 		expect-visible:@card:Green;expect-hidden:@card:Purple;twice:click:@card:Red;expect-hits:Red|2;
 		select:Green;expect:Selected Green;load:300;await-load;load-idle:300;expect:Loaded;
 		notch:@card:Red|-3;expect:Wheel -120;cmdwheel:@card:Red|30;expect:Zoomed;pan-by:0|10|200;expect:Wheel -80;
 		record:($video);caption:Clicking green;click:@card:Green;wait:300;note:clicked;wait-real:100;record-stop;
 		expect-hits:Green|1'}
 	]
-	let results = $parts | enumerate | par-each {|p| $p.item | merge {at: $p.index, ok: (run-part $p.item.app $p.item.name $p.item.steps $clock)} } | sort-by at
+	let results = $parts | enumerate | par-each {|p| $p.item | merge {at: $p.index, ok: (run-part $p.item.app $out $p.item.name $p.item.steps $clock $p.index)} } | sort-by at
 	mut fails = 0
 	for r in $results {
 		let log = open --raw $"($out)/($r.name).log" | decode utf-8 | lines
@@ -175,10 +181,11 @@ def main [
 	print $"all parts passed; shots in ($out)"
 }
 
-def run-part [app: string, name: string, steps: string, clock: string]: nothing -> bool {
-	let log = $"build/e2e/($name).log"
+def run-part [app: string, out: string, name: string, steps: string, clock: string, at: int]: nothing -> bool {
+	let log = $"($out)/($name).log"
+	let run = {|| ^$app $"--dui-clock=($clock)" $"--dui-do=($steps)" o+e> $log }
 	try {
-		^$app $"--dui-clock=($clock)" $"--dui-do=($steps)" o+e> $log
+		if $nu.os-info.name == macos { do $run } else { with-display (100 + $at) $run }
 		true
 	} catch { false }
 }

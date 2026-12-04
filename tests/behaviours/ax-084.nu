@@ -70,6 +70,7 @@ export def items [] {
 		}
 		{
 			id: "AX-094"
+			only: "mac"
 			rule: "Tables expose row and column count including header rows; cells expose 1-based indices"
 			steps: ($LISTS + 'expect:table "Users";expect-ax-attr:@table:Users|AXRowCount=4;expect-ax-attr:@table:Users|AXColumnCount=3;expect-attr:@cell:Ada|RowIndex=2')
 			needs: "dui has no table or cell role"
@@ -133,26 +134,31 @@ export def items [] {
 		}
 		{
 			id: "AX-105"
+			only: "mac"
 			rule: "Selection offsets are UTF-16 units and convert for emoji and combining characters"
 			steps: ($FORMS + 'click:@textbox:Name;paste:a😀é;expect-ax-attr:@textbox:Name|AXSelectedTextRange=4,0;key:left;expect-ax-attr:@textbox:Name|AXSelectedTextRange=3,0;key:left;expect-ax-attr:@textbox:Name|AXSelectedTextRange=1,0')
 		}
 		{
 			id: "AX-106"
+			only: "mac"
 			rule: "Range for line, line for index and string for range work, including a trailing empty line after a final line feed"
 			steps: ($FORMS + 'click:@textarea:Bio;type:line one;key:enter;type:line two;key:enter;expect-attr-cmp:@textarea:Bio|LineForIndex(18)=2;expect-attr-cmp:@textarea:Bio|RangeForLine(2)=18,0;expect-attr-cmp:@textarea:Bio|RangeForLine(1)=9,9;expect-attr-cmp:@textarea:Bio|StringForRange(0,8)=line one')
 		}
 		{
 			id: "AX-107"
+			only: "mac"
 			rule: "Bounds for a range cover all its lines, wrapped lines included"
 			steps: ($FORMS + 'click:@textarea:Bio;type:line one;key:enter;type:line two;key:enter;expect-attr-cmp:@textarea:Bio|BoundsForRange(0,18).h>30;expect-attr-cmp:@textarea:Bio|BoundsForRange(0,8).h>0')
 		}
 		{
 			id: "AX-108"
+			only: "mac"
 			rule: "Bounds for a collapsed range are the caret rectangle, not the field rectangle"
 			steps: ($FORMS + 'click:@textbox:Name;paste:abc;expect-attr-cmp:@textbox:Name|BoundsForRange(3,0).w<3;expect-attr-cmp:@textbox:Name|BoundsForRange(3,0).h>0')
 		}
 		{
 			id: "AX-109"
+			only: "mac"
 			rule: "Range bounds fall back to the field bounds where the field gives no line boxes, never zero"
 			steps: ($FORMS + 'click:@textarea:Bio;' + $typed + ';expect-attr-cmp:@textarea:Bio|BoundsForRange(0,4).h>0;expect-attr-cmp:@textarea:Bio|BoundsForRange(0,4).w>0')
 		}
@@ -163,21 +169,25 @@ export def items [] {
 		}
 		{
 			id: "AX-111"
+			only: "mac"
 			rule: "Composed character and word ranges follow Unicode segmentation, so a ZWJ emoji is one unit"
 			steps: ($FORMS + 'click:@textbox:Name;paste:a' + $family + 'b;expect-attr-cmp:@textbox:Name|ComposedRange(1)=1,8;expect-attr-cmp:@textbox:Name|ComposedRange(0)=0,1')
 		}
 		{
 			id: "AX-112"
+			only: "mac"
 			rule: "Caret moves post selection-changed with change type and granularity"
 			steps: ($FORMS + 'ax-watch:AXSelectedTextChanged;at:on;click:@textbox:Name;paste:abc;expect-ax-count:AXSelectedTextChanged|*;key:left;expect-ax-count:AXSelectedTextChanged/move/character|1')
 		}
 		{
 			id: "AX-113"
+			only: "mac"
 			rule: "Shift-extended selection posts extend; collapsing to a caret posts move; a click posts discontiguous with unknown granularity"
 			steps: ($FORMS + 'ax-watch:AXSelectedTextChanged;at:on;click:@textbox:Name;paste:abc;expect-ax-count:AXSelectedTextChanged|*;key:shift+left;expect-ax-count:AXSelectedTextChanged/extend|1;key:right;expect-ax-count:AXSelectedTextChanged/move|1;click:@textbox:Name;expect-ax-count:AXSelectedTextChanged/discontiguous/unknown|1')
 		}
 		{
 			id: "AX-114"
+			only: "mac"
 			rule: "Home and End post line-boundary moves; Cmd-Up and Cmd-Down post document-boundary moves"
 			steps: ($FORMS + 'ax-watch:AXSelectedTextChanged;at:on;click:@textbox:Name;paste:abc;expect-ax-count:AXSelectedTextChanged|*;key:top;expect-ax-count:AXSelectedTextChanged/move/document|1;key:end;expect-ax-count:AXSelectedTextChanged/move/line|1')
 		}
@@ -214,16 +224,19 @@ export def items [] {
 		}
 		{
 			id: "AX-121"
+			only: "mac"
 			rule: "During IME composition the marked text is exposed and preedit is not announced as typed"
 			steps: ($FORMS + 'ax-watch:AXValueChanged;at:on;click:@textbox:Name;expect-ax-count:AXValueChanged|*;compose:にほ;expect-attr:@textbox:Name|MarkedRange=0,2;expect-ax-count:AXValueChanged|0;paste:日本;expect:textbox "Name" value="日本"')
 		}
 		{
 			id: "AX-122"
+			only: "mac"
 			rule: "Typing in a secure field announces nothing readable"
 			steps: ($FORMS + 'ax-watch:AXValueChanged;at:on;click:@password:Password;expect-ax-count:AXValueChanged|*;type:hunter2;expect-ax-count:AXValueChanged|0;expect-not:value="hunter2"')
 		}
 		{
 			id: "AX-123"
+			only: "mac"
 			rule: "Character count and visible character range are exposed for text areas"
 			steps: ($FORMS + 'click:@textarea:Bio;type:line one;expect-ax-attr:@textarea:Bio|AXNumberOfCharacters=8;expect-ax-attr:@textarea:Bio|AXVisibleCharacterRange=0,8')
 		}
@@ -240,11 +253,13 @@ export def items [] {
 		}
 		{
 			id: "AX-127"
+			only: "mac"
 			rule: "Increment and decrement are offered on sliders and move one step"
 			steps: ($FORMS + 'a11y:inc|@slider:Volume;expect:slider "Volume" value="41";a11y:dec|@slider:Volume;a11y:dec|@slider:Volume;expect:slider "Volume" value="39";expect-attr-cmp:@button:Submit|Actions!~Increment')
 		}
 		{
 			id: "AX-128"
+			only: "mac"
 			rule: "Set-value is offered on text fields and sliders, never on buttons"
 			steps: ($FORMS + 'expect-attr-cmp:@textbox:Name|Actions~SetValue;expect-attr-cmp:@slider:Volume|Actions~SetValue;expect-attr-cmp:@button:Submit|Actions!~SetValue')
 		}
@@ -255,11 +270,13 @@ export def items [] {
 		}
 		{
 			id: "AX-130"
+			only: "mac"
 			rule: "Expand and collapse are offered on disclosure triggers and act on them"
 			steps: 'idle;click:@option:Motion;idle;expect-attr-cmp:@button:Disclosure|Actions~Expand;a11y:expand|@button:Disclosure;expect:button "Disclosure" expanded;a11y:collapse|@button:Disclosure;expect:button "Disclosure" collapsed'
 		}
 		{
 			id: "AX-131"
+			only: "mac"
 			rule: "Show-menu opens a popup button's menu"
 			steps: 'idle;click:@option:Menus;idle;expect-attr-cmp:@button:Actions|Actions~ShowMenu;a11y:menu|@button:Actions;expect:menuitem "Profile"'
 		}
@@ -275,6 +292,7 @@ export def items [] {
 		}
 		{
 			id: "AX-134"
+			only: "mac"
 			rule: "Actions are listed per node accurately: no phantom press on a text node"
 			steps: 'idle;click:@option:Buttons;idle;expect-attr-cmp:@button:Primary|Actions~Press;expect-attr-cmp:@text:Clicked 0 times|Actions!~Press'
 		}
@@ -285,6 +303,7 @@ export def items [] {
 		}
 		{
 			id: "AX-136"
+			only: "mac"
 			rule: "Custom named actions are exposed on rows and run the same code as the visible control"
 			steps: ($TODO + 'expect-attr-cmp:@group:Write the spec|Actions~Remove;a11y:custom|@group:Write the spec|Remove;expect-not:group "Write the spec"')
 		}
@@ -300,6 +319,7 @@ export def items [] {
 		}
 		{
 			id: "AX-139"
+			only: "mac"
 			rule: "Drag and drop has an AT alternative: move up and move down actions"
 			steps: ($TODO + 'expect-attr-cmp:@group:Build the core|Actions~Move up;expect-attr-cmp:@group:Build the core|Actions~Move down;a11y:custom|@group:Build the core|Move up')
 		}
@@ -310,11 +330,13 @@ export def items [] {
 		}
 		{
 			id: "AX-141"
+			only: "mac"
 			rule: "A focus change posts the focus notification exactly once"
 			steps: ($FORMS + 'ax-watch:AXFocusedUIElementChanged;at:on;click:@textbox:Name;expect-ax-count:AXFocusedUIElementChanged|*;key:tab;idle;expect-ax-count:AXFocusedUIElementChanged|1')
 		}
 		{
 			id: "AX-142"
+			only: "mac"
 			rule: "When the window regains focus, AT focus is the element that had keyboard focus and a window-focus notification is posted"
 			steps: ($FORMS + 'ax-watch:AXFocusedWindowChanged;at:on;click:@textbox:Name;expect-ax-count:AXFocusedUIElementChanged|*;window:blur;window:focus;idle;expect-ax-count:AXFocusedWindowChanged|1;expect:textbox "Name" focused')
 		}
@@ -330,6 +352,7 @@ export def items [] {
 		}
 		{
 			id: "AX-145"
+			only: "mac"
 			rule: "Programmatic focus changes are reflected in AT focus and announced"
 			steps: ($OVERLAYS + 'ax-watch:AXFocusedUIElementChanged;at:on;expect-ax-count:AXFocusedUIElementChanged|*;click:@Edit profile;idle;expect-ax-count:AXFocusedUIElementChanged/Name|1;expect:textbox "Name" focused')
 		}
@@ -340,6 +363,7 @@ export def items [] {
 		}
 		{
 			id: "AX-147"
+			only: "mac"
 			rule: "A list that selects on focus gives AT focus to the selected row; arrows are read as they move the selection"
 			steps: ($LISTS + 'ax-watch:AXFocusedUIElementChanged;at:on;click:@option:Banana;idle;expect-ax-count:AXFocusedUIElementChanged|*;key:down;expect:option "Blueberry" focused selected;expect-ax-count:AXFocusedUIElementChanged/Blueberry|1')
 		}
@@ -368,6 +392,7 @@ export def items [] {
 		}
 		{
 			id: "AX-152"
+			only: "mac"
 			rule: "Announcements queued before AT attached are not replayed once it attaches"
 			app: "a11y"
 			steps: 'ax-watch:AXAnnouncementRequested;idle;click:@Add to cart;wait:300;at:on;wait:300;expect-ax-count:AXAnnouncementRequested|0'
@@ -381,46 +406,54 @@ export def items [] {
 		}
 		{
 			id: "AX-154"
+			only: "mac"
 			rule: "A status region reads its whole text once when it changes, and nothing when it first appears"
 			app: "a11y"
 			steps: 'ax-watch:AXAnnouncementRequested;idle;at:on;wait:300;expect-ax-count:AXAnnouncementRequested|0;click:@checkbox:Announce changes;click:@Add to cart;wait:300;expect-ax-count:AXAnnouncementRequested/1 item|1'
 		}
 		{
 			id: "AX-155"
+			only: "mac"
 			rule: "A log region reads only newly added items, once it has been shown"
 			steps: 'ax-watch:AXAnnouncementRequested;idle;click:@option:Layout;idle;at:on;expect:log "Log";expect-ax-count:AXAnnouncementRequested|0'
 			needs: "dui has no log role; Layout's Log is a plain scroll area"
 		}
 		{
 			id: "AX-156"
+			only: "mac"
 			rule: "Log rows are told apart by stable keys so reordering does not re-announce old rows"
 			steps: 'ax-watch:AXAnnouncementRequested;idle;click:@option:Layout;idle;at:on;expect:log "Log";expect-ax-count:AXAnnouncementRequested|0;wheel:@scrollarea:Log|-300;expect-ax-count:AXAnnouncementRequested|0'
 			needs: "dui has no log role and no way to add keyed log rows"
 		}
 		{
 			id: "AX-157"
+			only: "mac"
 			rule: "An alert reads its text at once, interrupting, when it appears or changes, and not again if unchanged"
 			steps: ($FORMS + 'at:on;expect:alert "Email is invalid";expect-attr:@alert:Email is invalid|Live=assertive')
 			needs: "dui has no alert role and no validation message on the Email field"
 		}
 		{
 			id: "AX-158"
+			only: "mac"
 			rule: "A timer region is not announced by itself but is readable on demand"
 			steps: ($TODO + 'ax-watch:AXAnnouncementRequested;at:on;expect:timer "Focus timer";expect-ax-count:AXAnnouncementRequested|0')
 		}
 		{
 			id: "AX-159"
+			only: "mac"
 			rule: "A live region nested in another live region is read as part of the outer one, not twice"
 			steps: ($FORMS + 'ax-watch:AXAnnouncementRequested;at:on;click:@button:Save draft;idle;expect:status "Saving";expect:alert "Save failed";expect-ax-count:AXAnnouncementRequested/Save failed|1;expect-ax-count:AXAnnouncementRequested/Saving|0')
 		}
 		{
 			id: "AX-160"
+			only: "mac"
 			rule: "A live region that appears with its content does not announce that content"
 			steps: ($TODO + 'ax-watch:AXAnnouncementRequested;at:on;expect:status "3 of 4 left";expect-ax-count:AXAnnouncementRequested|0')
 			needs: "dui has no status region around the counter"
 		}
 		{
 			id: "AX-161"
+			only: "mac"
 			rule: "A live region keeps its identity when elements are inserted before it, so it is not re-read"
 			app: "a11y"
 			steps: 'ax-watch:AXAnnouncementRequested;idle;at:on;click:@checkbox:Announce changes;wait:300;expect-ax-count:AXAnnouncementRequested|0;expect:status "Your cart is empty"'
@@ -434,17 +467,20 @@ export def items [] {
 		}
 		{
 			id: "AX-163"
+			only: "mac"
 			rule: "Live-region updates are rate limited: a value that changes every frame never announces per frame"
 			steps: ($FORMS + 'ax-watch:AXAnnouncementRequested;click:@option:Buttons;idle;at:on;expect:progressbar "Progress";wait:1500;expect-ax-count:AXAnnouncementRequested|0')
 			needs: "dui has no progressbar role; Buttons' Progress is a readonly slider"
 		}
 		{
 			id: "AX-164"
+			only: "mac"
 			rule: "A page change announces the new title while focus stays outside the changed area"
 			steps: ($FORMS + 'ax-watch:AXFocusedUIElementChanged;ax-watch:AXAnnouncementRequested;at:on;expect-ax-count:AXFocusedUIElementChanged|*;key:mod+k;idle;expect-ax-count:AXAnnouncementRequested/Overlays|1;expect-ax-count:AXFocusedUIElementChanged|0')
 		}
 		{
 			id: "AX-165"
+			only: "mac"
 			rule: "While a live region is busy, partial updates are not announced; the final content is announced once"
 			steps: ($FORMS + 'ax-watch:AXAnnouncementRequested;at:on;expect:status "Saving";expect-attr:@status:Saving|Busy=true;expect-ax-count:AXAnnouncementRequested|0')
 			needs: "dui has no status role and no busy state"

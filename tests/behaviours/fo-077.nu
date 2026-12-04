@@ -402,13 +402,13 @@ export def items [] {
 			id: "FO-145"
 			rule: "Everything behind a modal is inert: not focusable, not clickable, not exposed to assistive technology"
 			app: "fo-077-modal"
-			steps: 'expect-at:@button:Other|55,136;a11y:press|@button:Open form;idle;expect-not:button "Other";expect:textbox "Query";click:55,136;wait:50;expect-not:text "Other: 1"'
+			steps: 'expect:button "Other";a11y:press|@button:Open form;idle;expect-not:button "Other";expect:textbox "Query";click:@button:Other;wait:50;expect-not:text "Other: 1"'
 		}
 		{
 			id: "FO-146"
 			rule: "The modal backdrop swallows pointer events; no hover or tooltip for controls behind it"
 			app: "fo-077-modal"
-			steps: 'expect-at:@button:Other|55,136;a11y:press|@button:Open form;idle;hover:55,136;wait:900;expect-not:tooltip "Other tip"'
+			steps: 'expect:button "Other";a11y:press|@button:Open form;idle;hover:@button:Other;wait:900;expect-not:tooltip "Other tip"'
 		}
 		{
 			id: "FO-147"

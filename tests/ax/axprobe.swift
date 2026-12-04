@@ -79,6 +79,10 @@ guard args.count >= 3, let pid = pid_t(args[1]) else {
     print("usage: axprobe <pid> <steps...>")
     exit(2)
 }
+guard AXIsProcessTrusted() else {
+    print("FAIL the terminal is not trusted for accessibility (System Settings > Privacy & Security > Accessibility)")
+    exit(1)
+}
 let app = AXUIElementCreateApplication(pid)
 AXUIElementSetMessagingTimeout(app, 3)
 guard let win = window(app) else {

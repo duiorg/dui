@@ -56,11 +56,17 @@ rows_app :: proc(ui: ^dui.UI, data: rawptr) {
 					dui.text(ui, "many words that wrap onto more lines as the list gets narrower than it was")
 				}
 			} else if state.buttons {
-				if dui.box(ui, {width = dui.grow(), height = dui.fixed(rows_height(state, row)), role = .Group, label = label}) {
+				if dui.box(
+					ui,
+					{width = dui.grow(), height = dui.fixed(rows_height(state, row)), role = .Group, label = label},
+				) {
 					dui.button(ui, fmt.tprintf("Button %d", row))
 				}
 			} else {
-				if dui.box(ui, {width = dui.grow(), height = dui.fixed(rows_height(state, row)), role = .Group, label = label}) {}
+				if dui.box(
+					ui,
+					{width = dui.grow(), height = dui.fixed(rows_height(state, row)), role = .Group, label = label},
+				) {}
 			}
 		}
 	}
@@ -110,7 +116,16 @@ rows_cover :: proc(t: ^testing.T, harness: ^dt.Harness, state: ^Rows_App, loc :=
 		testing.expect(t, ok, "a built row is drawn", loc = loc)
 		if at > 0 && state.built[at - 1] == row - 1 {
 			above, _ := rows_rect(harness, row - 1)
-			testing.expectf(t, abs(above.y + above.h + state.gap - rect.y) < 0.01, "row %d follows row %d: %v %v", row, row - 1, above, rect, loc = loc)
+			testing.expectf(
+				t,
+				abs(above.y + above.h + state.gap - rect.y) < 0.01,
+				"row %d follows row %d: %v %v",
+				row,
+				row - 1,
+				above,
+				rect,
+				loc = loc,
+			)
 		}
 		if rect.y + rect.h > 0 && rect.y < ROWS_VIEW {
 			top = min(top, rect.y)
@@ -118,7 +133,13 @@ rows_cover :: proc(t: ^testing.T, harness: ^dt.Harness, state: ^Rows_App, loc :=
 		}
 	}
 	first, _ := rows_rect(harness, state.built[0])
-	testing.expectf(t, top <= 0 || (state.built[0] == 0 && first.y == state.padding), "rows reach the top: %v", top, loc = loc)
+	testing.expectf(
+		t,
+		top <= 0 || (state.built[0] == 0 && first.y == state.padding),
+		"rows reach the top: %v",
+		top,
+		loc = loc,
+	)
 	last_row := state.built[len(state.built) - 1]
 	testing.expectf(
 		t,
@@ -563,7 +584,10 @@ rows_case_app :: proc(ui: ^dui.UI, data: rawptr) {
 			if dui.scroll(ui, {width = dui.grow(), height = dui.grow(), role = .Scroll_Area, label = "List"}) {
 				for row in 0 ..< state.count {
 					label := fmt.tprintf("Row %d", row)
-					if dui.box(ui, {key = u64(row), width = dui.grow(), height = dui.fixed(40), role = .Group, label = label}) {
+					if dui.box(
+						ui,
+						{key = u64(row), width = dui.grow(), height = dui.fixed(40), role = .Group, label = label},
+					) {
 						dui.text(ui, label)
 					}
 				}
@@ -586,7 +610,10 @@ rows_case_app :: proc(ui: ^dui.UI, data: rawptr) {
 				switch {
 				case state.nested && row == 0:
 					if dui.box(ui, {width = dui.grow(), role = .Group, label = label}) {
-						if dui.scroll(ui, {width = dui.grow(), height = dui.fixed(100), role = .Scroll_Area, label = "Inner"}) {
+						if dui.scroll(
+							ui,
+							{width = dui.grow(), height = dui.fixed(100), role = .Scroll_Area, label = "Inner"},
+						) {
 							for line in 0 ..< 1000 {
 								dui.text(ui, fmt.tprintf("Line %d", line), {key = u64(line)})
 							}
@@ -654,7 +681,12 @@ rows_small_trackpad_deltas_leave_the_end :: proc(t: ^testing.T) {
 		dt.frame(&harness)
 	}
 	end, _ = rows_rect(&harness, 999)
-	testing.expectf(t, end.y + end.h >= ROWS_VIEW + 3.5, "ten 0.4 px moves up leave the end: bottom at %v", end.y + end.h)
+	testing.expectf(
+		t,
+		end.y + end.h >= ROWS_VIEW + 3.5,
+		"ten 0.4 px moves up leave the end: bottom at %v",
+		end.y + end.h,
+	)
 }
 
 // A frame that builds no row (a loading state, an early return) keeps the list's place.
@@ -895,7 +927,10 @@ rows_restore_the_row_with_uneven_heights :: proc(t: ^testing.T) {
 	saved.scrolls = make(map[dui.Id]dui.Vec2, 4)
 	saved.rows = make(type_of(saved.rows), 4)
 	saved.scrolls[key] = {0, 123_456}
-	saved.rows[key] = {row = 5000, inset = 7}
+	saved.rows[key] = {
+		row   = 5000,
+		inset = 7,
+	}
 	dt.frame(&harness)
 	rect, ok := rows_rect(&harness, 5000)
 	testing.expect(t, ok, "row 5000 built")
@@ -905,7 +940,10 @@ rows_restore_the_row_with_uneven_heights :: proc(t: ^testing.T) {
 	testing.expect_value(t, len(saved.scrolls), 0)
 
 	// A saved row past the count waits for it.
-	saved.rows[key] = {row = 20_000, inset = 0}
+	saved.rows[key] = {
+		row   = 20_000,
+		inset = 0,
+	}
 	dt.frame(&harness)
 	rect, _ = rows_rect(&harness, 5000)
 	testing.expect_value(t, rect.y, -7)
@@ -964,7 +1002,14 @@ rows_precise_trackpad_deltas :: proc(t: ^testing.T) {
 			dt.frame(&harness)
 		}
 		after, _ := rows_rect(&harness, row)
-		testing.expectf(t, after.y == before.y - 5, "at %v, 20 moves of 0.25 px moved row %d %v", y, row, after.y - before.y)
+		testing.expectf(
+			t,
+			after.y == before.y - 5,
+			"at %v, 20 moves of 0.25 px moved row %d %v",
+			y,
+			row,
+			after.y - before.y,
+		)
 		rows_cover(t, &harness, &state)
 	}
 }

@@ -149,21 +149,25 @@ export def items [] {
 		}
 		{
 			id: "AX-193"
+			only: "mac"
 			rule: "The window title reflects the current page and updates when it changes"
 			steps: 'idle;click:@option:Forms;idle;expect-ax-attr:window|AXTitle=*Forms*;click:@option:Text;idle;expect-ax-attr:window|AXTitle=*Text*'
 		}
 		{
 			id: "AX-194"
+			only: "mac"
 			rule: "Window attributes AXMinimized, AXMain and AXFullScreen are accurate"
 			steps: 'idle;expect-ax-attr:window|AXMinimized=false;expect-ax-attr:window|AXMain=true;expect-ax-attr:window|AXFullScreen=false'
 		}
 		{
 			id: "AX-195"
+			only: "mac"
 			rule: "The application element has the AXApplication role, the app name and the menu bar"
 			steps: 'idle;expect-ax-attr:app|AXRole=AXApplication;expect-ax-attr:app|AXTitle=gallery;expect-ax-attr:app|AXMenuBar=*'
 		}
 		{
 			id: "AX-196"
+			only: "mac"
 			rule: "Window title bar buttons (close, minimize, zoom) are exposed with names and roles"
 			steps: 'idle;expect-ax-attr:window|AXCloseButton=*;expect-ax-attr:window|AXMinimizeButton=*;expect-ax-attr:window|AXZoomButton=*'
 		}

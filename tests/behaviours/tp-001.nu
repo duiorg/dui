@@ -11,7 +11,7 @@ export def items [] {
 			id: "TP-001"
 			rule: "Primary press in a laid-out field puts the caret at the hit index and starts a drag"
 			app: $APP
-			steps: 'idle;click:@textbox:Mono^+30;expect-sel:@textbox:Mono|3,3;wait:600;drag:@textbox:Mono^+30>@textbox:Mono^+80;expect-sel:@textbox:Mono|3,8'
+			steps: 'idle;click:@textbox:Mono^c3;expect-sel:@textbox:Mono|3,3;wait:600;drag:@textbox:Mono^c3>@textbox:Mono^c8;expect-sel:@textbox:Mono|3,8'
 		}
 		{
 			id: "TP-002"
@@ -65,7 +65,7 @@ export def items [] {
 			id: "TP-010"
 			rule: "Click inside a bidi run places the caret at the logical index matching the visual x; at the edges of the RTL run the caret is at its logical ends"
 			app: $APP
-			steps: 'idle;click:@textbox:Mixed^+33;expect-sel:@textbox:Mixed|14,14;click:@textbox:Mixed^+57;expect-sel:@textbox:Mixed|4,4'
+			steps: 'idle;click:@textbox:Mixed^c4+2;expect-sel:@textbox:Mixed|14,14;wait:600;click:@textbox:Mixed^a4-2;expect-sel:@textbox:Mixed|4,4;wait:600;click:@textbox:Mixed^c10;expect-sel:@textbox:Mixed|10,10'
 		}
 		{
 			id: "TP-011"
@@ -155,7 +155,7 @@ export def items [] {
 			id: "TP-025"
 			rule: "Click count is per element: a click on a different element within the multi-click time counts as 1"
 			app: $APP
-			steps: 'idle;click:@textbox:Mono^+70;click:@textbox:Name;click:@textbox:Mono^+70;expect-sel:@textbox:Mono|7,7'
+			steps: 'idle;click:@textbox:Mono^c7;click:@textbox:Name;click:@textbox:Mono^c7;expect-sel:@textbox:Mono|7,7'
 		}
 		{
 			id: "TP-026"
@@ -227,13 +227,13 @@ export def items [] {
 			id: "TP-037"
 			rule: "Shift+click extends the selection from the existing anchor to the click point without changing the anchor"
 			app: $APP
-			steps: 'idle;click:@textbox:Mono^+20;sclick:@textbox:Mono^+70;expect-sel:@textbox:Mono|2,7'
+			steps: 'idle;click:@textbox:Mono^c2;sclick:@textbox:Mono^c7;expect-sel:@textbox:Mono|2,7'
 		}
 		{
 			id: "TP-038"
 			rule: "Shift+click on an unfocused field with no previous selection uses the restored caret as anchor"
 			app: $APP
-			steps: 'idle;click:@textbox:Mono^+20;click:@textbox:Name;sclick:@textbox:Mono^+70;expect-sel:@textbox:Mono|2,7'
+			steps: 'idle;click:@textbox:Mono^c2;click:@textbox:Name;sclick:@textbox:Mono^c7;expect-sel:@textbox:Mono|2,7'
 		}
 		{
 			id: "TP-039"
@@ -251,31 +251,31 @@ export def items [] {
 			id: "TP-041"
 			rule: "Cmd+click (mac) does not place multiple carets; Ctrl+click on mac is a right-click"
 			app: $APP
-			steps: 'platform:mac;idle;click:@textbox:Mono^+20;hold:cmd;click:@textbox:Mono^+70;hold:;expect-sel:@textbox:Mono|7,7;hold:ctrl;click:@textbox:Mono^+70;hold:;expect:menuitem "Copy";key:esc'
+			steps: 'platform:mac;idle;click:@textbox:Mono^c2;hold:cmd;click:@textbox:Mono^c7;hold:;expect-sel:@textbox:Mono|7,7;hold:ctrl;click:@textbox:Mono^c7;hold:;expect:menuitem "Copy";key:esc'
 		}
 		{
 			id: "TP-042"
 			rule: "Option+click in a text field places the caret normally and does not open links"
 			app: $APP
-			steps: 'platform:mac;idle;aclick:@textbox:Mono^+70;expect-sel:@textbox:Mono|7,7'
+			steps: 'platform:mac;idle;aclick:@textbox:Mono^c7;expect-sel:@textbox:Mono|7,7'
 		}
 		{
 			id: "TP-043"
 			rule: "A click with modifiers uses the modifier state at press time, not at release"
 			app: $APP
-			steps: 'idle;click:@textbox:Mono^+20;hold:shift;press:@textbox:Mono^+70;hold:;release;expect-sel:@textbox:Mono|2,7'
+			steps: 'idle;click:@textbox:Mono^c2;hold:shift;press:@textbox:Mono^c7;hold:;release;expect-sel:@textbox:Mono|2,7'
 		}
 		{
 			id: "TP-044"
 			rule: "Press and move extends the selection from the press index to the index under the pointer on every move"
 			app: $APP
-			steps: 'idle;drag:@textbox:Mono^+20>@textbox:Mono^+70;expect-sel:@textbox:Mono|2,7'
+			steps: 'idle;drag:@textbox:Mono^c2>@textbox:Mono^c7;expect-sel:@textbox:Mono|2,7'
 		}
 		{
 			id: "TP-045"
 			rule: "Dragging outside the field bounds keeps selecting, clamped to the start or end of the text"
 			app: $APP
-			steps: 'idle;drag:@textbox:Mono^+70>@textbox:Mono^-60;expect-sel:@textbox:Mono|0,7;click:@textbox:Mono~-4;wait:600;drag:@textbox:Mono^+20>@textbox:Mono~+60;expect-sel:@textbox:Mono|2,16'
+			steps: 'idle;drag:@textbox:Mono^c7>@textbox:Mono^-60;expect-sel:@textbox:Mono|0,7;click:@textbox:Mono~-4;wait:600;drag:@textbox:Mono^c2>@textbox:Mono~+60;expect-sel:@textbox:Mono|2,16'
 		}
 		{
 			id: "TP-046"
@@ -305,7 +305,7 @@ export def items [] {
 			id: "TP-050"
 			rule: "Releasing the pointer before a frame processed the last moves still selects up to the release position"
 			app: $APP
-			steps: 'idle;drag:@textbox:Mono^+20>@textbox:Mono^+70;expect-sel:@textbox:Mono|2,7'
+			steps: 'idle;drag:@textbox:Mono^c2>@textbox:Mono^c7;expect-sel:@textbox:Mono|2,7'
 		}
 		{
 			id: "TP-051"
@@ -323,7 +323,7 @@ export def items [] {
 			id: "TP-053"
 			rule: "Enter after a drag release behaves normally, and blur after a drag release behaves normally"
 			app: $APP
-			steps: 'idle;drag:@textbox:Mono^+20>@textbox:Mono^+70;key:enter;key:right;expect-sel:@textbox:Mono|7,7;click:@textbox:Name;type:ok;expect:value="ok"'
+			steps: 'idle;drag:@textbox:Mono^c2>@textbox:Mono^c7;key:enter;key:right;expect-sel:@textbox:Mono|7,7;click:@textbox:Name;type:ok;expect:value="ok"'
 		}
 		{
 			id: "TP-054"
@@ -405,6 +405,7 @@ export def items [] {
 		}
 		{
 			id: "TP-067"
+			only: "mac"
 			rule: "Dropping text on a read-only or disabled field is rejected with a forbidden cursor"
 			app: $APP
 			steps: 'idle;drag-over:text|@textbox:Read only^+30;expect-cursor:not_allowed;drag-leave;drop-text:XYZ@textbox:Read only^+30;expect:value="Fixed text";drop-text:XYZ@textbox:Disabled^+30;expect:value="Locked"'
@@ -444,7 +445,7 @@ export def items [] {
 			id: "TP-073"
 			rule: "Dragging non-selected text starts a new selection; text drag from a password field is disallowed"
 			app: $APP
-			steps: 'idle;click:@textbox:Mono^+20;drag:@textbox:Mono^+70>@textbox:Mono^+100;expect-sel:@textbox:Mono|7,11;click:@password:Secret;key:mod+a;drag:@password:Secret^+30>@password:Secret~+60;expect-sel:@password:Secret|*,7'
+			steps: 'idle;click:@textbox:Mono^c2;drag:@textbox:Mono^c7>@textbox:Mono^c11;expect-sel:@textbox:Mono|7,11;click:@password:Secret;key:mod+a;drag:@password:Secret^+30>@password:Secret~+60;expect-sel:@password:Secret|*,7'
 		}
 		{
 			id: "TP-074"

@@ -280,7 +280,8 @@ toolbar_page :: proc(ui: ^dui.UI, state: ^State) {
 		&state.text[.Group_Before],
 		{label = "Before group", placeholder = "Before group", width = dui.fixed(160)},
 	)
-	if dui.toolbar(ui, {label = "Formatting", width = dui.fixed(520)}) {
+	// Room to spare, so no font pushes a button into the overflow menu.
+	if dui.toolbar(ui, {label = "Formatting", width = dui.fixed(640)}) {
 		dui.toolbar_button(ui, "Bold", {disabled = true})
 		dui.toolbar_toggle(ui, "Italic", &state.italic)
 		if dui.toolbar(ui, {label = "View"}) {

@@ -11,6 +11,7 @@ tests/behaviours.nu --all-platforms  # also run the Windows and Linux checks
 tests/behaviours.nu --changed       # only new or edited tests, tests whose app changed, and last run's failures
 tests/behaviours.nu --clock real    # every test on the real clock
 tests/behaviours.nu --fresh         # every test in its own process
+mise run e2e:behaviours:linux TK-00 # on Linux, in Docker (tests/linux)
 ```
 
 Apps build in parallel and tests run on the virtual clock (see Clock), longest first by the last run's times. A full run takes under a minute on 12 threads, about 1.5 with the apps to build. Results go to `build/behaviours/results.json`, with one log per ID in `build/behaviours/logs/`.
@@ -28,11 +29,14 @@ Each `*.nu` file here exports `items`, a list of records:
 {id: "CO-183", rule: "...", needs: "table widget", steps: "..."} # why it can't pass yet
 {id: "TK-007", rule: "...", later: "Windows and Linux only", steps: "..."} # skipped for now
 {id: "SY-163", rule: "...", clock: "real", steps: "..."} # on the real clock
+{id: "AX-002", rule: "...", only: "mac", steps: "..."} # about macOS itself
 ```
 
 `app` defaults to `gallery`. It can name an example in `examples/`, or a test app in `apps/<name>/main.odin`. Tests for widgets dui doesn't have target the role and label a real one would expose, so they fail with `not found`.
 
-dui targets macOS for now. Tests marked `later` are skipped and counted apart. In other tests, steps from `platform:windows` or `platform:linux` up to the next `platform:mac` are dropped; `--all-platforms` runs everything.
+dui targets macOS for now. Tests marked `later` are skipped and counted apart. In other tests, steps from `platform:windows` or `platform:linux` up to the next `platform:mac` are dropped; `--all-platforms` runs everything. `platform:` switches dui's rules, not the OS, so these sections run the same on macOS and Linux.
+
+Tests run on macOS and Linux unless they say `only: "mac"` (or `bundle: true`): those check macOS itself (Accessibility, the menu bar, the Dock, panels, Launch Services) and count as "other OS" on Linux. A step only macOS has fails there with `macOS only`.
 
 `bundle: true` runs the app from a signed `.app` with the `Info.plist` in its folder, registered with Launch Services, for document types. A bundle's tests run one at a time, since they share its OS state; the bundle is unregistered and removed after the run.
 
@@ -48,7 +52,7 @@ An app run this way keeps its per-run state in `main`, not in globals or `@(stat
 
 ## Steps
 
-Steps are separated by `;`. Targets are `@label` or `@role:label` (exact label, else prefix), or `x,y`. Add `^` for the left/top edge or `~` for the right/bottom edge, with an optional x offset (`@textbox:Name^+12`).
+Steps are separated by `;`. Targets are `@label` or `@role:label` (exact label, else prefix), or `x,y`. Add `^` for the left/top edge or `~` for the right/bottom edge, with an optional x offset (`@textbox:Name^+12`). In a field, `^cN` is where the caret sits at byte offset N (`@textbox:Mono^c7`, `^c4+2`), and `^aN` the same placed by the text after N, which differs at the ends of a bidi run. Point at text this way, not with pixel offsets, so a test holds with any font (Linux has other fonts than macOS).
 
 | Step | Does |
 |---|---|
@@ -88,7 +92,7 @@ Steps are separated by `;`. Targets are `@label` or `@role:label` (exact label, 
 | `expect-text-input:on\|off` `expect-secure-input:on\|off` | SDL text input, macOS secure input |
 | `clip:text` / `expect-clip:text` | set or check the clipboard (`\n`, `\t`, `\r` escapes; `*` prefix match) |
 | `expect:text` / `expect-not:text` | substring of the accessibility dump, lines like `textbox "Name" value="Ada" focused` |
-| `expect-sel:@label\|lo,hi` | selection in UTF-8 bytes; `none`, `+` (non-empty) or `*` for either end |
+| `expect-sel:@label\|lo,hi` | selection in UTF-8 bytes; `none`, `+` (non-empty) or `*` for either end; `row-start` / `row-end`: a caret at the start or end of its visual row |
 | `expect-anchor:@label\|n` `expect-marked:@label\|text` `expect-placeholder:@label\|text` | field selection anchor, composition text, drawn placeholder (`none` when absent) |
 | `expect-caret:@label\|shown` `expect-caret-row:@label\|n` `expect-caret-in-view:@label` `expect-caret-centred:@label` | caret drawn this frame (or `hidden`), its visual row, inside the visible area, vertically centred |
 | `clip-other:` `clip-html:` `clip-hex:` `clip-size:MB` `clip-files:a\|b` `clip-image:path` | write the clipboard as another app: plain text, HTML only, raw bytes, a big text, file URLs, PNG and TIFF |

@@ -4,7 +4,9 @@
 # breaks), resvg (resvg_ffi/, SVG), SDL3 (windows, input, GPU; needs cmake) and AccessKit (prebuilt,
 # accesskit.nu). Sources are pinned tarballs, downloaded once into deps/.cache and checked against
 # their SHA-256; resvg needs the Rust toolchain resvg_ffi/rust-toolchain.toml pins. Finished libraries
-# are kept by input hash in /tmp/dui/libs (LIBS_CACHE to change it).
+# are kept by input hash in /tmp/dui/libs (LIBS_CACHE to change it). On Linux it writes
+# dui/libdui_linux.a and builds in build/linux and deps/.cache/linux, so a Mac and a Linux container
+# can share one checkout.
 
 const sources = [
 	[name url sum];
@@ -16,10 +18,21 @@ const sources = [
 ]
 const libs = [harfbuzz freetype sheenbidi unibreak resvg_ffi SDL3]
 
+const mac = $nu.os-info.name == macos
+const cache = if $mac { ".cache" } else { $".cache/($nu.os-info.name)" }
+
 def place [out: string] {
-	let tmp = $"../dui/libdui.a.($nu.pid)"
-	^libtool -static -no_warning_for_no_symbols -o $tmp ...($libs | each {|l| $"($out)/lib($l).a" }) .cache/accesskit/libaccesskit.a e> /dev/null
-	mv -f $tmp ../dui/libdui.a
+	let archives = $libs | each {|l| $"($out)/lib($l).a" } | append $"($cache)/accesskit/libaccesskit.a"
+	if $mac {
+		let tmp = $"../dui/libdui.a.($nu.pid)"
+		^libtool -static -no_warning_for_no_symbols -o $tmp ...$archives e> /dev/null
+		mv -f $tmp ../dui/libdui.a
+	} else {
+		let lib = $"../dui/libdui_($nu.os-info.name).a"
+		let tmp = $"($lib).($nu.pid)"
+		[$"create ($tmp)" ...($archives | each {|a| $"addlib ($a)" }) save end] | str join "\n" | ^ar -M
+		mv -f $tmp $lib
+	}
 }
 
 def publish [out: string, shared: string] {
@@ -37,7 +50,7 @@ def archive [out: string, name: string, objs: list<string>] {
 
 def main [] {
 	cd $env.FILE_PWD
-	let out = $env.PWD | path join ../build/lib | path expand
+	let out = $env.PWD | path join (if $mac { "../build/lib" } else { $"../build/($nu.os-info.name)/lib" }) | path expand
 	^./accesskit.nu
 
 	if (which cargo | is-empty) { error make {msg: "cargo not found (install rustup: https://rustup.rs)"} }
@@ -80,10 +93,10 @@ def main [] {
 	let src = $env.PWD | path join .cache/src
 	let config = $env.PWD | path join config
 
-	let obj = $env.PWD | path join .cache/obj
+	let obj = $env.PWD | path join $"($cache)/obj"
 	rm -rf $obj
 	mkdir $obj $out
-	let cflags = [-c -O2 -DNDEBUG -w] ++ (if $nu.os-info.name == macos { [-Wno-everything -mmacosx-version-min=13.0] } else { [] })
+	let cflags = [-c -O2 -DNDEBUG -w] ++ (if $mac { [-Wno-everything -mmacosx-version-min=13.0] } else { [-fPIC] })
 
 	# HarfBuzz as its amalgamation, single threaded; FreeType draws the outlines, so no hb draw/paint.
 	let hb_flags = [-DHB_NO_MT -DHB_NO_SETLOCALE -DHB_NO_GETENV -DHB_NO_OPEN -DHB_NO_MMAP -DHB_NO_ATEXIT
@@ -106,8 +119,8 @@ def main [] {
 		$units = $units | append {name: $"ub_($f)", args: [$"($src)/libunibreak-8.0/src/($f).c"]}
 	}
 
-	let resvg_ffi_target = $env.PWD | path join .cache/resvg_ffi
-	let sdl_build = $env.PWD | path join .cache/sdl3
+	let resvg_ffi_target = $env.PWD | path join $"($cache)/resvg_ffi"
+	let sdl_build = $env.PWD | path join $"($cache)/sdl3"
 	rm -rf $sdl_build
 	let jobs = [
 		{||
@@ -118,7 +131,8 @@ def main [] {
 		}
 		{||
 			(^cmake -S $"($src)/SDL3-3.4.18" -B $sdl_build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0
-				-DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF o> /dev/null)
+				-DSDL_SHARED=OFF -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF -DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF
+				-DCMAKE_POSITION_INDEPENDENT_CODE=ON o> /dev/null)
 			^cmake --build $sdl_build -j o> /dev/null
 		}
 	] ++ ($units | each {|u| {|| ^cc ...$cflags ...$u.args -o $"($obj)/($u.name).o" } })
@@ -129,7 +143,8 @@ def main [] {
 	archive $out sheenbidi (glob $"($obj)/sb_*.o" | sort)
 	archive $out unibreak (glob $"($obj)/ub_*.o" | sort)
 	cp $"($sdl_build)/libSDL3.a" $"($out)/libSDL3.a"
-	if $nu.os-info.name == macos {
+	# resvg's copy of Rust's std would clash with AccessKit's, so only its entry points stay global.
+	if $mac {
 		let objs = $"($resvg_ffi_target)/objs"
 		rm -rf $objs
 		mkdir $objs
@@ -138,7 +153,11 @@ def main [] {
 			-exported_symbol _resvg_ffi_render -exported_symbol _resvg_ffi_free ...(glob $"($objs)/*.o" | sort))
 		archive $out resvg_ffi [$"($resvg_ffi_target)/resvg_ffi.o"]
 	} else {
-		cp $"($resvg_ffi_target)/release/libresvg_ffi.a" $"($out)/libresvg_ffi.a"
+		let o = $"($resvg_ffi_target)/resvg_ffi.o"
+		^ld -r -o $o --whole-archive $"($resvg_ffi_target)/release/libresvg_ffi.a"
+		(^objcopy -w --keep-global-symbol=resvg_ffi_parse --keep-global-symbol=resvg_ffi_render
+			--keep-global-symbol=resvg_ffi_free $o)
+		archive $out resvg_ffi [$o]
 	}
 
 	$stamp | save -f $"($out)/stamp"

@@ -101,6 +101,7 @@ export def items [] {
 		}
 		{
 			id: "SY-015"
+			only: "mac"
 			rule: "Reduce Transparency is read live: vibrancy, blur and translucent sidebars switch to opaque solid colours"
 			needs: "the gallery sidebar has no translucent material, so the normal-transparency check fails"
 			steps: ($FORMS + "display:transparency=normal;idle;expect-opaque:@listbox:Pages|no;display:transparency=reduce;idle;expect-opaque:@listbox:Pages|yes")
@@ -419,6 +420,7 @@ export def items [] {
 		}
 		{
 			id: "SY-092"
+			only: "mac"
 			rule: "Hiding the app (Cmd-H) acts as deactivation and closes transient UI such as open menus"
 			steps: "click:@option:Menus;idle;click:@menuitem:File;idle;expect:New file;app:hide;idle;expect-not:New file;app:show;idle;expect-not:New file"
 		}

@@ -12,6 +12,7 @@ State :: struct {
 	tools_at:     f64,
 	chosen:       int,
 	files_denied: bool,
+	choosing:     bool,
 }
 
 DROP_LABELS := [?]string{"Drop 0", "Drop 1", "Drop 2", "Drop 3", "Drop many"}
@@ -41,6 +42,7 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 	if paths, closed := dui.file_panel_result(ui); closed {
 		state.chosen = len(paths)
+		state.choosing = false
 		state.files_denied = dui.file_panel_error(ui) != ""
 	}
 	if dui.shortcut(ui, {.Alt}, .E) {
@@ -133,8 +135,11 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 			}
 			if dui.button(ui, "Choose file").clicked {
 				state.last = "Choose file"
+				state.choosing = true
 				dui.show_file_panel(ui, {filters = {"txt"}, multiple = true})
 			}
+			// Spins while the panel is open, so the window has something to repaint (SY-282).
+			if state.choosing do dui.spinner(ui)
 		}
 	}
 

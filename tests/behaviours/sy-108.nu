@@ -58,6 +58,7 @@ export def items [] {
 		}
 		{
 			id: "SY-117"
+			only: "mac"
 			rule: "Window aspect ratio or resize increments (if set) are respected during live resize"
 			app: "sy-108"
 			steps: 'window:aspect|4:3;resizelive:800x800;idle;expect-window-ratio:4:3;window:aspect|0:0;window:increments|100,100;resizelive:830x620;idle;expect-window:800,600'
@@ -126,6 +127,7 @@ export def items [] {
 		}
 		{
 			id: "SY-128"
+			only: "mac"
 			rule: "Clicking the Dock icon with no windows reopens one (applicationShouldHandleReopen)"
 			app: "sy-108"
 			steps: 'window:close;wait:300;dock:reopen;idle;expect-windows:1'
@@ -200,6 +202,7 @@ export def items [] {
 		}
 		{
 			id: "SY-141"
+			only: "mac"
 			rule: "Always-on-top or floating windows hide when the app is hidden, unlike system-level ones"
 			app: "sy-108"
 			steps: 'window:float;app:hide;wait:300;expect-window-state:hidden'
@@ -282,7 +285,8 @@ export def items [] {
 			rule: "Nothing changing means zero CPU and zero GPU: no frame loop, and no timer wakeups except real deadlines (caret blink in a focused field, a running animation)"
 			clock: "real"
 			app: "sy-108"
-			steps: 'idle;frames:mark;wait:2000;expect-frames:0..0'
+			# Overlay scrollbars (a trackpad Mac, Linux) flash as the window appears; count after.
+			steps: 'idle;wait:2000;frames:mark;wait:2000;expect-frames:0..0'
 		}
 		{
 			id: "SY-164"
@@ -310,7 +314,9 @@ export def items [] {
 			rule: "Becoming visible again repaints immediately with the current state and no stale frame"
 			clock: "real"
 			app: "sy-108"
-			steps: 'idle;window:minimize;wait:300;a11y:press|@button:Primary;wait:100;window:restore;wait:30;expect:text "Clicks 1";expect-paint:100'
+			# The press's paint is at least 160 ms old at the check, so a paint within 150 ms is the
+			# restore's. X sends the expose a little after the window reports normal.
+			steps: 'idle;window:minimize;wait:300;expect-window-state:minimized;a11y:press|@button:Primary;wait:100;window:restore;expect-window-state:normal;wait:60;expect:text "Clicks 1";expect-paint:150'
 		}
 		{
 			id: "SY-168"
@@ -327,7 +333,8 @@ export def items [] {
 			rule: "A mouse move over an idle window renders only if a hover change happens (hit-test diff), not for every mouse event"
 			clock: "real"
 			app: "sy-108"
-			steps: 'idle;frames:mark;flood:200|move:780,580;wait:200;expect-frames:0..0'
+			# After the overlay scrollbars' appearance flash, as in SY-163.
+			steps: 'idle;wait:2000;frames:mark;flood:200|move:780,580;wait:200;expect-frames:0..0'
 		}
 		{
 			id: "SY-171"
@@ -388,6 +395,7 @@ export def items [] {
 		}
 		{
 			id: "SY-190"
+			only: "mac"
 			rule: "macOS has a default menu bar with App, File, Edit, View, Window and Help menus, installed even if the app defines none"
 			app: "sy-108-menu"
 			steps: 'expect-menubar:*,File,Edit,View,Window,Help'
@@ -395,6 +403,7 @@ export def items [] {
 		}
 		{
 			id: "SY-191"
+			only: "mac"
 			rule: "The App menu has About, Settings (Cmd-,), Hide App (Cmd-H), Hide Others (Opt-Cmd-H), Show All and Quit (Cmd-Q) in standard order"
 			app: "sy-108-menu"
 			steps: 'expect-menu-item:App|About|enabled;expect-menu-item:App|Settings|key=⌘,;expect-menu-item:App|Hide|key=⌘H;expect-menu-item:App|Hide Others|key=⌥⌘H;expect-menu-item:App|Show All|enabled;expect-menu-item:App|Quit|key=⌘Q'
@@ -402,6 +411,7 @@ export def items [] {
 		}
 		{
 			id: "SY-192"
+			only: "mac"
 			rule: "The Edit menu contains Undo, Redo, Cut, Copy, Paste, Paste and Match Style, Delete, Select All, Find, Substitutions, Transformations, Start Dictation and Emoji and Symbols"
 			app: "sy-108-menu"
 			steps: 'expect-menu-item:Edit|Undo;expect-menu-item:Edit|Redo;expect-menu-item:Edit|Cut;expect-menu-item:Edit|Copy;expect-menu-item:Edit|Paste;expect-menu-item:Edit|Paste and Match Style;expect-menu-item:Edit|Delete;expect-menu-item:Edit|Select All;expect-menu-item:Edit|Find;expect-menu-item:Edit|Substitutions;expect-menu-item:Edit|Transformations;expect-menu-item:Edit|Start Dictation;expect-menu-item:Edit|Emoji'
@@ -409,6 +419,7 @@ export def items [] {
 		}
 		{
 			id: "SY-193"
+			only: "mac"
 			rule: "Edit menu items act on the focused text field or selection (responder chain), and fall to the document if nothing is focused"
 			app: "sy-108-menu"
 			steps: 'click:@textbox:Name;paste:hello world;menu:Edit|Select All;expect-sel:@textbox:Name|0,11'
@@ -416,6 +427,7 @@ export def items [] {
 		}
 		{
 			id: "SY-194"
+			only: "mac"
 			rule: "Edit menu items enable or disable per context: Copy is disabled with no selection, Paste with an empty clipboard, and Undo reads Undo Typing and updates on every change"
 			app: "sy-108-menu"
 			steps: 'click:@textbox:Name;menu:Edit;expect-menu-item:Edit|Copy|disabled;key:esc;clip:abc;menu:Edit;expect-menu-item:Edit|Paste|enabled;key:esc;type:xyz;menu:Edit;expect-menu-item:Edit|Undo Typing|enabled;key:esc'
@@ -423,6 +435,7 @@ export def items [] {
 		}
 		{
 			id: "SY-195"
+			only: "mac"
 			rule: "A menu's enabled state updates before the menu opens (validation at tracking begin)"
 			app: "sy-108-menu"
 			steps: 'click:@textbox:Name;clip:abc;menu:Edit;expect-menu-item:Edit|Paste|enabled;key:esc;clip:;menu:Edit;expect-menu-item:Edit|Paste|disabled;key:esc'
@@ -430,6 +443,7 @@ export def items [] {
 		}
 		{
 			id: "SY-196"
+			only: "mac"
 			rule: "The View menu has Show or Hide Toolbar, Customize Toolbar, Show or Hide Sidebar, Enter Full Screen (Ctrl-Cmd-F), and its text toggles update"
 			app: "sy-108-menu"
 			steps: 'menu:View;expect-menu-item:View|Enter Full Screen|key=⌃⌘F;expect-menu-item:View|Customize Toolbar|enabled;menu:View|Enter Full Screen;wait:500;expect-window-state:fullscreen;menu:View;expect-menu-item:View|Exit Full Screen|enabled;key:esc;window:windowed'
@@ -437,12 +451,14 @@ export def items [] {
 		}
 		{
 			id: "SY-197"
+			only: "mac"
 			rule: "The Window menu has Minimize (Cmd-M), Zoom, Move and Resize or Tile, Bring All to Front, and a list of open windows with a check on the key one"
 			app: "sy-108-menu"
 			steps: 'expect-menu-item:Window|Minimize|key=⌘M;expect-menu-item:Window|Zoom|enabled;expect-menu-item:Window|Bring All to Front|enabled;expect-menu-item:Window|sy-108-menu|checked'
 		}
 		{
 			id: "SY-198"
+			only: "mac"
 			rule: "Window menu entries update when windows open, close, retitle or change dirty state"
 			app: "sy-108-menu"
 			steps: 'window:new;idle;expect-menu-item:Window|sy-108-menu|count=2;window:close;idle;expect-menu-item:Window|sy-108-menu|count=1'
@@ -456,6 +472,7 @@ export def items [] {
 		}
 		{
 			id: "SY-201"
+			only: "mac"
 			rule: "A custom Help menu item opens the documentation or links without leaving the app unresponsive"
 			app: "sy-108-menu"
 			steps: 'menu:Help|Documentation;wait:500;click:@textbox:Name;type:ok;expect:textbox "Name" value="ok" focused'
@@ -463,6 +480,7 @@ export def items [] {
 		}
 		{
 			id: "SY-202"
+			only: "mac"
 			rule: "Standard shortcuts (Cmd-C, V, X, Z, Shift-Z, A, F, G, W, Q, M, H, comma, N, O, S, P) are bound to the standard menu items and not reassigned"
 			app: "sy-108-menu"
 			steps: 'expect-menu-item:Edit|Copy|key=⌘C;expect-menu-item:Edit|Paste|key=⌘V;expect-menu-item:Edit|Cut|key=⌘X;expect-menu-item:Edit|Undo|key=⌘Z;expect-menu-item:Edit|Redo|key=⇧⌘Z;expect-menu-item:Edit|Select All|key=⌘A;expect-menu-item:Edit|Find|key=⌘F;expect-menu-item:Window|Minimize|key=⌘M;expect-menu-item:File|Close|key=⌘W;expect-menu-item:App|Quit|key=⌘Q;expect-menu-item:App|Hide|key=⌘H;expect-menu-item:App|Settings|key=⌘,;expect-menu-item:File|New|key=⌘N;expect-menu-item:File|Open|key=⌘O;expect-menu-item:File|Save|key=⌘S;expect-menu-item:File|Print|key=⌘P'
@@ -482,6 +500,7 @@ export def items [] {
 		}
 		{
 			id: "SY-205"
+			only: "mac"
 			rule: "A disabled menu item swallows its key equivalent, or lets it pass to the widget, as chosen, but never triggers the action"
 			app: "sy-108-menu"
 			steps: 'clip:;click:@textbox:Name;type:abc;menu:Edit;expect-menu-item:Edit|Paste|disabled;key:esc;key:mod+v;expect:textbox "Name" value="abc"'
@@ -494,6 +513,7 @@ export def items [] {
 		}
 		{
 			id: "SY-207"
+			only: "mac"
 			rule: "Menu bar tracking: with a menu open, moving between top-level menus switches menus on hover; Esc closes; Left and Right arrows move across menus"
 			app: "sy-108-menu"
 			steps: 'menu:Edit;key:right;expect-open-menu:View;key:left;expect-open-menu:Edit;key:esc;expect-open-menu:none'

@@ -142,8 +142,10 @@ pass_keeps_order :: proc(renderer: ^dui.Renderer) {
 	expect(pixel(pixels, w, 12, 12) == {0, 0, 255, 255}, "pushed after on top")
 }
 
-// Yellow where x < 36 and y < 10 in the region's texture, transparent elsewhere.
-REGION_SHADER :: `
+// Yellow where x < 36 and y < 10 in the region's texture, transparent elsewhere. The SPIR-V
+// comes from region.vert and region.frag (scripts/spirv.nu).
+when ODIN_OS == .Darwin {
+	REGION_VERTEX :: `
 #include <metal_stdlib>
 using namespace metal;
 struct V { float4 pos [[position]]; };
@@ -157,6 +159,15 @@ fragment float4 fs(V v [[stage_in]]) {
 	return (v.pos.x < 36.0 && v.pos.y < 10.0) ? float4(1.0, 1.0, 0.0, 1.0) : float4(0.0);
 }
 `
+	REGION_FRAGMENT :: REGION_VERTEX
+	REGION_ENTRIES :: [2]cstring{"vs", "fs"}
+	REGION_FORMAT :: sdl.GPUShaderFormat{.MSL}
+} else {
+	REGION_VERTEX :: #load("region.vert.spv", string)
+	REGION_FRAGMENT :: #load("region.frag.spv", string)
+	REGION_ENTRIES :: [2]cstring{"main", "main"}
+	REGION_FORMAT :: sdl.GPUShaderFormat{.SPIRV}
+}
 
 Region_App :: struct {
 	pipeline:   ^sdl.GPUGraphicsPipeline,
@@ -176,15 +187,14 @@ Region_App :: struct {
 }
 
 region_pipeline :: proc(device: ^sdl.GPUDevice, format: sdl.GPUTextureFormat) -> ^sdl.GPUGraphicsPipeline {
-	shader :: proc(device: ^sdl.GPUDevice, entry: cstring, stage: sdl.GPUShaderStage) -> ^sdl.GPUShader {
-		code := REGION_SHADER
+	shader :: proc(device: ^sdl.GPUDevice, code: string, entry: cstring, stage: sdl.GPUShaderStage) -> ^sdl.GPUShader {
 		return sdl.CreateGPUShader(
 			device,
-			{code_size = len(code), code = raw_data(code), entrypoint = entry, format = {.MSL}, stage = stage},
+			{code_size = len(code), code = raw_data(code), entrypoint = entry, format = REGION_FORMAT, stage = stage},
 		)
 	}
-	vertex := shader(device, "vs", .VERTEX)
-	fragment := shader(device, "fs", .FRAGMENT)
+	vertex := shader(device, REGION_VERTEX, REGION_ENTRIES[0], .VERTEX)
+	fragment := shader(device, REGION_FRAGMENT, REGION_ENTRIES[1], .FRAGMENT)
 	defer sdl.ReleaseGPUShader(device, vertex)
 	defer sdl.ReleaseGPUShader(device, fragment)
 

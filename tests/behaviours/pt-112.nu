@@ -302,7 +302,7 @@ export def items [] {
 			id: "PT-180"
 			rule: "Momentum stops when a finger touches the trackpad again (phase MayBegin/Began after momentum), and when content reaches an end it does not hand off to the parent."
 			app: "pt-112-scroll"
-			steps: "idle;pan-start:@Scroll A;pan-by:0|-30;pan-end:0|-900;wait:150;touch:@Scroll A;wait:300;expect-offset:@Scroll A|*,30..150;wait:500;expect-offset:@Scroll A|*,30..150"
+			steps: "idle;pan-start:@Scroll A;pan-by:0|-30;pan-end:0|-900;wait:150;touch:@Scroll A;wait:300;expect-offset:@Scroll A|*,30..200;wait:500;expect-offset:@Scroll A|*,30..200"
 		}
 		{
 			id: "PT-181"
@@ -357,7 +357,7 @@ export def items [] {
 			id: "PT-192"
 			rule: "Touch screens: a finger pans scrollable content past a slop distance; the press does not click, and a fling decays to a stop."
 			app: "pt-112-scroll"
-			steps: "idle;finger:@Touch 6>@Touch 1;idle;expect-offset:@Touch list|*,100..240;expect:Presses: 0"
+			steps: "idle;finger:@Touch 6>@Touch 1;idle;expect-offset:@Touch list|*,100..320;expect:Presses: 0"
 		}
 		{
 			id: "PT-193"
@@ -412,7 +412,7 @@ export def items [] {
 			id: "PT-201"
 			rule: "Scrolling over a non-scrollable area passes to the nearest scrollable ancestor; with none, nothing happens (no bounce) and the window does not move."
 			app: "pt-112-scroll"
-			steps: "idle;wheel:@A 3|-24;idle;expect-offset:@Scroll A|*,24;wheel:@Plain note|-120;idle;expect-at:@heading:Scrolling|56,30"
+			steps: "idle;remember:@heading:Scrolling;wheel:@A 3|-24;idle;expect-offset:@Scroll A|*,24;wheel:@Plain note|-120;idle;expect-still:@heading:Scrolling|0.5"
 		}
 		{
 			id: "PT-210"

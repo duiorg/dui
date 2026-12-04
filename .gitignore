@@ -6,3 +6,5 @@ build/
 /deps/.cache/
 /deps/resvg_ffi/target/
 /dui/libdui.a
+/dui/libdui_linux.a
+*.spv

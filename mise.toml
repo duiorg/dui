@@ -18,7 +18,7 @@ sources = ["dui/**/*", "LICENSE"]
 outputs = ["build/dui-macos-arm64.zip", "build/dist/dui/libdui.a"]
 shell = "nu -c"
 run = [
-  "mkdir build/dist/dui; rsync -a --delete --exclude gpu.wgsl dui/ LICENSE build/dist/dui/",
+  "mkdir build/dist/dui; rsync -a --delete --exclude gpu.wgsl --exclude '*.spv' --exclude libdui_linux.a dui/ LICENSE build/dist/dui/",
   "rm -f build/dui-macos-arm64.zip; cd build/dist; ^zip -qr ../dui-macos-arm64.zip dui",
 ]
 
@@ -107,6 +107,10 @@ sources = ["dui/gpu.wgsl", "scripts/msl.nu"]
 outputs = ["dui/gpu.metal"]
 run = "scripts/msl.nu"
 
+[tasks."test:linux"]
+description = "Unit, GPU and e2e tests on Linux, in Docker under a virtual X display (tests/linux)"
+run = "tests/linux/linux.nu nu tests/linux/test.nu"
+
 [tasks.e2e]
 description = "Gallery driven with real SDL events, shots in build/e2e"
 depends = ["dist"]
@@ -116,6 +120,10 @@ run = "tests/e2e.nu"
 description = "One gallery run per behaviour from the behaviours list: mise run e2e:behaviours TK-001"
 depends = ["dist"]
 run = "tests/behaviours.nu"
+
+[tasks."e2e:behaviours:linux"]
+description = "The behaviours on Linux, in Docker (tests/linux): mise run e2e:behaviours:linux TK-001"
+run = "tests/linux/linux.nu nu tests/linux/test.nu behaviours"
 
 [tasks."e2e:a11y"]
 description = "Gallery driven through the macOS Accessibility API"

@@ -8,7 +8,7 @@ const TIPS = 'idle;click:@option:Tips;idle;'
 const SHIFT = 'idle;click:@option:Shift;idle;'
 
 export def items [] {
-	let rights = 1..30 | each { "key:right" } | str join ";"
+	let rights = 1..100 | each { "key:right" } | str join ";"
 
 	[
 		{
@@ -161,7 +161,7 @@ export def items [] {
 			rule: "Horizontal bar shows and works in ScrollBoth containers; axes appear and disappear as content fits without layout loops"
 			app: "pt-222"
 			needs: "The horizontal bar is not separately checked; only the key scroll and its bar presence are"
-			steps: ('idle;click:@option:Wide;idle;click:@scrollarea:Wide;' + $rights + ';idle;expect-visible:@text:Column 20;expect-bar:@scrollarea:Wide|shown')
+			steps: ('idle;click:@option:Wide;idle;click:@scrollarea:Wide;' + $rights + ';idle;expect-visible:@text:Column 40;expect-hidden:@text:Column 1;expect-bar:@scrollarea:Wide|shown')
 		}
 		{
 			id: "PT-247"
@@ -250,6 +250,7 @@ export def items [] {
 		}
 		{
 			id: "PT-268"
+			only: "mac"
 			rule: "Gesture phases (began, changed, ended, cancelled) are delivered, and a cancelled gesture restores the state before it"
 			app: "pt-222"
 			needs: "dui exposes no gesture phases on the region, so the app cannot tell a cancel from a change"

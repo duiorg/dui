@@ -21,6 +21,7 @@ export def items [] {
 		}
 		{
 			id: "SY-216"
+			only: "mac"
 			rule: "Menu bar stays usable while a modal sheet is open, with items disabled except those that apply (Quit, Hide, Window)"
 			app: "sy-214"
 			steps: ($SHEET + "expect-menu-item:File|New|disabled;expect-menu-item:App|Quit|enabled;expect-menu-item:App|Hide|enabled;expect-menu-item:Window|Minimize|enabled")
@@ -41,6 +42,7 @@ export def items [] {
 		}
 		{
 			id: "SY-220"
+			only: "mac"
 			rule: "Menu items for the app display the localised names (Quit AppName), and the app name comes from the bundle, not the executable name"
 			app: "sy-214"
 			steps: "idle;expect-menu-item:App|About sy-214|enabled;expect-menu-item:App|Hide sy-214|enabled;expect-menu-item:App|Quit sy-214|enabled"
@@ -48,6 +50,7 @@ export def items [] {
 		}
 		{
 			id: "SY-222"
+			only: "mac"
 			rule: "Emoji & Symbols item opens the system panel and inserts into the focused field (dictation is manual)"
 			app: "sy-214"
 			steps: "idle;click:@textbox:Notes;menu:Edit|Emoji & Symbols;panel-pick:😀;expect:value=\"😀\""
@@ -116,6 +119,7 @@ export def items [] {
 		}
 		{
 			id: "SY-240"
+			only: "mac"
 			rule: "Secure input: password fields enable secure event input so other apps cannot keylog, and it is disabled on blur or when the field loses focus so it is never left on"
 			steps: ($FORMS + "click:@password:Password;expect-secure-input:on;click:@textbox:Name;expect-secure-input:off;click:@password:Password;expect-secure-input:on;window:blur;expect-secure-input:off;window:focus")
 		}
@@ -143,6 +147,7 @@ export def items [] {
 		}
 		{
 			id: "SY-253"
+			only: "mac"
 			rule: "Images on the clipboard (PNG/TIFF) can be read from the clipboard in a format they can decode"
 			steps: ($TEXT + "clip-image:examples/gallery/assets/landscape.png;expect-pasteboard:public.png;expect-pasteboard:public.tiff")
 			needs: "clip-image: is proposed"
@@ -217,6 +222,7 @@ export def items [] {
 		}
 		{
 			id: "SY-265"
+			only: "mac"
 			rule: "Clipboard content persists after the app quits (promised data is resolved on quit before exit)"
 			app: "sy-214"
 			steps: "click:@textbox:Notes;paste:persisted;key:cmd+a;key:cmd+c;key:cmd+q;expect-app:quit;expect-clip-persisted:persisted"
@@ -240,11 +246,13 @@ export def items [] {
 		}
 		{
 			id: "SY-269"
+			only: "mac"
 			rule: "Drag and drop: dragging text out of the app into another app provides the right pasteboard types and a drag image"
 			steps: ($TEXT + "click:@textbox:Notes;paste:drag me;key:cmd+a;drag-out:@textbox:Notes^+10>desktop;expect-drag-types:public.utf8-plain-text;expect-drag-image:shown")
 		}
 		{
 			id: "SY-270"
+			only: "mac"
 			rule: "Drop targets highlight on hover, accept or reject by type, show the copy cursor when Option is held, and accept spring-loading on delay"
 			app: "sy-214"
 			steps: "drag-over:text|@textbox:Notes;expect-state:@textbox:Notes|dropping;drag-leave;drag-over:file|@textbox:Notes;expect-drop-cursor:none;drag-leave;hold:alt;drag-over:text|@textbox:Notes;expect-drop-cursor:copy;hold:;drag-leave"
@@ -263,11 +271,13 @@ export def items [] {
 		}
 		{
 			id: "SY-273"
+			only: "mac"
 			rule: "Escape during a drag cancels it, and the source gets an end event with no operation"
 			steps: ($TEXT + "click:@textbox:Notes;paste:dragme;key:cmd+a;dragesc:@textbox:Notes^+10>@textbox:Right to left;expect-drag-end:none;expect:value=\"dragme\"")
 		}
 		{
 			id: "SY-274"
+			only: "mac"
 			rule: "Drag begins only after a movement threshold, so ordinary clicks do not start drags"
 			steps: ($TEXT + "click:@textbox:Notes;paste:abc;key:cmd+a;drag:@textbox:Notes^+10>@textbox:Notes^+12;expect-drag:none;expect:value=\"abc\"")
 		}
@@ -283,6 +293,7 @@ export def items [] {
 		}
 		{
 			id: "SY-280"
+			only: "mac"
 			rule: "Open and Save panels are native sheets for the window, and remember the last directory"
 			app: "sy-214"
 			steps: "click:@button:Choose file;idle;expect-panel:sheet;panel-cancel;expect-panel:none"
@@ -290,12 +301,14 @@ export def items [] {
 		}
 		{
 			id: "SY-281"
+			only: "mac"
 			rule: "File dialogs support type filters, multiple selection, directory selection, a default name, and an accessory view; cancelling returns without error"
 			app: "sy-214"
 			steps: "click:@button:Choose file;idle;expect-panel:sheet;expect-panel-option:multiple=on;expect-panel-option:filter=txt;panel-pick:tests/behaviours/apps/sy-214/pick.txt;idle;expect:Chosen: 1;expect:Last: Choose file;click:@button:Choose file;idle;panel-cancel;expect-not:Error"
 		}
 		{
 			id: "SY-282"
+			only: "mac"
 			rule: "The dialogs keep the app responsive: the event loop keeps running and the window repaints while the panel is open"
 			clock: "real"
 			app: "sy-214"
@@ -310,6 +323,7 @@ export def items [] {
 		}
 		{
 			id: "SY-284"
+			only: "mac"
 			rule: "Dragging a file onto the Dock icon opens it (application:openFiles:), also when the app is not yet running"
 			app: "sy-214"
 			steps: "dock:drop|examples/gallery/assets/portrait.png;expect-processes:1;expect:Last: Open"
@@ -317,6 +331,7 @@ export def items [] {
 		}
 		{
 			id: "SY-285"
+			only: "mac"
 			rule: "Double-clicking a file associated with the app opens it in the running instance, not a second one; multiple files open together"
 			app: "sy-214"
 			steps: "open-file:examples/gallery/assets/portrait.png|examples/gallery/assets/landscape.png;expect-processes:1;expect-windows:1;expect:Last: Open"
@@ -332,6 +347,7 @@ export def items [] {
 		}
 		{
 			id: "SY-287"
+			only: "mac"
 			rule: "Custom URL schemes open the app and deliver the URL to a handler"
 			app: "sy-214"
 			steps: "open-url:sy-214://open/main;expect:Last: URL"
@@ -339,6 +355,7 @@ export def items [] {
 		}
 		{
 			id: "SY-290"
+			only: "mac"
 			rule: "The document-edited dot shows in the close button when there are unsaved changes, and clears on save"
 			app: "sy-214-doc"
 			steps: "click:@textbox:Notes;paste:x;expect-edited:on;click:@button:Save;expect-edited:off"
@@ -358,6 +375,7 @@ export def items [] {
 		}
 		{
 			id: "SY-297"
+			only: "mac"
 			rule: "Relaunch restores windows and unsaved content, including after a force quit where promised"
 			app: "sy-214-doc"
 			steps: "open-file:build/behaviours/sy-214-doc-state.txt;click:@textbox:Notes;paste:kept;relaunch;idle;expect:value=\"kept\";expect-window-state:normal;kill;idle;expect:value=\"kept\""
@@ -371,6 +389,7 @@ export def items [] {
 		}
 		{
 			id: "SY-299"
+			only: "mac"
 			rule: "On logout or shutdown, the app saves state quickly and does not hold up the system"
 			app: "sy-214"
 			steps: "click:@textbox:Notes;paste:state;system:shutdown;expect-app:quit"
@@ -378,6 +397,7 @@ export def items [] {
 		}
 		{
 			id: "SY-301"
+			only: "mac"
 			rule: "Hide (Cmd-H) hides windows and keeps state; unhiding shows them in prior order and key window"
 			app: "sy-214"
 			steps: "key:cmd+h;expect-window-state:hidden;app:show;expect-window-state:normal;expect-key-window"
@@ -385,6 +405,7 @@ export def items [] {
 		}
 		{
 			id: "SY-302"
+			only: "mac"
 			rule: "App activation via Dock click, Cmd-Tab, URL or notification brings the right window forward, un-minimises it"
 			app: "sy-214"
 			steps: "window:minimize;expect-window-state:minimized;dock:reopen;expect-window-state:normal;expect-key-window;window:minimize;open-url:sy-214://show;expect-window-state:normal"
@@ -421,6 +442,7 @@ export def items [] {
 		}
 		{
 			id: "SY-335"
+			only: "mac"
 			rule: "Missing or denied permissions (files, screen capture, accessibility) produce an explanation, not a silent failure or crash"
 			app: "sy-214"
 			steps: "permission:files=deny;click:@button:Choose file;idle;expect:Permission needed: sy-214 is not allowed to open files"
@@ -433,6 +455,7 @@ export def items [] {
 		}
 		{
 			id: "SY-337"
+			only: "mac"
 			rule: "The Quit menu item, Dock > Quit and logout ask an app that watches quit_requested too"
 			app: "sy-336"
 			steps: "idle;menu:App|Quit sy-336;idle;expect:Asked to quit: 1;system:logout;idle;expect:Asked to quit: 2;expect-app:running"
