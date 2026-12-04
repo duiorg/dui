@@ -1,8 +1,8 @@
 #!/usr/bin/env nu
 # Runs the behaviour tests in a macOS VM (Tart), so their windows, focus and pointer never touch this
-# Mac's desktop. Each run boots a throwaway clone of dui-base (dui-golden with the grants and nu), so
-# it starts clean; the apps build here, and the results land in build/mac-vm/behaviours. Arguments
-# go to tests/behaviours.nu.
+# Mac's desktop. Each run resumes a throwaway clone of dui-base, dui-golden suspended at its desktop
+# with the grants and nu, so it starts clean; the apps build here, and the results land in
+# build/mac-vm/behaviours. Arguments go to tests/behaviours.nu.
 #   tests/mac/vm.nu              every behaviour (mise run e2e:behaviours:vm)
 #   tests/mac/vm.nu TK-00 FO     only these ID prefixes
 #   tests/mac/vm.nu --keep       leave the VM running after, to look around with tart exec
@@ -14,16 +14,16 @@ const GOLDEN = "dui-golden"
 const BASE = "dui-base"
 const HOME = "/Users/admin"
 const AGENT = "/opt/homebrew/bin/tart-guest-agent"
-# Resuming a suspended dui-base instead of booting takes as long at 12 GB (it reads the saved memory
-# back), and with less memory to resume faster the tests run slower than that saves.
-const SIZE = [--cpu 8 --memory 12288 --display 1920x1200]
+# Resuming reads the saved memory back: 8 GB resumes in about 10s where a boot takes 16s, and 6 GB
+# runs out during the 100 MB clipboard test (SY-268).
+const SIZE = [--cpu 8 --memory 8192 --display 1920x1200]
 
 def --wrapped main [...args: string] {
 	let keep = "--keep" in $args
 	let args = $args | where $it != "--keep"
 	cd ($env.FILE_PWD | path join ../..)
-	if (vm-state $BASE) != "stopped" {
-		print $"($BASE) isn't there or is running; run tests/mac/vm.nu setup"
+	if (vm-state $BASE) != "suspended" {
+		print $"($BASE) isn't there or isn't suspended; run tests/mac/vm.nu setup"
 		exit 1
 	}
 	let out = "build/mac-vm/behaviours"
@@ -36,7 +36,8 @@ def --wrapped main [...args: string] {
 
 	let vm = $"dui-run-($nu.pid)"
 	^tart clone $BASE $vm
-	job spawn { ^tart run $vm --no-graphics o+e>| ignore } | ignore
+	# Detached, so --keep leaves it running after this script ends.
+	^sh -c $"nohup tart run ($vm) --no-graphics --suspendable >/dev/null 2>&1 &"
 	let code = try {
 		wait-for $vm
 		let t_boot = date now
@@ -50,7 +51,7 @@ def --wrapped main [...args: string] {
 		let t_run = date now
 		^tart exec $vm sh -c "cd ~/dui/build/behaviours && tar -cf - results.json times.json logs" | ^tar -xf - -C $out
 		let s = {|a, b| $"(($b - $a) / 1sec | math round -p 1)s" }
-		print $"build (do $s $t0 $t_build), boot (do $s $t_build $t_boot), copy (do $s $t_boot $t_copy), run (do $s $t_copy $t_run), total (do $s $t0 (date now)); results in ($out)"
+		print $"build (do $s $t0 $t_build), resume (do $s $t_build $t_boot), copy (do $s $t_boot $t_copy), run (do $s $t_copy $t_run), total (do $s $t0 (date now)); results in ($out)"
 		$code
 	} catch {|e|
 		print $e.rendered
@@ -65,18 +66,24 @@ def --wrapped main [...args: string] {
 	exit $code
 }
 
-# Makes dui-base from dui-golden: booted once to give it the grants and nu, then shut down.
+# Makes dui-base from dui-golden: booted to the desktop, given the grants and nu, then suspended.
 def "main setup" [] {
 	if (vm-state $BASE) != null { ^tart delete $BASE }
 	^tart clone $GOLDEN $BASE
 	^tart set $BASE ...$SIZE
-	job spawn { ^tart run $BASE --no-graphics o+e>| ignore } | ignore
+	job spawn { ^tart run $BASE --no-graphics --suspendable o+e>| ignore } | ignore
 	wait-for $BASE
 	grant $BASE
 	install-nu $BASE
-	^tart exec $BASE sync
-	^tart stop $BASE
-	print $"($BASE) is ready"
+	^tart suspend $BASE
+	for _ in 1..120 {
+		if (vm-state $BASE) == "suspended" {
+			print $"($BASE) is ready"
+			return
+		}
+		sleep 500ms
+	}
+	error make {msg: $"($BASE) didn't suspend"}
 }
 
 def vm-state [vm: string]: nothing -> any {

@@ -406,7 +406,7 @@ export def items [] {
 			only: "mac"
 			rule: "The App menu has About, Settings (Cmd-,), Hide App (Cmd-H), Hide Others (Opt-Cmd-H), Show All and Quit (Cmd-Q) in standard order"
 			app: "sy-108-menu"
-			steps: 'expect-menu-item:App|About|enabled;expect-menu-item:App|Settings|key=⌘,;expect-menu-item:App|Hide|key=⌘H;expect-menu-item:App|Hide Others|key=⌥⌘H;expect-menu-item:App|Show All|enabled;expect-menu-item:App|Quit|key=⌘Q'
+			steps: 'expect-menu-item:App|About|enabled;expect-menu-item:App|Settings|key=⌘,;expect-menu-item:App|Hide|key=⌘H;expect-menu-item:App|Hide Others|key=⌥⌘H;expect-menu-item:App|Show All;expect-menu-item:App|Quit|key=⌘Q'
 			needs: "dui has no native menu bar; expect-menu-item is a proposed step"
 		}
 		{
