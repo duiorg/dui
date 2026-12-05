@@ -107,6 +107,7 @@ Edit_State :: struct {
 	last_time:   f64,
 	last_head:   int,
 	blink:       f64,
+	blink_sel:   [2]int,
 	drag_mode:   int,
 	drag_a:      int,
 	drag_b:      int,
@@ -2876,6 +2877,13 @@ field_core :: proc(
 			redo      = len(edit_state.redo) > 0,
 			typing    = edit_state.last_kind == .Insert || edit_state.last_kind == .Delete,
 		}
+	}
+
+	// Any caret move restarts the blink with the caret shown, whatever moved it.
+	shown_sel := [2]int{edit_state.anchor, edit_state.head}
+	if shown_sel != edit_state.blink_sel {
+		edit_state.blink_sel = shown_sel
+		edit_state.blink = ui.time
 	}
 
 	caret_on := false
