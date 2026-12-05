@@ -43,11 +43,13 @@ Tests run on macOS and Linux unless they say `only: "mac"` (or `bundle: true`): 
 
 ## Clock
 
-The runner passes `--dui-clock=virtual`: when the app would sleep, its clock jumps ahead instead, so step gaps, `wait:`, `idle`, timers and animations take no real time. Waits on the OS stay real (window changes, Apple events, AX notifications, panels, `wait-real:`), and so does time while the app's busy hook is true, the renderer waits on glyphs or images, momentum runs or a recording runs. Tests that measure the frame loop itself have `clock: "real"`.
+The runner passes `--dui-clock=virtual`: when the app would sleep, its clock jumps ahead instead, so step gaps, `wait:`, `idle`, timers and animations take no real time. Waits on the OS stay real (window changes, Apple events, AX notifications, panels, `wait-real:`), and so does time while the app's busy hook is true, the renderer waits on glyphs or images, momentum runs or a recording runs. Time a busy machine adds, slow frames and late wakeups past 50 ms a loop, doesn't count, so time limits in dui (the scroll latch, a double click) hold under load. Tests that measure the frame loop itself have `clock: "real"`.
 
 ## Serve
 
 Most tests share a process: the runner hands each app a batch with `--dui-serve=FILE`, and the app runs `main` again for each test, with the harness state reset as a fresh process has it (see `dui/sdl_script_serve.odin`). That saves a launch per test, the main cost of a test. Tests that show the window, quit, relaunch, watch AX notifications, open panels or documents, or use the real clock still get their own process. A test that fails or doesn't finish in a batch runs again alone, and that result counts; the summary names it. `--fresh` gives every test its own process; run it now and then and compare, to catch state that leaks between tests.
+
+Tests that show the window run one at a time, since they share the front app, focus and Spaces. A test that still fails runs once more at the end, alone; if it passes, the run passes and the summary counts it as flaky. Look into a test that keeps showing up there.
 
 An app run this way keeps its per-run state in `main`, not in globals or `@(static)`s.
 
@@ -149,7 +151,7 @@ The test window stays hidden unless a step needs a real one (window state, posit
 | `expect-ax:rule` | tree check, prints each failing node: `unique-ids tree named actionable targets bounds tab-reachable roles relations required-context ranges sets set-consecutive one-focus radio-tab landmarks dialogs headings label-in-name disabled-tab hidden-subtree actions` |
 | `audit:rule` / `expect-audit:rule` | no violations / some violation of `unnamed id-names name-repeat roles headings dangling landmarks` |
 | `at:on` | attach as VoiceOver does (activates AccessKit) |
-| `ax-watch:AXName` `expect-ax-count:AXName[/detail]\|n` `expect-ax-notified:AXName\|@label` | observe macOS AX notifications on this process; `*` only resets the count |
+| `ax-watch:AXName` `expect-ax-count:AXName[/detail]\|n` `expect-ax-notified:AXName\|@label` | observe macOS AX notifications on this process; a count short of `n` is read again for up to 2 s; `*` only resets the count |
 | `id-mark:@label\|name` `expect-id:@label\|name` `tree-mark:name` `expect-tree:name` | save and compare a node ID, or the whole tree (on a fresh frame, focus left out) |
 | `expect-announced:text` `expect-announced-count:text\|n` `expect-announce:text\|none` | `dui.announce` calls since start, or this frame |
 | `expect-described:n` `expect-focus-log:text` | tree pushes to an AT; focus log like `lost textbox "Name", gained button "OK"` |

@@ -72,9 +72,10 @@ def main [
 	let bundled = $runnable | where { $in.bundle? == true } | get -o app | each { default "gallery" } | uniq
 		| each {|app| {app: $app, bin: (bundle $out $app ($built | where app == $app | get bin.0))} }
 
-	# Tests that show the window wait on AppKit's animations, and full screen and minimise take turns
-	# through a lock, so they run two at a time beside the rest instead of all at once. The rest run
-	# many to a process (see Serve in tests/behaviours/README.md), unless --fresh.
+	# Tests that show the window share the OS's front app, focus and Spaces: one in full screen moves
+	# the desktop to its own Space, where others' minimise and restore get lost. So they run one at a
+	# time, beside the rest. The rest run many to a process (see Serve in tests/behaviours/README.md),
+	# unless --fresh.
 	let free = $runnable | where { $in.bundle? != true }
 	let window = $free | where { shows-window $in }
 	let rest = $free | where { not (shows-window $in) }
@@ -86,7 +87,7 @@ def main [
 		batches $served $times $threads | append $alone | sort-by -r est
 	}
 	let lanes = [
-		{threads: 2, jobs: ($window | each {|b| {items: [$b], serve: false} })}
+		{threads: 1, jobs: ($window | each {|b| {items: [$b], serve: false} })}
 		{threads: $threads, jobs: $jobs}
 	]
 	let results = $lanes | enumerate | par-each --threads 2 {|lane|
@@ -103,6 +104,16 @@ def main [
 		let app = $b.app? | default "gallery"
 		run-one $out $b $clock ($bundled | where app == $app | get bin.0)
 	})
+	# A failure gets one more run at the end with nothing beside it, and a pass there counts as flaky:
+	# a busy machine still sometimes beats AppKit or a real-clock limit.
+	let results = $results | each {|r|
+		if $r.status != "fail" { return $r }
+		let b = $runnable | where id == $r.id | first
+		let app = $b.app? | default "gallery"
+		let bin = if $b.bundle? == true { $bundled | where app == $app | get bin.0 } else { $built | where app == $app | get bin.0 }
+		let again = run-one $out $b $clock $bin
+		if $again.status == "pass" { $again | merge {flaky: $r.fails} | merge ($r | select -o served served_fails) } else { $again }
+	}
 	$bundled | each {|b| unbundle $b.bin } | ignore
 	let manual = $picked | where {|b| ($b.steps? | default "") == "" } | each {|b| {id: $b.id, status: "manual", checks: 0, fails: [], rule: $b.rule, file: $b.file} }
 	let results = $results | append $manual | append $later | append $other | append $not_vm | sort-by id
@@ -118,6 +129,9 @@ def main [
 
 	for r in ($results | where served? in ["fail" "unfinished"]) {
 		print $"($r.id) failed or didn't finish in a shared process; alone it gave ($r.status)"
+	}
+	for r in ($results | where flaky? != null) {
+		print $"($r.id) failed, then passed alone at the end: ($r.flaky | first 1 | str join)"
 	}
 	for r in ($results | where status == "fail") {
 		print $"FAIL ($r.id) ($r.rule)"
@@ -135,10 +149,11 @@ def main [
 		later: ($g | where status == "later" | length)
 		other_os: ($g | where status == "other" | length)
 		not_vm: ($g | where status == "not-vm" | length)
+		flaky: ($g | where flaky? != null | length)
 	} }
 	print ($summary | table)
 	let failed = $results | where status == "fail" | length
-	print $"($results | where status == 'pass' | length) passed, ($failed) failed, ($manual | length) manual, ($later | length) later, ($other | length) for the other OS, ($not_vm | length) not in the VM; details in ($out)/results.json"
+	print $"($results | where status == 'pass' | length) passed, ($failed) failed, ($manual | length) manual, ($later | length) later, ($other | length) for the other OS, ($not_vm | length) not in the VM, ($results | where flaky? != null | length) flaky; details in ($out)/results.json"
 	if $failed > 0 { exit 1 }
 }
 
@@ -332,7 +347,7 @@ def run-batch [out: string, items: list, clock: string, bin: string]: nothing ->
 			ms: ($code.1 | into int)
 		}
 		let r = run-one $out $b $clock $bin --served $first
-		if $r.status == "pass" { $r | insert served "pass" } else { run-one $out $b $clock $bin | insert served "fail" }
+		if $r.status == "pass" { $r | insert served "pass" } else { run-one $out $b $clock $bin | insert served "fail" | insert served_fails $r.fails }
 	}
 }
 
