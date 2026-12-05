@@ -18,6 +18,7 @@ def main [
 	--all-platforms # also run Windows and Linux checks, which are off while dui targets macOS
 	--changed # only new or edited items, those whose app binary changed, and those that didn't pass last time
 	--fresh # every test in its own process, as the reference for the served runs
+	--vm # in tests/mac/vm.nu's VM: items marked not_vm count apart instead of running
 ] {
 	cd ($env.FILE_PWD | path join ..)
 	let os = if $nu.os-info.name == macos { "mac" } else { "linux" }
@@ -48,6 +49,8 @@ def main [
 	# Items about one OS's own features (only: mac, or a .app bundle) count apart on the other.
 	let other = $picked | where { (item-os $in) not-in [null $os] } | each {|b| {id: $b.id, status: "other", checks: 0, fails: [], rule: $b.rule, file: $b.file} }
 	let picked = $picked | where { (item-os $in) in [null $os] }
+	let not_vm = if $vm { $picked | where { $in.not_vm? != null } | each {|b| {id: $b.id, status: "not-vm", checks: 0, fails: [], rule: $b.rule, file: $b.file} } } else { [] }
+	let picked = if $vm { $picked | where { $in.not_vm? == null } } else { $picked }
 	let runnable = $picked | where {|b| ($b.steps? | default "") != "" }
 	let built = $runnable | get -o app | each { default "gallery" } | uniq | par-each --threads $threads {|app|
 		let bin = build $out $app
@@ -102,7 +105,7 @@ def main [
 	})
 	$bundled | each {|b| unbundle $b.bin } | ignore
 	let manual = $picked | where {|b| ($b.steps? | default "") == "" } | each {|b| {id: $b.id, status: "manual", checks: 0, fails: [], rule: $b.rule, file: $b.file} }
-	let results = $results | append $manual | append $later | append $other | sort-by id
+	let results = $results | append $manual | append $later | append $other | append $not_vm | sort-by id
 	# Items left out by --changed keep their last result.
 	let results = if $changed {
 		let ran = $results | get id
@@ -131,10 +134,11 @@ def main [
 		manual: ($g | where status == "manual" | length)
 		later: ($g | where status == "later" | length)
 		other_os: ($g | where status == "other" | length)
+		not_vm: ($g | where status == "not-vm" | length)
 	} }
 	print ($summary | table)
 	let failed = $results | where status == "fail" | length
-	print $"($results | where status == 'pass' | length) passed, ($failed) failed, ($manual | length) manual, ($later | length) later, ($other | length) for the other OS; details in ($out)/results.json"
+	print $"($results | where status == 'pass' | length) passed, ($failed) failed, ($manual | length) manual, ($later | length) later, ($other | length) for the other OS, ($not_vm | length) not in the VM; details in ($out)/results.json"
 	if $failed > 0 { exit 1 }
 }
 

@@ -6,6 +6,7 @@ export def items [] {
 			id: "SY-108"
 			rule: "Full screen exit restores the previous frame exactly; content is laid out for the new size before the animation ends"
 			app: "sy-108"
+			not_vm: "macOS in the VM puts the window back where it opened, not where it was moved; a plain AppKit window does the same there, and both keep 100,100 on a real Mac"
 			steps: 'idle;window:move|100,100;idle;window:fullscreen;idle;expect-window-state:fullscreen;window:windowed;wait:100;expect-size:@group:Content|=800,600;idle;expect-window-state:normal;expect-window-pos:100,100;expect-window:800,600'
 		}
 		{

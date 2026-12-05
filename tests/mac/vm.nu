@@ -45,7 +45,7 @@ def --wrapped main [...args: string] {
 		let t_copy = date now
 		let quoted = $args | each { $"'($in)'" } | str join " "
 		let code = try {
-			^tart exec $vm sh -c $"cd ~/dui && PATH=$HOME/bin:$PATH nu tests/behaviours.nu ($quoted)"
+			^tart exec $vm sh -c $"cd ~/dui && PATH=$HOME/bin:$PATH nu tests/behaviours.nu --vm ($quoted)"
 			0
 		} catch {|e| $e.exit_code? | default 1 }
 		let t_run = date now
@@ -75,6 +75,7 @@ def "main setup" [] {
 	wait-for $BASE
 	grant $BASE
 	install-nu $BASE
+	tidy $BASE
 	^tart suspend $BASE
 	for _ in 1..120 {
 		if (vm-state $BASE) == "suspended" {
@@ -107,6 +108,16 @@ def grant [vm: string] {
 	let sql = $"insert or replace into access \(($cols | str join ',')\) select ($picked | str join ',') from access where client = '/usr/libexec/sshd-keygen-wrapper'"
 	^tart exec $vm sudo sqlite3 $db $sql
 	^tart exec $vm sudo killall tccd
+}
+
+# Closes the Finder window and the notification the image shows at login (tests/mac/tidy.swift); they
+# turn up a few seconds after the Dock.
+def tidy [vm: string] {
+	mkdir build/mac-vm
+	^swiftc -O tests/mac/tidy.swift -o build/mac-vm/tidy
+	^cat build/mac-vm/tidy | ^tart exec -i $vm sh -c "cat > /tmp/tidy && chmod +x /tmp/tidy"
+	sleep 5sec
+	^tart exec $vm /tmp/tidy
 }
 
 def install-nu [vm: string] {

@@ -30,6 +30,7 @@ Each `*.nu` file here exports `items`, a list of records:
 {id: "TK-007", rule: "...", later: "Windows and Linux only", steps: "..."} # skipped for now
 {id: "SY-163", rule: "...", clock: "real", steps: "..."} # on the real clock
 {id: "AX-002", rule: "...", only: "mac", steps: "..."} # about macOS itself
+{id: "SY-108", rule: "...", not_vm: "why", steps: "..."} # fails only in tests/mac/vm.nu's VM
 ```
 
 `app` defaults to `gallery`. It can name an example in `examples/`, or a test app in `apps/<name>/main.odin`. Tests for widgets dui doesn't have target the role and label a real one would expose, so they fail with `not found`.

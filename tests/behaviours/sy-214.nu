@@ -408,7 +408,7 @@ export def items [] {
 			only: "mac"
 			rule: "App activation via Dock click, Cmd-Tab, URL or notification brings the right window forward, un-minimises it"
 			app: "sy-214"
-			steps: "window:minimize;expect-window-state:minimized;dock:reopen;expect-window-state:normal;expect-key-window;window:minimize;open-url:sy-214://show;expect-window-state:normal"
+			steps: "window:minimize;expect-window-state:minimized;dock:reopen;expect-window-state:normal;expect-key-window;window:minimize;expect-window-state:minimized;open-url:sy-214://show;expect-window-state:normal"
 			needs: "open-url: is proposed; expect-key-window is proposed"
 		}
 		{
