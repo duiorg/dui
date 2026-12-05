@@ -127,6 +127,35 @@ max_len_counts_utf16_units :: proc(t: ^testing.T) {
 }
 
 @(test)
+field_caps_a_huge_paste :: proc(t: ^testing.T) {
+	state: Ed_App
+	harness: dt.Harness
+	ed_start(&harness, &state)
+	defer ed_stop(&harness, &state)
+
+	huge := strings.repeat("é👍x\n", dui.FIELD_MAX_LEN, context.temp_allocator)
+	dt.click_on(&harness, .Text_Field, "Line")
+	dt.paste_text(&harness, huge)
+	// "é👍x " is 5 UTF-16 units, and 32767 = 5 × 6553 + 2: an é fits after them, the 👍 doesn't.
+	want := strings.concatenate(
+		{strings.repeat("é👍x ", 6553, context.temp_allocator), "é"},
+		context.temp_allocator,
+	)
+	testing.expect_value(t, strings.to_string(state.line), want)
+
+	dt.click_on(&harness, .Text_Area, "Area")
+	dt.paste_text(&harness, huge)
+	testing.expect_value(t, strings.to_string(state.area), huge)
+
+	strings.builder_reset(&state.line)
+	state.max = -1
+	dt.frame(&harness)
+	dt.click_on(&harness, .Text_Field, "Line")
+	dt.paste_text(&harness, huge)
+	testing.expect_value(t, len(strings.to_string(state.line)), len(huge))
+}
+
+@(test)
 accented_typing_is_one_undo_step :: proc(t: ^testing.T) {
 	state: Ed_App
 	harness: dt.Harness

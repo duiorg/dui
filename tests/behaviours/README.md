@@ -122,7 +122,7 @@ Steps are separated by `;`. Targets are `@label` or `@role:label` (exact label, 
 | `expect-scheme:dark\|light` `expect-scale:N` `expect-layer:match` | rendered background, draw scale, GPU target size against window pixels |
 | `expect-hue:@label\|name` `expect-contrast:text\|ui\|placeholder\|@label\|ratio` `expect-opaque:@label\|yes\|no` `expect-focus-ring:px\|ratio` | read from the rendered frame: accent hue or `graphite`, WCAG contrast, alpha, the focused node's ring |
 | `expect-weight:@label\|bold\|regular` | font weight of the node's text |
-| `frames:mark` `expect-frames:lo..hi` `expect-paints:N\|*` `expect-paint:ms` | paints since a mark, since the last expect-paints, or how recently |
+| `frames:mark` `expect-frames:lo..hi` `expect-paints:N\|*` `expect-paint:ms` `expect-frame-ms:N` | paints since a mark, since the last expect-paints, or how recently; the slowest frame since the mark, in wall time on either clock |
 | `textures-mark:name` `expect-textures:name` | live GPU texture count |
 | `gpu:oom` | GPU texture allocation fails for the next frame (`gpu:lose` fails: dui has no device-loss recovery) |
 | `snapshot` `focus` `log:text` `shot:path.png` `quit` | debug output |

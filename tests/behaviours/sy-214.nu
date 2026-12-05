@@ -241,7 +241,7 @@ export def items [] {
 		{
 			id: "SY-268"
 			rule: "Large clipboard payloads (100 MB text) do not hang the UI"
-			steps: ($TEXT + "clip-size:100MB;click:@textbox:Scratch;key:cmd+v;idle;click:@option:Forms;idle;expect:heading \"Forms\"")
+			steps: ($TEXT + "clip-size:100MB;click:@textbox:Scratch;frames:mark;key:cmd+v;idle;expect-sel:@textbox:Scratch|32767,32767;expect-frame-ms:250;click:@option:Forms;idle;expect:heading \"Forms\"")
 			needs: "clip-size: is proposed"
 		}
 		{

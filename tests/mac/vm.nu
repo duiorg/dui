@@ -30,6 +30,8 @@ def --wrapped main [...args: string] {
 	mkdir $out
 	let t0 = date now
 
+	# The apps build from build/dist, so it must hold the dui sources as they are now.
+	^mise run dist
 	^nu tests/behaviours.nu --build-only ...$args
 	if $env.LAST_EXIT_CODE != 0 { exit 1 }
 	let t_build = date now
