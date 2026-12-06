@@ -1,3 +1,5 @@
+enable wgpu_binding_array;
+
 struct View {
 	size: vec4f,
 	cam: vec4f,
@@ -5,24 +7,10 @@ struct View {
 @group(0) @binding(0) var<uniform> viewport: View;
 @group(0) @binding(1) var smp: sampler;
 @group(0) @binding(2) var ramp: texture_2d<f32>;
-@group(0) @binding(3) var t0: texture_2d<f32>;
-@group(0) @binding(4) var t1: texture_2d<f32>;
-@group(0) @binding(5) var t2: texture_2d<f32>;
-@group(0) @binding(6) var t3: texture_2d<f32>;
-@group(0) @binding(7) var t4: texture_2d<f32>;
-@group(0) @binding(8) var t5: texture_2d<f32>;
-@group(0) @binding(9) var t6: texture_2d<f32>;
-@group(0) @binding(10) var t7: texture_2d<f32>;
-@group(0) @binding(11) var t8: texture_2d<f32>;
-@group(0) @binding(12) var t9: texture_2d<f32>;
-@group(0) @binding(13) var t10: texture_2d<f32>;
-@group(0) @binding(14) var t11: texture_2d<f32>;
-@group(0) @binding(15) var t12: texture_2d<f32>;
-@group(0) @binding(16) var t13: texture_2d<f32>;
-@group(0) @binding(17) var t14: texture_2d<f32>;
+@group(0) @binding(3) var slots: binding_array<texture_2d<f32>, 15>;
 // Glyph curves and bands (curves.odin).
-@group(0) @binding(18) var<storage, read> curves: array<vec4f>;
-@group(0) @binding(19) var<storage, read> bands: array<u32>;
+@group(0) @binding(4) var<storage, read> curves: array<vec4f>;
+@group(0) @binding(5) var<storage, read> bands: array<u32>;
 fn curve(i: u32) -> vec4f { return curves[i]; }
 fn band(i: u32) -> u32 { return bands[i]; }
 
@@ -494,43 +482,11 @@ fn color_glyph(base: u32, p: vec2f, ppe: f32, fg: vec4f) -> vec4f {
 // The slot comes from the instance, i.e. non-uniform control flow, where WGSL only allows
 // sampling with explicit gradients.
 fn sample_slot(s: u32, uv: vec2f, dx: vec2f, dy: vec2f) -> vec4f {
-	switch s {
-	case 0u: { return textureSampleGrad(t0, smp, uv, dx, dy); }
-	case 1u: { return textureSampleGrad(t1, smp, uv, dx, dy); }
-	case 2u: { return textureSampleGrad(t2, smp, uv, dx, dy); }
-	case 3u: { return textureSampleGrad(t3, smp, uv, dx, dy); }
-	case 4u: { return textureSampleGrad(t4, smp, uv, dx, dy); }
-	case 5u: { return textureSampleGrad(t5, smp, uv, dx, dy); }
-	case 6u: { return textureSampleGrad(t6, smp, uv, dx, dy); }
-	case 7u: { return textureSampleGrad(t7, smp, uv, dx, dy); }
-	case 8u: { return textureSampleGrad(t8, smp, uv, dx, dy); }
-	case 9u: { return textureSampleGrad(t9, smp, uv, dx, dy); }
-	case 10u: { return textureSampleGrad(t10, smp, uv, dx, dy); }
-	case 11u: { return textureSampleGrad(t11, smp, uv, dx, dy); }
-	case 12u: { return textureSampleGrad(t12, smp, uv, dx, dy); }
-	case 13u: { return textureSampleGrad(t13, smp, uv, dx, dy); }
-	default: { return textureSampleGrad(t14, smp, uv, dx, dy); }
-	}
+	return textureSampleGrad(slots[s], smp, uv, dx, dy);
 }
 
 fn slot_size(s: u32) -> vec2f {
-	switch s {
-	case 0u: { return vec2f(textureDimensions(t0)); }
-	case 1u: { return vec2f(textureDimensions(t1)); }
-	case 2u: { return vec2f(textureDimensions(t2)); }
-	case 3u: { return vec2f(textureDimensions(t3)); }
-	case 4u: { return vec2f(textureDimensions(t4)); }
-	case 5u: { return vec2f(textureDimensions(t5)); }
-	case 6u: { return vec2f(textureDimensions(t6)); }
-	case 7u: { return vec2f(textureDimensions(t7)); }
-	case 8u: { return vec2f(textureDimensions(t8)); }
-	case 9u: { return vec2f(textureDimensions(t9)); }
-	case 10u: { return vec2f(textureDimensions(t10)); }
-	case 11u: { return vec2f(textureDimensions(t11)); }
-	case 12u: { return vec2f(textureDimensions(t12)); }
-	case 13u: { return vec2f(textureDimensions(t13)); }
-	default: { return vec2f(textureDimensions(t14)); }
-	}
+	return vec2f(textureDimensions(slots[s]));
 }
 
 // Dashed and dotted strokes, after Blink's StyledStrokeData. style: 1 dashed, 2 dotted, plus 4

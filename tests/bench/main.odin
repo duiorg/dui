@@ -178,13 +178,8 @@ cells :: proc(ui: ^dui.UI, state: ^State, shown: Case) {
 canvas_prepare :: proc(gpu: ^dui.Gpu_Region, state: ^State) -> bool {
 	if !gpu.fresh do return false
 
-	target := sdl.GPUColorTargetInfo {
-		texture     = gpu.texture,
-		clear_color = {0.2, 0.3, 0.5, 1},
-		load_op     = .CLEAR,
-		store_op    = .STORE,
-	}
-	sdl.EndGPURenderPass(sdl.BeginGPURenderPass(gpu.command_buffer, &target, 1, nil))
+	empty: dui.Batch
+	dui.draw_batch(gpu.renderer, &empty, gpu.handle, clear = dui.Color{51, 77, 128, 255})
 	return false
 }
 

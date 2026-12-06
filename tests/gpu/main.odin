@@ -142,36 +142,9 @@ pass_keeps_order :: proc(renderer: ^dui.Renderer) {
 	expect(pixel(pixels, w, 12, 12) == {0, 0, 255, 255}, "pushed after on top")
 }
 
-// Yellow where x < 36 and y < 10 in the region's texture, transparent elsewhere. The SPIR-V
-// comes from region.vert and region.frag (scripts/spirv.nu).
-when ODIN_OS == .Darwin {
-	REGION_VERTEX :: `
-#include <metal_stdlib>
-using namespace metal;
-struct V { float4 pos [[position]]; };
-vertex V vs(uint id [[vertex_id]]) {
-	float2 p = float2((id << 1) & 2, id & 2);
-	V v;
-	v.pos = float4(p * 2.0 - 1.0, 0.0, 1.0);
-	return v;
-}
-fragment float4 fs(V v [[stage_in]]) {
-	return (v.pos.x < 36.0 && v.pos.y < 10.0) ? float4(1.0, 1.0, 0.0, 1.0) : float4(0.0);
-}
-`
-	REGION_FRAGMENT :: REGION_VERTEX
-	REGION_ENTRIES :: [2]cstring{"vs", "fs"}
-	REGION_FORMAT :: sdl.GPUShaderFormat{.MSL}
-} else {
-	REGION_VERTEX :: #load("region.vert.spv", string)
-	REGION_FRAGMENT :: #load("region.frag.spv", string)
-	REGION_ENTRIES :: [2]cstring{"main", "main"}
-	REGION_FORMAT :: sdl.GPUShaderFormat{.SPIRV}
-}
-
 Region_App :: struct {
-	pipeline:   ^sdl.GPUGraphicsPipeline,
-	device:     ^sdl.GPUDevice,
+	pipeline:   Region_Pipeline,
+	device:     dui.Native_Device,
 	generation: u32,
 	pipelines:  int,
 	width:      f32,
@@ -186,38 +159,12 @@ Region_App :: struct {
 	hosts:      int,
 }
 
-region_pipeline :: proc(device: ^sdl.GPUDevice, format: sdl.GPUTextureFormat) -> ^sdl.GPUGraphicsPipeline {
-	shader :: proc(device: ^sdl.GPUDevice, code: string, entry: cstring, stage: sdl.GPUShaderStage) -> ^sdl.GPUShader {
-		return sdl.CreateGPUShader(
-			device,
-			{code_size = len(code), code = raw_data(code), entrypoint = entry, format = REGION_FORMAT, stage = stage},
-		)
-	}
-	vertex := shader(device, REGION_VERTEX, REGION_ENTRIES[0], .VERTEX)
-	fragment := shader(device, REGION_FRAGMENT, REGION_ENTRIES[1], .FRAGMENT)
-	defer sdl.ReleaseGPUShader(device, vertex)
-	defer sdl.ReleaseGPUShader(device, fragment)
-
-	target := sdl.GPUColorTargetDescription {
-		format = format,
-	}
-	return sdl.CreateGPUGraphicsPipeline(
-		device,
-		{
-			vertex_shader = vertex,
-			fragment_shader = fragment,
-			primitive_type = .TRIANGLELIST,
-			target_info = {color_target_descriptions = &target, num_color_targets = 1},
-		},
-	)
-}
-
 region_prepare :: proc(gpu: ^dui.Gpu_Region, app: ^Region_App) -> bool {
 	app.prepares += 1
 	app.rect_px = gpu.rect_px
 	app.size = gpu.size
 	if app.generation != gpu.generation {
-		if app.pipeline != nil && app.device == gpu.device do sdl.ReleaseGPUGraphicsPipeline(app.device, app.pipeline)
+		if app.pipeline != nil && app.device == gpu.device do region_pipeline_free(app.device, app.pipeline)
 		app.generation = gpu.generation
 		app.device = gpu.device
 		app.pipeline = region_pipeline(gpu.device, gpu.format)
@@ -226,15 +173,7 @@ region_prepare :: proc(gpu: ^dui.Gpu_Region, app: ^Region_App) -> bool {
 	if !gpu.fresh || app.pipeline == nil do return false
 
 	app.draws += 1
-	target := sdl.GPUColorTargetInfo {
-		texture  = gpu.texture,
-		load_op  = .CLEAR,
-		store_op = .STORE,
-	}
-	pass := sdl.BeginGPURenderPass(gpu.command_buffer, &target, 1, nil)
-	sdl.BindGPUGraphicsPipeline(pass, app.pipeline)
-	sdl.DrawGPUPrimitives(pass, 3, 1, 0, 0)
-	sdl.EndGPURenderPass(pass)
+	region_record(gpu, app.pipeline)
 	return false
 }
 
@@ -288,7 +227,7 @@ gpu_region_order :: proc(renderer: ^dui.Renderer) {
 	app := Region_App {
 		width = 40,
 	}
-	defer if app.pipeline != nil do sdl.ReleaseGPUGraphicsPipeline(app.device, app.pipeline)
+	defer if app.pipeline != nil do region_pipeline_free(app.device, app.pipeline)
 
 	harness: dt.Harness
 	dt.start(&harness, region_app, &app, {64, 64})
@@ -352,7 +291,7 @@ gpu_box_draws_without_input :: proc(renderer: ^dui.Renderer) {
 		width = 40,
 		box   = true,
 	}
-	defer if app.pipeline != nil do sdl.ReleaseGPUGraphicsPipeline(app.device, app.pipeline)
+	defer if app.pipeline != nil do region_pipeline_free(app.device, app.pipeline)
 
 	harness: dt.Harness
 	dt.start(&harness, region_app, &app, {64, 64})

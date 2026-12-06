@@ -4,6 +4,7 @@
 # Vulkan backend binds them, then glslang compiles it after the resources get SDL's sets: the
 # vertex uniform at set 1; in the fragment stage the textures (the ramp, then the slots) from set 2
 # binding 0, then the glyph storage. Also compiles the GPU test's region shader (tests/gpu).
+# naga's GLSL has no binding arrays, so the slots become separate textures picked by a switch.
 # Needs naga and glslangValidator, so it runs in the Linux image (tests/linux/test.nu); the
 # outputs aren't committed.
 
@@ -11,10 +12,11 @@ def main [] {
 	cd ($env.FILE_PWD | path join ..)
 	let tmp = mktemp -d
 	try {
+		open --raw dui/gpu.wgsl | decode utf-8 | unroll_slots | save -f $"($tmp)/gpu.wgsl"
 		for stage in [vert frag] {
 			let entry = if $stage == vert { "vs" } else { "fs" }
 			let glsl = $"($tmp)/gpu.($stage)"
-			^naga --keep-coordinate-space --entry-point $entry --profile core450 dui/gpu.wgsl $glsl
+			^naga --keep-coordinate-space --entry-point $entry --profile core450 $"($tmp)/gpu.wgsl" $glsl
 			let fixed = open --raw $glsl | lines | each {|l| if $stage == vert { vertex_line $l } else { fragment_line $l } }
 			($fixed | str join "\n") + "\n" | save -f $glsl
 			^glslangValidator -V --quiet -S $stage -o $"dui/gpu.($stage).spv" $glsl
@@ -23,6 +25,25 @@ def main [] {
 	} finally {
 		rm -rf $tmp
 	}
+}
+
+def unroll_slots [] {
+	let text = $in
+	let n = $text | parse -r 'binding_array<texture_2d<f32>, (?<n>\d+)>' | get n | first | into int
+	let decl = $text | parse -r '(?<line>@group\(0\) @binding\((?<b>\d+)\) var slots: [^\n]*)' | first
+	let first = $decl.b | into int
+	let textures = 0..<$n | each {|i| $"@group\(0\) @binding\(($first + $i)\) var t($i): texture_2d<f32>;" } | str join "\n"
+	let cases = {|call| 0..<$n | each {|i| let c = if $i == $n - 1 { 'default' } else { $"case ($i)u" }; $"\t($c): { return ($call | str replace 'SLOT' $"t($i)"); }" } | str join "\n" }
+	let sample = 'textureSampleGrad(SLOT, smp, uv, dx, dy)'
+	let size = 'vec2f(textureDimensions(SLOT))'
+	let out = $text
+		| str replace 'enable wgpu_binding_array;' ''
+		| str replace $decl.line $textures
+		| str replace -ar '@binding\((\d+)\) var<storage' {|b| $"@binding\((($b | into int) + $n - 1)\) var<storage" }
+		| str replace $"return ($sample | str replace 'SLOT' 'slots[s]');" $"switch s {\n(do $cases $sample)\n\t}"
+		| str replace $"return ($size | str replace 'SLOT' 'slots[s]');" $"switch s {\n(do $cases $size)\n\t}"
+	if ($out | str contains 'slots') { error make {msg: "slots left in the unrolled shader"} }
+	$out
 }
 
 def vertex_line [line: string] {

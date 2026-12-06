@@ -1,3 +1,4 @@
+#+build !darwin
 #+build !js
 #+private
 package dui
@@ -5,6 +6,53 @@ package dui
 import "core:fmt"
 import "core:mem"
 import sdl "libs/sdl3"
+
+// Vulkan, from gpu.wgsl (scripts/spirv.nu).
+SHADER_VERTEX :: #load("gpu.vert.spv", string)
+SHADER_FRAGMENT :: #load("gpu.frag.spv", string)
+SHADER_FORMAT :: sdl.GPUShaderFormat{.SPIRV}
+
+Gpu_Fence :: ^sdl.GPUFence
+Readback_Buffer :: ^sdl.GPUTransferBuffer
+
+Gpu_Backend :: struct {
+	device:           ^sdl.GPUDevice,
+	format:           sdl.GPUTextureFormat,
+	pipeline:         ^sdl.GPUGraphicsPipeline,
+	// The same shader without blending: what it draws replaces what it covers.
+	pipeline_replace: ^sdl.GPUGraphicsPipeline,
+	attribs:          [dynamic]sdl.GPUVertexAttribute,
+	sampler:          ^sdl.GPUSampler,
+	buffers:          [dynamic]^sdl.GPUBuffer,
+	free_buffers:     [dynamic]u32,
+	doomed:           [dynamic]^sdl.GPUTexture,
+	doomed_buffers:   [dynamic]^sdl.GPUBuffer,
+	empty:            ^sdl.GPUTexture,
+	empty_storage:    ^sdl.GPUBuffer,
+	instances:        ^sdl.GPUBuffer,
+	instances_cap:    int,
+	instances_used:   int,
+	instances_frame:  u64,
+	uploads:          [dynamic]Upload,
+	// Each flush of a frame writes after the last one in the same transfer buffer and cycles it
+	// only on a new frame: SDL keeps every copy a cycle makes for good.
+	transfer:         ^sdl.GPUTransferBuffer,
+	transfer_cap:     int,
+	transfer_used:    int,
+	transfer_frame:   u64,
+	direct:           ^sdl.GPUTransferBuffer,
+	direct_cap:       int,
+	direct_map:       [^]u8,
+	direct_used:      int,
+	direct_frame:     u64,
+	direct_pending:   bool, // staged in direct and not yet flushed
+	command_buffer:   ^sdl.GPUCommandBuffer,
+	pass:             ^sdl.GPURenderPass,
+	pass_info:        Pass_Info,
+	pass_stack:       [dynamic]Pass_Info,
+	fence:            ^sdl.GPUFence,
+	readback_fence:   ^sdl.GPUFence,
+}
 
 Gpu_Texture :: struct {
 	texture: ^sdl.GPUTexture,
@@ -26,9 +74,6 @@ Upload :: struct {
 
 DIRECT_MIN :: 16 << 20
 
-LAYER_DEPTH :: 8
-LAYER_MAX :: 8192
-
 Pass_Info :: struct {
 	texture:  ^sdl.GPUTexture,
 	pipeline: ^sdl.GPUGraphicsPipeline,
@@ -38,14 +83,6 @@ Pass_Info :: struct {
 	// What the pass's instances read: dui's gradient ramp and glyph curves, or the app's (Pass_Own).
 	ramp:     u32,
 	storage:  [2]^sdl.GPUBuffer,
-}
-
-CAMERA_IDENTITY :: [4]f32{1, 0, 0, 0}
-
-Target :: struct {
-	texture: u32,
-	cleared: bool,
-	clear:   sdl.FColor,
 }
 
 gpu_device_init :: proc(
@@ -361,8 +398,8 @@ gpu_create_pipeline :: proc(renderer: ^Renderer, stride: i32, slots: i32) -> boo
 		return sdl.CreateGPUShader(device, shader_info)
 	}
 
-	vertex_shader := shader(renderer.device, SHADER_VERTEX, SHADER_ENTRIES[0], .VERTEX, 0, 1, 0)
-	fragment_shader := shader(renderer.device, SHADER_FRAGMENT, SHADER_ENTRIES[1], .FRAGMENT, u32(slots) + 1, 1, 2)
+	vertex_shader := shader(renderer.device, SHADER_VERTEX, "main", .VERTEX, 0, 1, 0)
+	fragment_shader := shader(renderer.device, SHADER_FRAGMENT, "main", .FRAGMENT, u32(slots) + 1, 1, 2)
 
 	if vertex_shader == nil || fragment_shader == nil {
 		fmt.eprintln("shader:", sdl.GetError())
@@ -419,31 +456,6 @@ gpu_create_pipeline :: proc(renderer: ^Renderer, stride: i32, slots: i32) -> boo
 	}
 
 	return true
-}
-
-@(private)
-new_handle :: proc(renderer: ^Renderer, gpu_texture: Gpu_Texture) -> u32 {
-	if free_count := len(renderer.free_handles); free_count > 0 {
-		handle := pop(&renderer.free_handles)
-		renderer.textures[handle] = gpu_texture
-		renderer.texture_gens[handle] += 1
-		return handle
-	}
-
-	append(&renderer.textures, gpu_texture)
-	append(&renderer.texture_gens, 1)
-	return u32(len(renderer.textures) - 1)
-}
-
-gpu_texture_gen :: proc(renderer: ^Renderer, texture: u32) -> u32 {
-	if int(texture) < len(renderer.texture_gens) do return renderer.texture_gens[texture]
-
-	return 0
-}
-
-// A texture whose pixels changed under the cells drawn from it (an atlas page reused).
-gpu_texture_bump :: proc(renderer: ^Renderer, texture: u32) {
-	if int(texture) < len(renderer.texture_gens) do renderer.texture_gens[texture] += 1
 }
 
 // Uploads instances into a buffer the app keeps across frames; handle 0 makes one.
@@ -746,20 +758,6 @@ gpu_pass_begin :: proc(
 	return true
 }
 
-// Runs a batch's draw commands in the open pass, layer markers included.
-gpu_commands :: proc(renderer: ^Renderer, commands: []Draw_Command) {
-	for &command in commands {
-		switch {
-		case command.layer > 0:
-			gpu_layer_begin(renderer, int(command.layer) - 1, command.layer_rect)
-		case command.layer < 0:
-			gpu_layer_end(renderer)
-		case:
-			gpu_draw(renderer, i32(command.first), i32(command.count), &command.textures[0], i32(command.used))
-		}
-	}
-}
-
 // Draws a buffer from gpu_buffer_upload in the open pass, its instances mapped by camera
 // (scale, x, y, unused) on the way to the target.
 gpu_draw_buffer :: proc(renderer: ^Renderer, handle: u32, camera: [4]f32, commands: []Draw_Command) {
@@ -1051,4 +1049,150 @@ gpu_end_frame :: proc(renderer: ^Renderer, show := true) {
 	}
 
 	release_doomed(renderer)
+}
+
+gpu_storage_upload :: proc(
+	renderer: ^Renderer,
+	storage: ^Storage,
+	offset: int,
+	data: rawptr,
+	size: int,
+	capacity: int,
+) {
+	if storage.buffer == nil || storage.capacity < capacity {
+		if storage.buffer != nil {
+			append(&renderer.doomed_buffers, storage.buffer)
+		}
+
+		aligned_size := u32((capacity + 3) / 4 * 4)
+		storage.buffer = sdl.CreateGPUBuffer(renderer.device, {usage = {.GRAPHICS_STORAGE_READ}, size = aligned_size})
+		storage.capacity = capacity
+	}
+
+	bytes := ([^]u8)(data)[:size]
+	stage_buffer(renderer, storage.buffer, u32(offset), bytes, offset == 0)
+}
+
+storage_free :: proc(renderer: ^Renderer, storage: ^Storage) {
+	if storage.buffer != nil do append(&renderer.doomed_buffers, storage.buffer)
+}
+
+// A texture of a decoded image with its mip levels.
+gpu_create_image :: proc(renderer: ^Renderer, decoded: ^Decoded) -> u32 {
+	texture_info := sdl.GPUTextureCreateInfo {
+		type                 = .D2,
+		format               = .R8G8B8A8_UNORM,
+		usage                = {.SAMPLER},
+		width                = u32(decoded.w),
+		height               = u32(decoded.h),
+		layer_count_or_depth = 1,
+		num_levels           = u32(decoded.levels),
+	}
+	texture := sdl.CreateGPUTexture(renderer.device, texture_info)
+	if texture == nil do return 0
+	if renderer.oom {
+		sdl.ReleaseGPUTexture(renderer.device, texture)
+		return 0
+	}
+
+	level_start := 0
+	for level in 0 ..< u32(decoded.levels) {
+		level_w := max(u32(decoded.w) >> level, 1)
+		level_h := max(u32(decoded.h) >> level, 1)
+		level_bytes := int(level_w * level_h * 4)
+		stage_texture(renderer, texture, 0, 0, level_w, level_h, decoded.pixels[level_start:][:level_bytes], level)
+		level_start += level_bytes
+	}
+
+	return new_handle(renderer, {texture, u32(decoded.w), u32(decoded.h), TEX_RGBA8})
+}
+
+gpu_pass_use_buffer :: proc(renderer: ^Renderer, handle: u32) {
+	if handle == 0 || int(handle) >= len(renderer.buffers) do return
+
+	renderer.pass_info.vertex = renderer.buffers[handle]
+	renderer.pass_info.offset = 0
+	pass_bind(renderer, renderer.pass_info)
+}
+
+gpu_offscreen_open :: proc(renderer: ^Renderer, density: f32) -> bool {
+	device := sdl.CreateGPUDevice(SHADER_FORMAT, false, nil)
+	if device == nil do return false
+	if renderer_init(renderer, device, nil, .R8G8B8A8_UNORM, density) do return true
+
+	renderer_destroy(renderer)
+	sdl.DestroyGPUDevice(device)
+	return false
+}
+
+gpu_offscreen_close :: proc(renderer: ^Renderer) {
+	device := renderer.device
+	renderer_destroy(renderer)
+	if device != nil do sdl.DestroyGPUDevice(device)
+}
+
+// Sends the frame's commands without presenting; the next frame waits for them.
+gpu_submit :: proc(renderer: ^Renderer) {
+	command_buffer := ensure_cmd(renderer)
+	flush_uploads(renderer)
+	renderer.command_buffer = nil
+	if command_buffer != nil {
+		renderer.fence = sdl.SubmitGPUCommandBufferAndAcquireFence(command_buffer)
+	}
+	release_doomed(renderer)
+}
+
+// Submits the frame's command buffer, returning a fence that signals when the GPU is through.
+gpu_submit_fenced :: proc(renderer: ^Renderer) -> Gpu_Fence {
+	command_buffer := ensure_cmd(renderer)
+	renderer.command_buffer = nil
+	if command_buffer == nil do return nil
+	return sdl.SubmitGPUCommandBufferAndAcquireFence(command_buffer)
+}
+
+gpu_fence_wait :: proc(renderer: ^Renderer, fence: Gpu_Fence) {
+	fence := fence
+	_ = sdl.WaitForGPUFences(renderer.device, true, &fence, 1)
+}
+
+gpu_fence_done :: proc(renderer: ^Renderer, fence: Gpu_Fence) -> bool {
+	return sdl.QueryGPUFence(renderer.device, fence)
+}
+
+gpu_fence_release :: proc(renderer: ^Renderer, fence: Gpu_Fence) {
+	sdl.ReleaseGPUFence(renderer.device, fence)
+}
+
+gpu_readback_free :: proc(renderer: ^Renderer, buffer: Readback_Buffer) {
+	if buffer != nil do sdl.ReleaseGPUTransferBuffer(renderer.device, buffer)
+}
+
+window_device_open :: proc(win: ^Window) -> bool {
+	win.gpu_device = sdl.CreateGPUDevice(SHADER_FORMAT, false, nil)
+	if win.gpu_device == nil {
+		fmt.eprintln("SDL_CreateGPUDevice:", sdl.GetError())
+		return false
+	}
+	if !sdl.ClaimWindowForGPUDevice(win.gpu_device, win.window) {
+		fmt.eprintln("SDL_ClaimWindowForGPUDevice:", sdl.GetError())
+		sdl.DestroyGPUDevice(win.gpu_device)
+		win.gpu_device = nil
+		return false
+	}
+
+	_ = sdl.SetGPUSwapchainParameters(win.gpu_device, win.window, .SDR, .VSYNC)
+	format := sdl.GetGPUSwapchainTextureFormat(win.gpu_device, win.window)
+	return renderer_init(&win.gpu, win.gpu_device, win.window, format, window_density(win))
+}
+
+window_device_close :: proc(win: ^Window) {
+	sdl.ReleaseWindowFromGPUDevice(win.gpu_device, win.window)
+	sdl.DestroyGPUDevice(win.gpu_device)
+}
+
+gpu_app_begin :: proc() -> rawptr {
+	return nil
+}
+
+gpu_app_end :: proc(pool: rawptr) {
 }

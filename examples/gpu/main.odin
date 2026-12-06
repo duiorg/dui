@@ -1,9 +1,11 @@
 package gpu
 
+import NS "core:sys/darwin/Foundation"
 import "libs:dui"
 import sdl "libs:dui/libs/sdl3"
+import MTL "vendor:darwin/Metal"
 
-// A region drawn with the app's own pipeline and shader; dui draws its UI around and over it.
+// A region drawn with the app's own Metal pipeline and shader; dui draws its UI around and over it.
 SHADER :: `
 #include <metal_stdlib>
 using namespace metal;
@@ -26,50 +28,39 @@ fragment float4 fs(V v [[stage_in]], constant U &u [[buffer(0)]]) {
 State :: struct {
 	animate:    bool,
 	generation: u32,
-	pipeline:   ^sdl.GPUGraphicsPipeline,
+	pipeline:   ^MTL.RenderPipelineState,
 }
 
-make_pipeline :: proc(device: ^sdl.GPUDevice, format: sdl.GPUTextureFormat) -> ^sdl.GPUGraphicsPipeline {
-	shader :: proc(
-		device: ^sdl.GPUDevice,
-		entry: cstring,
-		stage: sdl.GPUShaderStage,
-		uniforms: u32,
-	) -> ^sdl.GPUShader {
-		code := SHADER
-		info := sdl.GPUShaderCreateInfo {
-			code_size           = len(code),
-			code                = raw_data(code),
-			entrypoint          = entry,
-			format              = {.MSL},
-			stage               = stage,
-			num_uniform_buffers = uniforms,
-		}
-		return sdl.CreateGPUShader(device, info)
-	}
-	vertex := shader(device, "vs", .VERTEX, 0)
-	fragment := shader(device, "fs", .FRAGMENT, 1)
-	defer sdl.ReleaseGPUShader(device, vertex)
-	defer sdl.ReleaseGPUShader(device, fragment)
-
-	target := sdl.GPUColorTargetDescription {
-		format = format,
-	}
-	info := sdl.GPUGraphicsPipelineCreateInfo {
-		vertex_shader = vertex,
-		fragment_shader = fragment,
-		primitive_type = .TRIANGLELIST,
-		target_info = {color_target_descriptions = &target, num_color_targets = 1},
-	}
-	return sdl.CreateGPUGraphicsPipeline(device, info)
+ns :: proc(text: string) -> ^NS.String {
+	return NS.String.alloc()->initWithOdinString(text)->autorelease()
 }
 
-// Runs before dui draws the frame. Draws when the texture is new or while animating.
+make_pipeline :: proc(device: ^MTL.Device, format: MTL.PixelFormat) -> ^MTL.RenderPipelineState {
+	library, _ := device->newLibraryWithSource(ns(SHADER), nil)
+	if library == nil do return nil
+	defer library->release()
+
+	vertex := library->newFunctionWithName(ns("vs"))
+	fragment := library->newFunctionWithName(ns("fs"))
+	defer vertex->release()
+	defer fragment->release()
+
+	descriptor := MTL.RenderPipelineDescriptor.alloc()->init()
+	defer descriptor->release()
+	descriptor->setVertexFunction(vertex)
+	descriptor->setFragmentFunction(fragment)
+	descriptor->colorAttachments()->objectAtIndexedSubscript(0)->setPixelFormat(format)
+	pipeline, _ := device->newRenderPipelineStateWithDescriptor(descriptor)
+	return pipeline
+}
+
+// Runs before dui draws the frame, on dui's Metal device and command buffer. Draws when the
+// texture is new or while animating.
 prepare :: proc(gpu: ^dui.Gpu_Region, state: ^State) -> bool {
 	// A new device generation: the old pipeline went with the old device.
 	if state.generation != gpu.generation {
 		state.generation = gpu.generation
-		state.pipeline = make_pipeline(gpu.device, gpu.format)
+		state.pipeline = make_pipeline((^MTL.Device)(gpu.device), MTL.PixelFormat(gpu.format))
 	}
 	if state.pipeline == nil || !(gpu.fresh || state.animate) do return false
 
@@ -78,17 +69,19 @@ prepare :: proc(gpu: ^dui.Gpu_Region, state: ^State) -> bool {
 		time: f32,
 		_:    f32,
 	}{{f32(gpu.size.x), f32(gpu.size.y)}, f32(sdl.GetTicks()) / 1000, 0}
-	sdl.PushGPUFragmentUniformData(gpu.command_buffer, 0, &uniforms, size_of(uniforms))
 
-	target := sdl.GPUColorTargetInfo {
-		texture  = gpu.texture,
-		load_op  = .DONT_CARE,
-		store_op = .STORE,
-	}
-	pass := sdl.BeginGPURenderPass(gpu.command_buffer, &target, 1, nil)
-	sdl.BindGPUGraphicsPipeline(pass, state.pipeline)
-	sdl.DrawGPUPrimitives(pass, 3, 1, 0, 0)
-	sdl.EndGPURenderPass(pass)
+	pass := MTL.RenderPassDescriptor.alloc()->init()
+	defer pass->release()
+	attachment := pass->colorAttachments()->objectAtIndexedSubscript(0)
+	attachment->setTexture((^MTL.Texture)(gpu.texture))
+	attachment->setLoadAction(.DontCare)
+	attachment->setStoreAction(.Store)
+
+	encoder := (^MTL.CommandBuffer)(gpu.command_buffer)->renderCommandEncoderWithDescriptor(pass)
+	encoder->setRenderPipelineState(state.pipeline)
+	encoder->setFragmentBytes(&uniforms, size_of(uniforms), 0)
+	encoder->drawPrimitives(.Triangle, 0, 3)
+	encoder->endEncoding()
 	return state.animate
 }
 

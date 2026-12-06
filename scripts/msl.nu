@@ -1,9 +1,10 @@
 #!/usr/bin/env nu
-# Generates gpu.metal, the Metal shader the SDL GPU host builds its pipelines from, from
-# gpu.wgsl with naga (mise.toml), then gives its resources the slots SDL's Metal backend binds:
-# the vertex uniform at buffer 0; in the fragment stage the buffer sizes naga asks for as uniform
-# buffer 0, the glyph storage at buffers 1 and 2, the sampler at 0 and the textures from 0 in
-# order (the ramp, then the slots).
+# Generates gpu.metal, the shader of dui's Metal renderer (dui/gpu_metal.odin), from gpu.wgsl
+# with naga (mise.toml), then gives its resources the slots the renderer binds: the vertex
+# uniform at buffer 0; in the fragment stage the buffer sizes naga asks for at buffer 0, the
+# glyph storage at buffers 1 and 2, the sampler at 0 and the textures from 0 in order (the ramp,
+# then the slots). naga writes the slots' binding array as an argument buffer; it becomes a plain
+# texture array over consecutive slots.
 #   ./msl.nu          write it
 #   ./msl.nu --check  fail when the committed file is stale
 
@@ -13,12 +14,17 @@ def main [--check] {
 	let stale = try {
 		^naga --metal-version 2.1 gpu.wgsl $"($tmp)/gpu.metal"
 		let fake = '[[user(fake0)]]'
+		let wrapped = 'constant NagaArgumentBufferWrapper<(metal::texture2d<[^>]*>)>\* (\w+)'
+		let slots = open gpu.wgsl | parse -r 'binding_array<texture_2d<f32>, (?<n>\d+)>' | get n | first | into int
 		mut t = 0
 		mut lines = []
 		for line in (open --raw $"($tmp)/gpu.metal" | lines) {
-			mut l = $line
+			mut l = ($line | str replace -r $wrapped $"metal::array<$1, ($slots)> $2" | str replace -ar '(slots\[\w+\])\.inner' '$1')
 			if ($line | str contains $fake) {
-				let slot = if ($line =~ 'texture2d') {
+				let slot = if ($line =~ $wrapped) {
+					$t += $slots
+					$"[[texture\(($t - $slots)\)]]"
+				} else if ($line =~ 'texture2d') {
 					$t += 1
 					$"[[texture\(($t - 1)\)]]"
 				} else if ($line =~ 'metal::sampler ') {
@@ -34,7 +40,7 @@ def main [--check] {
 				} else {
 					error make {msg: $"unbound resource: ($line)"}
 				}
-				$l = ($line | str replace $fake $slot)
+				$l = ($l | str replace $fake $slot)
 			}
 			$lines = ($lines | append $l)
 		}
