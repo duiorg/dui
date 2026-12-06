@@ -191,9 +191,9 @@ fragment float4 present_fs(float4 pos [[position]], texture2d<float> source [[te
 	return source.read(uint2(pos.xy));
 }
 
-kernel void download(texture2d<float> source [[texture(0)]], device uint* out [[buffer(0)]], constant uint2& size [[buffer(1)]], uint2 p [[thread_position_in_grid]]) {
-	if (p.x >= size.x || p.y >= size.y) return;
-	out[p.y * size.x + p.x] = pack_float_to_unorm4x8(source.read(p));
+kernel void download(texture2d<float> source [[texture(0)]], device uint* out [[buffer(0)]], constant uint4& r [[buffer(1)]], uint2 p [[thread_position_in_grid]]) {
+	if (p.x >= r.z || p.y >= r.w) return;
+	out[p.y * r.z + p.x] = pack_float_to_unorm4x8(source.read(p + r.xy));
 }
 `
 
@@ -297,16 +297,7 @@ gpu_device_init :: proc(renderer: ^Renderer, device: ^Mtl_Device, window: ^sdl.W
 		renderer.metal_view = sdl.Metal_CreateView(window)
 		renderer.layer = (Obj)(sdl.Metal_GetLayer(renderer.metal_view))
 	}
-	if renderer.layer != nil {
-		layer := renderer.layer
-		msg(nil, layer, "setDevice:", device)
-		msg(nil, layer, "setPixelFormat:", UInt(format))
-		msg(nil, layer, "setFramebufferOnly:", NS.BOOL(true))
-		msg(nil, layer, "setDisplaySyncEnabled:", NS.BOOL(true))
-		srgb := CGColorSpaceCreateWithName(kCGColorSpaceSRGB)
-		msg(nil, layer, "setColorspace:", rawptr(srgb))
-		CGColorSpaceRelease(srgb)
-	}
+	layer_setup(renderer)
 
 	sampler_info := make_object("MTLSamplerDescriptor")
 	msg(nil, sampler_info, "setMinFilter:", UInt(1))
@@ -321,6 +312,20 @@ gpu_device_init :: proc(renderer: ^Renderer, device: ^Mtl_Device, window: ^sdl.W
 	stage_texture(renderer, renderer.empty, .RGBA8Unorm, 0, 0, 1, 1, blank_pixel[:])
 	renderer.empty_storage = new_buffer(renderer, 16)
 	utility_init(renderer)
+}
+
+// The window's layer shows frames in BGRA, in sRGB, at the display's refresh.
+layer_setup :: proc(renderer: ^Renderer) {
+	layer := renderer.layer
+	if layer == nil do return
+
+	msg(nil, layer, "setDevice:", renderer.device)
+	msg(nil, layer, "setPixelFormat:", UInt(Mtl_Pixel_Format.BGRA8Unorm))
+	msg(nil, layer, "setFramebufferOnly:", NS.BOOL(true))
+	msg(nil, layer, "setDisplaySyncEnabled:", NS.BOOL(true))
+	srgb := CGColorSpaceCreateWithName(kCGColorSpaceSRGB)
+	msg(nil, layer, "setColorspace:", rawptr(srgb))
+	CGColorSpaceRelease(srgb)
 }
 
 gpu_device_destroy :: proc(renderer: ^Renderer) {
@@ -719,7 +724,7 @@ utility_init :: proc(renderer: ^Renderer) {
 	for format, slot in formats {
 		renderer.upload_pipelines[slot] = render_pipeline(renderer, quad, upload, format, false)
 	}
-	renderer.present_pipeline = render_pipeline(renderer, quad, present, renderer.format, false)
+	renderer.present_pipeline = render_pipeline(renderer, quad, present, .BGRA8Unorm, false)
 
 	error: Obj
 	renderer.download_pipeline = msg(
@@ -1136,7 +1141,7 @@ gpu_capture :: proc(renderer: ^Renderer) -> (pixels: []u8, w, h: u32, ok: bool) 
 // Waits for the GPU and returns the texture's pixels as straight RGBA in the temp allocator.
 gpu_read_texture :: proc(renderer: ^Renderer, handle: u32, max_w, max_h: u32) -> (pixels: []u8, w, h: u32, ok: bool) {
 	download: Readback
-	if !gpu_download(renderer, handle, max_w, max_h, &download) do return nil, download.w, download.h, false
+	if !gpu_download(renderer, handle, {0, 0, max_w, max_h}, &download) do return nil, download.w, download.h, false
 
 	defer release(download.buffer)
 
@@ -1152,7 +1157,8 @@ gpu_read_texture :: proc(renderer: ^Renderer, handle: u32, max_w, max_h: u32) ->
 }
 
 // Records a copy of the texture into a new shared buffer on the frame's command buffer.
-gpu_download :: proc(renderer: ^Renderer, handle: u32, max_w, max_h: u32, out: ^Readback) -> bool {
+// region: x, y and the most width and height to read.
+gpu_download :: proc(renderer: ^Renderer, handle: u32, region: [4]u32, out: ^Readback) -> bool {
 	command_buffer := ensure_cmd(renderer)
 	flush_uploads(renderer)
 	if command_buffer == nil || renderer.download_pipeline == nil do return false
@@ -1161,12 +1167,13 @@ gpu_download :: proc(renderer: ^Renderer, handle: u32, max_w, max_h: u32, out: ^
 	source := renderer.textures[handle]
 	if source.texture == nil || source.format == TEX_R8 do return false
 
-	out.w = min(max_w, source.w)
-	out.h = min(max_h, source.h)
+	if region.x >= source.w || region.y >= source.h do return false
+	out.w = min(region[2], source.w - region.x)
+	out.h = min(region[3], source.h - region.y)
 	out.buffer = new_buffer(renderer, int(out.w * out.h * 4))
 	if out.buffer == nil do return false
 
-	size := [2]u32{out.w, out.h}
+	size := [4]u32{region.x, region.y, out.w, out.h}
 	pool := objc_autoreleasePoolPush()
 	encoder := msg(Obj, command_buffer, "computeCommandEncoder")
 	msg(nil, encoder, "setComputePipelineState:", renderer.download_pipeline)
@@ -1208,25 +1215,7 @@ gpu_end_frame :: proc(renderer: ^Renderer, show := true) {
 	target := renderer.textures[renderer.main.texture]
 	hidden := renderer.window == nil || .HIDDEN in sdl.GetWindowFlags(renderer.window)
 	drawable: Obj
-	if show && !hidden && target.texture != nil && renderer.layer != nil && renderer.present_pipeline != nil {
-		wait_start := real_ms()
-		pool := objc_autoreleasePoolPush()
-		drawable = msg(Obj, renderer.layer, "nextDrawable")
-		if drawable != nil do msg(nil, drawable, "retain")
-		objc_autoreleasePoolPop(pool)
-		renderer.sched.waited += real_ms() - wait_start
-	}
-	if drawable != nil {
-		window := msg(^Mtl_Texture, drawable, "texture")
-		copy_w := min(u32(msg(UInt, window, "width")), target.w)
-		copy_h := min(u32(msg(UInt, window, "height")), target.h)
-		encoder := begin_pass(command_buffer, window, 2, renderer.main.clear)
-		msg(nil, encoder, "setRenderPipelineState:", renderer.present_pipeline)
-		msg(nil, encoder, "setViewport:", Mtl_Viewport{0, 0, f64(copy_w), f64(copy_h), 0, 1})
-		msg(nil, encoder, "setFragmentTexture:atIndex:", target.texture, UInt(0))
-		msg(nil, encoder, "drawPrimitives:vertexStart:vertexCount:", UInt(4), UInt(0), UInt(4))
-		end_pass(encoder)
-	}
+	if show && !hidden do drawable = present_texture(renderer, target, renderer.main.clear)
 
 	if hidden || readbacks_count(renderer, .Recorded) > 0 {
 		fence := commit(renderer, drawable)
@@ -1235,6 +1224,54 @@ gpu_end_frame :: proc(renderer: ^Renderer, show := true) {
 	} else {
 		_ = commit(renderer, drawable)
 	}
+	release(drawable)
+	release_doomed(renderer)
+}
+
+// Draws texture into the window layer's next drawable, returning the drawable to present.
+present_texture :: proc(renderer: ^Renderer, source: Gpu_Texture, clear_color: sdl.FColor) -> Obj {
+	if source.texture == nil || renderer.layer == nil || renderer.present_pipeline == nil do return nil
+
+	wait_start := real_ms()
+	pool := objc_autoreleasePoolPush()
+	drawable := msg(Obj, renderer.layer, "nextDrawable")
+	if drawable != nil do msg(nil, drawable, "retain")
+	objc_autoreleasePoolPop(pool)
+	renderer.sched.waited += real_ms() - wait_start
+	if drawable == nil do return nil
+
+	window := msg(^Mtl_Texture, drawable, "texture")
+	copy_w := min(u32(msg(UInt, window, "width")), source.w)
+	copy_h := min(u32(msg(UInt, window, "height")), source.h)
+	encoder := begin_pass(renderer.command_buffer, window, 2, clear_color)
+	msg(nil, encoder, "setRenderPipelineState:", renderer.present_pipeline)
+	msg(nil, encoder, "setViewport:", Mtl_Viewport{0, 0, f64(copy_w), f64(copy_h), 0, 1})
+	msg(nil, encoder, "setFragmentTexture:atIndex:", source.texture, UInt(0))
+	msg(nil, encoder, "drawPrimitives:vertexStart:vertexCount:", UInt(4), UInt(0), UInt(4))
+	end_pass(encoder)
+	return drawable
+}
+
+gpu_offscreen_show :: proc(renderer: ^Renderer, window: ^sdl.Window) -> bool {
+	if renderer.layer != nil do return true
+
+	renderer.metal_view = sdl.Metal_CreateView(window)
+	if renderer.metal_view == nil do return false
+
+	renderer.layer = (Obj)(sdl.Metal_GetLayer(renderer.metal_view))
+	layer_setup(renderer)
+	return renderer.layer != nil
+}
+
+gpu_offscreen_present :: proc(renderer: ^Renderer, texture: u32) {
+	if ensure_cmd(renderer) == nil do return
+
+	flush_uploads(renderer)
+	source: Gpu_Texture
+	if texture != 0 && int(texture) < len(renderer.textures) do source = renderer.textures[texture]
+	drawable := present_texture(renderer, source, {0, 0, 0, 1})
+	renderer.fence = commit(renderer, drawable)
+	if renderer.fence != nil do msg(nil, renderer.fence, "retain")
 	release(drawable)
 	release_doomed(renderer)
 }
@@ -1360,4 +1397,16 @@ gpu_app_begin :: proc() -> rawptr {
 
 gpu_app_end :: proc(pool: rawptr) {
 	objc_autoreleasePoolPop(pool)
+}
+
+gpu_stream_bytes :: proc(renderer: ^Renderer) -> (instances, uploads: int) {
+	instances = renderer.instance_lease.size
+	uploads = renderer.upload_lease.size
+	for lease in renderer.leases do uploads += lease.size
+	return
+}
+
+// Kept buffers are written in place: nothing is staged.
+gpu_buffer_write_staged :: proc(renderer: ^Renderer, bytes: int) -> bool {
+	return false
 }

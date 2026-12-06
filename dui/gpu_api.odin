@@ -77,7 +77,6 @@ when ODIN_OS == .Darwin {
 	Native_Buffer :: ^sdl.GPUBuffer
 }
 
-_ :: sdl
 
 // The renderer of the window the UI draws in; nil outside the native host.
 renderer_of :: proc(ui: ^UI) -> ^Renderer {
@@ -467,6 +466,12 @@ buffer_write :: proc(renderer: ^Renderer, buffer: ^Gpu_Buffer, instances: []Inst
 	)
 }
 
+// Whether buffer_write of bytes now costs a copy through the staging memory sched_stage_ms
+// prices, beside the write itself.
+buffer_write_staged :: proc(renderer: ^Renderer, bytes: int) -> bool {
+	return renderer.device != nil && gpu_buffer_write_staged(renderer, bytes)
+}
+
 // Whether what the buffer draws from is still there: no texture replaced, no atlas page reused.
 buffer_valid :: proc(renderer: ^Renderer, buffer: ^Gpu_Buffer) -> bool {
 	if buffer.handle == 0 || buffer.gens != {renderer.store.gen, renderer.ramps.gen} do return false
@@ -627,6 +632,30 @@ offscreen_submit :: proc(renderer: ^Renderer) {
 
 	text_upload(renderer)
 	gpu_submit(renderer)
+}
+
+// Shows an offscreen renderer's frames in window, which has no UI of dui's: offscreen_present puts
+// a target in it. False when the window can't take them.
+offscreen_show :: proc(renderer: ^Renderer, window: ^sdl.Window) -> bool {
+	if renderer.device == nil do return false
+
+	return gpu_offscreen_show(renderer, window)
+}
+
+// offscreen_submit that also shows target's top left in the window offscreen_show gave, waiting
+// for the display's refresh.
+offscreen_present :: proc(renderer: ^Renderer, target: Texture) {
+	if renderer.device == nil do return
+
+	text_upload(renderer)
+	gpu_offscreen_present(renderer, target)
+}
+
+// Bytes of the buffers batches' instances and uploads go through (renderer_trim gives them back).
+stream_buffer_bytes :: proc(renderer: ^Renderer) -> (instances, uploads: int) {
+	if renderer.device == nil do return 0, 0
+
+	return gpu_stream_bytes(renderer)
 }
 
 // Gives back the buffers uploads and batches go through, which a heavy frame grew; they grow

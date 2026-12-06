@@ -52,6 +52,8 @@ Gpu_Backend :: struct {
 	pass_stack:       [dynamic]Pass_Info,
 	fence:            ^sdl.GPUFence,
 	readback_fence:   ^sdl.GPUFence,
+	// An offscreen renderer's window (offscreen_show).
+	shown:            ^sdl.Window,
 }
 
 Gpu_Texture :: struct {
@@ -133,6 +135,7 @@ gpu_device_destroy :: proc(renderer: ^Renderer) {
 		renderer.command_buffer = nil
 	}
 	_ = sdl.WaitForGPUIdle(device)
+	if renderer.shown != nil do sdl.ReleaseWindowFromGPUDevice(device, renderer.shown)
 	if renderer.fence != nil {
 		sdl.ReleaseGPUFence(device, renderer.fence)
 		renderer.fence = nil
@@ -925,7 +928,7 @@ gpu_capture :: proc(renderer: ^Renderer) -> (pixels: []u8, w, h: u32, ok: bool) 
 gpu_read_texture :: proc(renderer: ^Renderer, handle: u32, max_w, max_h: u32) -> (pixels: []u8, w, h: u32, ok: bool) {
 	command_buffer := ensure_cmd(renderer)
 	download: Readback
-	if !gpu_download(renderer, handle, max_w, max_h, &download) do return nil, download.w, download.h, false
+	if !gpu_download(renderer, handle, {0, 0, max_w, max_h}, &download) do return nil, download.w, download.h, false
 
 	defer sdl.ReleaseGPUTransferBuffer(renderer.device, download.buffer)
 
@@ -942,7 +945,8 @@ gpu_read_texture :: proc(renderer: ^Renderer, handle: u32, max_w, max_h: u32) ->
 }
 
 // Records a copy of the texture into a new transfer buffer on the frame's command buffer.
-gpu_download :: proc(renderer: ^Renderer, handle: u32, max_w, max_h: u32, out: ^Readback) -> bool {
+// region: x, y and the most width and height to read.
+gpu_download :: proc(renderer: ^Renderer, handle: u32, region: [4]u32, out: ^Readback) -> bool {
 	command_buffer := ensure_cmd(renderer)
 	flush_uploads(renderer)
 	if command_buffer == nil || handle == 0 || int(handle) >= len(renderer.textures) do return false
@@ -950,8 +954,9 @@ gpu_download :: proc(renderer: ^Renderer, handle: u32, max_w, max_h: u32, out: ^
 	target := renderer.textures[handle]
 	if target.texture == nil || target.format == TEX_R8 do return false
 
-	out.w = min(max_w, target.w)
-	out.h = min(max_h, target.h)
+	if region.x >= target.w || region.y >= target.h do return false
+	out.w = min(region[2], target.w - region.x)
+	out.h = min(region[3], target.h - region.y)
 	out.bgra = target.format == TEX_TARGET && renderer.format == .B8G8R8A8_UNORM
 	transfer_info := sdl.GPUTransferBufferCreateInfo {
 		usage = .DOWNLOAD,
@@ -963,6 +968,8 @@ gpu_download :: proc(renderer: ^Renderer, handle: u32, max_w, max_h: u32, out: ^
 	copy_pass := sdl.BeginGPUCopyPass(command_buffer)
 	source := sdl.GPUTextureRegion {
 		texture = target.texture,
+		x       = region.x,
+		y       = region.y,
 		w       = out.w,
 		h       = out.h,
 		d       = 1,
@@ -1195,4 +1202,53 @@ gpu_app_begin :: proc() -> rawptr {
 }
 
 gpu_app_end :: proc(pool: rawptr) {
+}
+
+gpu_offscreen_show :: proc(renderer: ^Renderer, window: ^sdl.Window) -> bool {
+	if renderer.shown != nil do return true
+	if !sdl.ClaimWindowForGPUDevice(renderer.device, window) do return false
+
+	_ = sdl.SetGPUSwapchainParameters(renderer.device, window, .SDR, .VSYNC)
+	renderer.shown = window
+	return true
+}
+
+gpu_offscreen_present :: proc(renderer: ^Renderer, texture: u32) {
+	command_buffer := ensure_cmd(renderer)
+	if command_buffer == nil do return
+
+	flush_uploads(renderer)
+	swapchain: ^sdl.GPUTexture
+	swap_w, swap_h: u32
+	source: Gpu_Texture
+	if texture != 0 && int(texture) < len(renderer.textures) do source = renderer.textures[texture]
+	if renderer.shown != nil &&
+	   source.texture != nil &&
+	   sdl.WaitAndAcquireGPUSwapchainTexture(command_buffer, renderer.shown, &swapchain, &swap_w, &swap_h) &&
+	   swapchain != nil {
+		w, h := min(swap_w, source.w), min(swap_h, source.h)
+		blit := sdl.GPUBlitInfo {
+			source = {texture = source.texture, w = w, h = h},
+			destination = {texture = swapchain, w = w, h = h},
+			load_op = .CLEAR,
+			clear_color = {0, 0, 0, 1},
+		}
+		sdl.BlitGPUTexture(command_buffer, blit)
+	}
+	renderer.command_buffer = nil
+	renderer.fence = sdl.SubmitGPUCommandBufferAndAcquireFence(command_buffer)
+	release_doomed(renderer)
+}
+
+gpu_stream_bytes :: proc(renderer: ^Renderer) -> (instances, uploads: int) {
+	uploads = renderer.transfer_cap
+	if renderer.direct != nil do uploads += renderer.direct_cap
+	return renderer.instances_cap, uploads
+}
+
+// Whether a kept buffer write of bytes now goes through the staging copy, not straight into the
+// mapped transfer buffer.
+gpu_buffer_write_staged :: proc(renderer: ^Renderer, bytes: int) -> bool {
+	busy := renderer.direct_map == nil && renderer.direct_pending
+	return busy || bytes > renderer.direct_cap - renderer.direct_used
 }

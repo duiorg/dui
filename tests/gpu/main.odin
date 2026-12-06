@@ -326,6 +326,7 @@ read_later :: proc(renderer: ^dui.Renderer) {
 	dui.batch_init(&batch, context.allocator)
 	defer dui.batch_destroy(&batch)
 	dui.record_begin(renderer, &batch)
+	dui.push_rect(renderer, {10, 2, 4, 4}, {255, 0, 0, 255})
 	dui.record_end(renderer, &batch)
 	dui.draw_batch(renderer, &batch, target, clear = dui.Color{0, 128, 255, 255})
 
@@ -342,6 +343,13 @@ read_later :: proc(renderer: ^dui.Renderer) {
 	expect(got.calls == 1, "delivered")
 	expect(got.size == {16, 8}, fmt.tprint("read size", got.size))
 	expect(got.color == {0, 128, 255, 255}, fmt.tprint("read pixels", got.color))
+
+	// Part of the texture: the red square alone.
+	part: Read_Later
+	expect(dui.texture_read_later(renderer, target, done, rawptr(&part), {10, 2, 4, 4}), "read part")
+	dui.texture_read_poll(renderer, wait = true)
+	expect(part.size == {4, 4}, fmt.tprint("part size", part.size))
+	expect(part.color == {255, 0, 0, 255}, fmt.tprint("part pixels", part.color))
 }
 
 image_reader: int

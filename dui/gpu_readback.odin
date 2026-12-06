@@ -23,10 +23,17 @@ Readback :: struct {
 	user:   rawptr,
 }
 
-// texture_read without the wait: copies the texture as it stands now (after the passes recorded
-// so far) and calls done once the GPU is through, at the start of a later frame or in
-// texture_read_poll. Not inside dui's own pass, e.g. from a draw_host callback, prepare or the UI.
-texture_read_later :: proc(renderer: ^Renderer, texture: Texture, done: Readback_Proc, user: rawptr = nil) -> bool {
+// texture_read without the wait: copies the texture, or its `rect` (x, y, w, h) when given, as it
+// stands now (after the passes recorded so far) and calls done once the GPU is through, at the
+// start of a later frame or in texture_read_poll. Not inside dui's own pass, e.g. from a draw_host
+// callback, prepare or the UI.
+texture_read_later :: proc(
+	renderer: ^Renderer,
+	texture: Texture,
+	done: Readback_Proc,
+	user: rawptr = nil,
+	rect := [4]int{},
+) -> bool {
 	if renderer.device == nil || renderer.pass != nil || done == nil do return false
 
 	text_upload(renderer)
@@ -34,7 +41,9 @@ texture_read_later :: proc(renderer: ^Renderer, texture: Texture, done: Readback
 		done = done,
 		user = user,
 	}
-	if !gpu_download(renderer, texture, max(u32), max(u32), &readback) {
+	region := [4]u32{0, 0, max(u32), max(u32)}
+	if rect[2] > 0 && rect[3] > 0 do region = {u32(max(rect.x, 0)), u32(max(rect.y, 0)), u32(rect[2]), u32(rect[3])}
+	if !gpu_download(renderer, texture, region, &readback) {
 		gpu_readback_free(renderer, readback.buffer)
 		return false
 	}
