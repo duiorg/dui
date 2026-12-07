@@ -18,6 +18,8 @@ Instance_Fill :: enum u8 {
 	Solid    = 1,
 	Gradient = 2,
 	Image    = 3,
+	// A paint record in the bands storage (gpu.wgsl css_paint), its offset in color0's bytes.
+	Paint    = 4,
 }
 
 Stroke_Align :: enum u8 {

@@ -358,6 +358,24 @@ fn blend_channel(mode: u32, s: f32, b: f32) -> f32 {
 	}
 }
 
+// A CSS background layer (fill kind 4): a paint record in `bands` at the word color0's bytes
+// make. Words: header (paint kind | extend << 4 | repeat x << 8 | repeat y << 9 | stops << 16),
+// the box in CSS px, the tile's origin and size in CSS px from the box's top left (size 0: one
+// tile, the box), then a paint as paint_color reads it, whose affine maps tile px to its space.
+fn css_paint(base: u32, local: vec2f, device_size: vec2f) -> vec4f {
+	let h = band(base);
+	let box = word_v2(base + 1u);
+	var p = local * box / max(device_size, vec2f(1e-6)) - word_v2(base + 3u);
+	let tile = word_v2(base + 5u);
+	if (tile.x > 0.0 && tile.y > 0.0) {
+		let repeat = vec2<bool>((h & 0x100u) != 0u, (h & 0x200u) != 0u);
+		let inside = (p >= vec2f(0.0)) & (p < tile);
+		if (any(!inside & !repeat)) { return vec4f(0.0); }
+		p = select(p, p - floor(p / tile) * tile, repeat);
+	}
+	return paint_color(base + 7u, h & 15u, (h >> 4u) & 15u, h >> 16u, p, vec4f(0.0));
+}
+
 // COLR composite modes (Porter-Duff, then the separable blend modes) on premultiplied colors.
 fn composite(mode: u32, s: vec4f, b: vec4f) -> vec4f {
 	switch mode {
@@ -780,6 +798,9 @@ fn fs(v: Varyings) -> @location(0) vec4f {
 			let in_lo = select(vec2f(1.0), clamp(uv / px + 0.5, vec2f(0.0), vec2f(1.0)), lo < vec2f(0.0));
 			let in_hi = select(vec2f(1.0), clamp((1.0 - uv) / px + 0.5, vec2f(0.0), vec2f(1.0)), hi > vec2f(1.0));
 			fill *= in_lo.x * in_lo.y * in_hi.x * in_hi.y;
+		} else if (fill_kind == 4u) {
+			let b = vec4u(round(v.color0 * 255.0));
+			fill = css_paint(b.x | (b.y << 8u) | (b.z << 16u) | (b.w << 24u), pos - v.rect.xy, v.rect.zw);
 		}
 		color = fill * coverage(d);
 		let stroke_width = v.params.y;
