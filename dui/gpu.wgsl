@@ -701,6 +701,158 @@ fn spread_radii(r: vec4f, spread: f32) -> vec4f {
 	return r + spread * (1.0 + ratio * ratio * ratio);
 }
 
+// A layer drawn back (kind 6): its texture in slot kinds.z, uv in texels since the texture may
+// grow before it is drawn. params.y is a gaussian sigma in texels and params.z its axis (1 x,
+// 2 y), one pass of a separable blur. kinds.w: 1 keeps only the layer's alpha, in color1; 2 runs
+// the effect record at color0's bytes (layer_effects). kinds.y is a CSS blend mode with the
+// backdrop copied in slot extra.x over the same rect.
+fn layer_composite(v: Varyings, uv: vec2f, pos: vec2f) -> vec4f {
+	var color = layer_sample(v.kinds.z, uv, v.params.y, u32(v.params.z));
+	if ((v.kinds.w & 1u) != 0u) {
+		color = premul(v.color1) * color.a;
+	}
+	if ((v.kinds.w & 2u) != 0u) {
+		let b = vec4u(round(v.color0 * 255.0));
+		let at = b.x | (b.y << 8u) | (b.z << 16u) | (b.w << 24u);
+		// radii and radii_y.xy map device px to the box's CSS px; radii_y.z is CSS px per
+		// device px.
+		let local = mat2x2f(v.radii.xy, v.radii.zw) * pos + v.radii_y.xy;
+		color = layer_effects(at, color, local, v.radii_y.z);
+	}
+	if (v.kinds.y != 0u) {
+		let backdrop = sample_slot(v.extra.x, uv / slot_size(v.extra.x), vec2f(0.0), vec2f(0.0));
+		color = blend_over(v.kinds.y, color, backdrop);
+	}
+	return color;
+}
+
+fn layer_sample(s: u32, uv: vec2f, sigma: f32, axis: u32) -> vec4f {
+	let size = slot_size(s);
+	if (sigma <= 0.0 || axis == 0u) {
+		return sample_slot(s, uv / size, vec2f(0.0), vec2f(0.0));
+	}
+	let dir = select(vec2f(0.0, 1.0), vec2f(1.0, 0.0), axis == 1u);
+	let reach = ceil(sigma * 3.0);
+	// Wide blurs step over texels, which the bilinear sampler averages, up to 64 taps.
+	let step = max(1.0, reach / 32.0);
+	var sum = vec4f(0.0);
+	var total = 0.0;
+	var k = -reach;
+	loop {
+		if (k > reach) { break; }
+		let w = exp(-0.5 * k * k / (sigma * sigma));
+		sum += sample_slot(s, (uv + dir * k) / size, vec2f(0.0), vec2f(0.0)) * w;
+		total += w;
+		k += step;
+	}
+	return sum / total;
+}
+
+// Effect record words: flags (1 color matrix, 2 mask paint, 4 paint for the alpha, 8 polygon),
+// the mask paint, the alpha's paint and the polygon at, then the matrix: 4 rows of 5 on
+// unpremultiplied rgba. Polygon: count | evenodd << 16, then its points in CSS px.
+fn layer_effects(at: u32, color_in: vec4f, local: vec2f, css_px: f32) -> vec4f {
+	var color = color_in;
+	let flags = band(at);
+	if ((flags & 1u) != 0u) {
+		let c = vec4f(color.rgb / max(color.a, 1e-6), color.a);
+		var out = vec4f(0.0);
+		for (var row = 0u; row < 4u; row++) {
+			let m = at + 4u + row * 5u;
+			out[row] = dot(word_v4(m), c) + word_f(m + 4u);
+		}
+		out = clamp(out, vec4f(0.0), vec4f(1.0));
+		color = vec4f(out.rgb * out.a, out.a);
+	}
+	if ((flags & 4u) != 0u) {
+		let paint = band(at + 2u);
+		color = css_paint(paint, local, word_v2(paint + 1u)) * color.a;
+	}
+	if ((flags & 2u) != 0u) {
+		let mask = band(at + 1u);
+		color *= css_paint(mask, local, word_v2(mask + 1u)).a;
+	}
+	if ((flags & 8u) != 0u) {
+		color *= coverage(polygon_distance(band(at + 3u), local) / max(css_px, 1e-6));
+	}
+	return color;
+}
+
+// Signed distance to a polygon, negative inside, after Inigo Quilez's sdPolygon (MIT).
+fn polygon_distance(at: u32, p: vec2f) -> f32 {
+	let h = band(at);
+	let n = h & 0xFFFFu;
+	let evenodd = (h >> 16u) != 0u;
+	if (n < 3u) { return 1e9; }
+	var d = dot(p - word_v2(at + 1u), p - word_v2(at + 1u));
+	var winding = 0;
+	var crossings = 0u;
+	var j = n - 1u;
+	for (var i = 0u; i < n; i++) {
+		let vi = word_v2(at + 1u + i * 2u);
+		let vj = word_v2(at + 1u + j * 2u);
+		let e = vj - vi;
+		let w = p - vi;
+		let b = w - e * clamp(dot(w, e) / max(dot(e, e), 1e-12), 0.0, 1.0);
+		d = min(d, dot(b, b));
+		let up = vi.y <= p.y;
+		let down = vj.y <= p.y;
+		let cross = e.x * w.y - e.y * w.x;
+		if (up && !down && cross < 0.0) { winding += 1; crossings += 1u; }
+		if (!up && down && cross > 0.0) { winding -= 1; crossings += 1u; }
+		j = i;
+	}
+	let inside = select(winding != 0, (crossings & 1u) == 1u, evenodd);
+	return select(1.0, -1.0, inside) * sqrt(d);
+}
+
+fn lum(c: vec3f) -> f32 { return dot(c, vec3f(0.3, 0.59, 0.11)); }
+
+fn clip_color(c: vec3f) -> vec3f {
+	let l = lum(c);
+	let n = min(c.r, min(c.g, c.b));
+	let x = max(c.r, max(c.g, c.b));
+	var out = c;
+	if (n < 0.0) { out = l + (out - l) * l / max(l - n, 1e-6); }
+	if (x > 1.0) { out = l + (out - l) * (1.0 - l) / max(x - l, 1e-6); }
+	return out;
+}
+
+fn set_lum(c: vec3f, l: f32) -> vec3f { return clip_color(c + (l - lum(c))); }
+
+fn sat(c: vec3f) -> f32 { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
+
+fn set_sat(c: vec3f, s: f32) -> vec3f {
+	let lo = min(c.r, min(c.g, c.b));
+	let hi = max(c.r, max(c.g, c.b));
+	if (hi <= lo) { return vec3f(0.0); }
+	return (c - lo) * s / (hi - lo);
+}
+
+// The CSS blend modes: COLR's separable ones, 24 hue, 25 saturation, 26 color, 27 luminosity.
+fn blend_color(mode: u32, cs: vec3f, cb: vec3f) -> vec3f {
+	switch mode {
+	case 24u: { return set_lum(set_sat(cs, sat(cb)), lum(cb)); }
+	case 25u: { return set_lum(set_sat(cb, sat(cs)), lum(cb)); }
+	case 26u: { return set_lum(cs, lum(cb)); }
+	case 27u: { return set_lum(cb, lum(cs)); }
+	default: {
+		return vec3f(blend_channel(mode, cs.r, cb.r), blend_channel(mode, cs.g, cb.g), blend_channel(mode, cs.b, cb.b));
+	}
+	}
+}
+
+// s blended with backdrop b, as what to draw over b (premultiplied source over) so the target
+// ends up with the blend; 12 is plus-lighter.
+fn blend_over(mode: u32, s: vec4f, b: vec4f) -> vec4f {
+	if (mode == 12u) {
+		return vec4f(min(s.rgb + b.rgb, vec3f(1.0)) - b.rgb * (1.0 - s.a), s.a);
+	}
+	let cs = s.rgb / max(s.a, 1e-6);
+	let cb = b.rgb / max(b.a, 1e-6);
+	return vec4f(s.rgb * (1.0 - b.a) + s.a * b.a * blend_color(mode, cs, cb), s.a);
+}
+
 @fragment
 fn fs(v: Varyings) -> @location(0) vec4f {
 	let pos = v.pos.xy;
@@ -743,9 +895,7 @@ fn fs(v: Varyings) -> @location(0) vec4f {
 		let inside = clamp(uv, v.uv.xy + half_texel, v.uv.zw - half_texel);
 		color = sample_slot(v.kinds.z, inside, uv_dx, uv_dy) * v.color0.a;
 	} else if (kind == 6u) {
-		// An opacity layer: uv in texels, since the layer texture may grow before it is drawn.
-		let size = slot_size(v.kinds.z);
-		color = sample_slot(v.kinds.z, uv / size, uv_dx / size, uv_dy / size);
+		color = layer_composite(v, uv, pos);
 	} else if (kind == 1u) {
 		// rect is the shadow's shape and radii its box's; uv is the box, whose inside an outer
 		// shadow leaves bare. An inset shadow's rect is the padding box and uv the hole in it.
