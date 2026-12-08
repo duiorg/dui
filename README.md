@@ -99,11 +99,32 @@ if dui.window_apply(&win, out) do run_again() // a native menu closed
 
 `window_wake(&win)` wakes a loop blocked in `SDL_WaitEvent`; `window_event` reports it as `.Wake`. VoiceOver actions use it too.
 
+## Videos
+
+`dui/video` renders a UI to an MP4, without a window. Needs `ffmpeg`.
+
+```odin
+scene :: proc(ui: ^dui.UI, t: f64) {
+	if dui.box(ui, {translate = {0, 100 * (1 - video.spring(t, 0.2))}}) {
+		dui.text(ui, "Hello", {size = 200})
+	}
+}
+
+main :: proc() {
+	video.render({size = {1920, 1080}, fps = 60, seconds = 6, out = "hello.mp4"}, scene)
+}
+```
+
+- `video.ramp` and `video.spring` go from 0 to 1 starting at a time you give.
+- Use `video.fade` for `Box.opacity`: a plain 0 means unset.
+- `hello-sheet.png`, 12 frames of the video, is written beside it.
+- No audio yet. See `examples/video`; `mise run promo` renders `examples/promo`, with 3D in its own Metal shaders.
+
 ## Develop
 
 - `dui/`: the package. The core makes no draw calls; `sdl_window.odin` is the public `Window` (input, focus, IME, screen readers through [AccessKit](https://accesskit.dev), menus), `sdl_*` the rest of the native host behind `dui.run` (macOS for now), `gpu_*` its renderer, `web_host.odin` the wasm host. `libs/` holds the C bindings, `testing/` a headless harness.
 - `deps/`: builds SDL3, HarfBuzz, FreeType, SheenBidi, libunibreak and resvg from pinned sources and merges them with AccessKit into `dui/libdui.a`.
-- `examples/`: `todo` (the smallest app), `gallery` (every component), `t3` (a chat app), `7guis`, `spec` (the HTML Standard), `canvas` (an infinite canvas). One small app per feature: `styles`, `boxes`, `buttons`, `fields`, `menus`, `reorder`, `layers`, `focus`, `a11y`, `gpu`; run one with `mise run example styles`. They import `libs:dui` from `build/dist`, like an app.
+- `examples/`: `todo` (the smallest app), `gallery` (every component), `t3` (a chat app), `7guis`, `spec` (the HTML Standard), `canvas` (an infinite canvas). One small app per feature: `styles`, `boxes`, `buttons`, `fields`, `menus`, `reorder`, `layers`, `focus`, `a11y`, `gpu`, `video` (writes `build/dui.mp4`); run one with `mise run example styles`. They import `libs:dui` from `build/dist`, like an app.
 
 Needs macOS, [mise](https://mise.jdx.dev), cmake and Rust. `mise tasks` lists everything.
 

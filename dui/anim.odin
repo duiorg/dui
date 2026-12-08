@@ -164,7 +164,6 @@ merge_timing :: proc(primary, fallback: Timing) -> Timing {
 	return result
 }
 
-@(private)
 ease_progress :: proc(ease: Ease, progress: f32) -> f32 {
 	switch curve in ease {
 	case Ease_Proc:

@@ -78,10 +78,11 @@ when ODIN_OS == .Darwin {
 }
 
 
-// The renderer of the window the UI draws in; nil outside the native host.
+// The renderer drawing the UI: its window's, or offscreen_ui's; nil outside the native host.
 renderer_of :: proc(ui: ^UI) -> ^Renderer {
 	if ui.host.shape == shape_tramp do return window_renderer(&(^Sdl_Host)(ui.host.user).win)
 	if ui.host.shape == window_shape do return window_renderer((^Window)(ui.host.user))
+	if ui.host.shape == gpu_shape do return (^Renderer)(ui.host.user)
 	return nil
 }
 
