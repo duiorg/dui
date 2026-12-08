@@ -97,7 +97,14 @@ dram_bank :: proc(ui: ^dui.UI, m: Moment) {
 		if m.index == 1 && drain > 0 && drain < 1 {
 			// The nudge: up from a charged cell, down from an empty one.
 			from := bank_at(col, OPEN_ROW)
-			probe(from, {from.x, 0.5, SENSE_Z}, clamp(drain, 0.01, 0.99), CHARGED if bit else 0x6d8cff, 0.2, 0.13)
+			probe(
+				from,
+				{from.x, 0.5, SENSE_Z},
+				clamp(drain, 0.01, 0.99),
+				CHARGED if bit else 0x6d8cff,
+				0.2,
+				0.13,
+			)
 		}
 	}
 	box(BANK + {0, 0.3, 4.2}, {10.4, 0.2, 0.45}, 0x4b6ea8, kind = .Silicon) // column select
@@ -121,7 +128,15 @@ dram_bank :: proc(ui: ^dui.UI, m: Moment) {
 		appear(m, 0, 0.8) if m.index < 2 else 0,
 		60,
 	)
-	tag(ui, bank_at(0, OPEN_ROW) + {-0.9, 0.2, -0.3}, "word line", "", 0xffe08a, appear(m, 0, 2), 61)
+	tag(
+		ui,
+		bank_at(0, OPEN_ROW) + {-0.9, 0.2, -0.3},
+		"word line",
+		"",
+		0xffe08a,
+		appear(m, 0, 2),
+		61,
+	)
 	tag(ui, bank_at(7, 0) + {-0.24, 0.2, -0.5}, "bit line", "", 0x8fb2ff, appear(m, 0, 3), 62)
 	if m.index >= 1 && m.index <= 2 {
 		shown := appear(m, 1, 0.3)

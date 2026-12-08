@@ -6,7 +6,8 @@ import "core:math/rand"
 import "core:time"
 
 //+show
-Particle :: struct { // 32 bytes: 4 fit in a line
+Particle :: struct {
+	// 32 bytes: 4 fit in a line
 	pos, vel:   [3]f32,
 	life, size: f32,
 }
@@ -45,7 +46,11 @@ report_gap :: proc(pointers: []^Particle) {
 	}
 	most, gap := 0, 0
 	for distance, count in seen do if count > most do most, gap = count, distance
-	fmt.printfln("%.1f%% are %d bytes after the one before", 100 * f64(most) / f64(len(pointers) - 1), gap)
+	fmt.printfln(
+		"%.1f%% are %d bytes after the one before",
+		100 * f64(most) / f64(len(pointers) - 1),
+		gap,
+	)
 }
 
 report :: proc(name: string, start: time.Tick) {

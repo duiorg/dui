@@ -557,7 +557,11 @@ code_panel :: proc(ui: ^dui.UI, phase: Phase) {
 		if info.program == "" do return
 
 		if dui.column(ui, {padding = {top = 8}, gap = 8, width = dui.grow()}) {
-			dui.text(ui, "output on this Mac (one run, built with -o:speed)", {size = 21, color = dui.rgb(0x7f8bb8)})
+			dui.text(
+				ui,
+				"output on this Mac (one run, built with -o:speed)",
+				{size = 21, color = dui.rgb(0x7f8bb8)},
+			)
 			out := dui.Box {
 				width        = dui.grow(),
 				padding      = dui.pad(20, 16),
@@ -613,11 +617,35 @@ tour :: proc(ui: ^dui.UI, light: ^Light, m: Moment) {
 		light.lid = 1 - video.ramp(m.u, 0.2, 1.6, dui.EASE_IN_OUT)
 		light.l2 = between(f32(m.u), 2.6, 3.8)
 		light.slc = between(f32(m.u), 3.8, 5.0)
-		pinned(ui, {-10.2, 0.8, core_z(2)}, "5 cores", "each with its own L1", 0x8fb2ff, appear(m, 1, 1.8), 22)
+		pinned(
+			ui,
+			{-10.2, 0.8, core_z(2)},
+			"5 cores",
+			"each with its own L1",
+			0x8fb2ff,
+			appear(m, 1, 1.8),
+			22,
+		)
 		pinned(ui, {-5.0, 0.6, core_z(1)}, "L2", "16 MB, shared", L2_COLOR, appear(m, 1, 2.6), 23)
-		pinned(ui, {-2.95, 0.6, core_z(3) - 0.5}, "system cache", "", 0x9aa6d8, appear(m, 1, 3.8), 24)
+		pinned(
+			ui,
+			{-2.95, 0.6, core_z(3) - 0.5},
+			"system cache",
+			"",
+			0x9aa6d8,
+			appear(m, 1, 3.8),
+			24,
+		)
 		pinned(ui, {-2.15, 0.6, core_z(4)}, "memory controllers", "", GOLD, appear(m, 1, 5.0), 25)
-		tag(ui, {-9.6, 0.8, -8.2}, "graphics, more cores", "not in this story", 0x59607a, appear(m, 1, 5.8), 26)
+		tag(
+			ui,
+			{-9.6, 0.8, -8.2},
+			"graphics, more cores",
+			"not in this story",
+			0x59607a,
+			appear(m, 1, 5.8),
+			26,
+		)
 		tag(ui, {5.83, 0.8, -2.65}, "RAM chips", "24 GB", MISS, 1, 21)
 	case 2:
 		// An instruction on its way from the front end to a unit.
@@ -653,7 +681,17 @@ tour :: proc(ui: ^dui.UI, light: ^Light, m: Moment) {
 		part(ui, m, {-10.2, 0.9, front}, FOCUS_Z + 0.6, "registers", value, YOURS, 2.2, 33)
 		part(ui, m, {-10.2, 0.9, back}, FOCUS_Z - 0.45, "arithmetic", "", 0x7f9be8, 3.0, 32)
 		part(ui, m, {-9.35, 0.9, front}, FOCUS_Z + 0.45, "load/store", "", 0x4fc3d8, 3.8, 34)
-		part(ui, m, {-7.9, 0.9, back}, FOCUS_Z - 0.45, "L1 data cache", "128 KB", L1_COLOR, 4.6, 36)
+		part(
+			ui,
+			m,
+			{-7.9, 0.9, back},
+			FOCUS_Z - 0.45,
+			"L1 data cache",
+			"128 KB",
+			L1_COLOR,
+			4.6,
+			36,
+		)
 		part(ui, m, {-9.35, 0.9, back}, FOCUS_Z - 0.45, "TLB", "", TLB_COLOR, 5.4, 35)
 	}
 	if m.index == 3 || m.index == 4 {
@@ -693,14 +731,7 @@ part :: proc(
 // step. Returns how far out it is.
 HELD :: [3]f32{-2.2, 4.2, 1.5}
 
-hold_line :: proc(
-	m: Moment,
-	used: bit_set[0 ..< 32],
-	groups := false,
-) -> (
-	at: [3]f32,
-	out: f32,
-) {
+hold_line :: proc(m: Moment, used: bit_set[0 ..< 32], groups := false) -> (at: [3]f32, out: f32) {
 	out = video.ramp(m.u, 0.7, 2.2, dui.EASE_IN_OUT) if m.index == 0 else 1
 	out *= 1 - m.leaving
 
@@ -758,7 +789,11 @@ translate :: proc(ui: ^dui.UI, light: ^Light, m: Moment) {
 		// An address looked up in the table gives the place of its page.
 		turn := int(m.u / 3.5) % 2
 		light.table = 0.7
-		route({LSU, cell_at(4 + 6 * turn, 0), page_cell(turn, 8)}, clamp(f32(math.mod(m.u / 3.5, 1)), 0.01, 0.99), TLB_COLOR)
+		route(
+			{LSU, cell_at(4 + 6 * turn, 0), page_cell(turn, 8)},
+			clamp(f32(math.mod(m.u / 3.5, 1)), 0.01, 0.99),
+			TLB_COLOR,
+		)
 	}
 
 	for read, read_idx in READS {
@@ -811,7 +846,15 @@ translate :: proc(ui: ^dui.UI, light: ^Light, m: Moment) {
 					6,
 				)
 			} else {
-				tag(ui, TLB + {0, 0.8, -1.6}, "TLB: known page", "", HIT, between(m.p, 0.04, 0.4), 6)
+				tag(
+					ui,
+					TLB + {0, 0.8, -1.6},
+					"TLB: known page",
+					"",
+					HIT,
+					between(m.p, 0.04, 0.4),
+					6,
+				)
 			}
 			trip := fly(walk_end, 0.58, m)
 			route({LSU, L1_AT, L2_AT, SLC_AT, MC_AT, cell}, trip)
@@ -923,7 +966,15 @@ levels :: proc(ui: ^dui.UI, light: ^Light, m: Moment) {
 		}
 		last := SPOTS[hop % len(SPOTS)]
 		ping(REGISTER, cell_at(last.x, last.y), m.u, HOP)
-		tag(ui, cell_at(last.x, last.y) + {0, 1.0, 0}, "next: read here", "", YOURS, appear(m, 0, 1), 8)
+		tag(
+			ui,
+			cell_at(last.x, last.y) + {0, 1.0, 0},
+			"next: read here",
+			"",
+			YOURS,
+			appear(m, 0, 1),
+			8,
+		)
 	case 1:
 		light.l1 = 0.8
 		ping(REGISTER, L1_AT, m.u, 0.35)
@@ -1082,7 +1133,8 @@ particles :: proc(ui: ^dui.UI, m: Moment) {
 			box(slot, {0.9, 0.35, 0.5}, TLB_COLOR, visible, 0.5)
 			// In order each entry points into this line. Shuffled, anywhere.
 			spot := SPOTS[(entry * 3 + 1) % len(SPOTS)]
-			to := cell_at(spot.x, spot.y) if shuffled else value_at(at, entry * stride + 4, LINE_LENGTH * 5, 1)
+			to :=
+				cell_at(spot.x, spot.y) if shuffled else value_at(at, entry * stride + 4, LINE_LENGTH * 5, 1)
 			for dot in 1 ..< 12 {
 				box(slot + (to - slot) * (f32(dot) / 12), 0.08, TLB_COLOR, 0.85 * visible, 1)
 			}
@@ -1130,7 +1182,8 @@ scene :: proc(ui: ^dui.UI, t: f64) {
 		from := SHOTS[previous]
 		if crossed {
 			// Arrive close, then pull back: from the chip, or from inside it.
-			from = CHIP if previous == .Bank else {view.target + (view.eye - view.target) * 0.45, view.target}
+			from =
+				CHIP if previous == .Bank else {view.target + (view.eye - view.target) * 0.45, view.target}
 			veil = 1 - video.ramp(t, start, 0.25, dui.EASE_IN_OUT)
 		}
 		move := video.ramp(t, start, 2.2, dui.EASE_IN_OUT)
@@ -1140,7 +1193,8 @@ scene :: proc(ui: ^dui.UI, t: f64) {
 		view.eye = view.target + (view.eye - view.target) * (1.14 - 0.14 * m.p)
 	}
 	label_fade = 1
-	if phase_idx + 1 < len(PHASES) && (PHASES[phase_idx + 1].shot == .Bank) != (phase.shot == .Bank) {
+	if phase_idx + 1 < len(PHASES) &&
+	   (PHASES[phase_idx + 1].shot == .Bank) != (phase.shot == .Bank) {
 		label_fade = 1 - video.ramp(t, start + phase.seconds - 1.2, 0.4, dui.EASE_IN_OUT)
 		dive := video.ramp(t, start + phase.seconds - 0.9, 0.9, dui.EASE_IN_OUT)
 		into := CHIP
@@ -1234,7 +1288,11 @@ scene :: proc(ui: ^dui.UI, t: f64) {
 			fill     = {6, 8, 18, 220},
 		}
 		if dui.box(ui, honest) {
-			dui.text(ui, "diagram: not to scale, layout simplified", {size = 19, color = dui.rgb(0x95a0c8)})
+			dui.text(
+				ui,
+				"diagram: not to scale, layout simplified",
+				{size = 19, color = dui.rgb(0x95a0c8)},
+			)
 		}
 
 		note := dui.Box {

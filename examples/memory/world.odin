@@ -124,13 +124,22 @@ die :: proc(light: Light) {
 		box({-5.0, 0.42, 0}, {2.45, 0.24, 11.0}, 0x16365f, 1, 0.8 * light.l2, .Silicon)
 		for col in 0 ..< 6 {
 			for row in 0 ..< CORES {
-				box({-5.9 + 0.36 * f32(col), 0.56, core_z(row)}, {0.22, 0.05, LINE_LENGTH}, 0x2a5c9c)
+				box(
+					{-5.9 + 0.36 * f32(col), 0.56, core_z(row)},
+					{0.22, 0.05, LINE_LENGTH},
+					0x2a5c9c,
+				)
 			}
 		}
 		box({-2.95, 0.42, 0}, {0.8, 0.24, 11.0}, SLC_COLOR, 1, 0.8 * light.slc, .Silicon)
 		// Memory controllers.
 		for part in 0 ..< 6 {
-			box({-2.15, 0.42, -4.6 + 1.84 * f32(part)}, {0.45, 0.24, 1.6}, 0x6a5430, kind = .Silicon)
+			box(
+				{-2.15, 0.42, -4.6 + 1.84 * f32(part)},
+				{0.45, 0.24, 1.6},
+				0x6a5430,
+				kind = .Silicon,
+			)
 		}
 	}
 	box({-7.0, 0.8, -1.2}, {10.7, 0.9, 14.8}, 0x4a5266, light.lid, kind = .Metal)
@@ -154,7 +163,14 @@ cpu_core :: proc(core_idx: int, light: Light) {
 
 	// Front end: the instruction cache, then fetch and decode.
 	box({-11.0, 0.78, z - 0.45}, {0.46, 0.18, 0.82}, mix(dim, 0x3f8f86, lift), kind = .Silicon)
-	box({-11.0, 0.8, z + 0.45}, {0.46, 0.22, 0.82}, mix(dim, 0x6474b8, lift), 1, on.fetch, .Silicon)
+	box(
+		{-11.0, 0.8, z + 0.45},
+		{0.46, 0.22, 0.82},
+		mix(dim, 0x6474b8, lift),
+		1,
+		on.fetch,
+		.Silicon,
+	)
 
 	// The 8 integer arithmetic units.
 	for unit in 0 ..< 8 {
@@ -201,7 +217,13 @@ traces :: proc() {
 // 128 byte line, not one cell.
 ram :: proc(light: Light) {
 	for z in ([2]f32{-2.65, 2.75}) {
-		box({5.83, 0.45, z}, {7.4, 0.6, 5.2}, EPOXY, max(1 - light.open, light.apart), kind = .Package)
+		box(
+			{5.83, 0.45, z},
+			{7.4, 0.6, 5.2},
+			EPOXY,
+			max(1 - light.open, light.apart),
+			kind = .Package,
+		)
 	}
 	if light.open <= 0 do return
 
@@ -253,9 +275,19 @@ cache_line :: proc(
 	wide, thin := girth * 1.9, step * 1.05
 	tray := [3]f32{math.lerp(wide, thin, turn), girth * 0.35, math.lerp(thin, wide, turn)}
 	for value in 0 ..< 32 {
-		box(value_at(at, value, step * 32, turn) - {0, girth * 0.55, 0}, tray, 0x8a4a22, alpha, 0.3)
+		box(
+			value_at(at, value, step * 32, turn) - {0, girth * 0.55, 0},
+			tray,
+			0x8a4a22,
+			alpha,
+			0.3,
+		)
 	}
-	cap := [3]f32{math.lerp(girth * 2.1, girth * 0.35, turn), girth * 1.6, math.lerp(girth * 0.35, girth * 2.1, turn)}
+	cap := [3]f32 {
+		math.lerp(girth * 2.1, girth * 0.35, turn),
+		girth * 1.6,
+		math.lerp(girth * 0.35, girth * 2.1, turn),
+	}
 	for end in ([2]f32{-0.5, 0.5}) {
 		box(at + along * end * (step * 32 + girth * 0.7), cap, 0xffc08a, alpha, 0.8)
 	}
@@ -289,7 +321,13 @@ arc :: proc(a, b: [3]f32, progress, height: f32) -> [3]f32 {
 }
 
 // The request travelling out: a small bright cube with a trail.
-probe :: proc(a, b: [3]f32, progress: f32, color: u32 = YOURS, height: f32 = 1.6, size: f32 = 0.3) {
+probe :: proc(
+	a, b: [3]f32,
+	progress: f32,
+	color: u32 = YOURS,
+	height: f32 = 1.6,
+	size: f32 = 0.3,
+) {
 	if progress <= 0 || progress >= 1 do return
 
 	for trail in 0 ..< 7 {
@@ -301,7 +339,13 @@ probe :: proc(a, b: [3]f32, progress: f32, color: u32 = YOURS, height: f32 = 1.6
 }
 
 // A probe that visits each stop in turn.
-route :: proc(stops: [][3]f32, progress: f32, color: u32 = YOURS, height: f32 = 1.2, size: f32 = 0.3) {
+route :: proc(
+	stops: [][3]f32,
+	progress: f32,
+	color: u32 = YOURS,
+	height: f32 = 1.2,
+	size: f32 = 0.3,
+) {
 	if progress <= 0 || progress >= 1 do return
 
 	scaled := progress * f32(len(stops) - 1)

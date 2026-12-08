@@ -196,4 +196,4 @@ run = 'scripts/web.nu t3; npx -y wrangler@latest deploy -c scripts/wrangler.json
 [tasks.format]
 description = "Format the Odin sources"
 shell = "nu -c"
-run = "for f in (git ls-files '*.odin' | lines | where not ($it | str starts-with 'dui/libs/sdl3/')) { odinfmt -w $f o> /dev/null }"
+run = "git ls-files '*.odin' ':!dui/libs' | lines | par-each {|f| odinfmt -w $f o> /dev/null } | ignore"
