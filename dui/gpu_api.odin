@@ -730,17 +730,26 @@ offscreen_destroy :: proc(renderer: ^Renderer) {
 	renderer^ = {}
 }
 
-// Waits for the GPU and returns a target's pixels, straight RGBA, in the temp allocator.
+// Waits for the GPU and returns a target's pixels, straight RGBA, in the temp allocator. Reading
+// frame after frame, give `into` (at least w*h*4 bytes): the pixels go there, and on macOS the
+// GPU's copy buffer is kept for the next read until renderer_trim.
 texture_read :: proc(
 	renderer: ^Renderer,
 	texture: Texture,
+	into: []u8 = nil,
 ) -> (
 	pixels: []u8,
 	w, h: int,
 	ok: bool,
 ) {
 	text_upload(renderer)
-	pixels_read, read_w, read_h, read_ok := gpu_read_texture(renderer, texture, max(u32), max(u32))
+	pixels_read, read_w, read_h, read_ok := gpu_read_texture(
+		renderer,
+		texture,
+		max(u32),
+		max(u32),
+		into,
+	)
 	release_doomed(renderer)
 	return pixels_read, int(read_w), int(read_h), read_ok
 }

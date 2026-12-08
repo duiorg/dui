@@ -350,8 +350,10 @@ stage_prepare :: proc(gpu: ^dui.Gpu_Region, stage: ^Stage) -> bool {
 		encoder->setVertexBytes(&lens, size_of(lens), 1)
 		draw_quads(encoder, shot.world[:], view, true)
 
+		// The overlays are placed in points, whatever the video's size in pixels.
+		half := [2]f32{width, height} / gpu.density / 2
 		flat := Lens {
-			proj   = la.matrix_ortho3d_f32(-width / 2, width / 2, -height / 2, height / 2, -1, 1),
+			proj   = la.matrix_ortho3d_f32(-half.x, half.x, -half.y, half.y, -1, 1),
 			jitter = jitter,
 			focus  = 1,
 		}

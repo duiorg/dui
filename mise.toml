@@ -66,6 +66,13 @@ depends = ["dist"]
 shell = "nu -c"
 run = 'mkdir build; odin run examples/promo -o:speed -out:build/promo $env.DUI'
 
+[tasks.preview]
+description = "Play a video example in a window without rendering it: mise run preview promo"
+depends = ["dist"]
+usage = 'arg "<name>" help="promo or video"'
+shell = "nu -c"
+run = 'mkdir build; let bin = $"build/($env.usage_name)-preview"; odin build $"examples/($env.usage_name)" -o:minimal $"-out:($bin)" $env.DUI; with-env {VIDEO_PREVIEW: 1} { ^$bin }'
+
 [tasks.build]
 description = "Build the gallery into build/gallery"
 depends = ["dist"]
@@ -74,7 +81,7 @@ run = 'mkdir build; odin build examples/gallery -vet -o:speed -out:build/gallery
 
 [tasks.test]
 description = "Headless tests of the whole library, and a check that the Metal shader is current"
-depends = ["test:unit", "test:gpu", "test:shader"]
+depends = ["test:unit", "test:gpu", "test:shader", "test:video"]
 
 [tasks."test:unit"]
 hide = true
@@ -87,6 +94,11 @@ hide = true
 depends = ["deps"]
 shell = "nu -c"
 run = "mkdir build; odin run tests/gpu -vet -out:build/gpu-tests"
+
+[tasks."test:video"]
+description = "The video renderer's frames agree, and match the run saved with --save (needs ffmpeg)"
+depends = ["deps"]
+run = "tests/video.nu"
 
 [tasks.bench]
 description = "What each kind of event costs, run in a hidden window and compared with build/bench/base.tsv"

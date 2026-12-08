@@ -118,12 +118,18 @@ main :: proc() {
 - `video.ramp` and `video.spring` go from 0 to 1 starting at a time you give.
 - Use `video.fade` for `Box.opacity`: a plain 0 means unset.
 - `hello-sheet.png`, 12 frames of the video, is written beside it.
+- `quality` is `.Draft` (half the size and frames, fastest), `.Standard` or `.Best` (twice the size, slowest). `range = {2, 4}` renders only those seconds.
+- Both can be set at run time: `VIDEO_QUALITY=draft VIDEO_RANGE=2:4`.
+- Up to 3 processes share the frames. Each extra one runs your program again up to `video.render`, so the scene must depend on `t` alone; `jobs = 1` or `VIDEO_JOBS=1` turns it off.
+- `VIDEO_PREVIEW=1` plays the video in a window instead of rendering it (no sound): space pauses, arrows seek (shift for 5 s), `,` `.` step a frame, drag the bar. Build the program again while it is open and it reloads at the same moment. `mise run preview promo`.
+- While trying things out, compile with `-o:minimal`: it builds much faster than `-o:speed`.
+- In your own Metal drawing, size things with `gpu.density`, or draft and best frame them differently.
 - No audio yet. See `examples/video`; `mise run promo` renders `examples/promo`, with 3D in its own Metal shaders.
 
 ## Develop
 
 - `dui/`: the package. The core makes no draw calls; `sdl_window.odin` is the public `Window` (input, focus, IME, screen readers through [AccessKit](https://accesskit.dev), menus), `sdl_*` the rest of the native host behind `dui.run` (macOS for now), `gpu_*` its renderer, `web_host.odin` the wasm host. `libs/` holds the C bindings, `testing/` a headless harness.
-- `video/`: renders a UI to an MP4.
+- `video/`: renders a UI to an MP4. Before changing it, `tests/video.nu --save`; then `mise run test:video` checks the frames stay the same.
 - `deps/`: builds SDL3, HarfBuzz, FreeType, SheenBidi, libunibreak and resvg from pinned sources and merges them with AccessKit into `dui/libdui.a`.
 - `examples/`: `todo` (the smallest app), `gallery` (every component), `t3` (a chat app), `7guis`, `spec` (the HTML Standard), `canvas` (an infinite canvas). One small app per feature: `styles`, `boxes`, `buttons`, `fields`, `menus`, `reorder`, `layers`, `focus`, `a11y`, `gpu`, `video` (writes `build/dui.mp4`); run one with `mise run example styles`. They import `libs:dui` and `libs:video` from `build/dist`, like an app.
 

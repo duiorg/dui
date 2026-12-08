@@ -1039,11 +1039,13 @@ gpu_capture :: proc(renderer: ^Renderer) -> (pixels: []u8, w, h: u32, ok: bool) 
 	return gpu_read_texture(renderer, renderer.main.texture, renderer.frame_w, renderer.frame_h)
 }
 
-// Waits for the GPU and returns the texture's pixels as straight RGBA in the temp allocator.
+// Waits for the GPU and returns the texture's pixels as straight RGBA, in `into` or the temp
+// allocator.
 gpu_read_texture :: proc(
 	renderer: ^Renderer,
 	handle: u32,
 	max_w, max_h: u32,
+	into: []u8 = nil,
 ) -> (
 	pixels: []u8,
 	w, h: u32,
@@ -1063,7 +1065,7 @@ gpu_read_texture :: proc(
 	sdl.ReleaseGPUFence(renderer.device, fence)
 	readbacks_mark(renderer, .Recorded, .Ready)
 
-	pixels, ok = download_pixels(renderer, download)
+	pixels, ok = download_pixels(renderer, download, into)
 	return pixels, download.w, download.h, ok
 }
 
@@ -1107,30 +1109,29 @@ gpu_download :: proc(renderer: ^Renderer, handle: u32, region: [4]u32, out: ^Rea
 	return true
 }
 
-// A finished download's pixels as straight RGBA in the temp allocator.
-download_pixels :: proc(renderer: ^Renderer, download: Readback) -> (pixels: []u8, ok: bool) {
-	w, h := download.w, download.h
+// A finished download's pixels as straight RGBA, in `into` or the temp allocator.
+download_pixels :: proc(
+	renderer: ^Renderer,
+	download: Readback,
+	into: []u8 = nil,
+) -> (
+	pixels: []u8,
+	ok: bool,
+) {
+	pixels = readback_destination(into, int(download.w * download.h * 4)) or_return
+
 	mapped := ([^]u8)(sdl.MapGPUTransferBuffer(renderer.device, download.buffer, false))
 	if mapped == nil do return nil, false
 
-	pixels = make([]u8, w * h * 4, context.temp_allocator)
-	copy(pixels, mapped[:w * h * 4])
+	copy(pixels, mapped[:len(pixels)])
 	sdl.UnmapGPUTransferBuffer(renderer.device, download.buffer)
 
-	for pixel_at := 0; pixel_at < len(pixels); pixel_at += 4 {
-		pixel := pixels[pixel_at:][:4]
-		if download.bgra {
-			pixel[0], pixel[2] = pixel[2], pixel[0]
-		}
-
-		alpha := u32(pixel[3])
-		if alpha > 0 && alpha < 255 {
-			pixel[0] = u8(min(u32(pixel[0]) * 255 / alpha, 255))
-			pixel[1] = u8(min(u32(pixel[1]) * 255 / alpha, 255))
-			pixel[2] = u8(min(u32(pixel[2]) * 255 / alpha, 255))
+	if download.bgra {
+		for pixel_at := 0; pixel_at < len(pixels); pixel_at += 4 {
+			pixels[pixel_at], pixels[pixel_at + 2] = pixels[pixel_at + 2], pixels[pixel_at]
 		}
 	}
-
+	unpremultiply(pixels)
 	return pixels, true
 }
 

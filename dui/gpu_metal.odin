@@ -115,6 +115,8 @@ Gpu_Backend :: struct {
 	upload_pipelines:  [3]Obj,
 	present_pipeline:  Obj,
 	download_pipeline: Obj,
+	// Kept from one texture_read into the caller's buffer to the next.
+	read_buffer:       ^Mtl_Buffer,
 	sampler:           Obj,
 	buffers:           [dynamic]Kept_Buffer,
 	free_buffers:      [dynamic]u32,
@@ -370,6 +372,7 @@ gpu_device_destroy :: proc(renderer: ^Renderer) {
 	for pipeline in renderer.upload_pipelines do release(pipeline)
 	release(renderer.present_pipeline)
 	release(renderer.download_pipeline)
+	release(renderer.read_buffer)
 	release(renderer.utility)
 	release(renderer.sampler)
 	release(renderer.queue)
@@ -1324,6 +1327,8 @@ gpu_trim :: proc(renderer: ^Renderer) {
 		lease^ = {}
 	}
 	shrink(&renderer.staging)
+	release(renderer.read_buffer)
+	renderer.read_buffer = nil
 }
 
 gpu_capture :: proc(renderer: ^Renderer) -> (pixels: []u8, w, h: u32, ok: bool) {
@@ -1334,20 +1339,28 @@ gpu_capture :: proc(renderer: ^Renderer) -> (pixels: []u8, w, h: u32, ok: bool) 
 	return gpu_read_texture(renderer, renderer.main.texture, renderer.frame_w, renderer.frame_h)
 }
 
-// Waits for the GPU and returns the texture's pixels as straight RGBA in the temp allocator.
+// Waits for the GPU and returns the texture's pixels as straight RGBA, in `into` or the temp
+// allocator.
 gpu_read_texture :: proc(
 	renderer: ^Renderer,
 	handle: u32,
 	max_w, max_h: u32,
+	into: []u8 = nil,
 ) -> (
 	pixels: []u8,
 	w, h: u32,
 	ok: bool,
 ) {
+	// A caller with its own buffer reads again and again; a new copy buffer each time is slow.
 	download: Readback
-	if !gpu_download(renderer, handle, {0, 0, max_w, max_h}, &download) do return nil, download.w, download.h, false
+	if into != nil do download.buffer, renderer.read_buffer = renderer.read_buffer, nil
+	defer if into != nil {
+		renderer.read_buffer = download.buffer
+	} else {
+		release(download.buffer)
+	}
 
-	defer release(download.buffer)
+	if !gpu_download(renderer, handle, {0, 0, max_w, max_h}, &download) do return nil, download.w, download.h, false
 
 	fence := gpu_submit_fenced(renderer)
 	if fence == nil do return nil, download.w, download.h, false
@@ -1356,11 +1369,12 @@ gpu_read_texture :: proc(
 	gpu_fence_release(renderer, fence)
 	readbacks_mark(renderer, .Recorded, .Ready)
 
-	pixels, ok = download_pixels(renderer, download)
+	pixels, ok = download_pixels(renderer, download, into)
 	return pixels, download.w, download.h, ok
 }
 
-// Records a copy of the texture into a new shared buffer on the frame's command buffer.
+// Records a copy of the texture into a shared buffer on the frame's command buffer: out.buffer
+// when it is there and big enough, else a new one.
 // region: x, y and the most width and height to read.
 gpu_download :: proc(renderer: ^Renderer, handle: u32, region: [4]u32, out: ^Readback) -> bool {
 	command_buffer := ensure_cmd(renderer)
@@ -1374,7 +1388,12 @@ gpu_download :: proc(renderer: ^Renderer, handle: u32, region: [4]u32, out: ^Rea
 	if region.x >= source.w || region.y >= source.h do return false
 	out.w = min(region[2], source.w - region.x)
 	out.h = min(region[3], source.h - region.y)
-	out.buffer = new_buffer(renderer, int(out.w * out.h * 4))
+	bytes := int(out.w * out.h * 4)
+	if out.buffer != nil && int(msg(UInt, out.buffer, "length")) < bytes {
+		release(out.buffer)
+		out.buffer = nil
+	}
+	if out.buffer == nil do out.buffer = new_buffer(renderer, bytes)
 	if out.buffer == nil do return false
 
 	size := [4]u32{region.x, region.y, out.w, out.h}
@@ -1391,22 +1410,20 @@ gpu_download :: proc(renderer: ^Renderer, handle: u32, region: [4]u32, out: ^Rea
 	return true
 }
 
-// A finished download's pixels as straight RGBA in the temp allocator.
-download_pixels :: proc(renderer: ^Renderer, download: Readback) -> (pixels: []u8, ok: bool) {
-	w, h := download.w, download.h
+// A finished download's pixels as straight RGBA, in `into` or the temp allocator.
+download_pixels :: proc(
+	renderer: ^Renderer,
+	download: Readback,
+	into: []u8 = nil,
+) -> (
+	pixels: []u8,
+	ok: bool,
+) {
 	if download.buffer == nil do return nil, false
 
-	pixels = make([]u8, w * h * 4, context.temp_allocator)
-	copy(pixels, contents(download.buffer)[:w * h * 4])
-	for pixel_at := 0; pixel_at < len(pixels); pixel_at += 4 {
-		pixel := pixels[pixel_at:][:4]
-		alpha := u32(pixel[3])
-		if alpha > 0 && alpha < 255 {
-			pixel[0] = u8(min(u32(pixel[0]) * 255 / alpha, 255))
-			pixel[1] = u8(min(u32(pixel[1]) * 255 / alpha, 255))
-			pixel[2] = u8(min(u32(pixel[2]) * 255 / alpha, 255))
-		}
-	}
+	pixels = readback_destination(into, int(download.w * download.h * 4)) or_return
+	copy(pixels, contents(download.buffer)[:len(pixels)])
+	unpremultiply(pixels)
 	return pixels, true
 }
 
