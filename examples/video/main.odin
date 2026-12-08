@@ -4,7 +4,7 @@ package main
 import "core:math"
 import "core:os"
 import "libs:dui"
-import "libs:dui/video"
+import "libs:video"
 
 code := `scene :: proc(ui: ^dui.UI, t: f64) { ... }
 

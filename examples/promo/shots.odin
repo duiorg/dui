@@ -7,7 +7,7 @@ import "core:fmt"
 import "core:math"
 import la "core:math/linalg"
 import "libs:dui"
-import "libs:dui/video"
+import "libs:video"
 
 FOV :: 40 * math.RAD_PER_DEG
 // Where a point is a pixel at z = 0.

@@ -3,8 +3,8 @@
 // by ffmpeg.
 package video
 
-import dui ".."
-import sdl "../libs/sdl3"
+import dui "../dui"
+import sdl "../dui/libs/sdl3"
 import "base:runtime"
 import "core:c/libc"
 import "core:fmt"

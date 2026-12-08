@@ -1,7 +1,7 @@
 #+build darwin, linux
 package video
 
-import dui ".."
+import dui "../dui"
 import "core:math"
 
 // Values from the time alone, so a frame looks the same however you got to it.

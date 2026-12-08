@@ -101,7 +101,7 @@ if dui.window_apply(&win, out) do run_again() // a native menu closed
 
 ## Videos
 
-`dui/video` renders a UI to an MP4, without a window. Needs `ffmpeg`.
+`video/` renders a UI to an MP4, without a window. It is not in the zip: copy it next to `libs/dui` as `libs/video`. Needs `ffmpeg`.
 
 ```odin
 scene :: proc(ui: ^dui.UI, t: f64) {
@@ -123,8 +123,9 @@ main :: proc() {
 ## Develop
 
 - `dui/`: the package. The core makes no draw calls; `sdl_window.odin` is the public `Window` (input, focus, IME, screen readers through [AccessKit](https://accesskit.dev), menus), `sdl_*` the rest of the native host behind `dui.run` (macOS for now), `gpu_*` its renderer, `web_host.odin` the wasm host. `libs/` holds the C bindings, `testing/` a headless harness.
+- `video/`: renders a UI to an MP4.
 - `deps/`: builds SDL3, HarfBuzz, FreeType, SheenBidi, libunibreak and resvg from pinned sources and merges them with AccessKit into `dui/libdui.a`.
-- `examples/`: `todo` (the smallest app), `gallery` (every component), `t3` (a chat app), `7guis`, `spec` (the HTML Standard), `canvas` (an infinite canvas). One small app per feature: `styles`, `boxes`, `buttons`, `fields`, `menus`, `reorder`, `layers`, `focus`, `a11y`, `gpu`, `video` (writes `build/dui.mp4`); run one with `mise run example styles`. They import `libs:dui` from `build/dist`, like an app.
+- `examples/`: `todo` (the smallest app), `gallery` (every component), `t3` (a chat app), `7guis`, `spec` (the HTML Standard), `canvas` (an infinite canvas). One small app per feature: `styles`, `boxes`, `buttons`, `fields`, `menus`, `reorder`, `layers`, `focus`, `a11y`, `gpu`, `video` (writes `build/dui.mp4`); run one with `mise run example styles`. They import `libs:dui` and `libs:video` from `build/dist`, like an app.
 
 Needs macOS, [mise](https://mise.jdx.dev), cmake and Rust. `mise tasks` lists everything.
 

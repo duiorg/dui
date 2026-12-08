@@ -5,7 +5,7 @@ import "core:fmt"
 import "core:math"
 import "core:os"
 import "libs:dui"
-import "libs:dui/video"
+import "libs:video"
 
 FPS :: 60
 

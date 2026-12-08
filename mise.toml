@@ -12,13 +12,14 @@ outputs = ["dui/libdui.a"]
 run = "deps/build.nu"
 
 [tasks.dist]
-description = "Copy the dui package into build/dist/dui and zip it as build/dui-macos-arm64.zip"
+description = "Copy dui and video into build/dist, and zip dui as build/dui-macos-arm64.zip"
 depends = ["deps"]
-sources = ["dui/**/*", "LICENSE"]
-outputs = ["build/dui-macos-arm64.zip", "build/dist/dui/libdui.a"]
+sources = ["dui/**/*", "video/*", "LICENSE"]
+outputs = ["build/dui-macos-arm64.zip", "build/dist/dui/libdui.a", "build/dist/video/*"]
 shell = "nu -c"
 run = [
   "mkdir build/dist/dui; rsync -a --delete --exclude gpu.wgsl --exclude '*.spv' --exclude libdui_linux.a dui/ LICENSE build/dist/dui/",
+  "rsync -a --delete video/ build/dist/video/",
   "rm -f build/dui-macos-arm64.zip; cd build/dist; ^zip -qr ../dui-macos-arm64.zip dui",
 ]
 
