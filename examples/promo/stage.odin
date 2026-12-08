@@ -179,7 +179,11 @@ setup :: proc(stage: ^Stage, device: ^MTL.Device, format: MTL.PixelFormat, size:
 	stage.sample = render_texture(device, size.x, size.y)
 	stage.sum = render_texture(device, size.x, size.y)
 	for &level, level_idx in stage.bloom {
-		level = render_texture(device, max(size.x >> uint(level_idx + 1), 1), max(size.y >> uint(level_idx + 1), 1))
+		level = render_texture(
+			device,
+			max(size.x >> uint(level_idx + 1), 1),
+			max(size.y >> uint(level_idx + 1), 1),
+		)
 	}
 }
 
@@ -371,7 +375,14 @@ stage_prepare :: proc(gpu: ^dui.Gpu_Region, stage: ^Stage) -> bool {
 		source = level
 	}
 	for level_idx := BLOOM_LEVELS - 1; level_idx > 0; level_idx -= 1 {
-		full_screen(commands, stage.up, stage.bloom[level_idx], stage.bloom[level_idx - 1], .Load, 0)
+		full_screen(
+			commands,
+			stage.up,
+			stage.bloom[level_idx],
+			stage.bloom[level_idx - 1],
+			.Load,
+			0,
+		)
 	}
 
 	look := stage.shots[SAMPLES / 2].look

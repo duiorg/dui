@@ -164,7 +164,10 @@ sheet_keys :: proc(ui: ^dui.UI, cells_state: ^Cells) {
 
 start_edit :: proc(cells_state: ^Cells) {
 	strings.builder_reset(&cells_state.draft)
-	strings.write_string(&cells_state.draft, cells_state.grid[cells_state.selected.x][cells_state.selected.y].formula)
+	strings.write_string(
+		&cells_state.draft,
+		cells_state.grid[cells_state.selected.x][cells_state.selected.y].formula,
+	)
 
 	cells_state.editing = true
 	cells_state.focused = false
@@ -290,7 +293,9 @@ factor :: proc(parser: ^Parser) -> f64 {
 
 	start := parser.pos
 	for parser.pos < len(parser.src) &&
-	    (is_alpha(parser.src[parser.pos]) || is_digit(parser.src[parser.pos]) || parser.src[parser.pos] == '.') {
+	    (is_alpha(parser.src[parser.pos]) ||
+			    is_digit(parser.src[parser.pos]) ||
+			    parser.src[parser.pos] == '.') {
 		parser.pos += 1
 	}
 	word := parser.src[start:parser.pos]
@@ -355,7 +360,9 @@ range_or_expr :: proc(parser: ^Parser) -> []f64 {
 
 	start := parser.pos
 	for parser.pos < len(parser.src) &&
-	    (is_alpha(parser.src[parser.pos]) || is_digit(parser.src[parser.pos]) || parser.src[parser.pos] == ':') {
+	    (is_alpha(parser.src[parser.pos]) ||
+			    is_digit(parser.src[parser.pos]) ||
+			    parser.src[parser.pos] == ':') {
 		parser.pos += 1
 	}
 

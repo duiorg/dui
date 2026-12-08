@@ -17,7 +17,11 @@ tm_app :: proc(ui: ^dui.UI, data: rawptr) {
 	if dui.column(ui, {padding = dui.all(20), gap = 10}) {
 		dui.field(ui, &state.name, {label = "Name", width = dui.fixed(300)})
 		dui.field(ui, &state.locked, {label = "Locked", read_only = true, width = dui.fixed(300)})
-		dui.field(ui, &state.scratch, {label = "Scratch", no_context_menu = true, width = dui.fixed(300)})
+		dui.field(
+			ui,
+			&state.scratch,
+			{label = "Scratch", no_context_menu = true, width = dui.fixed(300)},
+		)
 		dui.text(ui, state.body, {selectable = true, width = dui.fixed(300)})
 	}
 }
@@ -113,7 +117,11 @@ field_menu_right_click_selection :: proc(t: ^testing.T) {
 		text_node := dt.find(&harness, .Text_Field, "Name")
 		text_x := text_node.rect.x + 10
 		text_y := text_node.rect.y + text_node.rect.h / 2
-		dt.drag(&harness, {text_x + FAKE_CHAR_WIDTH * 1.2, text_y}, {text_x + FAKE_CHAR_WIDTH * 4.2, text_y})
+		dt.drag(
+			&harness,
+			{text_x + FAKE_CHAR_WIDTH * 1.2, text_y},
+			{text_x + FAKE_CHAR_WIDTH * 4.2, text_y},
+		)
 		sel_start, sel_end := sel(&harness, .Text_Field, "Name")
 		testing.expect_value(t, sel_start, 1)
 		testing.expect_value(t, sel_end, 4)
@@ -200,7 +208,10 @@ selectable_right_click_keeps_word_selection :: proc(t: ^testing.T) {
 	defer tm_teardown(&harness, &state)
 
 	text_node := dt.find(&harness, .Static_Text, state.body)
-	word_pos := dui.Vec2{text_node.rect.x + FAKE_CHAR_WIDTH * 7.2, text_node.rect.y + text_node.rect.h / 2}
+	word_pos := dui.Vec2 {
+		text_node.rect.x + FAKE_CHAR_WIDTH * 7.2,
+		text_node.rect.y + text_node.rect.h / 2,
+	}
 	dt.double_click(&harness, word_pos)
 	sel_start, sel_end := sel(&harness, .Static_Text, state.body)
 	testing.expect_value(t, sel_start, 6)
@@ -214,5 +225,9 @@ selectable_right_click_keeps_word_selection :: proc(t: ^testing.T) {
 
 	dt.key(&harness, .Escape)
 	dt.key(&harness, .Menu)
-	testing.expect(t, dt.has(&harness, .Menu_Item, "Select All"), "menu key opens the selectable text menu")
+	testing.expect(
+		t,
+		dt.has(&harness, .Menu_Item, "Select All"),
+		"menu key opens the selectable text menu",
+	)
 }

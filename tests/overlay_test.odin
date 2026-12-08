@@ -30,7 +30,11 @@ o_app :: proc(ui: ^dui.UI, data: rawptr) {
 		if dui.button(ui, "Outside").clicked {
 			state.outside += 1
 		}
-		if dui.dialog(ui, &state.dialog_open, {title = "Edit profile", description = "Make changes"}) {
+		if dui.dialog(
+			ui,
+			&state.dialog_open,
+			{title = "Edit profile", description = "Make changes"},
+		) {
 			dui.field(ui, &state.name, {label = "Display name"})
 			if dui.row(ui, {gap = 8}) {
 				if dui.button(ui, "Cancel").clicked {
@@ -195,7 +199,11 @@ overlays_fade_out_without_taking_input :: proc(t: ^testing.T) {
 	testing.expect(t, !state.popover_open)
 	testing.expect_value(t, dt.focused(&harness).label, "Options")
 	testing.expect(t, harness.out.wake_at > 0, "keeps animating while it fades")
-	testing.expect(t, !dt.has(&harness, .Button, "Inner"), "closing popover is hidden from accessibility")
+	testing.expect(
+		t,
+		!dt.has(&harness, .Button, "Inner"),
+		"closing popover is hidden from accessibility",
+	)
 
 	hidden := 0
 	for command in harness.out.commands {
@@ -214,7 +222,11 @@ overlays_fade_out_without_taking_input :: proc(t: ^testing.T) {
 
 	dt.advance(&harness, 0.3)
 	for command in harness.out.commands {
-		testing.expect(t, !(command.kind == .Text && command.text == "Popover body"), "gone after the fade")
+		testing.expect(
+			t,
+			!(command.kind == .Text && command.text == "Popover body"),
+			"gone after the fade",
+		)
 	}
 }
 
@@ -323,7 +335,10 @@ Float_App :: struct {
 float_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Float_App)(data)
 	if dui.row(ui, {padding = dui.all(10), gap = 10}) {
-		canvas := dui.region(ui, {width = dui.fixed(300), height = dui.fixed(300), focusable = true, label = "Canvas"})
+		canvas := dui.region(
+			ui,
+			{width = dui.fixed(300), height = dui.fixed(300), focusable = true, label = "Canvas"},
+		)
 		state.canvas = canvas.id
 		if canvas.went_down[.Left] {
 			state.canvas_downs += 1
@@ -336,7 +351,10 @@ float_app :: proc(ui: ^dui.UI, data: rawptr) {
 				fill    = dui.rgb(0xffffff),
 				label   = "Picker",
 			}
-			if dui.layer(ui, {anchor = {mode = .Point, rect = {50, 50, 0, 0}}, keep_focus = true, box = panel}) {
+			if dui.layer(
+				ui,
+				{anchor = {mode = .Point, rect = {50, 50, 0, 0}}, keep_focus = true, box = panel},
+			) {
 				if dui.button(ui, "Inside").clicked {
 					state.inside += 1
 				}
@@ -425,7 +443,10 @@ takes_app :: proc(ui: ^dui.UI, data: rawptr) {
 			height = dui.fixed(80),
 			fill   = dui.rgb(0xffffff),
 		}
-		if dui.layer(ui, {anchor = {mode = .Point, rect = {300, 100, 0, 0}}, keep_focus = true, box = panel}) {
+		if dui.layer(
+			ui,
+			{anchor = {mode = .Point, rect = {300, 100, 0, 0}}, keep_focus = true, box = panel},
+		) {
 			_ = dui.button(ui, "Kept")
 		}
 	}
@@ -458,7 +479,11 @@ layer_takes_keys_and_pointer :: proc(t: ^testing.T) {
 	testing.expect_value(t, len(harness.ui.open_layers), 1)
 	testing.expect(t, harness.ui.open_layers[0].keep_focus, "open layer records keep_focus")
 	testing.expect(t, !dui.layer_takes_keys(&harness.ui), "keep_focus layer leaves keys")
-	testing.expect(t, !dui.layer_takes_pointer(&harness.ui), "keep_focus layer leaves the pointer outside it")
+	testing.expect(
+		t,
+		!dui.layer_takes_pointer(&harness.ui),
+		"keep_focus layer leaves the pointer outside it",
+	)
 
 	dt.move(&harness, {320, 120})
 	testing.expect(t, dui.layer_takes_pointer(&harness.ui), "pointer over the layer")

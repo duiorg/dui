@@ -53,19 +53,32 @@ rows_app :: proc(ui: ^dui.UI, data: rawptr) {
 			label := fmt.tprintf("Row %d", row)
 			if state.wraps {
 				if dui.box(ui, {width = dui.grow(), role = .Group, label = label}) {
-					dui.text(ui, "many words that wrap onto more lines as the list gets narrower than it was")
+					dui.text(
+						ui,
+						"many words that wrap onto more lines as the list gets narrower than it was",
+					)
 				}
 			} else if state.buttons {
 				if dui.box(
 					ui,
-					{width = dui.grow(), height = dui.fixed(rows_height(state, row)), role = .Group, label = label},
+					{
+						width = dui.grow(),
+						height = dui.fixed(rows_height(state, row)),
+						role = .Group,
+						label = label,
+					},
 				) {
 					dui.button(ui, fmt.tprintf("Button %d", row))
 				}
 			} else {
 				if dui.box(
 					ui,
-					{width = dui.grow(), height = dui.fixed(rows_height(state, row)), role = .Group, label = label},
+					{
+						width = dui.grow(),
+						height = dui.fixed(rows_height(state, row)),
+						role = .Group,
+						label = label,
+					},
 				) {}
 			}
 		}
@@ -107,7 +120,12 @@ rows_first_shown :: proc(harness: ^dt.Harness, state: ^Rows_App) -> (int, dui.Re
 }
 
 // The rows built cover the view with no gap and no overlap.
-rows_cover :: proc(t: ^testing.T, harness: ^dt.Harness, state: ^Rows_App, loc := #caller_location) {
+rows_cover :: proc(
+	t: ^testing.T,
+	harness: ^dt.Harness,
+	state: ^Rows_App,
+	loc := #caller_location,
+) {
 	if state.count == 0 do return
 
 	top, bottom: f32 = 1e9, -1e9
@@ -200,7 +218,14 @@ rows_mixed_heights_hold_still :: proc(t: ^testing.T) {
 		dt.wheel(&harness, dt.center(list), {0, delta})
 		after, ok := rows_rect(&harness, row)
 		testing.expectf(t, ok, "row %d still built", row)
-		testing.expectf(t, after.y == before.y + delta, "row %d moved %v, not %v", row, after.y - before.y, delta)
+		testing.expectf(
+			t,
+			after.y == before.y + delta,
+			"row %d moved %v, not %v",
+			row,
+			after.y - before.y,
+			delta,
+		)
 		rows_cover(t, &harness, &state)
 	}
 }
@@ -235,7 +260,12 @@ rows_top_and_end_are_exact :: proc(t: ^testing.T) {
 	for _ in 0 ..< 2000 {
 		dt.wheel(&harness, dt.center(list), {0, -37})
 		if rect, ok := rows_rect(&harness, 999); ok {
-			testing.expectf(t, rect.y + rect.h >= ROWS_VIEW - 10, "no gap below the last row: %v", rect)
+			testing.expectf(
+				t,
+				rect.y + rect.h >= ROWS_VIEW - 10,
+				"no gap below the last row: %v",
+				rect,
+			)
 		}
 		scroll := rows_scroll(&harness, &state)
 		if scroll.offset.y >= scroll.content.y - scroll.view.y do break
@@ -314,7 +344,12 @@ rows_width_change_measures_again :: proc(t: ^testing.T) {
 	testing.expect(t, narrow.h > wide.h, "rows wrap when narrower")
 	rows_cover(t, &harness, &state)
 	content := rows_scroll(&harness, &state).content.y
-	testing.expectf(t, abs(content - 1000 * narrow.h) < 1, "content from the new heights only: %v", content)
+	testing.expectf(
+		t,
+		abs(content - 1000 * narrow.h) < 1,
+		"content from the new heights only: %v",
+		content,
+	)
 
 	rows_jump(&harness, &state, 5000)
 	rows_cover(t, &harness, &state)
@@ -520,7 +555,11 @@ rows_keys_tab_and_pointer_moves :: proc(t: ^testing.T) {
 	for _ in 0 ..< 30 do dt.key(&harness, .Tab)
 	testing.expect_value(t, dt.focused(&harness).label, "Button 30")
 	focused := dt.focused(&harness)
-	testing.expect(t, focused.rect.y >= 0 && focused.rect.y + focused.rect.h <= ROWS_VIEW, "Tab reveals the row")
+	testing.expect(
+		t,
+		focused.rect.y >= 0 && focused.rect.y + focused.rect.h <= ROWS_VIEW,
+		"Tab reveals the row",
+	)
 	rows_cover(t, &harness, &state)
 }
 
@@ -578,15 +617,27 @@ Rows_Case :: struct {
 rows_case_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Rows_Case)(data)
 	clear(&state.built)
-	if dui.column(ui, {width = dui.grow(), height = dui.fixed(ROWS_VIEW), select_text = state.selects}) {
+	if dui.column(
+		ui,
+		{width = dui.grow(), height = dui.fixed(ROWS_VIEW), select_text = state.selects},
+	) {
 		if state.hidden do return
 		if state.plain {
-			if dui.scroll(ui, {width = dui.grow(), height = dui.grow(), role = .Scroll_Area, label = "List"}) {
+			if dui.scroll(
+				ui,
+				{width = dui.grow(), height = dui.grow(), role = .Scroll_Area, label = "List"},
+			) {
 				for row in 0 ..< state.count {
 					label := fmt.tprintf("Row %d", row)
 					if dui.box(
 						ui,
-						{key = u64(row), width = dui.grow(), height = dui.fixed(40), role = .Group, label = label},
+						{
+							key = u64(row),
+							width = dui.grow(),
+							height = dui.fixed(40),
+							role = .Group,
+							label = label,
+						},
 					) {
 						dui.text(ui, label)
 					}
@@ -612,7 +663,12 @@ rows_case_app :: proc(ui: ^dui.UI, data: rawptr) {
 					if dui.box(ui, {width = dui.grow(), role = .Group, label = label}) {
 						if dui.scroll(
 							ui,
-							{width = dui.grow(), height = dui.fixed(100), role = .Scroll_Area, label = "Inner"},
+							{
+								width = dui.grow(),
+								height = dui.fixed(100),
+								role = .Scroll_Area,
+								label = "Inner",
+							},
 						) {
 							for line in 0 ..< 1000 {
 								dui.text(ui, fmt.tprintf("Line %d", line), {key = u64(line)})
@@ -621,19 +677,51 @@ rows_case_app :: proc(ui: ^dui.UI, data: rawptr) {
 					}
 				case state.empty:
 				case state.fields && row == 3:
-					if dui.box(ui, {width = dui.grow(), height = dui.fixed(height), role = .Group, label = label}) {
+					if dui.box(
+						ui,
+						{
+							width = dui.grow(),
+							height = dui.fixed(height),
+							role = .Group,
+							label = label,
+						},
+					) {
 						dui.field(ui, &state.note, {label = "Note", width = dui.fixed(300)})
 					}
 				case state.buttons:
-					if dui.box(ui, {width = dui.grow(), height = dui.fixed(height), role = .Group, label = label}) {
+					if dui.box(
+						ui,
+						{
+							width = dui.grow(),
+							height = dui.fixed(height),
+							role = .Group,
+							label = label,
+						},
+					) {
 						dui.button(ui, fmt.tprintf("Button %d", row))
 					}
 				case state.selects:
-					if dui.box(ui, {width = dui.grow(), height = dui.fixed(height), role = .Group, label = label}) {
+					if dui.box(
+						ui,
+						{
+							width = dui.grow(),
+							height = dui.fixed(height),
+							role = .Group,
+							label = label,
+						},
+					) {
 						dui.text(ui, label)
 					}
 				case:
-					if dui.box(ui, {width = dui.grow(), height = dui.fixed(height), role = .Group, label = label}) {}
+					if dui.box(
+						ui,
+						{
+							width = dui.grow(),
+							height = dui.fixed(height),
+							role = .Group,
+							label = label,
+						},
+					) {}
 				}
 				if state.break_at > 0 && len(state.built) >= state.break_at do break
 			}
@@ -768,7 +856,12 @@ rows_empty_rows_build_little :: proc(t: ^testing.T) {
 
 	dt.tick(&harness)
 	dt.frame(&harness)
-	testing.expectf(t, len(state.built) < 100, "rows of nothing built %d rows in a frame", len(state.built))
+	testing.expectf(
+		t,
+		len(state.built) < 100,
+		"rows of nothing built %d rows in a frame",
+		len(state.built),
+	)
 }
 
 // Select all + copy in a region around a list copies every row, as with a plain scroll.
@@ -790,7 +883,13 @@ rows_copy_all_copies_every_row :: proc(t: ^testing.T) {
 		dt.key(&harness, .C, {.Cmd})
 		copied := dt.clipboard(&harness)
 		what := "a plain scroll" if plain else "rows"
-		testing.expectf(t, strings.contains(copied, "Row 49"), "%s: copy holds the last row: %q", what, copied)
+		testing.expectf(
+			t,
+			strings.contains(copied, "Row 49"),
+			"%s: copy holds the last row: %q",
+			what,
+			copied,
+		)
 	}
 }
 
@@ -813,7 +912,12 @@ rows_scroll_inside_a_row_still_culls :: proc(t: ^testing.T) {
 	for node in harness.ui.nodes {
 		if node.kind == .Text do texts += 1
 	}
-	testing.expectf(t, texts < 100, "a 100 px scroll of 1000 lines inside a row built %d text nodes", texts)
+	testing.expectf(
+		t,
+		texts < 100,
+		"a 100 px scroll of 1000 lines inside a row built %d text nodes",
+		texts,
+	)
 }
 
 // Far down a long list, where f32 offsets step by 4, a scroll_to a few px away still moves.
@@ -878,7 +982,13 @@ rows_follow_the_end :: proc(t: ^testing.T) {
 		dt.frame(&harness)
 		end, ok := rows_rect(&harness, count - 1)
 		testing.expectf(t, ok, "row %d built", count - 1)
-		testing.expectf(t, end.y + end.h == ROWS_VIEW, "%d rows: the last ends at the bottom: %v", count, end)
+		testing.expectf(
+			t,
+			end.y + end.h == ROWS_VIEW,
+			"%d rows: the last ends at the bottom: %v",
+			count,
+			end,
+		)
 	}
 
 	state.last_h = 150
@@ -977,7 +1087,14 @@ rows_smooth_glides :: proc(t: ^testing.T) {
 		dt.advance(&harness, 2)
 		after, ok := rows_rect(&harness, row)
 		testing.expectf(t, ok, "row %d still built", row)
-		testing.expectf(t, after.y == before.y - 30, "at %v the glide moved row %d by %v", y, row, after.y - before.y)
+		testing.expectf(
+			t,
+			after.y == before.y - 30,
+			"at %v the glide moved row %d by %v",
+			y,
+			row,
+			after.y - before.y,
+		)
 		rows_cover(t, &harness, &state)
 	}
 }
@@ -1030,7 +1147,12 @@ rows_drag_the_thumb :: proc(t: ^testing.T) {
 	bar_x := list.rect.x + list.rect.w - 6
 	dt.drag(&harness, {bar_x, list.rect.y + 5}, {bar_x, list.rect.y + 200})
 	first, _ := rows_first_shown(&harness, &state)
-	testing.expectf(t, first > 300 && first < 700, "half way down the bar is about half way down the rows: %d", first)
+	testing.expectf(
+		t,
+		first > 300 && first < 700,
+		"half way down the bar is about half way down the rows: %d",
+		first,
+	)
 	rows_cover(t, &harness, &state)
 
 	dt.drag(&harness, {bar_x, list.rect.y + 200}, {bar_x, list.rect.y + 1000})
@@ -1056,7 +1178,12 @@ rows_page_up_and_down :: proc(t: ^testing.T) {
 	dt.click(&harness, dt.center(list))
 	dt.key(&harness, .Page_Down)
 	page := rows_scroll(&harness, &state).offset.y
-	testing.expectf(t, page > ROWS_VIEW / 2 && page <= ROWS_VIEW, "a page is about the view: %v", page)
+	testing.expectf(
+		t,
+		page > ROWS_VIEW / 2 && page <= ROWS_VIEW,
+		"a page is about the view: %v",
+		page,
+	)
 	row := int(page / 40)
 	rect, _ := rows_rect(&harness, row)
 	testing.expect_value(t, rect.y, f32(row) * 40 - page)
@@ -1091,7 +1218,10 @@ rows_pair_app :: proc(ui: ^dui.UI, data: rawptr) {
 				for row in dui.rows_next(ui, &list) {
 					state.built[side] += 1
 					label := fmt.tprintf("%s %d", name, row)
-					if dui.box(ui, {width = dui.grow(), height = dui.fixed(40), role = .Group, label = label}) {}
+					if dui.box(
+						ui,
+						{width = dui.grow(), height = dui.fixed(40), role = .Group, label = label},
+					) {}
 				}
 			}
 		}

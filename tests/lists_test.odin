@@ -38,8 +38,19 @@ l_app :: proc(ui: ^dui.UI, data: rawptr) {
 					dui.option(ui, fruit)
 				}
 			}
-			dui.select(ui, &state.select, FRUITS[:], {label = "Fruit select", placeholder = "Pick one"})
-			dui.combobox(ui, &state.query, &state.combo, FRUITS[:], {label = "Fruit search", placeholder = "Search"})
+			dui.select(
+				ui,
+				&state.select,
+				FRUITS[:],
+				{label = "Fruit select", placeholder = "Pick one"},
+			)
+			dui.combobox(
+				ui,
+				&state.query,
+				&state.combo,
+				FRUITS[:],
+				{label = "Fruit search", placeholder = "Search"},
+			)
 		}
 		if dui.scroll(
 			ui,
@@ -90,7 +101,8 @@ listbox_keyboard_selection :: proc(t: ^testing.T) {
 
 	strawberry := dt.find(&harness, .Option, "Strawberry")
 	listbox_node := dt.find(&harness, .Listbox, "Fruit list")
-	strawberry_inside := strawberry.rect.y + strawberry.rect.h <= listbox_node.rect.y + listbox_node.rect.h + 0.5
+	strawberry_inside :=
+		strawberry.rect.y + strawberry.rect.h <= listbox_node.rect.y + listbox_node.rect.h + 0.5
 	testing.expect(t, strawberry_inside && strawberry.rect.h > 20, "scrolled into view")
 
 	dt.paste_text(&harness, "m")
@@ -154,9 +166,21 @@ combobox_filter_and_commit :: proc(t: ^testing.T) {
 
 	dt.click_on(&harness, .Combobox, "Fruit search")
 	dt.type(&harness, "berr")
-	testing.expect(t, dt.has_in(&harness, .Listbox, "Fruit search", .Option, "Blueberry"), "blueberry shown")
-	testing.expect(t, dt.has_in(&harness, .Listbox, "Fruit search", .Option, "Strawberry"), "strawberry shown")
-	testing.expect(t, !dt.has_in(&harness, .Listbox, "Fruit search", .Option, "Apple"), "apple filtered")
+	testing.expect(
+		t,
+		dt.has_in(&harness, .Listbox, "Fruit search", .Option, "Blueberry"),
+		"blueberry shown",
+	)
+	testing.expect(
+		t,
+		dt.has_in(&harness, .Listbox, "Fruit search", .Option, "Strawberry"),
+		"strawberry shown",
+	)
+	testing.expect(
+		t,
+		!dt.has_in(&harness, .Listbox, "Fruit search", .Option, "Apple"),
+		"apple filtered",
+	)
 
 	combobox := dt.find(&harness, .Combobox, "Fruit search")
 	testing.expect(t, combobox.active != 0, "active descendant")
@@ -202,7 +226,8 @@ scroll_wheel_keyboard_scrollbar :: proc(t: ^testing.T) {
 	first_row := dt.find(&harness, .Button, "Row 0")
 	dt.wheel(&harness, dt.center(area), {0, -100})
 	scrolled_first_row := dt.find(&harness, .Button, "Row 0")
-	scrolled_away := scrolled_first_row.rect.h == 0 || scrolled_first_row.rect.y < first_row.rect.y - 50
+	scrolled_away :=
+		scrolled_first_row.rect.h == 0 || scrolled_first_row.rect.y < first_row.rect.y - 50
 	testing.expect(t, scrolled_away, "wheel scrolled")
 
 	dt.wheel(&harness, dt.center(area), {0, 100000})
@@ -247,7 +272,11 @@ scroll_wheel_smooth :: proc(t: ^testing.T) {
 
 	dt.wheel(&harness, dt.center(area), {0, -60})
 	first_step_y := dt.find(&harness, .Button, "Row 9").rect.y
-	testing.expect(t, first_step_y < start_y && first_step_y > start_y - 60, "first frame moves part of the way")
+	testing.expect(
+		t,
+		first_step_y < start_y && first_step_y > start_y - 60,
+		"first frame moves part of the way",
+	)
 	testing.expect(t, harness.out.wake_at > harness.time, "keeps animating")
 
 	previous_y := first_step_y

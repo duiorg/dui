@@ -187,7 +187,11 @@ image_box_fill_order :: proc(t: ^testing.T) {
 			testing.expect_value(t, command.color.a, 0)
 		}
 	}
-	testing.expect(t, fill_idx >= 0 && image_idx > fill_idx && border_idx > image_idx, "fill, image, border")
+	testing.expect(
+		t,
+		fill_idx >= 0 && image_idx > fill_idx && border_idx > image_idx,
+		"fill, image, border",
+	)
 }
 
 @(test)

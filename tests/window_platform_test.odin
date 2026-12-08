@@ -11,7 +11,10 @@ Wp_App :: struct {
 }
 
 wp_scroll_app :: proc(ui: ^dui.UI, data: rawptr) {
-	if dui.scroll(ui, {width = dui.fixed(240), height = dui.fixed(200), role = .Scroll_Area, label = "List"}) {
+	if dui.scroll(
+		ui,
+		{width = dui.fixed(240), height = dui.fixed(200), role = .Scroll_Area, label = "List"},
+	) {
 		for row_idx in 0 ..< 60 {
 			dui.scope(ui, row_idx)
 			dui.text(ui, "Row")

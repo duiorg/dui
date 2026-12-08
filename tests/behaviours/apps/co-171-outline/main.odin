@@ -71,7 +71,11 @@ shift :: proc(state: ^State, request: u64, by: int) {
 app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(24), gap = 8, width = dui.fixed(320)}) {
 		dui.heading(ui, "Outline")
-		if dui.tree(ui, &state.outline, {label = "Outline", height = dui.fixed(220), outline = true}) {
+		if dui.tree(
+			ui,
+			&state.outline,
+			{label = "Outline", height = dui.fixed(220), outline = true},
+		) {
 			for line_idx := 0; line_idx < len(state.lines); {
 				line_idx = emit(ui, state.lines[:], line_idx)
 			}

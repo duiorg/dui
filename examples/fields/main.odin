@@ -75,11 +75,20 @@ adornments :: proc(ui: ^dui.UI, app_state: ^State) {
 			&app_state.price,
 			{label = "Price", prefix = "$", suffix = "USD", align = .End, width = dui.fixed(180)},
 		)
-		dui.field(ui, &app_state.width, {label = "Width", suffix = "px", align = .End, width = dui.fixed(120)})
+		dui.field(
+			ui,
+			&app_state.width,
+			{label = "Width", suffix = "px", align = .End, width = dui.fixed(120)},
+		)
 		dui.field(
 			ui,
 			&app_state.site,
-			{label = "Website", prefix = "https://", placeholder = "example.com", width = dui.fixed(280)},
+			{
+				label = "Website",
+				prefix = "https://",
+				placeholder = "example.com",
+				width = dui.fixed(280),
+			},
 		)
 	}
 }
@@ -141,7 +150,12 @@ validation :: proc(ui: ^dui.UI, app_state: ^State) {
 			dui.field(
 				ui,
 				&app_state.email,
-				{label = "Email", placeholder = "you@example.com", invalid = bad, width = dui.fixed(260)},
+				{
+					label = "Email",
+					placeholder = "you@example.com",
+					invalid = bad,
+					width = dui.fixed(260),
+				},
 			)
 			if bad {
 				dui.text(ui, "An email needs an @", {size = 12, color = DANGER})
@@ -151,7 +165,12 @@ validation :: proc(ui: ^dui.UI, app_state: ^State) {
 		dui.field(
 			ui,
 			&app_state.password,
-			{label = "Password", password = true, placeholder = "Password", width = dui.fixed(200)},
+			{
+				label = "Password",
+				password = true,
+				placeholder = "Password",
+				width = dui.fixed(200),
+			},
 		)
 	}
 }
@@ -177,16 +196,31 @@ styled :: proc(ui: ^dui.UI, app_state: ^State) {
 	dui.field(
 		ui,
 		&app_state.soft,
-		{label = "Soft", placeholder = "Hover, then click", style = &app_state.soft_st, width = dui.fixed(320)},
+		{
+			label = "Soft",
+			placeholder = "Hover, then click",
+			style = &app_state.soft_st,
+			width = dui.fixed(320),
+		},
 	)
 }
 
 area :: proc(ui: ^dui.UI, app_state: ^State) {
-	section(ui, "Text area", "rows sets the starting height and max_rows where it stops growing and scrolls.")
+	section(
+		ui,
+		"Text area",
+		"rows sets the starting height and max_rows where it stops growing and scrolls.",
+	)
 	dui.text_area(
 		ui,
 		&app_state.notes,
-		{label = "Notes", placeholder = "Write a few lines…", rows = 3, max_rows = 6, width = dui.fixed(480)},
+		{
+			label = "Notes",
+			placeholder = "Write a few lines…",
+			rows = 3,
+			max_rows = 6,
+			width = dui.fixed(480),
+		},
 	)
 }
 

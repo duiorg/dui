@@ -20,9 +20,18 @@ ed_app :: proc(ui: ^dui.UI, data: rawptr) {
 		dui.field(
 			ui,
 			&state.line,
-			{label = "Line", max_len = state.max, width = dui.fixed(300), read_only = state.read_only},
+			{
+				label = "Line",
+				max_len = state.max,
+				width = dui.fixed(300),
+				read_only = state.read_only,
+			},
 		)
-		dui.text_area(ui, &state.area, {label = "Area", rows = 4, width = dui.fixed(300), read_only = state.read_only})
+		dui.text_area(
+			ui,
+			&state.area,
+			{label = "Area", rows = 4, width = dui.fixed(300), read_only = state.read_only},
+		)
 		dui.field(ui, &state.secret, {label = "Secret", password = true, width = dui.fixed(300)})
 	}
 }
@@ -60,7 +69,14 @@ end_stays_on_wrapped_line :: proc(t: ^testing.T) {
 	_, end := ed_sel(&harness, .Text_Area, "Area")
 	dt.key(&harness, .Left, {.Cmd, .Shift})
 	lo, hi := ed_sel(&harness, .Text_Area, "Area")
-	testing.expectf(t, lo == 0 && hi == end && end > 0, "long word: got %v..%v, End at %v", lo, hi, end)
+	testing.expectf(
+		t,
+		lo == 0 && hi == end && end > 0,
+		"long word: got %v..%v, End at %v",
+		lo,
+		hi,
+		end,
+	)
 
 	strings.builder_reset(&state.area)
 	dt.frame(&harness)
@@ -195,14 +211,22 @@ drag_past_text_selects_to_edges :: proc(t: ^testing.T) {
 	dt.click_on(&harness, .Text_Area, "Area")
 	dt.type(&harness, "one\ntwo")
 	area := dt.find(&harness, .Text_Area, "Area")
-	dt.drag(&harness, {area.rect.x + 12, area.rect.y + 10}, {area.rect.x + 12, area.rect.y + area.rect.h - 4})
+	dt.drag(
+		&harness,
+		{area.rect.x + 12, area.rect.y + 10},
+		{area.rect.x + 12, area.rect.y + area.rect.h - 4},
+	)
 	lo, hi := ed_sel(&harness, .Text_Area, "Area")
 	testing.expectf(t, lo == 0 && hi == 7, "below the last line: got %v..%v", lo, hi)
 
 	dt.click_on(&harness, .Text_Field, "Line")
 	dt.type(&harness, "hello world")
 	line := dt.find(&harness, .Text_Field, "Line")
-	dt.drag(&harness, {line.rect.x + 30, line.rect.y + 10}, {line.rect.x + 30, line.rect.y + line.rect.h + 20})
+	dt.drag(
+		&harness,
+		{line.rect.x + 30, line.rect.y + 10},
+		{line.rect.x + 30, line.rect.y + line.rect.h + 20},
+	)
 	lo, hi = ed_sel(&harness, .Text_Field, "Line")
 	testing.expectf(t, hi == 11 && lo > 0, "below a single line field: got %v..%v", lo, hi)
 }
@@ -352,10 +376,21 @@ text_area_scrollbar_drags :: proc(t: ^testing.T) {
 	bar_x := area.rect.x + area.rect.w - 5
 	dt.drag(&harness, {bar_x, area.rect.y + area.rect.h - 10}, {bar_x, area.rect.y - 200})
 	lo, hi := ed_sel(&harness, .Text_Area, "Area")
-	testing.expectf(t, lo == end && hi == end, "dragging the bar moved the caret to %v..%v", lo, hi)
+	testing.expectf(
+		t,
+		lo == end && hi == end,
+		"dragging the bar moved the caret to %v..%v",
+		lo,
+		hi,
+	)
 
 	harness.time += 1
 	dt.click(&harness, {area.rect.x + 14, area.rect.y + 12})
 	lo, _ = ed_sel(&harness, .Text_Area, "Area")
-	testing.expectf(t, lo < 5, "after scrolling to the top a click should land on the first line, got %v", lo)
+	testing.expectf(
+		t,
+		lo < 5,
+		"after scrolling to the top a click should land on the first line, got %v",
+		lo,
+	)
 }

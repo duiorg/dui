@@ -43,7 +43,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 				if dui.table_row(ui, row, {label = fmt.tprintf("Row %d", row + 1)}) {
 					for column in dui.table_columns(ui) {
 						label := fmt.tprintf("%c%d", 'A' + column, row + 1)
-						if dui.table_cell(ui, column, state.values[row][column], {label = label}) {}
+						if dui.table_cell(
+							ui,
+							column,
+							state.values[row][column],
+							{label = label},
+						) {}
 					}
 				}
 			}
@@ -72,7 +77,11 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 					name := "Child"
 					if row == 0 do name = "Parent"
 
-					if dui.table_row(ui, row, {label = name, level = i32(row + 1), branch = row == 0}) {
+					if dui.table_row(
+						ui,
+						row,
+						{label = name, level = i32(row + 1), branch = row == 0},
+					) {
 						for column in dui.table_columns(ui) {
 							text := name
 							if column != 0 {
@@ -91,7 +100,11 @@ main :: proc() {
 	state: State
 	kinds := [?]string{"Folder", "Document", "Image"}
 	for row in 0 ..< ROWS {
-		state.values[row] = {fmt.aprintf("Item %d", row + 1), fmt.aprintf("%d KB", row * 7 + 3), kinds[row % 3]}
+		state.values[row] = {
+			fmt.aprintf("Item %d", row + 1),
+			fmt.aprintf("%d KB", row * 7 + 3),
+			kinds[row % 3],
+		}
 	}
 	dui.run({title = "Grid", size = {720, 680}}, app, &state)
 }

@@ -70,7 +70,11 @@ circles :: proc(ui: ^dui.UI, circles_state: ^Circles) {
 	if !circles_state.adjusting do return
 
 	circle := &circles_state.circles[circles_state.target]
-	title := fmt.tprintf("Adjust diameter of circle at (%.0f, %.0f)", circle.center.x, circle.center.y)
+	title := fmt.tprintf(
+		"Adjust diameter of circle at (%.0f, %.0f)",
+		circle.center.x,
+		circle.center.y,
+	)
 	if dui.dialog(ui, &circles_state.adjusting, {title = title}) {
 		dui.slider(ui, &circle.diameter, {min = 4, max = 200, step = 1, label = "Diameter"})
 	}
@@ -120,7 +124,12 @@ draw_circles :: proc(ui: ^dui.UI, rect: dui.Rect, circles_state: ^Circles) {
 
 		dui.draw_rect(
 			ui,
-			{rect.x + circle.center.x - radius, rect.y + circle.center.y - radius, circle.diameter, circle.diameter},
+			{
+				rect.x + circle.center.x - radius,
+				rect.y + circle.center.y - radius,
+				circle.diameter,
+				circle.diameter,
+			},
 			fill,
 			radius,
 			FG,

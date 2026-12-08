@@ -170,7 +170,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 					if dui.listbox(
 						ui,
 						&state.picker_sel,
-						{label = "Picker", height = dui.fixed(120), width = dui.grow(), none = true},
+						{
+							label = "Picker",
+							height = dui.fixed(120),
+							width = dui.grow(),
+							none = true,
+						},
 					) {
 						for pick in PICKS {
 							if dui.option(ui, pick).clicked {
@@ -184,7 +189,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 					dui.label(ui, "Chat")
 					if dui.scroll(
 						ui,
-						{height = dui.fixed(160), width = dui.grow(), role = .Scroll_Area, label = "Chat"},
+						{
+							height = dui.fixed(160),
+							width = dui.grow(),
+							role = .Scroll_Area,
+							label = "Chat",
+						},
 						follow = true,
 					) {
 						if dui.column(ui, {gap = 4, width = dui.grow()}) {

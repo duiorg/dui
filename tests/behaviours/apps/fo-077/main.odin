@@ -7,7 +7,12 @@ app :: proc(ui: ^dui.UI) {
 		dui.text(ui, "A focusable element taller than its pane")
 		if dui.scroll(
 			ui,
-			dui.Box{width = dui.fixed(300), height = dui.fixed(200), role = .Scroll_Area, label = "Pane"},
+			dui.Box {
+				width = dui.fixed(300),
+				height = dui.fixed(200),
+				role = .Scroll_Area,
+				label = "Pane",
+			},
 		) {
 			dui.text(ui, "Intro")
 			if dui.box(

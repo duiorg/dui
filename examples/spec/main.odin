@@ -227,7 +227,12 @@ load :: proc(doc: ^Doc, path: string) -> bool {
 				badge := make([]dui.Span, 1)
 				badge[0] = {
 					text = record[19],
-					style = {size = 13, line_height = 18, color = hex_color(record[15]), weight = .Bold},
+					style = {
+						size = 13,
+						line_height = 18,
+						color = hex_color(record[15]),
+						weight = .Bold,
+					},
 				}
 				box_item.badge = badge
 				box_item.badge_bg = hex_color(record[16])
@@ -260,7 +265,9 @@ load :: proc(doc: ^Doc, path: string) -> bool {
 			}
 
 			next_is_heading :=
-				next_idx < item.end && doc.items[next_idx].kind == .Text && doc.items[next_idx].heading == 2
+				next_idx < item.end &&
+				doc.items[next_idx].kind == .Text &&
+				doc.items[next_idx].heading == 2
 			if item.kind == .Box && next_is_heading {
 				append(&doc.chapters, item_idx)
 
@@ -287,7 +294,11 @@ render :: proc(ui: ^dui.UI, doc: ^Doc, item_idx: int) -> int {
 	item := &doc.items[item_idx]
 	switch item.kind {
 	case .Text:
-		dui.rich_text(ui, item.spans, {key = u64(item_idx), width = dui.grow(), align = item.align})
+		dui.rich_text(
+			ui,
+			item.spans,
+			{key = u64(item_idx), width = dui.grow(), align = item.align},
+		)
 		return item_idx + 1
 
 	case .Space:
@@ -374,7 +385,10 @@ stat :: proc(ui: ^dui.UI, name, value: string) {
 toolbar :: proc(ui: ^dui.UI, state: ^State) {
 	doc := &state.doc
 	stats := dui.stats(ui)
-	if dui.column(ui, {width = dui.grow(), padding = dui.pad(12, 8), gap = 8, fill = MUTED, text = {size = 13}}) {
+	if dui.column(
+		ui,
+		{width = dui.grow(), padding = dui.pad(12, 8), gap = 8, fill = MUTED, text = {size = 13}},
+	) {
 		if dui.row(ui, {gap = 16, align = .Center, width = dui.grow()}) {
 			dui.text(ui, "HTML Standard in dui", {weight = .Bold})
 
@@ -444,7 +458,13 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 		if dui.scroll(
 			ui,
-			{width = dui.grow(), height = dui.grow(), align = .Center, role = .Scroll_Area, label = "HTML Standard"},
+			{
+				width = dui.grow(),
+				height = dui.grow(),
+				align = .Center,
+				role = .Scroll_Area,
+				label = "HTML Standard",
+			},
 			keys = .Page,
 		) {
 			state.scroll_id = dui.current_id(ui)
@@ -552,7 +572,12 @@ main :: proc() {
 		fmt.eprintln("could not load", path, "- run: mise run demo:spec")
 		os.exit(1)
 	}
-	fmt.printfln("loaded %d items, %d spans in %.0f ms", len(state.doc.items), len(state.doc.spans), state.doc.load_ms)
+	fmt.printfln(
+		"loaded %d items, %d spans in %.0f ms",
+		len(state.doc.items),
+		len(state.doc.spans),
+		state.doc.load_ms,
+	)
 
 	config := dui.Config {
 		title = "HTML Standard - dui",

@@ -27,7 +27,13 @@ ro_app :: proc(ui: ^dui.UI, data: rawptr) {
 				if dui.reorder_item(
 					ui,
 					item_idx,
-					{width = dui.grow(), height = dui.fixed(30), fill = LIGHT_MUTED, role = .Group, label = item},
+					{
+						width = dui.grow(),
+						height = dui.fixed(30),
+						fill = LIGHT_MUTED,
+						role = .Group,
+						label = item,
+					},
 				) {
 					dui.text(ui, item)
 				}

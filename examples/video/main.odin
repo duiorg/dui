@@ -33,7 +33,11 @@ scene :: proc(ui: ^dui.UI, t: f64) {
 	background := dui.Box {
 		width    = dui.grow(),
 		height   = dui.grow(),
-		gradient = dui.linear_gradient(135 + 25 * f32(math.sin(t * 0.7)), dui.rgb(0x0a0c16), dui.rgb(0x2a1b5e)),
+		gradient = dui.linear_gradient(
+			135 + 25 * f32(math.sin(t * 0.7)),
+			dui.rgb(0x0a0c16),
+			dui.rgb(0x2a1b5e),
+		),
 		align    = .Center,
 		justify  = .Center,
 	}
@@ -44,7 +48,11 @@ scene :: proc(ui: ^dui.UI, t: f64) {
 				dui.text(ui, "dui", {size = 340, weight = .Bold, color = INK})
 			}
 			if dui.box(ui, rise(t, 0.6, 60)) {
-				dui.text(ui, "Immediate-mode UI for Odin that behaves like the web", {size = 48, color = MUTED})
+				dui.text(
+					ui,
+					"Immediate-mode UI for Odin that behaves like the web",
+					{size = 48, color = MUTED},
+				)
 			}
 			if dui.row(ui, {gap = 18, padding = {top = 36}}) {
 				for feature, feature_idx in FEATURES {

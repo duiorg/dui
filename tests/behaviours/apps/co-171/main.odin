@@ -136,7 +136,15 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 			}
 
 			dui.heading(ui, "Long list", 14)
-			if dui.scroll(ui, {height = dui.fixed(200), width = dui.fixed(240), label = "Long", role = .Scroll_Area}) {
+			if dui.scroll(
+				ui,
+				{
+					height = dui.fixed(200),
+					width = dui.fixed(240),
+					label = "Long",
+					role = .Scroll_Area,
+				},
+			) {
 				long: dui.Reorder
 				if dui.reorder(ui, &long, {gap = 2, width = dui.grow()}) {
 					for row, row_idx in state.long {

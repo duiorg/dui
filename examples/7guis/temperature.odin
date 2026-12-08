@@ -15,25 +15,41 @@ temperature :: proc(ui: ^dui.UI, temperature_state: ^Temperature) {
 		celsius_field := dui.field(
 			ui,
 			&temperature_state.celsius,
-			{label = "Celsius", width = dui.fixed(100), invalid = !numeric(temperature_state.celsius)},
+			{
+				label = "Celsius",
+				width = dui.fixed(100),
+				invalid = !numeric(temperature_state.celsius),
+			},
 		)
 		dui.text(ui, "Celsius =")
 		fahrenheit_field := dui.field(
 			ui,
 			&temperature_state.fahrenheit,
-			{label = "Fahrenheit", width = dui.fixed(100), invalid = !numeric(temperature_state.fahrenheit)},
+			{
+				label = "Fahrenheit",
+				width = dui.fixed(100),
+				invalid = !numeric(temperature_state.fahrenheit),
+			},
 		)
 		dui.text(ui, "Fahrenheit")
 
 		if celsius_field.changed {
-			convert(temperature_state.celsius, &temperature_state.fahrenheit, proc(celsius: f64) -> f64 {
-				return celsius * 9 / 5 + 32
-			})
+			convert(
+				temperature_state.celsius,
+				&temperature_state.fahrenheit,
+				proc(celsius: f64) -> f64 {
+					return celsius * 9 / 5 + 32
+				},
+			)
 		}
 		if fahrenheit_field.changed {
-			convert(temperature_state.fahrenheit, &temperature_state.celsius, proc(fahrenheit: f64) -> f64 {
-				return (fahrenheit - 32) * 5 / 9
-			})
+			convert(
+				temperature_state.fahrenheit,
+				&temperature_state.celsius,
+				proc(fahrenheit: f64) -> f64 {
+					return (fahrenheit - 32) * 5 / 9
+				},
+			)
 		}
 	}
 }

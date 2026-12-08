@@ -194,9 +194,25 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 			}
 			dui.text(ui, fmt.tprintf("Operation: %s", operation))
 
-			if dui.column(ui, {padding = dui.all(8), width = dui.fixed(280), label = "Outer zone", role = .Group}) {
+			if dui.column(
+				ui,
+				{
+					padding = dui.all(8),
+					width = dui.fixed(280),
+					label = "Outer zone",
+					role = .Group,
+				},
+			) {
 				dui.text(ui, "Outer zone")
-				if dui.box(ui, {width = dui.fixed(200), height = dui.fixed(60), role = .Group, label = "Inner zone"}) {
+				if dui.box(
+					ui,
+					{
+						width = dui.fixed(200),
+						height = dui.fixed(60),
+						role = .Group,
+						label = "Inner zone",
+					},
+				) {
 					dui.text(ui, "Inner zone")
 				}
 				if payload, ok := dui.drop_target(ui, Item_Drag); ok {
@@ -209,7 +225,15 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 			dui.text(ui, state.inner)
 			dui.text(ui, state.outer)
 
-			if dui.box(ui, {width = dui.fixed(280), height = dui.fixed(50), role = .Group, label = "Multi zone"}) {
+			if dui.box(
+				ui,
+				{
+					width = dui.fixed(280),
+					height = dui.fixed(50),
+					role = .Group,
+					label = "Multi zone",
+				},
+			) {
 				dui.text(ui, "Multi zone")
 			}
 			if payload, ok := dui.drop_target(ui, Item_Drag); ok {
@@ -228,7 +252,11 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 			order_text := strings.join(state.order[:], " ", context.temp_allocator)
 			dui.text(ui, fmt.tprintf("Order: %s", order_text))
 			dui.text(ui, fmt.tprintf("Moves: %d", state.moves))
-			if dui.reorder(ui, &state.reorder, {gap = 4, width = dui.grow(), role = .Group, label = "Reorder list"}) {
+			if dui.reorder(
+				ui,
+				&state.reorder,
+				{gap = 4, width = dui.grow(), role = .Group, label = "Reorder list"},
+			) {
 				for name, i in state.order {
 					dui.scope(ui, name)
 					if dui.reorder_item(

@@ -54,7 +54,8 @@ inline_spans :: proc(text: string, size: f32, bold_all := false) -> []dui.Span {
 
 	byte_idx := 0
 	for byte_idx < len(text) {
-		if strings.has_prefix(text[byte_idx:], "**") && (bold || strings.contains(text[byte_idx + 2:], "**")) {
+		if strings.has_prefix(text[byte_idx:], "**") &&
+		   (bold || strings.contains(text[byte_idx + 2:], "**")) {
 			flush(&spans, text[start:byte_idx], size, bold || bold_all)
 			bold = !bold
 			byte_idx += 2
@@ -91,7 +92,10 @@ heading_level :: proc(line_text: string) -> int {
 		hash_count += 1
 	}
 
-	if hash_count > 0 && hash_count < 4 && hash_count < len(line_text) && line_text[hash_count] == ' ' {
+	if hash_count > 0 &&
+	   hash_count < 4 &&
+	   hash_count < len(line_text) &&
+	   line_text[hash_count] == ' ' {
 		return hash_count
 	}
 
@@ -100,7 +104,9 @@ heading_level :: proc(line_text: string) -> int {
 
 number_prefix :: proc(line_text: string) -> int {
 	digit_count := 0
-	for digit_count < len(line_text) && line_text[digit_count] >= '0' && line_text[digit_count] <= '9' {
+	for digit_count < len(line_text) &&
+	    line_text[digit_count] >= '0' &&
+	    line_text[digit_count] <= '9' {
 		digit_count += 1
 	}
 
@@ -155,7 +161,11 @@ markdown :: proc(ui: ^dui.UI, text: string) {
 				},
 			) {
 				code := strings.trim_right(text[body_start:max(body_start, body_end)], "\n")
-				dui.text(ui, code, {key = key, mono = true, size = 12.5, line_height = 19, color = C_CODE_TEXT})
+				dui.text(
+					ui,
+					code,
+					{key = key, mono = true, size = 12.5, line_height = 19, color = C_CODE_TEXT},
+				)
 			}
 			line_start = next_start
 			continue
@@ -185,11 +195,22 @@ markdown :: proc(ui: ^dui.UI, text: string) {
 				if dui.box(ui, {height = dui.fixed(BODY_LH), dir = .Row, align = .Center}) {
 					glyph(ui, .Dot, 14, C_MUTED)
 				}
-				dui.rich_text(ui, inline_spans(trimmed[skip:], BODY), {line_height = BODY_LH, width = dui.grow()})
+				dui.rich_text(
+					ui,
+					inline_spans(trimmed[skip:], BODY),
+					{line_height = BODY_LH, width = dui.grow()},
+				)
 			}
 		} else if number_len := number_prefix(trimmed); number_len > 0 {
-			if dui.row(ui, {key = key, width = dui.grow(), gap = 6, padding = {indent + 2, 0, 0, 0}}) {
-				dui.text(ui, trimmed[:number_len + 1], {size = BODY, line_height = BODY_LH, color = C_MUTED})
+			if dui.row(
+				ui,
+				{key = key, width = dui.grow(), gap = 6, padding = {indent + 2, 0, 0, 0}},
+			) {
+				dui.text(
+					ui,
+					trimmed[:number_len + 1],
+					{size = BODY, line_height = BODY_LH, color = C_MUTED},
+				)
 				dui.rich_text(
 					ui,
 					inline_spans(trimmed[number_len + 2:], BODY),
@@ -197,7 +218,11 @@ markdown :: proc(ui: ^dui.UI, text: string) {
 				)
 			}
 		} else {
-			dui.rich_text(ui, inline_spans(trimmed, BODY), {key = key, line_height = BODY_LH, width = dui.grow()})
+			dui.rich_text(
+				ui,
+				inline_spans(trimmed, BODY),
+				{key = key, line_height = BODY_LH, width = dui.grow()},
+			)
 		}
 		line_start = line_end + 1
 	}
@@ -284,7 +309,13 @@ draw_work :: proc(ui: ^dui.UI, message: ^Message) {
 		for entry, entry_idx in message.work {
 			if dui.row(
 				ui,
-				{key = u64(entry_idx) + 1, width = dui.grow(), height = dui.fixed(28), align = .Center, gap = 10},
+				{
+					key = u64(entry_idx) + 1,
+					width = dui.grow(),
+					height = dui.fixed(28),
+					align = .Center,
+					gap = 10,
+				},
 			) {
 				entry_glyph: Glyph
 				switch entry.kind {
@@ -296,11 +327,22 @@ draw_work :: proc(ui: ^dui.UI, message: ^Message) {
 					entry_glyph = .File
 				}
 				glyph(ui, entry_glyph, 12, C_MUTED)
-				dui.text(ui, WORK_LABELS[entry.kind], {size = 13, color = C_TEXT_DIM, nowrap = true})
+				dui.text(
+					ui,
+					WORK_LABELS[entry.kind],
+					{size = 13, color = C_TEXT_DIM, nowrap = true},
+				)
 				dui.text(
 					ui,
 					entry.detail,
-					{size = 12, mono = true, color = C_MUTED, nowrap = true, ellipsis = true, width = dui.grow()},
+					{
+						size = 12,
+						mono = true,
+						color = C_MUTED,
+						nowrap = true,
+						ellipsis = true,
+						width = dui.grow(),
+					},
 				)
 			}
 		}
@@ -338,7 +380,10 @@ draw_message :: proc(ui: ^dui.UI, message: ^Message, column_width: f32) {
 }
 
 draw_empty :: proc(ui: ^dui.UI, thread: ^Thread) {
-	if dui.column(ui, {width = dui.grow(), height = dui.grow(), align = .Center, justify = .Center, gap = 12}) {
+	if dui.column(
+		ui,
+		{width = dui.grow(), height = dui.grow(), align = .Center, justify = .Center, gap = 12},
+	) {
 		dui.text(ui, fmt.tprintf("What should we build in %s?", thread.project.name), {size = 22})
 
 		hint := "Describe a task below. ⌘N starts another thread, ⌘B toggles the sidebar."
@@ -377,7 +422,10 @@ draw_timeline :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 			}
 
 			if thread.status == .Running && (thread.sim.work == nil || !thread.sim.work.live) {
-				if dui.row(ui, {height = dui.fixed(28), align = .Center, gap = 8, padding = {4, 0, 0, 0}}) {
+				if dui.row(
+					ui,
+					{height = dui.fixed(28), align = .Center, gap = 8, padding = {4, 0, 0, 0}},
+				) {
 					glyph(ui, .Spinner, 12, C_ACCENT)
 
 					dot_count := int(ui.time * 3) % 4
@@ -428,7 +476,11 @@ draw_header :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 				state.sidebar_open = true
 			}
 		}
-		dui.text(ui, thread.title, {size = 14, weight = .Bold, nowrap = true, ellipsis = true, role = .Heading})
+		dui.text(
+			ui,
+			thread.title,
+			{size = 14, weight = .Bold, nowrap = true, ellipsis = true, role = .Heading},
+		)
 		if !state.narrow {
 			if dui.row(
 				ui,
@@ -472,8 +524,16 @@ draw_header :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 
 			dui.text(ui, "Diff", {size = 13, color = diff_color, nowrap = true})
 			if len(thread.diffs) > 0 {
-				dui.text(ui, fmt.tprintf("+%d", adds), {size = 12, mono = true, color = C_GREEN, nowrap = true})
-				dui.text(ui, fmt.tprintf("−%d", dels), {size = 12, mono = true, color = C_RED, nowrap = true})
+				dui.text(
+					ui,
+					fmt.tprintf("+%d", adds),
+					{size = 12, mono = true, color = C_GREEN, nowrap = true},
+				)
+				dui.text(
+					ui,
+					fmt.tprintf("−%d", dels),
+					{size = 12, mono = true, color = C_RED, nowrap = true},
+				)
 			}
 		}
 		if dui.interact(ui, ui.last_id).clicked {

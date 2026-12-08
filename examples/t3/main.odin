@@ -110,7 +110,11 @@ icon_button :: proc(
 ) -> bool {
 	style := ui.styles.button
 	style.sizes[.Icon] = {size, 0}
-	if dui.button_box_begin(ui, {variant = .Ghost, size = .Icon, label = label, key = key, style = &style}, loc) {
+	if dui.button_box_begin(
+		ui,
+		{variant = .Ghost, size = .Icon, label = label, key = key, style = &style},
+		loc,
+	) {
 		glyph_color := C_MUTED
 		if dui.here(ui).hovered do glyph_color = C_TEXT
 
@@ -185,7 +189,13 @@ draw_toast :: proc(ui: ^dui.UI, state: ^State) {
 
 	if dui.box(
 		ui,
-		{position = .Absolute, offset = {0, HEADER_H + 14}, width = dui.grow(), dir = .Row, justify = .Center},
+		{
+			position = .Absolute,
+			offset = {0, HEADER_H + 14},
+			width = dui.grow(),
+			dir = .Row,
+			justify = .Center,
+		},
 	) {
 		if dui.presence(
 			ui,

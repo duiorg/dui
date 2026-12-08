@@ -75,7 +75,11 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 					}
 				}
 			}
-			if dui.tree(ui, &state.files, {label = "Files", width = dui.fixed(220), height = dui.fixed(160)}) {
+			if dui.tree(
+				ui,
+				&state.files,
+				{label = "Files", width = dui.fixed(220), height = dui.fixed(160)},
+			) {
 				if dui.tree_item(ui, "Sources", {branch = true}) {
 					if dui.tree_item(ui, "dui", {branch = true}) {
 						dui.tree_item(ui, "a11y.odin")

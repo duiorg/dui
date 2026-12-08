@@ -4,7 +4,17 @@ import "core:fmt"
 import "core:strings"
 import "libs:dui"
 
-SCENARIOS := [?]string{"Rows", "Sections", "Shrink", "Bars", "Wide", "Nested", "Shift", "Tips", "Zoom"}
+SCENARIOS := [?]string {
+	"Rows",
+	"Sections",
+	"Shrink",
+	"Bars",
+	"Wide",
+	"Nested",
+	"Shift",
+	"Tips",
+	"Zoom",
+}
 
 SECTIONS := [?]string{"A", "B", "C", "D"}
 
@@ -31,7 +41,11 @@ State :: struct {
 
 app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.row(ui, {padding = dui.all(16), gap = 16, width = dui.grow(), height = dui.grow()}) {
-		if dui.listbox(ui, &state.scenario, {label = "Scenario", width = dui.fixed(150), height = dui.grow()}) {
+		if dui.listbox(
+			ui,
+			&state.scenario,
+			{label = "Scenario", width = dui.fixed(150), height = dui.grow()},
+		) {
 			for name in SCENARIOS {
 				dui.option(ui, name)
 			}
@@ -140,7 +154,10 @@ sections :: proc(ui: ^dui.UI, state: ^State) {
 		for letter, section_idx in SECTIONS {
 			dui.scope(ui, section_idx)
 			if dui.column(ui, {gap = 2, width = dui.grow()}) {
-				if dui.row(ui, {position = .Sticky, width = dui.grow(), fill = dui.rgb(0xffffff)}) {
+				if dui.row(
+					ui,
+					{position = .Sticky, width = dui.grow(), fill = dui.rgb(0xffffff)},
+				) {
 					dui.heading(ui, fmt.tprintf("Section %s", letter))
 					state.headings[section_idx] = ui.last_id
 				}
@@ -180,7 +197,10 @@ shrink :: proc(ui: ^dui.UI, state: ^State) {
 bars :: proc(ui: ^dui.UI, state: ^State) {
 	dui.field(ui, &state.note, {label = "Filter", width = dui.fixed(300)})
 	dui.text(ui, fmt.tprintf("Clicked row %d", state.last_row))
-	if dui.scroll(ui, {width = dui.fixed(300), height = dui.fixed(200), role = .Scroll_Area, label = "Bars"}) {
+	if dui.scroll(
+		ui,
+		{width = dui.fixed(300), height = dui.fixed(200), role = .Scroll_Area, label = "Bars"},
+	) {
 		for i in 0 ..< state.bar_rows {
 			dui.scope(ui, i)
 			if dui.button(ui, fmt.tprintf("Row %d", i + 1), {width = dui.grow()}).clicked {
@@ -191,11 +211,22 @@ bars :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.button(ui, "Add rows").clicked {
 		state.bar_rows += 40
 	}
-	if dui.scroll(ui, {width = dui.fixed(300), height = dui.fixed(60), role = .Scroll_Area, label = "Fits"}) {
+	if dui.scroll(
+		ui,
+		{width = dui.fixed(300), height = dui.fixed(60), role = .Scroll_Area, label = "Fits"},
+	) {
 		dui.text(ui, "Fits one")
 		dui.text(ui, "Fits two")
 	}
-	if dui.scroll(ui, {width = dui.fixed(300), height = dui.fixed(120), role = .Scroll_Area, label = "Neighbour"}) {
+	if dui.scroll(
+		ui,
+		{
+			width = dui.fixed(300),
+			height = dui.fixed(120),
+			role = .Scroll_Area,
+			label = "Neighbour",
+		},
+	) {
 		for i in 0 ..< 30 {
 			dui.scope(ui, i)
 			dui.text(ui, fmt.tprintf("Neighbour %d", i + 1))
@@ -214,7 +245,12 @@ bars :: proc(ui: ^dui.UI, state: ^State) {
 		}
 		if dui.scroll(
 			ui,
-			{width = dui.fixed(300), height = dui.fixed(120), role = .Scroll_Area, label = "Quiet"},
+			{
+				width = dui.fixed(300),
+				height = dui.fixed(120),
+				role = .Scroll_Area,
+				label = "Quiet",
+			},
 			bars = .Hide,
 		) {
 			for i in 0 ..< 30 {
@@ -226,7 +262,11 @@ bars :: proc(ui: ^dui.UI, state: ^State) {
 }
 
 wide :: proc(ui: ^dui.UI) {
-	if dui.scroll(ui, {width = dui.fixed(300), height = dui.fixed(120), role = .Scroll_Area, label = "Wide"}, true) {
+	if dui.scroll(
+		ui,
+		{width = dui.fixed(300), height = dui.fixed(120), role = .Scroll_Area, label = "Wide"},
+		true,
+	) {
 		if dui.row(ui, {gap = 16}) {
 			for i in 0 ..< 40 {
 				dui.scope(ui, i)
@@ -249,7 +289,10 @@ nested :: proc(ui: ^dui.UI) {
 		},
 	) {
 		dui.heading(ui, "Nested top")
-		if dui.scroll(ui, {width = dui.grow(), height = dui.fixed(120), role = .Scroll_Area, label = "Inner"}) {
+		if dui.scroll(
+			ui,
+			{width = dui.grow(), height = dui.fixed(120), role = .Scroll_Area, label = "Inner"},
+		) {
 			for i in 0 ..< 30 {
 				dui.scope(ui, i)
 				dui.text(ui, fmt.tprintf("Inner %d", i + 1))
@@ -316,9 +359,16 @@ tips :: proc(ui: ^dui.UI, state: ^State) {
 		dui.tooltip(ui, "Other tip")
 	}
 	if dui.row(ui, {width = dui.fixed(160)}) {
-		dui.text(ui, "Long label that is truncated to fit the box", {nowrap = true, ellipsis = true})
+		dui.text(
+			ui,
+			"Long label that is truncated to fit the box",
+			{nowrap = true, ellipsis = true},
+		)
 	}
-	if dui.row(ui, {padding = dui.all(8), gap = 8, role = .Group, label = "Card", clickable = true}) {
+	if dui.row(
+		ui,
+		{padding = dui.all(8), gap = 8, role = .Group, label = "Card", clickable = true},
+	) {
 		dui.button(ui, "Inner")
 		dui.tooltip(ui, "Inner tip")
 	}
@@ -342,7 +392,13 @@ zoom :: proc(ui: ^dui.UI, state: ^State) {
 		dui.heading(ui, "Top of page")
 		map_region := dui.region(
 			ui,
-			{width = dui.fixed(300), height = dui.fixed(200), fill = dui.rgb(0xe5e7eb), role = .Group, label = "Map"},
+			{
+				width = dui.fixed(300),
+				height = dui.fixed(200),
+				fill = dui.rgb(0xe5e7eb),
+				role = .Group,
+				label = "Map",
+			},
 		)
 		local := map_region.pointer
 		if map_region.zoom != 0 && map_region.zoom != 1 {

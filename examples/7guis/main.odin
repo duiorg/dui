@@ -3,7 +3,15 @@ package sevenguis
 import "core:strings"
 import "libs:dui"
 
-TASKS := [?]string{"Counter", "Temperature Converter", "Flight Booker", "Timer", "CRUD", "Circle Drawer", "Cells"}
+TASKS := [?]string {
+	"Counter",
+	"Temperature Converter",
+	"Flight Booker",
+	"Timer",
+	"CRUD",
+	"Circle Drawer",
+	"Cells",
+}
 
 State :: struct {
 	task:        int,
@@ -32,7 +40,13 @@ app :: proc(ui: ^dui.UI, app_state: ^State) {
 	if dui.row(ui, {width = dui.grow(), height = dui.grow()}) {
 		if dui.column(
 			ui,
-			{width = dui.fixed(220), height = dui.grow(), padding = dui.all(12), gap = 12, fill = MUTED},
+			{
+				width = dui.fixed(220),
+				height = dui.grow(),
+				padding = dui.all(12),
+				gap = 12,
+				fill = MUTED,
+			},
 		) {
 			dui.text(ui, "7GUIs", {size = 18, weight = .Bold})
 			if dui.listbox(ui, &app_state.task, {label = "Tasks", height = dui.grow()}) {
@@ -40,7 +54,10 @@ app :: proc(ui: ^dui.UI, app_state: ^State) {
 			}
 		}
 
-		if dui.column(ui, {width = dui.grow(), height = dui.grow(), padding = dui.all(28), gap = 20}) {
+		if dui.column(
+			ui,
+			{width = dui.grow(), height = dui.grow(), padding = dui.all(28), gap = 20},
+		) {
 			dui.heading(ui, TASKS[app_state.task], 22)
 			switch app_state.task {
 			case 0:

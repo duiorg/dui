@@ -49,7 +49,8 @@ studio_init :: proc() {
 			c := f32(value) / 255
 			linear := c / 12.92 if c <= 0.04045 else math.pow((c + 0.055) / 1.055, 2.4)
 			linear *= f32(alpha) / 255
-			encoded := linear * 12.92 if linear <= 0.0031308 else 1.055 * math.pow(linear, 1.0 / 2.4) - 0.055
+			encoded :=
+				linear * 12.92 if linear <= 0.0031308 else 1.055 * math.pow(linear, 1.0 / 2.4) - 0.055
 			premultiplied[alpha][value] = u8(clamp(encoded * 255 + 0.5, 0, 255))
 		}
 	}
@@ -103,7 +104,14 @@ paint :: proc(commands: []dui.Command, w, h: int) -> []u8 {
 	}
 }
 
-run_ui :: proc(ui: ^dui.UI, size: [2]f32, density: f32, at: f64, build: Build, data: rawptr) -> ^dui.Output {
+run_ui :: proc(
+	ui: ^dui.UI,
+	size: [2]f32,
+	density: f32,
+	at: f64,
+	build: Build,
+	data: rawptr,
+) -> ^dui.Output {
 	studio.renderer.density = density
 	ui.density = density
 	out: ^dui.Output
@@ -149,7 +157,12 @@ upload :: proc(tex: ^Tex, pixels: []u8, stride, x, y, w, h: int, density: f32) {
 			target[i + 3] = alpha
 		}
 	}
-	tex.texture->replaceRegion({size = {NS.UInteger(w), NS.UInteger(h), 1}}, 0, raw_data(out), NS.UInteger(w * 4))
+	tex.texture->replaceRegion(
+		{size = {NS.UInteger(w), NS.UInteger(h), 1}},
+		0,
+		raw_data(out),
+		NS.UInteger(w * 4),
+	)
 	tex.size = {f32(w) / density, f32(h) / density}
 	tex.stale = true
 }
@@ -223,7 +236,12 @@ words :: proc(
 
 	line := Words {
 		text = text,
-		style = {size = size, color = color, font = font if font != 0 else studio.black, nowrap = true},
+		style = {
+			size = size,
+			color = color,
+			font = font if font != 0 else studio.black,
+			nowrap = true,
+		},
 		fill = fill,
 	}
 	if fill != {} do line.pad = {size * 0.35, size * 0.12, size * 0.35, size * 0.12}

@@ -52,7 +52,11 @@ password_masks_text :: proc(t: ^testing.T) {
 	dt.click_on(&harness, .Password_Field, "Password")
 	dt.type(&harness, "hunter2")
 	testing.expect_value(t, strings.to_string(state.pass), "hunter2")
-	testing.expect(t, drawn(&harness, "•••••••"), "one bullet per character is drawn")
+	testing.expect(
+		t,
+		drawn(&harness, "•••••••"),
+		"one bullet per character is drawn",
+	)
 	testing.expect(t, !drawn(&harness, "hunter2"), "clear text is not drawn")
 	testing.expect_value(t, dt.find(&harness, .Password_Field, "Password").value, "")
 }
@@ -95,7 +99,10 @@ password_editing_and_click :: proc(t: ^testing.T) {
 
 	password_node := dt.find(&harness, .Password_Field, "Password")
 	text_x := password_node.rect.x + 10
-	dt.click(&harness, {text_x + FAKE_CHAR_WIDTH * 2.2, password_node.rect.y + password_node.rect.h / 2})
+	dt.click(
+		&harness,
+		{text_x + FAKE_CHAR_WIDTH * 2.2, password_node.rect.y + password_node.rect.h / 2},
+	)
 	sel_start, sel_end := sel(&harness, .Password_Field, "Password")
 	testing.expect_value(t, sel_start, 2)
 	testing.expect_value(t, sel_end, 2)
@@ -125,8 +132,16 @@ password_a11y_secure_field :: proc(t: ^testing.T) {
 
 	dt.click_on(&harness, .Password_Field, "Password")
 	dt.type(&harness, "hunter2")
-	testing.expect(t, dt.has(&harness, .Password_Field, "Password"), "reported as a password field")
-	testing.expect(t, !dt.has(&harness, .Text_Field, "Password"), "not reported as a plain text field")
+	testing.expect(
+		t,
+		dt.has(&harness, .Password_Field, "Password"),
+		"reported as a password field",
+	)
+	testing.expect(
+		t,
+		!dt.has(&harness, .Text_Field, "Password"),
+		"not reported as a plain text field",
+	)
 
 	password_node := dt.find(&harness, .Password_Field, "Password")
 	testing.expect_value(t, password_node.value, "")
@@ -156,7 +171,11 @@ password_copy_and_cut_blocked :: proc(t: ^testing.T) {
 		testing.expect(t, !enabled(&harness, "Cut"), "menu cut disabled")
 		testing.expect(t, !enabled(&harness, "Copy"), "menu copy disabled")
 		testing.expect(t, enabled(&harness, "Paste"), "menu paste enabled")
-		testing.expect(t, !enabled(&harness, "Select All"), "menu select all disabled with all selected")
+		testing.expect(
+			t,
+			!enabled(&harness, "Select All"),
+			"menu select all disabled with all selected",
+		)
 
 		dt.key(&harness, .Escape)
 		dt.set_clipboard(&harness, "pw1")

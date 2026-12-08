@@ -15,7 +15,11 @@ editor_app :: proc(ui: ^dui.UI, data: rawptr) {
 	if dui.column(ui, {padding = dui.all(20)}) {
 		swatches: []dui.Swatch
 		if state.swatches do swatches = {{"Lime", {0, 255, 0, 255}}}
-		result := dui.color_editor(ui, &state.color, {swatches = swatches, width = 180, alpha_label = "Opacity"})
+		result := dui.color_editor(
+			ui,
+			&state.color,
+			{swatches = swatches, width = 180, alpha_label = "Opacity"},
+		)
 		if result.committed do state.committed += 1
 	}
 }
@@ -41,10 +45,18 @@ color_editor_keeps_hue_through_grey :: proc(t: ^testing.T) {
 
 	dt.click_on(&harness, .Slider, "Saturation")
 	dt.key(&harness, .End)
-	testing.expect(t, state.color.b > state.color.r && state.color.b > state.color.g, "saturates towards the kept hue")
+	testing.expect(
+		t,
+		state.color.b > state.color.r && state.color.b > state.color.g,
+		"saturates towards the kept hue",
+	)
 
 	dt.key(&harness, .Up)
-	testing.expect(t, dt.focused(&harness).label == "Brightness", "an arrow on the other axis hands focus over")
+	testing.expect(
+		t,
+		dt.focused(&harness).label == "Brightness",
+		"an arrow on the other axis hands focus over",
+	)
 }
 
 @(test)
@@ -146,7 +158,10 @@ clean_text_takes_text_as_fields_do :: proc(t: ^testing.T) {
 sticky_app :: proc(ui: ^dui.UI, data: rawptr) {
 	if dui.scroll(ui, {width = dui.fixed(200), height = dui.fixed(200)}) {
 		if dui.column(ui, {width = dui.grow()}) {
-			if dui.row(ui, {height = dui.fixed(20), position = .Sticky, role = .Heading, label = "Head"}) {}
+			if dui.row(
+				ui,
+				{height = dui.fixed(20), position = .Sticky, role = .Heading, label = "Head"},
+			) {}
 			for row_idx in 0 ..< 200 {
 				if dui.row(ui, {height = dui.fixed(30), key = u64(row_idx)}) {}
 			}

@@ -18,11 +18,21 @@ Guis_App :: struct {
 guis_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Guis_App)(data)
 	if dui.column(ui, {padding = dui.all(20), gap = 10, width = dui.grow(), height = dui.grow()}) {
-		dui.field(ui, &state.text, {label = "Number", invalid = strings.builder_len(state.text) > 3})
+		dui.field(
+			ui,
+			&state.text,
+			{label = "Number", invalid = strings.builder_len(state.text) > 3},
+		)
 
 		_ = dui.leaf(
 			ui,
-			{width = dui.fixed(200), height = dui.fixed(100), clickable = true, role = .Group, label = "Canvas"},
+			{
+				width = dui.fixed(200),
+				height = dui.fixed(100),
+				clickable = true,
+				role = .Group,
+				label = "Canvas",
+			},
 		)
 		if dui.context_menu(ui, {disabled = !state.menu_on}) {
 			if dui.menu_item(ui, "Adjust") do state.picked = "adjust"
@@ -30,7 +40,13 @@ guis_app :: proc(ui: ^dui.UI, data: rawptr) {
 
 		if dui.scroll(
 			ui,
-			{width = dui.fixed(300), height = dui.fixed(100), dir = .Row, role = .Group, label = "Strip"},
+			{
+				width = dui.fixed(300),
+				height = dui.fixed(100),
+				dir = .Row,
+				role = .Group,
+				label = "Strip",
+			},
 			horizontal = true,
 		) {
 			state.scroll_id = dui.here(ui).id
@@ -62,10 +78,18 @@ field_invalid_state :: proc(t: ^testing.T) {
 	dt.start(&harness, guis_app, &state)
 	defer dt.stop(&harness)
 
-	testing.expect(t, .Invalid not_in dt.find(&harness, .Text_Field, "Number").states, "valid at first")
+	testing.expect(
+		t,
+		.Invalid not_in dt.find(&harness, .Text_Field, "Number").states,
+		"valid at first",
+	)
 	dt.click_on(&harness, .Text_Field, "Number")
 	dt.type(&harness, "12345")
-	testing.expect(t, .Invalid in dt.find(&harness, .Text_Field, "Number").states, "invalid exposed")
+	testing.expect(
+		t,
+		.Invalid in dt.find(&harness, .Text_Field, "Number").states,
+		"invalid exposed",
+	)
 }
 
 @(test)
@@ -100,7 +124,8 @@ reveal_scrolls_horizontally :: proc(t: ^testing.T) {
 	dt.frame(&harness)
 
 	item := dt.find(&harness, .Group, "Item 15")
-	inside := item.rect.x >= strip.rect.x && item.rect.x + item.rect.w <= strip.rect.x + strip.rect.w
+	inside :=
+		item.rect.x >= strip.rect.x && item.rect.x + item.rect.w <= strip.rect.x + strip.rect.w
 	testing.expect(t, inside, "revealed item is inside the strip")
 }
 
@@ -125,7 +150,8 @@ borderless_empty_caret_visible :: proc(t: ^testing.T) {
 	for command in harness.out.commands {
 		if command.kind == .Clip do clip = command.rect
 		if command.kind == .Rect && command.rect.w == 1.5 {
-			visible = command.rect.x >= clip.x && command.rect.x + command.rect.w <= clip.x + clip.w
+			visible =
+				command.rect.x >= clip.x && command.rect.x + command.rect.w <= clip.x + clip.w
 		}
 	}
 	testing.expect(t, visible, "caret is inside the clip")

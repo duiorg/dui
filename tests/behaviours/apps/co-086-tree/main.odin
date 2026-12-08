@@ -30,7 +30,8 @@ item :: proc(name: string, children: ..string) -> ^Item {
 }
 
 matches :: proc(node: ^Item, query: string) -> bool {
-	if query == "" || strings.contains(strings.to_lower(node.name, context.temp_allocator), query) {
+	if query == "" ||
+	   strings.contains(strings.to_lower(node.name, context.temp_allocator), query) {
 		return true
 	}
 
@@ -105,10 +106,18 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 					sort_items(state.roots)
 					state.sorted = true
 				}
-				dui.field(ui, &state.filter, {label = "Filter", placeholder = "Filter", width = dui.grow()})
+				dui.field(
+					ui,
+					&state.filter,
+					{label = "Filter", placeholder = "Filter", width = dui.grow()},
+				)
 			}
 			query := strings.to_lower(strings.to_string(state.filter), context.temp_allocator)
-			if dui.tree(ui, &state.files, {label = "Files", height = dui.fixed(300), multi = true, drag = true}) {
+			if dui.tree(
+				ui,
+				&state.files,
+				{label = "Files", height = dui.fixed(300), multi = true, drag = true},
+			) {
 				for node in state.roots {
 					emit(ui, node, query)
 				}

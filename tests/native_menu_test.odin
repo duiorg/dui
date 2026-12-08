@@ -75,7 +75,10 @@ native_field_menu :: proc(t: ^testing.T) {
 	testing.expect(t, !dt.has(&harness, .Menu, ""), "no drawn menu")
 	testing.expect(
 		t,
-		nm_same(nm_labels(&harness)[:9], {"Undo", "Redo", "-", "Cut", "Copy", "Paste", "Delete", "-", "Select All"}),
+		nm_same(
+			nm_labels(&harness)[:9],
+			{"Undo", "Redo", "-", "Cut", "Copy", "Paste", "Delete", "-", "Select All"},
+		),
 		"text menu items",
 	)
 	testing.expect(t, nm_item(&harness, "Cut").disabled, "cut disabled without selection")
@@ -118,7 +121,10 @@ native_menu_by_key_and_a11y :: proc(t: ^testing.T) {
 	dt.frame(&harness)
 	testing.expect(
 		t,
-		nm_same(nm_labels(&harness)[:9], {"Undo", "Redo", "-", "Cut", "Copy", "Paste", "Delete", "-", "Select All"}),
+		nm_same(
+			nm_labels(&harness)[:9],
+			{"Undo", "Redo", "-", "Cut", "Copy", "Paste", "Delete", "-", "Select All"},
+		),
 		"show menu action",
 	)
 	testing.expect(t, nm_item(&harness, "Paste").disabled, "paste disabled when read-only")

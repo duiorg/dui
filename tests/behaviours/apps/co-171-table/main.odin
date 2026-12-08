@@ -102,7 +102,11 @@ less :: proc(sort: []dui.Table_Sort, left, right: Person) -> bool {
 
 app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(24), gap = 8, width = dui.grow(), height = dui.grow()}) {
-		dui.field(ui, &state.filter, {label = "Filter", placeholder = "Filter", width = dui.fixed(240)})
+		dui.field(
+			ui,
+			&state.filter,
+			{label = "Filter", placeholder = "Filter", width = dui.fixed(240)},
+		)
 
 		query := strings.to_lower(strings.to_string(state.filter), context.temp_allocator)
 		rows := make([dynamic]Person, 0, len(state.people), context.temp_allocator)

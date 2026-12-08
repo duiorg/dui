@@ -60,19 +60,34 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 			ui,
 			&state.locked,
 			FRUITS[:],
-			{label = "Locked fruit", placeholder = "Pick a fruit", width = dui.fixed(220), disabled = true},
+			{
+				label = "Locked fruit",
+				placeholder = "Pick a fruit",
+				width = dui.fixed(220),
+				disabled = true,
+			},
 		)
 		dui.select(
 			ui,
 			&state.ro,
 			FRUITS[:],
-			{label = "Read only fruit", placeholder = "Pick a fruit", width = dui.fixed(220), read_only = true},
+			{
+				label = "Read only fruit",
+				placeholder = "Pick a fruit",
+				width = dui.fixed(220),
+				read_only = true,
+			},
 		)
 		dui.select(
 			ui,
 			&state.size,
 			SIZES[:],
-			{label = "Size", placeholder = "Pick a size", width = dui.fixed(220), disabled_items = {2}},
+			{
+				label = "Size",
+				placeholder = "Pick a size",
+				width = dui.fixed(220),
+				disabled_items = {2},
+			},
 		)
 		city_options := dui.Combobox {
 			label          = "City",

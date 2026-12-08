@@ -40,7 +40,14 @@ name_key :: proc(name: string) -> u64 {
 	return hash
 }
 
-record :: proc(state: ^State, name: string, result: dui.Result, count: int, logged := true, drops := 0) {
+record :: proc(
+	state: ^State,
+	name: string,
+	result: dui.Result,
+	count: int,
+	logged := true,
+	drops := 0,
+) {
 	if result.id == 0 do return
 
 	_, known := state.counts[name]
@@ -70,7 +77,14 @@ record :: proc(state: ^State, name: string, result: dui.Result, count: int, logg
 	state.counts[name] = counts
 }
 
-probe :: proc(ui: ^dui.UI, state: ^State, name: string, box: dui.Box, passive := false, logged := true) -> dui.Result {
+probe :: proc(
+	ui: ^dui.UI,
+	state: ^State,
+	name: string,
+	box: dui.Box,
+	passive := false,
+	logged := true,
+) -> dui.Result {
 	probe_box := box
 	probe_box.label = name
 	probe_box.key = name_key(name)
@@ -115,7 +129,10 @@ drop_probe :: proc(ui: ^dui.UI, state: ^State, name: string, box: dui.Box) {
 }
 
 log_lines :: proc(ui: ^dui.UI, state: ^State) {
-	if dui.column(ui, {position = .Absolute, offset = {1300, 20}, width = dui.fixed(490), gap = 3}) {
+	if dui.column(
+		ui,
+		{position = .Absolute, offset = {1300, 20}, width = dui.fixed(490), gap = 3},
+	) {
 		dui.text(
 			ui,
 			fmt.tprintf(
@@ -127,7 +144,10 @@ log_lines :: proc(ui: ^dui.UI, state: ^State) {
 		)
 		dui.text(ui, fmt.tprintf("Hovered row: %s", state.hover_row))
 		dui.text(ui, fmt.tprintf("Row clicked: %s", state.row_click))
-		dui.text(ui, fmt.tprintf("Drag active: %v, nowhere drops: %d", ui.drag.active, state.nowhere))
+		dui.text(
+			ui,
+			fmt.tprintf("Drag active: %v, nowhere drops: %d", ui.drag.active, state.nowhere),
+		)
 		dui.text(ui, fmt.tprintf("Slide value: %.0f", state.slide))
 		dui.text(ui, fmt.tprintf("Keyed clicks: %d, ticks: %d", state.keyed, state.ticks))
 		dui.text(ui, fmt.tprintf("Stable enters: %d", state.counts["Stable"].enters))
@@ -223,7 +243,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 				ui,
 				state,
 				"Clipped",
-				{position = .Absolute, offset = {150, 0}, width = dui.fixed(100), height = dui.fixed(40)},
+				{
+					position = .Absolute,
+					offset = {150, 0},
+					width = dui.fixed(100),
+					height = dui.fixed(40),
+				},
 			)
 		}
 
@@ -231,7 +256,13 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 			ui,
 			state,
 			"Round",
-			{position = .Absolute, offset = {660, 20}, width = dui.fixed(100), height = dui.fixed(100), radius = 50},
+			{
+				position = .Absolute,
+				offset = {660, 20},
+				width = dui.fixed(100),
+				height = dui.fixed(100),
+				radius = 50,
+			},
 		)
 		probe(
 			ui,
@@ -255,7 +286,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 				ui,
 				state,
 				"Opt in",
-				{position = .Absolute, offset = {10, 10}, width = dui.fixed(40), height = dui.fixed(20)},
+				{
+					position = .Absolute,
+					offset = {10, 10},
+					width = dui.fixed(40),
+					height = dui.fixed(20),
+				},
 			)
 		}
 
@@ -281,7 +317,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 				ui,
 				state,
 				"Card child",
-				{position = .Absolute, offset = {20, 20}, width = dui.fixed(120), height = dui.fixed(40)},
+				{
+					position = .Absolute,
+					offset = {20, 20},
+					width = dui.fixed(120),
+					height = dui.fixed(40),
+				},
 			)
 		}
 		record(state, "Card", dui.interact(ui, ui.last_id), ui.pointer.clicks)
@@ -338,7 +379,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 				ui,
 				state,
 				"Inner",
-				{position = .Absolute, offset = {20, 20}, width = dui.fixed(120), height = dui.fixed(40)},
+				{
+					position = .Absolute,
+					offset = {20, 20},
+					width = dui.fixed(120),
+					height = dui.fixed(40),
+				},
 			)
 		}
 		record(state, "Outer", dui.interact(ui, ui.last_id), ui.pointer.clicks)
@@ -364,7 +410,11 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 		probe(ui, state, "Cap B", at(160, 880, 120, 40))
 
 		if dui.box(ui, at(340, 840, 200, 24)) {
-			dui.slider(ui, &state.slide, {min = 0, max = 100, step = 1, label = "Slide", width = dui.grow()})
+			dui.slider(
+				ui,
+				&state.slide,
+				{min = 0, max = 100, step = 1, label = "Slide", width = dui.grow()},
+			)
 		}
 		split := at(340, 680, 8, 120)
 		split.cursor = .Resize_EW
@@ -445,7 +495,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 				ui,
 				state,
 				"Cursor child",
-				{position = .Absolute, offset = {10, 10}, width = dui.fixed(80), height = dui.fixed(40)},
+				{
+					position = .Absolute,
+					offset = {10, 10},
+					width = dui.fixed(80),
+					height = dui.fixed(40),
+				},
 				passive = true,
 			)
 		}

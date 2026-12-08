@@ -81,13 +81,28 @@ palette :: proc(ui: ^dui.UI, state: ^State, canvas: dui.Rect) {
 			}
 		}
 		dui.divider(ui)
-		if dui.button_box_begin(ui, {variant = .Ghost, size = .Icon, label = "Color", focusable = !state.keep}) {
-			if dui.box(ui, {width = dui.fixed(16), height = dui.fixed(16), radius = 8, fill = COLORS[state.color]}) {}
+		if dui.button_box_begin(
+			ui,
+			{variant = .Ghost, size = .Icon, label = "Color", focusable = !state.keep},
+		) {
+			if dui.box(
+				ui,
+				{
+					width = dui.fixed(16),
+					height = dui.fixed(16),
+					radius = 8,
+					fill = COLORS[state.color],
+				},
+			) {}
 		}
 		if dui.interact(ui, ui.last_id).clicked {
 			state.swatches = !state.swatches
 		}
-		if dui.popover(ui, &state.swatches, {label = "Colors", side = .Right, keep_focus = state.keep}) {
+		if dui.popover(
+			ui,
+			&state.swatches,
+			{label = "Colors", side = .Right, keep_focus = state.keep},
+		) {
 			if dui.row(ui, {wrap = true, gap = 6, row_gap = 6, width = dui.fixed(96)}) {
 				for color, color_idx in COLORS {
 					dui.scope(ui, color_idx)
@@ -127,7 +142,10 @@ status :: proc(ui: ^dui.UI, state: ^State) {
 		fmt.tprintf("Escape seen by the app: %d", state.escapes),
 		fmt.tprintf("⌘Z seen by the app: %d", state.undos),
 	}
-	if dui.column(ui, {gap = 4, padding = dui.all(12), radius = 8, fill = MUTED, width = dui.fixed(260)}) {
+	if dui.column(
+		ui,
+		{gap = 4, padding = dui.all(12), radius = 8, fill = MUTED, width = dui.fixed(260)},
+	) {
 		for line, i in lines {
 			dui.scope(ui, i)
 			dui.text(ui, line, {mono = true, size = 12})
@@ -180,7 +198,10 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 			)
 			state.canvas_id = canvas.id
 			if canvas.went_down[.Left] {
-				append(&state.marks, Mark{at = canvas.pointer, tool = state.tool, color = COLORS[state.color]})
+				append(
+					&state.marks,
+					Mark{at = canvas.pointer, tool = state.tool, color = COLORS[state.color]},
+				)
 			}
 			if state.palette {
 				palette(ui, state, canvas.rect)
@@ -202,7 +223,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 			width    = dui.fixed(640),
 			height   = dui.fixed(80),
 			radius   = 8,
-			gradient = dui.linear_gradient(120, dui.rgb(0x6366f1), dui.rgb(0xec4899), dui.rgb(0xf59e0b)),
+			gradient = dui.linear_gradient(
+				120,
+				dui.rgb(0x6366f1),
+				dui.rgb(0xec4899),
+				dui.rgb(0xf59e0b),
+			),
 		}
 		if dui.box(ui, header) {}
 		dui.text(ui, fmt.tprintf("%d marks on the canvas.", len(state.marks)))

@@ -32,5 +32,11 @@ shape_cache_drops_edited_paragraphs :: proc(t: ^testing.T) {
 	dt.type(&harness, "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz")
 
 	testing.expect_value(t, strings.builder_len(state.text), 10_000 + 52)
-	testing.expectf(t, len(harness.ui.shapes) <= before + 4, "shapes grew from %d to %d", before, len(harness.ui.shapes))
+	testing.expectf(
+		t,
+		len(harness.ui.shapes) <= before + 4,
+		"shapes grew from %d to %d",
+		before,
+		len(harness.ui.shapes),
+	)
 }

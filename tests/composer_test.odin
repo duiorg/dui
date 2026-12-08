@@ -55,7 +55,13 @@ text_area_grows_to_max_rows :: proc(t: ^testing.T) {
 	}
 	tall := dt.find(&harness, .Text_Area, "Message").rect.h
 	line_h := three - two
-	testing.expectf(t, abs(tall - (two + 2 * line_h)) < 0.5, "stops at four rows: %v, two rows %v", tall, two)
+	testing.expectf(
+		t,
+		abs(tall - (two + 2 * line_h)) < 0.5,
+		"stops at four rows: %v, two rows %v",
+		tall,
+		two,
+	)
 	testing.expect_value(t, state.sent, 0)
 
 	dt.key(&harness, .Enter)

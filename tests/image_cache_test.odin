@@ -92,7 +92,11 @@ image_cache_loads_on_worker_and_evicts :: proc(t: ^testing.T) {
 	info := dui.image_cache_ask(&cache, id, 64)
 	testing.expect_value(t, info.state, dui.Image_State.Loading)
 	testing.expect(t, wait_arrival(&cache), "decode arrives")
-	testing.expect(t, cache_reader_thread != 0 && cache_reader_thread != sync.current_thread_id(), "read on a worker")
+	testing.expect(
+		t,
+		cache_reader_thread != 0 && cache_reader_thread != sync.current_thread_id(),
+		"read on a worker",
+	)
 
 	info = dui.image_cache_ask(&cache, id, 64)
 	testing.expect_value(t, info.state, dui.Image_State.Ready)
@@ -158,7 +162,11 @@ image_cache_bytes_and_stale_decodes :: proc(t: ^testing.T) {
 	missing := dui.image_cache_intern(&cache, "no/such/file.png")
 	_ = dui.image_cache_ask(&cache, missing, 100)
 	testing.expect(t, wait_arrival(&cache), "failure arrives")
-	testing.expect_value(t, dui.image_cache_ask(&cache, missing, 100).state, dui.Image_State.Failed)
+	testing.expect_value(
+		t,
+		dui.image_cache_ask(&cache, missing, 100).state,
+		dui.Image_State.Failed,
+	)
 }
 
 @(test)
@@ -169,7 +177,8 @@ decoder_backpressure_and_stop :: proc(t: ^testing.T) {
 	}
 
 	deadline := time.tick_now()
-	for dui.decode_done_count(&decoder) < dui.DECODE_MAX_DONE && time.tick_since(deadline) < 5 * time.Second {
+	for dui.decode_done_count(&decoder) < dui.DECODE_MAX_DONE &&
+	    time.tick_since(deadline) < 5 * time.Second {
 		time.sleep(time.Millisecond)
 	}
 	time.sleep(20 * time.Millisecond)

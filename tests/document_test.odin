@@ -16,7 +16,10 @@ doc_app :: proc(ui: ^dui.UI, data: rawptr) {
 		if dui.box(ui, {select_text = true, label = "A", role = .Group, width = dui.fixed(400)}) {
 			dui.text(ui, "Alpha first paragraph")
 		}
-		if dui.column(ui, {select_text = true, label = "B", role = .Group, width = dui.fixed(400), gap = 16}) {
+		if dui.column(
+			ui,
+			{select_text = true, label = "B", role = .Group, width = dui.fixed(400), gap = 16},
+		) {
 			dui.text(ui, "Beta second paragraph")
 			if dui.row(ui, {gap = 8}) {
 				dui.text(ui, "Name")
@@ -66,24 +69,40 @@ one_document_selection_at_a_time :: proc(t: ^testing.T) {
 	beta := doc_node(&harness, "Beta second paragraph")
 	dt.double_click(&harness, {beta.x + 4, beta.y + 6})
 	testing.expect(t, doc_selected(&harness, "Beta second paragraph"))
-	testing.expect(t, !doc_selected(&harness, "Alpha first paragraph"), "selecting in B should clear A")
+	testing.expect(
+		t,
+		!doc_selected(&harness, "Alpha first paragraph"),
+		"selecting in B should clear A",
+	)
 
 	harness.time += 1
 	dt.click(&harness, {700, 550})
-	testing.expect(t, !doc_selected(&harness, "Beta second paragraph"), "clicking empty space should clear")
+	testing.expect(
+		t,
+		!doc_selected(&harness, "Beta second paragraph"),
+		"clicking empty space should clear",
+	)
 
 	harness.time += 1
 	beta = doc_node(&harness, "Beta second paragraph")
 	dt.double_click(&harness, {beta.x + 4, beta.y + 6})
 	harness.time += 1
 	dt.click_on(&harness, .Text_Field, "Line")
-	testing.expect(t, !doc_selected(&harness, "Beta second paragraph"), "focusing a field should clear")
+	testing.expect(
+		t,
+		!doc_selected(&harness, "Beta second paragraph"),
+		"focusing a field should clear",
+	)
 
 	harness.time += 1
 	beta = doc_node(&harness, "Beta second paragraph")
 	dt.double_click(&harness, {beta.x + 4, beta.y + 6})
 	dt.key(&harness, .Tab)
-	testing.expect(t, !doc_selected(&harness, "Beta second paragraph"), "tabbing away should clear")
+	testing.expect(
+		t,
+		!doc_selected(&harness, "Beta second paragraph"),
+		"tabbing away should clear",
+	)
 }
 
 @(test)
@@ -111,13 +130,21 @@ document_selection_extends_with_keys :: proc(t: ^testing.T) {
 
 	dt.key(&harness, .Down, {.Shift, .Cmd})
 	dt.key(&harness, .C, {.Cmd})
-	testing.expect_value(t, dt.clipboard(&harness), "Beta second paragraph\n\nName\tAda\n\nOne line\nTwo line")
+	testing.expect_value(
+		t,
+		dt.clipboard(&harness),
+		"Beta second paragraph\n\nName\tAda\n\nOne line\nTwo line",
+	)
 
 	dt.key(&harness, .Left, {.Shift})
 	dt.key(&harness, .Left, {.Shift, .Alt})
 	dt.key(&harness, .Home, {.Shift})
 	dt.key(&harness, .C, {.Cmd})
-	testing.expect_value(t, dt.clipboard(&harness), "Beta second paragraph\n\nName\tAda\n\nOne line\n")
+	testing.expect_value(
+		t,
+		dt.clipboard(&harness),
+		"Beta second paragraph\n\nName\tAda\n\nOne line\n",
+	)
 }
 
 @(test)
@@ -153,23 +180,50 @@ line_breaks_follow_punctuation_rules :: proc(t: ^testing.T) {
 	style := dui.Text_Style {
 		size = 10,
 	}
-	cjk := dui.layout_text(&harness.ui, "你好你好。", style, 6 * 4 + 1, context.temp_allocator)
+	cjk := dui.layout_text(
+		&harness.ui,
+		"你好你好。",
+		style,
+		6 * 4 + 1,
+		context.temp_allocator,
+	)
 	testing.expect(t, len(cjk.lines) == 2)
 	for line in cjk.lines[1:] {
-		testing.expectf(t, !strings.has_prefix(cjk.text[line.start:], "。"), "line starts with 。")
+		testing.expectf(
+			t,
+			!strings.has_prefix(cjk.text[line.start:], "。"),
+			"line starts with 。",
+		)
 	}
 
-	url := dui.layout_text(&harness.ui, "example.com/docs/page", style, 6 * 14, context.temp_allocator)
+	url := dui.layout_text(
+		&harness.ui,
+		"example.com/docs/page",
+		style,
+		6 * 14,
+		context.temp_allocator,
+	)
 	url_first_line := url.lines[0]
 	testing.expect_value(t, url.text[url_first_line.start:url_first_line.end], "example.com/")
 
-	dash := dui.layout_text(&harness.ui, "wordword—nextword", style, 6 * 12, context.temp_allocator)
+	dash := dui.layout_text(
+		&harness.ui,
+		"wordword—nextword",
+		style,
+		6 * 12,
+		context.temp_allocator,
+	)
 	dash_first_line := dash.lines[0]
 	testing.expect_value(t, dash.text[dash_first_line.start:dash_first_line.end], "wordword—")
 
 	spans := []dui.Span{{text = "你好你好"}, {text = "你好。"}}
 	rich := dui.layout_rich(&harness.ui, spans, style, 6 * 4 + 1, context.temp_allocator)
-	testing.expectf(t, len(rich.lines) == 2, "rich CJK should wrap into 2 lines, got %v", len(rich.lines))
+	testing.expectf(
+		t,
+		len(rich.lines) == 2,
+		"rich CJK should wrap into 2 lines, got %v",
+		len(rich.lines),
+	)
 	if len(rich.lines) == 2 {
 		second_line := rich.lines[1]
 		first := rich.frags[second_line.first]
@@ -202,7 +256,10 @@ doc_scroll_app :: proc(ui: ^dui.UI, data: rawptr) {
 				dui.text(ui, "Line of the document", {key = u64(i)})
 			}
 		}
-		if dui.scroll(ui, {width = dui.fixed(200), height = dui.fixed(200), label = "Side", role = .Group}) {
+		if dui.scroll(
+			ui,
+			{width = dui.fixed(200), height = dui.fixed(200), label = "Side", role = .Group},
+		) {
 			for i in 0 ..< 50 {
 				dui.text(ui, "Side line", {key = u64(i)})
 			}
@@ -297,7 +354,13 @@ narrow_box_wraps_cjk_and_urls :: proc(t: ^testing.T) {
 	url := doc_node(&harness, "example.com/docs/guides/page")
 	testing.expectf(t, cjk.w <= 100, "CJK text is %v wide in a 100 wide box", cjk.w)
 	testing.expectf(t, url.w <= 150, "URL is %v wide in a 150 wide box", url.w)
-	testing.expectf(t, cjk.h > 30 && url.h > 30, "both should wrap: heights %v and %v", cjk.h, url.h)
+	testing.expectf(
+		t,
+		cjk.h > 30 && url.h > 30,
+		"both should wrap: heights %v and %v",
+		cjk.h,
+		url.h,
+	)
 }
 
 @(test)
@@ -332,7 +395,13 @@ long_word_moves_to_next_line_before_breaking :: proc(t: ^testing.T) {
 	style := dui.Text_Style {
 		size = 10,
 	}
-	plain := dui.layout_text(&harness.ui, "hi abcdefghijkl mn", style, 6 * 8, context.temp_allocator)
+	plain := dui.layout_text(
+		&harness.ui,
+		"hi abcdefghijkl mn",
+		style,
+		6 * 8,
+		context.temp_allocator,
+	)
 	want := []string{"hi ", "abcdefgh", "ijkl mn"}
 	testing.expect_value(t, len(plain.lines), len(want))
 	for line, line_idx in plain.lines {

@@ -66,7 +66,9 @@ follow_look :: proc(ui: ^dui.UI, state: ^State) -> Colors {
 }
 
 tag :: proc(ui: ^dui.UI, state: ^State, label: string) -> bool {
-	return dui.button(ui, label, {variant = .Secondary, size = .Small, style = &state.pill}).clicked
+	return(
+		dui.button(ui, label, {variant = .Secondary, size = .Small, style = &state.pill}).clicked \
+	)
 }
 
 app :: proc(ui: ^dui.UI, state: ^State) {
@@ -118,12 +120,30 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 			if dui.card(ui, {width = dui.grow()}) {
 				dui.label(ui, "Inputs")
-				dui.field(ui, &state.name, {label = "Name", placeholder = "Ada Lovelace", width = dui.grow()})
-				dui.select(ui, &state.fruit, {"Apple", "Banana", "Cherry"}, {label = "Fruit", width = dui.grow()})
+				dui.field(
+					ui,
+					&state.name,
+					{label = "Name", placeholder = "Ada Lovelace", width = dui.grow()},
+				)
+				dui.select(
+					ui,
+					&state.fruit,
+					{"Apple", "Banana", "Cherry"},
+					{label = "Fruit", width = dui.grow()},
+				)
 				dui.checkbox(ui, "Remember me", &state.check)
 				dui.toggle_switch(ui, "Notifications", &state.on)
-				dui.radio_group(ui, &state.choice, {"Small", "Medium", "Large"}, {horizontal = true, label = "Size"})
-				dui.slider(ui, &state.volume, {min = 0, max = 100, step = 1, width = dui.grow(), label = "Volume"})
+				dui.radio_group(
+					ui,
+					&state.choice,
+					{"Small", "Medium", "Large"},
+					{horizontal = true, label = "Size"},
+				)
+				dui.slider(
+					ui,
+					&state.volume,
+					{min = 0, max = 100, step = 1, width = dui.grow(), label = "Volume"},
+				)
 				dui.progress(ui, state.volume / 100, "Progress")
 				if dui.menu(ui, dui.menu_button(ui, "Menu")) {
 					dui.menu_check(ui, "Show grid", &state.check)

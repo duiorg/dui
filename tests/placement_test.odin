@@ -22,7 +22,10 @@ place_app :: proc(ui: ^dui.UI, data: rawptr) {
 				dui.text(ui, "Popover line")
 			}
 		}
-		if dui.box(ui, {width = dui.fixed(200), height = dui.fixed(40), role = .Group, label = "Area"}) {}
+		if dui.box(
+			ui,
+			{width = dui.fixed(200), height = dui.fixed(40), role = .Group, label = "Area"},
+		) {}
 		if dui.context_menu(ui) {
 			dui.menu_item(ui, "Cut")
 			dui.menu_item(ui, "Copy")
@@ -54,15 +57,31 @@ popover_placement_flip_or_shift :: proc(t: ^testing.T) {
 
 	popover, trigger = place_popover(.Shift, 6)
 	testing.expect(t, popover.rect.y + popover.rect.h <= 300 - 8 + 0.5, "fits in the window")
-	testing.expect(t, popover.rect.y < trigger.rect.y + trigger.rect.h, "shifted up over the trigger")
+	testing.expect(
+		t,
+		popover.rect.y < trigger.rect.y + trigger.rect.h,
+		"shifted up over the trigger",
+	)
 	testing.expect(t, popover.rect.y > trigger.rect.y - popover.rect.h, "keeps the side")
 
 	popover, trigger = place_popover(.Flip_Shift, 6)
-	testing.expect(t, popover.rect.y + popover.rect.h <= trigger.rect.y, "flips when the other side fits")
+	testing.expect(
+		t,
+		popover.rect.y + popover.rect.h <= trigger.rect.y,
+		"flips when the other side fits",
+	)
 
 	popover, trigger = place_popover(.Flip_Shift, 11)
-	testing.expect(t, popover.rect.y + popover.rect.h <= 300 - 8 + 0.5, "shifts when neither side fits")
-	testing.expect(t, popover.rect.y + popover.rect.h > trigger.rect.y + trigger.rect.h, "keeps the side")
+	testing.expect(
+		t,
+		popover.rect.y + popover.rect.h <= 300 - 8 + 0.5,
+		"shifts when neither side fits",
+	)
+	testing.expect(
+		t,
+		popover.rect.y + popover.rect.h > trigger.rect.y + trigger.rect.h,
+		"keeps the side",
+	)
 }
 
 @(test)
@@ -83,6 +102,10 @@ menu_placement_from_style :: proc(t: ^testing.T) {
 	harness.time += 1
 	dt.click(&harness, point, .Right)
 	menu = dt.find(&harness, .Menu, "")
-	testing.expect(t, menu.rect.y < point.y && menu.rect.y + menu.rect.h > point.y, "shifted over the pointer")
+	testing.expect(
+		t,
+		menu.rect.y < point.y && menu.rect.y + menu.rect.h > point.y,
+		"shifted over the pointer",
+	)
 	testing.expect(t, menu.rect.y + menu.rect.h <= 300 - 8 + 0.5, "fits in the window")
 }

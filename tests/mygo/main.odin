@@ -126,7 +126,10 @@ cell_color :: proc(v: f64) -> dui.Color {
 }
 
 counter :: proc(ui: ^dui.UI, state: ^State) {
-	if dui.column(ui, {width = dui.grow(), height = dui.grow(), align = .Center, justify = .Center, gap = 16}) {
+	if dui.column(
+		ui,
+		{width = dui.grow(), height = dui.grow(), align = .Center, justify = .Center, gap = 16},
+	) {
 		dui.text(ui, fmt.tprint(state.n), {size = 56, weight = .Bold})
 		if dui.row(ui, {gap = 8}) {
 			if dui.button(ui, "−", {width = dui.fixed(44)}).clicked do state.n -= 1
@@ -177,7 +180,11 @@ grid :: proc(ui: ^dui.UI, state: ^State) {
 						key     = u64(c),
 					}
 					if dui.box(ui, cell) {
-						dui.text(ui, fmt.tprintf("%.2f", v), {size = 11, color = dui.rgb(0x101010), nowrap = true})
+						dui.text(
+							ui,
+							fmt.tprintf("%.2f", v),
+							{size = 11, color = dui.rgb(0x101010), nowrap = true},
+						)
 					}
 				}
 			}

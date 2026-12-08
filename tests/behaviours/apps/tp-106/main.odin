@@ -65,14 +65,26 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 		}
 		if dui.row(ui, {gap = 12, align = .Start}) {
 			dui.field(ui, &state.right, {label = "Right", align = .End, width = dui.fixed(280)})
-			dui.field(ui, &state.hint, {label = "Hint", placeholder = "Search files", width = dui.fixed(280)})
+			dui.field(
+				ui,
+				&state.hint,
+				{label = "Hint", placeholder = "Search files", width = dui.fixed(280)},
+			)
 			dui.field(ui, &state.limited, {label = "Limited", max_len = 5, width = dui.fixed(150)})
 		}
 		if dui.row(ui, {gap = 12, align = .Start}) {
 			dui.field(ui, &state.upper, {label = "Upper", width = dui.fixed(200)})
-			dui.field(ui, &state.locked, {label = "Locked", read_only = true, width = dui.fixed(200)})
+			dui.field(
+				ui,
+				&state.locked,
+				{label = "Locked", read_only = true, width = dui.fixed(200)},
+			)
 			dui.field(ui, &state.off, {label = "Off", disabled = true, width = dui.fixed(200)})
-			dui.field(ui, &state.secret, {label = "Secret", password = true, width = dui.fixed(200)})
+			dui.field(
+				ui,
+				&state.secret,
+				{label = "Secret", password = true, width = dui.fixed(200)},
+			)
 		}
 		if dui.row(ui, {gap = 12, align = .Center}) {
 			if dui.button(ui, "Set same", {variant = .Secondary}).clicked {
@@ -89,8 +101,16 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 				strings.write_string(&state.log, fmt.tprintf("\nentry %d", 12 + state.entries))
 			}
 		}
-		dui.text_area(ui, &state.notes, {label = "Notes", rows = 3, max_rows = 3, width = dui.grow()})
-		dui.text_area(ui, &state.log, {label = "Log", rows = 3, max_rows = 3, width = dui.fixed(600)})
+		dui.text_area(
+			ui,
+			&state.notes,
+			{label = "Notes", rows = 3, max_rows = 3, width = dui.grow()},
+		)
+		dui.text_area(
+			ui,
+			&state.log,
+			{label = "Log", rows = 3, max_rows = 3, width = dui.fixed(600)},
+		)
 		if dui.row(ui, {gap = 24, align = .Start}) {
 			dui.text(ui, "Read only paragraph one", {selectable = true})
 			dui.text(ui, "Block B text", {selectable = true})

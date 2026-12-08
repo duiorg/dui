@@ -11,7 +11,10 @@ Timer :: struct {
 
 timer :: proc(ui: ^dui.UI, timer_state: ^Timer) {
 	if timer_state.running {
-		timer_state.elapsed = min(timer_state.duration, timer_state.elapsed + f32(ui.time - timer_state.last))
+		timer_state.elapsed = min(
+			timer_state.duration,
+			timer_state.elapsed + f32(ui.time - timer_state.last),
+		)
 	}
 	timer_state.last = ui.time
 
@@ -19,7 +22,11 @@ timer :: proc(ui: ^dui.UI, timer_state: ^Timer) {
 		if dui.row(ui, {gap = 12, align = .Center, width = dui.grow()}) {
 			dui.text(ui, "Elapsed time", {width = dui.fixed(90)})
 			if dui.box(ui, {width = dui.grow()}) {
-				dui.progress(ui, timer_state.elapsed / max(timer_state.duration, 0.001), "Elapsed time")
+				dui.progress(
+					ui,
+					timer_state.elapsed / max(timer_state.duration, 0.001),
+					"Elapsed time",
+				)
 			}
 		}
 
@@ -27,7 +34,11 @@ timer :: proc(ui: ^dui.UI, timer_state: ^Timer) {
 
 		if dui.row(ui, {gap = 12, align = .Center, width = dui.grow()}) {
 			dui.text(ui, "Duration", {width = dui.fixed(90)})
-			dui.slider(ui, &timer_state.duration, {min = 0, max = 30, step = 0.1, label = "Duration"})
+			dui.slider(
+				ui,
+				&timer_state.duration,
+				{min = 0, max = 30, step = 0.1, label = "Duration"},
+			)
 		}
 
 		if dui.button(ui, "Reset", {width = dui.grow()}).clicked {

@@ -46,7 +46,13 @@ status :: proc(state: ^State, name: string, result: dui.Reorder) {
 			result.before,
 		)
 	} else if result.moved {
-		state.status = fmt.bprintf(state.buf[:], "%s: moved %d to %d", name, result.from, result.to)
+		state.status = fmt.bprintf(
+			state.buf[:],
+			"%s: moved %d to %d",
+			name,
+			result.from,
+			result.to,
+		)
 	}
 }
 
@@ -94,7 +100,11 @@ tasks :: proc(ui: ^dui.UI, state: ^State) {
 }
 
 tiles :: proc(ui: ^dui.UI, state: ^State) {
-	section(ui, "Wrapping grid", "On a wrap row or a grid, reorder finds the slot under the pointer in 2D.")
+	section(
+		ui,
+		"Wrapping grid",
+		"On a wrap row or a grid, reorder finds the slot under the pointer in 2D.",
+	)
 	result: dui.Reorder
 	grid := dui.Box {
 		dir     = .Row,
@@ -149,7 +159,12 @@ queue :: proc(ui: ^dui.UI, state: ^State) {
 		role    = .Group,
 		label   = "Queue",
 	}
-	if dui.reorder(ui, &result, list, {threshold = 8, free = state.free, cancel_outside = state.cancel}) {
+	if dui.reorder(
+		ui,
+		&result,
+		list,
+		{threshold = 8, free = state.free, cancel_outside = state.cancel},
+	) {
 		for song, song_idx in state.queue {
 			dui.scope(ui, song)
 			chip := dui.Box {

@@ -14,7 +14,10 @@ shaper_paragraph :: proc(t: ^testing.T) {
 	font := dui.font_load(&renderer, INTER)
 
 	ligated := dui.shaped_glyphs(&renderer, dui.shape_plain(&renderer, font, "fi fi"))
-	plain := dui.shaped_glyphs(&renderer, dui.shape_plain(&renderer, font, "fi fi", {no_ligatures = true}))
+	plain := dui.shaped_glyphs(
+		&renderer,
+		dui.shape_plain(&renderer, font, "fi fi", {no_ligatures = true}),
+	)
 	testing.expect(t, len(plain) == 5)
 	testing.expect(t, len(ligated) <= len(plain))
 

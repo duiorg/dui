@@ -144,7 +144,11 @@ box_border_above_children :: proc(t: ^testing.T) {
 			testing.expect_value(t, command.border_width, 3)
 		}
 	}
-	testing.expect(t, fill_idx >= 0 && child_idx > fill_idx && border_idx > child_idx, "fill, child, border")
+	testing.expect(
+		t,
+		fill_idx >= 0 && child_idx > fill_idx && border_idx > child_idx,
+		"fill, child, border",
+	)
 
 	state.box.border_above = false
 	dt.frame(&harness)

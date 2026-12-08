@@ -43,8 +43,16 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 		dui.heading(ui, "Overlays")
 		if dui.row(ui, {gap = 8, align = .Center}) {
-			dui.field(ui, &state.page_name, {id = page_id, label = "Page name", width = dui.fixed(200)})
-			dui.slider(ui, &state.level, {min = 0, max = 100, step = 1, label = "Level", width = dui.fixed(200)})
+			dui.field(
+				ui,
+				&state.page_name,
+				{id = page_id, label = "Page name", width = dui.fixed(200)},
+			)
+			dui.slider(
+				ui,
+				&state.level,
+				{min = 0, max = 100, step = 1, label = "Level", width = dui.fixed(200)},
+			)
 		}
 
 		if dui.row(ui, {gap = 16, align = .Start}) {
@@ -62,7 +70,11 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 				) {
 					dui.text(ui, "Dimensions", {weight = .Bold})
 					dui.field(ui, &state.scope_width, {label = "Width", width = dui.grow()})
-					dui.slider(ui, &state.zoom, {min = 0, max = 100, step = 1, label = "Zoom", width = dui.grow()})
+					dui.slider(
+						ui,
+						&state.zoom,
+						{min = 0, max = 100, step = 1, label = "Zoom", width = dui.grow()},
+					)
 					if dui.button(ui, "Apply", {variant = .Primary}).clicked {
 						state.pop_open = false
 					}
@@ -77,7 +89,11 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 				if dui.button(ui, "Open sibling").clicked {
 					state.sibling_open = !state.sibling_open
 				}
-				if dui.popover(ui, &state.sibling_open, {label = "Sibling", width = dui.fixed(200)}) {
+				if dui.popover(
+					ui,
+					&state.sibling_open,
+					{label = "Sibling", width = dui.fixed(200)},
+				) {
 					dui.button(ui, "Sibling apply")
 				}
 			}
@@ -90,7 +106,11 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 					if dui.button(ui, "Open inner").clicked {
 						state.inner_open = !state.inner_open
 					}
-					if dui.popover(ui, &state.inner_open, {label = "Inner", width = dui.fixed(200)}) {
+					if dui.popover(
+						ui,
+						&state.inner_open,
+						{label = "Inner", width = dui.fixed(200)},
+					) {
 						dui.button(ui, "Inner apply")
 					}
 				}
@@ -156,7 +176,11 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 						state.row_open = !state.row_open
 					}
 					dui.tooltip(ui, "Row tip help")
-					if dui.popover(ui, &state.row_open, {label = "Row details", width = dui.fixed(200)}) {
+					if dui.popover(
+						ui,
+						&state.row_open,
+						{label = "Row details", width = dui.fixed(200)},
+					) {
 						dui.text(ui, "Details")
 					}
 				} else {
@@ -166,7 +190,11 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 		}
 	}
 
-	if dui.dialog(ui, &state.dlg_open, {title = "Edit profile", description = "Make changes to your profile here."}) {
+	if dui.dialog(
+		ui,
+		&state.dlg_open,
+		{title = "Edit profile", description = "Make changes to your profile here."},
+	) {
 		if dui.shortcut(ui, {.Cmd}, .T) {
 			state.toasts += 1
 			dui.toast(ui, "Page archived", {action = "Undo"})
@@ -176,7 +204,11 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 			if dui.button(ui, "Dialog popover").clicked {
 				state.dlg_pop_open = !state.dlg_pop_open
 			}
-			if dui.popover(ui, &state.dlg_pop_open, {label = "Dialog scope", width = dui.fixed(220)}) {
+			if dui.popover(
+				ui,
+				&state.dlg_pop_open,
+				{label = "Dialog scope", width = dui.fixed(220)},
+			) {
 				dui.field(ui, &state.scope_width, {label = "Scope width", width = dui.grow()})
 				dui.button(ui, "Scope apply")
 			}
@@ -206,7 +238,11 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.dialog(ui, &state.long_open, {title = "Long form"}) {
 		for i in 0 ..< len(state.long) {
 			dui.scope(ui, i)
-			dui.field(ui, &state.long[i], {label = fmt.tprintf("Long %d", i + 1), width = dui.grow()})
+			dui.field(
+				ui,
+				&state.long[i],
+				{label = fmt.tprintf("Long %d", i + 1), width = dui.grow()},
+			)
 		}
 	}
 

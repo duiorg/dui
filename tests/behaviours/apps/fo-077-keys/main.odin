@@ -98,12 +98,24 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 			if name_field.committed {
 				state.commits += 1
 			}
-			dui.field(ui, &state.draft, {label = "Draft", revert_on_escape = true, width = dui.fixed(200)})
-			dui.field(ui, &state.search, {label = "Search", revert_on_escape = true, width = dui.fixed(200)})
+			dui.field(
+				ui,
+				&state.draft,
+				{label = "Draft", revert_on_escape = true, width = dui.fixed(200)},
+			)
+			dui.field(
+				ui,
+				&state.search,
+				{label = "Search", revert_on_escape = true, width = dui.fixed(200)},
+			)
 		}
 
 		if dui.row(ui, {gap = 8}) {
-			if dui.listbox(ui, &state.pick, {label = "Pick", height = dui.fixed(90), width = dui.fixed(160)}) {
+			if dui.listbox(
+				ui,
+				&state.pick,
+				{label = "Pick", height = dui.fixed(90), width = dui.fixed(160)},
+			) {
 				dui.option(ui, "Apple")
 				dui.option(ui, "Xray")
 				dui.option(ui, "Zebra")
@@ -130,7 +142,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 		if dui.scroll(
 			ui,
-			dui.Box{width = dui.fixed(300), height = dui.fixed(120), role = .Scroll_Area, label = "Log"},
+			dui.Box {
+				width = dui.fixed(300),
+				height = dui.fixed(120),
+				role = .Scroll_Area,
+				label = "Log",
+			},
 			keys = .Page,
 		) {
 			for i in 1 ..= 40 {

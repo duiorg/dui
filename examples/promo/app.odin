@@ -169,7 +169,10 @@ app_build :: proc(ui: ^dui.UI, data: rawptr) {
 			dui.muted(ui, "⌘K to search")
 		}
 
-		if dui.column(ui, {width = dui.grow(), height = dui.grow(), padding = dui.all(32), gap = 24}) {
+		if dui.column(
+			ui,
+			{width = dui.grow(), height = dui.grow(), padding = dui.all(32), gap = 24},
+		) {
 			if dui.row(ui, {width = dui.grow(), gap = 14, align = .Center}) {
 				dui.text(ui, "Launch checklist", {size = 30, weight = .Bold})
 				dui.spacer(ui)
@@ -199,7 +202,11 @@ app_build :: proc(ui: ^dui.UI, data: rawptr) {
 					dui.label(ui, "Title")
 					_ = dui.field(ui, &app.title, {label = "Title", width = dui.grow()})
 					dui.label(ui, "Name it in any language")
-					name := dui.field(ui, &app.name, {label = "Name", placeholder = "Type here", width = dui.grow()})
+					name := dui.field(
+						ui,
+						&app.name,
+						{label = "Name", placeholder = "Type here", width = dui.grow()},
+					)
 					app.spots[.Name] = name.rect
 
 					if dui.column(ui, {width = dui.grow(), gap = 4, select_text = true}) {
@@ -210,10 +217,18 @@ app_build :: proc(ui: ^dui.UI, data: rawptr) {
 						)
 						app.spots[.Text_Start] = story.rect
 						app.spots[.Text_End] = story.rect
-						dui.text(ui, "שלום עולם · مرحبا بالعالم · 🚀", {size = 18})
+						dui.text(
+							ui,
+							"שלום עולם · مرحبا بالعالم · 🚀",
+							{size = 18},
+						)
 					}
 					_ = dui.toggle_switch(ui, "Notify the team", &app.notify)
-					_ = dui.slider(ui, &app.power, {min = 0, max = 100, step = 1, width = dui.grow(), label = "Power"})
+					_ = dui.slider(
+						ui,
+						&app.power,
+						{min = 0, max = 100, step = 1, width = dui.grow(), label = "Power"},
+					)
 					dui.progress(ui, app.power / 100)
 				}
 			}

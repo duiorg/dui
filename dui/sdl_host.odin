@@ -250,8 +250,14 @@ load_fonts :: proc(renderer: ^Renderer, config: Config) -> Font_Set {
 MEDIUM_WEIGHT :: 500
 
 when ODIN_OS == .Darwin {
-	default_fonts := [?]cstring{"/System/Library/Fonts/SFNS.ttf", "/System/Library/Fonts/Helvetica.ttc"}
-	default_mono_fonts := [?]cstring{"/System/Library/Fonts/SFNSMono.ttf", "/System/Library/Fonts/Menlo.ttc"}
+	default_fonts := [?]cstring {
+		"/System/Library/Fonts/SFNS.ttf",
+		"/System/Library/Fonts/Helvetica.ttc",
+	}
+	default_mono_fonts := [?]cstring {
+		"/System/Library/Fonts/SFNSMono.ttf",
+		"/System/Library/Fonts/Menlo.ttc",
+	}
 	default_fallbacks := [?]cstring {
 		"/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
 		"/System/Library/Fonts/GeezaPro.ttc",
@@ -541,7 +547,12 @@ skip_check :: proc(host: ^Sdl_Host, hash: u64, cursor: Cursor, wake_at: f64, pas
 
 	host.stats.wrong_skips += 1
 	pos := host.ui.pointer.raw_pos
-	said := fmt.tprintf("FAIL a pointer move to %.0f,%.0f would have run no frame, but %s", pos.x, pos.y, what)
+	said := fmt.tprintf(
+		"FAIL a pointer move to %.0f,%.0f would have run no frame, but %s",
+		pos.x,
+		pos.y,
+		what,
+	)
 	when DUI_TEST {
 		if host.script.active {
 			out_println(said)

@@ -205,7 +205,11 @@ menu_open_programmatic :: proc(t: ^testing.T) {
 	anchor := dt.find(&harness, .Button, "Anchor")
 	menu = dt.find(&harness, .Menu, "")
 	testing.expect_value(t, menu.rect.x, anchor.rect.x)
-	testing.expect_value(t, menu.rect.y, anchor.rect.y + anchor.rect.h + harness.ui.styles.menu.offset)
+	testing.expect_value(
+		t,
+		menu.rect.y,
+		anchor.rect.y + anchor.rect.h + harness.ui.styles.menu.offset,
+	)
 	testing.expect(t, .Expanded in dt.find(&harness, .Button, "Anchor").states, "anchor expanded")
 	testing.expect(t, dui.menu_open(&harness.ui, state.anchor), "open by anchor")
 	testing.expect(t, dui.menu_open(&harness.ui), "any menu open")
@@ -491,7 +495,11 @@ reorder_wrapping_grid :: proc(t: ^testing.T) {
 	testing.expect_value(t, state.result.dragging, 0)
 	testing.expect_value(t, state.result.insert, 4)
 	testing.expect_value(t, dt.find(&harness, .Group, "b").rect, a.rect)
-	testing.expect_value(t, dt.find(&harness, .Group, "d").rect.x, dt.find(&harness, .Group, "c").rect.x + 110)
+	testing.expect_value(
+		t,
+		dt.find(&harness, .Group, "d").rect.x,
+		dt.find(&harness, .Group, "c").rect.x + 110,
+	)
 	testing.expect_value(t, dt.find(&harness, .Group, "e").rect, d.rect)
 
 	preview := dui.drag_preview_rect(&harness.ui)

@@ -3,7 +3,16 @@ package rows
 import "core:fmt"
 import "libs:dui"
 
-FILES :: [?]string{"Notes.txt", "Budget.xlsx", "Photos", "Archive.zip", "Readme.md", "Logo.png", "Draft.doc", "Music"}
+FILES :: [?]string {
+	"Notes.txt",
+	"Budget.xlsx",
+	"Photos",
+	"Archive.zip",
+	"Readme.md",
+	"Logo.png",
+	"Draft.doc",
+	"Music",
+}
 LAYERS :: [?]string{"Circle 1", "Rectangle 1", "Text 1"}
 
 Row_Drag :: struct {

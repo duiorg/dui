@@ -94,7 +94,12 @@ status :: proc(ui: ^dui.UI, app_state: ^State) {
 		item_word := "items"
 		if app_state.cart == 1 do item_word = "item"
 
-		message = fmt.tprintf("%d %s in the cart, %d € in total", app_state.cart, item_word, app_state.total)
+		message = fmt.tprintf(
+			"%d %s in the cart, %d € in total",
+			app_state.cart,
+			item_word,
+			app_state.total,
+		)
 	}
 
 	bar := dui.Box {
@@ -125,7 +130,10 @@ app :: proc(ui: ^dui.UI, app_state: ^State) {
 		banner(ui, app_state)
 
 		if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {
-			if dui.column(ui, {padding = dui.all(24), gap = 12, width = dui.grow(), role = .Main}) {
+			if dui.column(
+				ui,
+				{padding = dui.all(24), gap = 12, width = dui.grow(), role = .Main},
+			) {
 				dui.muted(
 					ui,
 					"Turn on VoiceOver (⌘F5) and move through the page, or build with -define:DUI_TEST=true and run with --dui-do=snapshot to print the tree. The header is a banner, the bar at the bottom a status. Cards are groups with role_name = \"product\", and their buttons stay reachable inside the labelled group. Adding to the cart calls announce.",

@@ -16,10 +16,16 @@ sel_line :: proc(para_idx: int) -> string {
 
 sel_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Sel_App)(data)
-	if dui.scroll(ui, {width = dui.grow(), height = dui.fixed(300), role = .Scroll_Area, label = "Doc"}) {
+	if dui.scroll(
+		ui,
+		{width = dui.grow(), height = dui.fixed(300), role = .Scroll_Area, label = "Doc"},
+	) {
 		if dui.column(ui, {width = dui.grow(), select_text = true}) {
 			for para_idx in 0 ..< state.count {
-				if dui.column(ui, {key = u64(para_idx), width = dui.grow(), padding = dui.all(4)}) {
+				if dui.column(
+					ui,
+					{key = u64(para_idx), width = dui.grow(), padding = dui.all(4)},
+				) {
 					spans := []dui.Span {
 						{text = fmt.tprintf("Para %d ", para_idx)},
 						{text = "has some words", style = {weight = .Bold}},

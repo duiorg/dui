@@ -40,23 +40,48 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 			}
 			dui.text_area(ui, &state.body, {label = "Body", rows = 4, width = dui.grow()})
 			dui.field(ui, &state.capped, {label = "Capped", max_len = 5, width = dui.grow()})
-			dui.text_area(ui, &state.capped_body, {label = "Capped body", max_len = 4, rows = 3, width = dui.grow()})
+			dui.text_area(
+				ui,
+				&state.capped_body,
+				{label = "Capped body", max_len = 4, rows = 3, width = dui.grow()},
+			)
 			dui.field(ui, &state.utf16, {label = "Utf16", max_len = 3, width = dui.grow()})
-			dui.field(ui, &state.disabled, {label = "Disabled", disabled = true, width = dui.grow()})
-			dui.field(ui, &state.password, {label = "Password", password = true, width = dui.grow()})
+			dui.field(
+				ui,
+				&state.disabled,
+				{label = "Disabled", disabled = true, width = dui.grow()},
+			)
+			dui.field(
+				ui,
+				&state.password,
+				{label = "Password", password = true, width = dui.grow()},
+			)
 		}
 
 		if dui.column(ui, {gap = 8, width = dui.fixed(300)}) {
-			dui.text_area(ui, &state.secret, {label = "Secret body", password = true, rows = 3, width = dui.grow()})
+			dui.text_area(
+				ui,
+				&state.secret,
+				{label = "Secret body", password = true, rows = 3, width = dui.grow()},
+			)
 			dui.field(ui, &state.rtl, {label = "Rtl", dir = .RTL, width = dui.grow()})
-			dui.text_area(ui, &state.hooked, {label = "Hooked", rows = 3, width = dui.grow(), key_hook = hooked_key})
-			dui.field(ui, &state.paste_hooked, {label = "Paste hooked", width = dui.grow(), paste_hook = take_paste})
+			dui.text_area(
+				ui,
+				&state.hooked,
+				{label = "Hooked", rows = 3, width = dui.grow(), key_hook = hooked_key},
+			)
+			dui.field(
+				ui,
+				&state.paste_hooked,
+				{label = "Paste hooked", width = dui.grow(), paste_hook = take_paste},
+			)
 			if dui.field(ui, &state.shout, {label = "Shout", width = dui.grow()}).changed {
 				upper := strings.to_upper(strings.to_string(state.shout), context.temp_allocator)
 				strings.builder_reset(&state.shout)
 				strings.write_string(&state.shout, upper)
 			}
-			token_submitted := dui.field(ui, &state.token_draft, {label = "Token input", width = dui.grow()}).submitted
+			token_submitted :=
+				dui.field(ui, &state.token_draft, {label = "Token input", width = dui.grow()}).submitted
 			token_has_text := strings.builder_len(state.token_draft) > 0
 			if token_submitted && token_has_text {
 				token_text := strings.to_string(state.token_draft)
@@ -89,7 +114,11 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 					label = "Long",
 				},
 			) {
-				dui.field(ui, &state.locked, {label = "Locked", read_only = true, width = dui.grow()})
+				dui.field(
+					ui,
+					&state.locked,
+					{label = "Locked", read_only = true, width = dui.grow()},
+				)
 				for i in 0 ..< 30 {
 					dui.text(ui, fmt.tprintf("Row %d", i), {key = u64(i)})
 				}

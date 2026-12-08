@@ -40,7 +40,10 @@ GRID_COLUMNS := [3]dui.Size{{kind = .Fit}, {kind = .Fit}, {kind = .Fit}}
 merge_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Merge_App)(data)
 	ui.cull_disabled = state.off
-	if dui.scroll(ui, {width = dui.grow(), height = dui.fixed(400), role = .Scroll_Area, label = "Doc"}) {
+	if dui.scroll(
+		ui,
+		{width = dui.grow(), height = dui.fixed(400), role = .Scroll_Area, label = "Doc"},
+	) {
 		state.scroll_id = dui.current_id(ui)
 		if dui.column(ui, {width = dui.grow(), gap = 4}) {
 			for item_idx in 0 ..< 300 {

@@ -29,7 +29,14 @@ d_app :: proc(ui: ^dui.UI, data: rawptr) {
 
 			if dui.box(
 				ui,
-				{key = 1, width = dui.grow(), padding = dui.all(8), fill = row_fill, role = .Group, label = item},
+				{
+					key = 1,
+					width = dui.grow(),
+					padding = dui.all(8),
+					fill = row_fill,
+					role = .Group,
+					label = item,
+				},
 			) {
 				dui.text(ui, item)
 			}
@@ -57,10 +64,15 @@ drag_and_drop_reorders :: proc(t: ^testing.T) {
 
 	one := dt.find(&harness, .Group, "one")
 	three := dt.find(&harness, .Group, "three")
-	dt.h_press_drag(&harness, dt.center(one), dt.center(three), proc(harness: ^dt.Harness) -> bool {
-		_, ok := dui.dragging(&harness.ui, Item_Drag)
-		return ok
-	})
+	dt.h_press_drag(
+		&harness,
+		dt.center(one),
+		dt.center(three),
+		proc(harness: ^dt.Harness) -> bool {
+			_, ok := dui.dragging(&harness.ui, Item_Drag)
+			return ok
+		},
+	)
 	testing.expect(t, harness.ui.drag.active == false, "drag finished")
 	testing.expect_value(t, state.drops, 1)
 	testing.expect_value(t, state.items[0], "two")
@@ -126,7 +138,10 @@ lay_app :: proc(ui: ^dui.UI, data: rawptr) {
 			}
 		}
 
-		if dui.row(ui, {width = dui.fixed(200), justify = .Between, align = .Center, height = dui.fixed(50)}) {
+		if dui.row(
+			ui,
+			{width = dui.fixed(200), justify = .Between, align = .Center, height = dui.fixed(50)},
+		) {
 			_ = dui.leaf(ui, {width = dui.fixed(20), height = dui.fixed(20)})
 			_ = dui.leaf(ui, {width = dui.fixed(20), height = dui.fixed(10)})
 			state.ids[5] = ui.last_id
@@ -172,7 +187,11 @@ layout_flex_grid_text :: proc(t: ^testing.T) {
 	wrapped_text := rect_of(&harness, state.ids[6])
 	line_height := f32(20)
 	testing.expect_value(t, wrapped_text.w, 120)
-	testing.expect(t, wrapped_text.h >= line_height * 4, fmt.tprint("wrapped text height", wrapped_text.h))
+	testing.expect(
+		t,
+		wrapped_text.h >= line_height * 4,
+		fmt.tprint("wrapped text height", wrapped_text.h),
+	)
 }
 
 Idle_App :: struct {
@@ -311,7 +330,11 @@ click_without_move_reports_change :: proc(t: ^testing.T) {
 		dt.press(&harness, button_center)
 		dt.release(&harness, button_center)
 		testing.expect_value(t, state.clicks, expected_clicks)
-		testing.expect(t, harness.out.changed, "the pass the host paints from must report the click")
+		testing.expect(
+			t,
+			harness.out.changed,
+			"the pass the host paints from must report the click",
+		)
 	}
 
 	dt.tick(&harness)

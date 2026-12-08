@@ -75,7 +75,12 @@ form :: proc(ui: ^dui.UI, app_state: ^State) {
 			result := dui.field(
 				ui,
 				field.builder,
-				{id = field.id, label = field.label, placeholder = field.label, width = dui.fixed(180)},
+				{
+					id = field.id,
+					label = field.label,
+					placeholder = field.label,
+					width = dui.fixed(180),
+				},
 			)
 			if result.focused {
 				how := ""

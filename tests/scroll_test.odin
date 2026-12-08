@@ -15,7 +15,12 @@ sk_app :: proc(ui: ^dui.UI, data: rawptr) {
 	if dui.row(ui, {padding = dui.all(20), gap = 20}) {
 		if dui.scroll(
 			ui,
-			{width = dui.fixed(240), height = dui.fixed(200), role = .Scroll_Area, label = "Layers"},
+			{
+				width = dui.fixed(240),
+				height = dui.fixed(200),
+				role = .Scroll_Area,
+				label = "Layers",
+			},
 			keys = state.keys,
 		) {
 			rows := 40
@@ -26,7 +31,13 @@ sk_app :: proc(ui: ^dui.UI, data: rawptr) {
 				if row_idx == 0 {
 					if dui.box(
 						ui,
-						{width = dui.grow(), height = dui.fixed(30), clickable = true, role = .Group, label = "Row"},
+						{
+							width = dui.grow(),
+							height = dui.fixed(30),
+							clickable = true,
+							role = .Group,
+							label = "Row",
+						},
 					) {}
 					continue
 				}
@@ -35,7 +46,13 @@ sk_app :: proc(ui: ^dui.UI, data: rawptr) {
 		}
 		if dui.box(
 			ui,
-			{width = dui.fixed(300), height = dui.fixed(300), clickable = true, role = .Group, label = "Canvas"},
+			{
+				width = dui.fixed(300),
+				height = dui.fixed(300),
+				clickable = true,
+				role = .Group,
+				label = "Canvas",
+			},
 		) {}
 	}
 	if dui.key_pressed(ui, .Down) do state.nudges += 1
@@ -203,7 +220,10 @@ Above_App :: struct {
 above_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Above_App)(data)
 	if scroll := dui.scroll_state(ui, state.area); scroll != nil do state.above = scroll.offset.y
-	if dui.scroll(ui, {width = dui.fixed(240), height = dui.fixed(200), role = .Scroll_Area, label = "Layers"}) {
+	if dui.scroll(
+		ui,
+		{width = dui.fixed(240), height = dui.fixed(200), role = .Scroll_Area, label = "Layers"},
+	) {
 		for row_idx in 0 ..< 40 {
 			dui.scope(ui, row_idx)
 			dui.text(ui, "Layer line")
@@ -245,7 +265,13 @@ gutter_app :: proc(ui: ^dui.UI, data: rawptr) {
 			dui.scope(ui, row_idx)
 			row := dui.leaf(
 				ui,
-				{width = dui.grow(), height = dui.fixed(30), clickable = true, role = .Button, label = "Row"},
+				{
+					width = dui.grow(),
+					height = dui.fixed(30),
+					clickable = true,
+					role = .Button,
+					label = "Row",
+				},
 			)
 			if row.clicked do state.clicked = row_idx
 		}

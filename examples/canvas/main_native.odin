@@ -26,7 +26,11 @@ draw_grid :: proc(renderer: ^dui.Renderer, rect: dui.Rect, density: f32, user: r
 	dots := 0
 	for y := origin_y; y < rect.y + rect.h && dots < MAX_DOTS; y += step {
 		for x := origin_x; x < rect.x + rect.w; x += step {
-			dui.push_rect(renderer, {math.round(x - dot / 2), math.round(y - dot / 2), dot, dot}, {115, 120, 133, 115})
+			dui.push_rect(
+				renderer,
+				{math.round(x - dot / 2), math.round(y - dot / 2), dot, dot},
+				{115, 120, 133, 115},
+			)
 			dots += 1
 		}
 	}

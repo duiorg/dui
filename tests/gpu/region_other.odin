@@ -12,10 +12,20 @@ REGION_FRAGMENT :: #load("region.frag.spv", string)
 Region_Pipeline :: ^sdl.GPUGraphicsPipeline
 
 region_pipeline :: proc(device: dui.Native_Device, format: dui.Native_Format) -> Region_Pipeline {
-	shader :: proc(device: ^sdl.GPUDevice, code: string, stage: sdl.GPUShaderStage) -> ^sdl.GPUShader {
+	shader :: proc(
+		device: ^sdl.GPUDevice,
+		code: string,
+		stage: sdl.GPUShaderStage,
+	) -> ^sdl.GPUShader {
 		return sdl.CreateGPUShader(
 			device,
-			{code_size = len(code), code = raw_data(code), entrypoint = "main", format = {.SPIRV}, stage = stage},
+			{
+				code_size = len(code),
+				code = raw_data(code),
+				entrypoint = "main",
+				format = {.SPIRV},
+				stage = stage,
+			},
 		)
 	}
 	vertex := shader(device, REGION_VERTEX, .VERTEX)

@@ -46,7 +46,10 @@ rt_app :: proc(ui: ^dui.UI, data: rawptr) {
 			state.input.text = string(state.text[:])
 			state.input.caret = {40, 20, 1, 16}
 			for edit in dui.region_text_input(ui, r, state.input) {
-				append(&state.edits, dui.Text_Edit{edit.kind, edit.range, strings.clone(edit.text), edit.selected})
+				append(
+					&state.edits,
+					dui.Text_Edit{edit.kind, edit.range, strings.clone(edit.text), edit.selected},
+				)
 				dui.text_edit_apply(&state.text, &state.input, edit)
 			}
 		}
@@ -280,7 +283,10 @@ region_gets_files_dropped_on_it :: proc(t: ^testing.T) {
 
 	dt.tick(&harness)
 	cover := state.cover
-	testing.expect(t, cover.x > region.x && cover.y > region.y && cover.y + cover.h < region.y + region.h)
+	testing.expect(
+		t,
+		cover.x > region.x && cover.y > region.y && cover.y + cover.h < region.y + region.h,
+	)
 	dui.input_drop_files(&harness.ui, {"/tmp/c.png"}, {cover.x + 10, cover.y + 10})
 	dt.frame(&harness)
 	testing.expect_value(t, len(state.dropped), 2)

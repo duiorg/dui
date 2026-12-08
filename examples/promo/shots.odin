@@ -44,7 +44,16 @@ image :: proc(tex: ^Tex, m: Mat, scale: f32 = 1, alpha: f32 = 1, layer := 1) -> 
 }
 
 glow :: proc(m: Mat, size: [2]f32, color: [3]f32, alpha: f32, soft: f32, layer := 0) -> Quad {
-	return {m = m, size = size, color = color, alpha = alpha, soft = soft, radius = soft, add = true, layer = layer}
+	return {
+		m = m,
+		size = size,
+		color = color,
+		alpha = alpha,
+		soft = soft,
+		radius = soft,
+		add = true,
+		layer = layer,
+	}
 }
 
 hud :: proc(shot: ^Shot, tex: ^Tex, pos: [2]f32, scale: f32 = 1, alpha: f32 = 1, roll: f32 = 0) {
@@ -54,7 +63,8 @@ hud :: proc(shot: ^Shot, tex: ^Tex, pos: [2]f32, scale: f32 = 1, alpha: f32 = 1,
 orbit :: proc(target: [3]f32, distance, yaw, pitch: f32) -> [3]f32 {
 	return(
 		target +
-		[3]f32{math.sin(yaw) * math.cos(pitch), math.sin(pitch), math.cos(yaw) * math.cos(pitch)} * distance \
+		[3]f32{math.sin(yaw) * math.cos(pitch), math.sin(pitch), math.cos(yaw) * math.cos(pitch)} *
+			distance \
 	)
 }
 
@@ -105,7 +115,11 @@ Glyph :: struct {
 glyph_build :: proc(ui: ^dui.UI, data: rawptr) {
 	glyph := (^Glyph)(data)
 	if dui.box(ui, {padding = {20, 20, 0, 0}}) {
-		dui.text(ui, glyph.text, {size = 72, color = glyph.color, font = studio.code, nowrap = true})
+		dui.text(
+			ui,
+			glyph.text,
+			{size = 72, color = glyph.color, font = studio.code, nowrap = true},
+		)
 	}
 }
 
@@ -152,7 +166,11 @@ widget_build :: proc(ui: ^dui.UI, data: rawptr) {
 				_ = dui.checkbox(ui, "Accessible", &on)
 				_ = dui.checkbox(ui, "Bidirectional", &on)
 			case 3:
-				_ = dui.slider(ui, &value, {min = 0, max = 100, step = 1, width = dui.fixed(220), label = "Value"})
+				_ = dui.slider(
+					ui,
+					&value,
+					{min = 0, max = 100, step = 1, width = dui.fixed(220), label = "Value"},
+				)
 			case 4:
 				_ = dui.segmented(ui, &choice, {"Day", "Week", "Month"})
 			case 5:
@@ -260,10 +278,18 @@ compose_code :: proc(shot: ^Shot, u: f64) {
 		born := 0.2 + f64(i + 1) / f64(len(code)) * 1.45
 		pop := video.spring(u, born, SNAPPY)
 		home := [3]f32{-width / 2 + (f32(i) + 0.5) * advance, lift, 0}
-		fly := [3]f32{home.x * 2.4 + (noise(i, 1) - 0.5) * 900, (noise(i, 2) - 0.3) * 1500, 500 + noise(i, 3) * 1300}
+		fly := [3]f32 {
+			home.x * 2.4 + (noise(i, 1) - 0.5) * 900,
+			(noise(i, 2) - 0.3) * 1500,
+			500 + noise(i, 3) * 1300,
+		}
 		spin := (noise(i, 4) - 0.5) * 9 * burst
 		pos := home + fly * burst * (0.5 + burst * 2)
-		quad := image(assets.glyphs[i], at(pos, spin, spin * 0.6, spin * 0.3), (0.6 + 0.4 * pop) * 0.86)
+		quad := image(
+			assets.glyphs[i],
+			at(pos, spin, spin * 0.6, spin * 0.3),
+			(0.6 + 0.4 * pop) * 0.86,
+		)
 		// New letters burn bright for a moment.
 		heat := math.exp(-f32(max(u - born, 0)) * 14)
 		quad.color = WHITE * (1 + heat * 3)
@@ -274,7 +300,17 @@ compose_code :: proc(shot: ^Shot, u: f64) {
 		x := -width / 2 + f32(typed) * advance + 6
 		blink: f32 = 1 if typed < len(code) || math.mod(u, 0.4) < 0.24 else 0.15
 		caret := at({x + 5, lift - 2, 0})
-		append(&shot.world, Quad{m = caret, size = {14, 82}, color = HOT * 3.2, alpha = blink, radius = 3, layer = 2})
+		append(
+			&shot.world,
+			Quad {
+				m = caret,
+				size = {14, 82},
+				color = HOT * 3.2,
+				alpha = blink,
+				radius = 3,
+				layer = 2,
+			},
+		)
 		append(&shot.world, glow(caret, {14, 82}, HOT, 0.45 * blink, 70))
 	}
 
@@ -284,7 +320,10 @@ compose_code :: proc(shot: ^Shot, u: f64) {
 		scale := 4.2 * (0.5 + 0.5 * rise) * press
 		m := at({0, -180 - (1 - rise) * 160, 60}, pitch = (1 - rise) * 1.2)
 		append(&shot.world, glow(m, assets.save.size * scale, HOT, 0.5 * rise, 120))
-		append(&shot.world, image(assets.save, m, scale, video.fade(rise) * (1 - smooth(2.62, 2.75, u))))
+		append(
+			&shot.world,
+			image(assets.save, m, scale, video.fade(rise) * (1 - smooth(2.62, 2.75, u))),
+		)
 	}
 
 	if u >= 2.05 && u < 2.75 {
@@ -302,7 +341,11 @@ widget_cloud :: proc(shot: ^Shot, count: int, time: f64, spread, alpha: f32) {
 		angle := f32(i) * 2.39996 + f32(time) * (0.1 + noise(i, 5) * 0.12)
 		radius := (430 + noise(i, 6) * 950) * spread
 		z := 600 - f32(i) * 26
-		pos := [3]f32{math.cos(angle) * radius * 1.35, math.sin(angle) * radius * 0.85, z * (0.2 + 0.8 * spread)}
+		pos := [3]f32 {
+			math.cos(angle) * radius * 1.35,
+			math.sin(angle) * radius * 0.85,
+			z * (0.2 + 0.8 * spread),
+		}
 		yaw := (noise(i, 7) - 0.5) * 0.9
 		pitch := (noise(i, 8) - 0.5) * 0.9
 		roll := (noise(i, 9) - 0.5) * 0.5 + (1 - spread) * (noise(i, 10) - 0.5) * 8
@@ -335,8 +378,10 @@ compose_storm :: proc(shot: ^Shot, u: f64) {
 	shot.look = {
 		glow       = {HOT.r, HOT.g, HOT.b, 0.07},
 		streaks    = 1 - 0.7 * title + leave * 2,
-		flash      = math.exp(-f32(u) * 9) * 0.55 + (math.exp(-hit * 10) * 0.35 if u > 1.82 else 0),
-		aberration = math.exp(-f32(u) * 3) * 0.12 + (math.exp(-hit * 6) * 0.1 if u > 1.82 else 0) + leave * 0.15,
+		flash      = math.exp(-f32(u) * 9) *
+			0.55 + (math.exp(-hit * 10) * 0.35 if u > 1.82 else 0),
+		aberration = math.exp(-f32(u) * 3) *
+			0.12 + (math.exp(-hit * 6) * 0.1 if u > 1.82 else 0) + leave * 0.15,
 		glitch     = 0.12 if u > 1.78 && u < 1.92 else 0,
 		dim        = 0,
 	}
@@ -631,12 +676,28 @@ compose_explode :: proc(shot: ^Shot, u: f64) {
 	line :: proc(shot: ^Shot, u, born: f64, tex: ^Tex, y, alpha: f32) {
 		if u < born do return
 		enter := video.spring(u, born, SNAPPY)
-		hud(shot, tex, {-880 + tex.size.x / 2 - (1 - enter) * 120, y}, 1, video.fade(enter * 2) * alpha)
+		hud(
+			shot,
+			tex,
+			{-880 + tex.size.x / 2 - (1 - enter) * 120, y},
+			1,
+			video.fade(enter * 2) * alpha,
+		)
 	}
-	append(&shot.hud, Quad{m = at({-560, 390, 0}), size = {900, 160}, alpha = 0.7 * leave, soft = 200})
+	append(
+		&shot.hud,
+		Quad{m = at({-560, 390, 0}), size = {900, 160}, alpha = 0.7 * leave, soft = 200},
+	)
 	line(shot, u, 0.45, words("The core makes no draw calls.", 62), 440, leave)
 	counted := int(f32(command_count) * video.ramp(u, 1.3, 0.9))
-	line(shot, u, 1.3, words(fmt.tprintf("It returns %d draw commands.", counted), 62, dui.rgb(ORANGE)), 362, leave)
+	line(
+		shot,
+		u,
+		1.3,
+		words(fmt.tprintf("It returns %d draw commands.", counted), 62, dui.rgb(ORANGE)),
+		362,
+		leave,
+	)
 	line(shot, u, 2.5, words("Your renderer draws them.", 62), 284, leave)
 }
 
@@ -682,8 +743,16 @@ rows_build :: proc(ui: ^dui.UI, data: rawptr) {
 			border_sides = {0, 0, 0, 1},
 		}
 		if dui.row(ui, row) {
-			dui.text(ui, fmt.tprintf("%7d", i + 1), {size = 24, mono = true, color = dui.rgb(0x8a8a94)})
-			dui.text(ui, "●", {size = 24, color = dui.hsv_to_color(f32(i % 12) * 30, 0.75, 0.95)})
+			dui.text(
+				ui,
+				fmt.tprintf("%7d", i + 1),
+				{size = 24, mono = true, color = dui.rgb(0x8a8a94)},
+			)
+			dui.text(
+				ui,
+				"●",
+				{size = 24, color = dui.hsv_to_color(f32(i % 12) * 30, 0.75, 0.95)},
+			)
 			dui.text(ui, names[i % len(names)], {size = 28, weight = .Medium})
 			dui.spacer(ui)
 			if i % 5 == 0 do dui.badge(ui, "done", .Primary)
@@ -709,7 +778,12 @@ rows_update :: proc(u, time: f64) {
 	if row != assets.counter_row {
 		assets.counter_row = row
 		line := Words {
-			text = fmt.tprintf("%d,%3d,%3d", (row + 1) / 1_000_000, (row + 1) / 1000 % 1000, (row + 1) % 1000),
+			text = fmt.tprintf(
+				"%d,%3d,%3d",
+				(row + 1) / 1_000_000,
+				(row + 1) / 1000 % 1000,
+				(row + 1) % 1000,
+			),
 			style = {size = 150, color = dui.rgb(0xffffff), font = studio.code, nowrap = true},
 		}
 		switch n := row + 1; {
@@ -747,7 +821,8 @@ compose_rows :: proc(shot: ^Shot, u, frame_u: f64) {
 		glow       = {HOT.r, HOT.g, HOT.b, 0.05 + fast * 0.08},
 		streaks    = fast,
 		aberration = fast * 0.1,
-		flash      = math.exp(-f32(u) * 9) * 0.7 + (math.exp(-f32(u - 2.25) * 9) * 0.3 if u > 2.25 else 0),
+		flash      = math.exp(-f32(u) * 9) *
+			0.7 + (math.exp(-f32(u - 2.25) * 9) * 0.3 if u > 2.25 else 0),
 	}
 
 	// The list's blur: each sample sees it a little further on.
@@ -756,7 +831,11 @@ compose_rows :: proc(shot: ^Shot, u, frame_u: f64) {
 	for side in -1 ..= 1 {
 		x := f32(side) * 1180
 		z: f32 = -520 if side != 0 else 0
-		panel := image(&assets.rows_tex, at({x, -(1 - enter) * 900, z}, -f32(side) * 0.55, -0.72), 1.12)
+		panel := image(
+			&assets.rows_tex,
+			at({x, -(1 - enter) * 900, z}, -f32(side) * 0.55, -0.72),
+			1.12,
+		)
 		panel.uv = {0, 0.05 + slide, 1, 0.9}
 		panel.size.y *= 0.9
 		panel.radius = 28
@@ -822,13 +901,24 @@ compose_end :: proc(shot: ^Shot, u: f64) {
 		rise := video.spring(u, born, SNAPPY)
 		hud(shot, tex, {0, y - (1 - rise) * 70}, 1, video.fade(rise))
 	}
-	show(shot, u, 0.55, words(`import "libs/dui"`, 60, font = studio.code, fill = dui.rgb(0x18181b)), -110)
+	show(
+		shot,
+		u,
+		0.55,
+		words(`import "libs/dui"`, 60, font = studio.code, fill = dui.rgb(0x18181b)),
+		-110,
+	)
 	show(shot, u, 0.85, words("No flags. No system libraries.", 56, font = studio.bold), -240)
 	show(
 		shot,
 		u,
 		1.5,
-		words("Every widget and letter in this video was drawn by dui.", 38, dui.rgb(0xd4d4d8), studio.bold),
+		words(
+			"Every widget and letter in this video was drawn by dui.",
+			38,
+			dui.rgb(0xd4d4d8),
+			studio.bold,
+		),
 		-440,
 	)
 }

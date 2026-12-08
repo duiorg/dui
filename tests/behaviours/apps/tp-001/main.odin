@@ -52,23 +52,51 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 			)
 			dui.field(ui, &state.name, {label = "Name", width = dui.fixed(300)})
 			dui.field(ui, &state.email, {label = "Email", width = dui.fixed(300)})
-			dui.field(ui, &state.disabled, {label = "Disabled", disabled = true, width = dui.fixed(300)})
-			dui.field(ui, &state.readonly, {label = "Read only", read_only = true, width = dui.fixed(300)})
+			dui.field(
+				ui,
+				&state.disabled,
+				{label = "Disabled", disabled = true, width = dui.fixed(300)},
+			)
+			dui.field(
+				ui,
+				&state.readonly,
+				{label = "Read only", read_only = true, width = dui.fixed(300)},
+			)
 			dui.field(ui, &state.right, {label = "Right", align = .End, width = dui.fixed(300)})
 			dui.field(ui, &state.rtl, {label = "Arabic", dir = .RTL, width = dui.fixed(300)})
 			dui.field(ui, &state.short, {label = "Short", max_len = 5, width = dui.fixed(300)})
-			dui.field(ui, &state.secret, {label = "Secret", password = true, width = dui.fixed(300)})
+			dui.field(
+				ui,
+				&state.secret,
+				{label = "Secret", password = true, width = dui.fixed(300)},
+			)
 			dui.field(ui, &state.narrow, {label = "Narrow", mono = true, width = dui.fixed(120)})
 			if !state.hide_mono {
 				dui.field(ui, &state.mono, {label = "Mono", mono = true, width = dui.fixed(300)})
 			}
 			dui.field(ui, &state.mixed, {label = "Mixed", width = dui.fixed(300)})
-			dui.field(ui, &state.hook, {label = "Hook", width = dui.fixed(300), paste_hook = replace_paste})
-			dui.field(ui, &state.no_drag, {label = "No drag", mono = true, no_drag = true, width = dui.fixed(300)})
+			dui.field(
+				ui,
+				&state.hook,
+				{label = "Hook", width = dui.fixed(300), paste_hook = replace_paste},
+			)
+			dui.field(
+				ui,
+				&state.no_drag,
+				{label = "No drag", mono = true, no_drag = true, width = dui.fixed(300)},
+			)
 		}
 		if dui.column(ui, {gap = 10}) {
-			dui.text_area(ui, &state.notes, {label = "Notes", rows = 2, max_rows = 2, width = dui.fixed(300)})
-			dui.text_area(ui, &state.brief, {label = "Brief", rows = 4, max_rows = 4, width = dui.fixed(300)})
+			dui.text_area(
+				ui,
+				&state.notes,
+				{label = "Notes", rows = 2, max_rows = 2, width = dui.fixed(300)},
+			)
+			dui.text_area(
+				ui,
+				&state.brief,
+				{label = "Brief", rows = 4, max_rows = 4, width = dui.fixed(300)},
+			)
 			if dui.scroll(ui, {width = dui.fixed(420), height = dui.fixed(100)}) {
 				if dui.column(ui, {gap = 2, width = dui.grow(), select_text = true}) {
 					for i in 1 ..= 8 {

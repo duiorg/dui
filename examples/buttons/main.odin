@@ -190,7 +190,11 @@ disabled :: proc(ui: ^dui.UI, app_state: ^State) {
 
 	if dui.row(ui, {gap = 8}) {
 		dui.button(ui, "Default fade", {variant = .Primary, disabled = app_state.disabled})
-		dui.button(ui, "Custom look", {variant = .Primary, disabled = app_state.disabled, style = &app_state.faded})
+		dui.button(
+			ui,
+			"Custom look",
+			{variant = .Primary, disabled = app_state.disabled, style = &app_state.faded},
+		)
 	}
 }
 
@@ -202,7 +206,12 @@ custom :: proc(ui: ^dui.UI, app_state: ^State) {
 	)
 	if dui.button_box_begin(
 		ui,
-		{variant = .Outline, size = .Large, label = "Ada Lovelace, admin", style = &app_state.profile},
+		{
+			variant = .Outline,
+			size = .Large,
+			label = "Ada Lovelace, admin",
+			style = &app_state.profile,
+		},
 	) {
 		avatar := dui.Box {
 			width = dui.fixed(36),

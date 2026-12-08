@@ -97,7 +97,11 @@ dropdowns :: proc(ui: ^dui.UI, state: ^State) {
 		if dui.menu(ui, color_trigger) {
 			for name, color_idx in COLOR_NAMES {
 				dui.scope(ui, color_idx)
-				picked := dui.menu_item_begin(ui, name, {checked = state.color == color_idx, radio = true})
+				picked := dui.menu_item_begin(
+					ui,
+					name,
+					{checked = state.color == color_idx, radio = true},
+				)
 				swatch := dui.Box {
 					width  = dui.fixed(14),
 					height = dui.fixed(14),
@@ -136,7 +140,11 @@ styled :: proc(ui: ^dui.UI, state: ^State) {
 		"Menu_Style",
 		"check_trailing puts the tick after the label, tick_svg draws it, icon and icon_hover tint item icons, separator_px is a one device pixel hairline.",
 	)
-	if dui.menu(ui, dui.menu_button(ui, "View options", {variant = .Secondary}), {style = &state.quiet}) {
+	if dui.menu(
+		ui,
+		dui.menu_button(ui, "View options", {variant = .Secondary}),
+		{style = &state.quiet},
+	) {
 		dui.menu_check(ui, "Grid", &state.grid)
 		dui.menu_check(ui, "Rulers", &state.rulers, {keep_open = true})
 		dui.menu_check(ui, "Snap to grid", &state.snap)
@@ -161,7 +169,12 @@ canvas_draw :: proc(ui: ^dui.UI, rect: dui.Rect, state: ^State) {
 	}
 	for shape in state.shapes {
 		size: f32 = 28
-		shape_rect := dui.Rect{rect.x + shape.at.x - size / 2, rect.y + shape.at.y - size / 2, size, size}
+		shape_rect := dui.Rect {
+			rect.x + shape.at.x - size / 2,
+			rect.y + shape.at.y - size / 2,
+			size,
+			size,
+		}
 
 		corner_radius := size / 2
 		if shape.square do corner_radius = 4
@@ -223,7 +236,10 @@ programmatic :: proc(ui: ^dui.UI, state: ^State) {
 			append(&state.shapes, Shape{at = state.menu_at, color = COLORS[state.color]})
 		}
 		if dui.menu_item(ui, "Square here") {
-			append(&state.shapes, Shape{at = state.menu_at, color = COLORS[state.color], square = true})
+			append(
+				&state.shapes,
+				Shape{at = state.menu_at, color = COLORS[state.color], square = true},
+			)
 		}
 		if dui.submenu(ui, "Color") {
 			for name, i in COLOR_NAMES {
@@ -236,7 +252,14 @@ programmatic :: proc(ui: ^dui.UI, state: ^State) {
 		dui.menu_separator(ui)
 		dui.menu_check(ui, "Grid", &state.grid)
 	}
-	dui.muted(ui, fmt.tprintf("Left click adds a %s circle. %d shapes.", COLOR_NAMES[state.color], len(state.shapes)))
+	dui.muted(
+		ui,
+		fmt.tprintf(
+			"Left click adds a %s circle. %d shapes.",
+			COLOR_NAMES[state.color],
+			len(state.shapes),
+		),
+	)
 }
 
 context_area :: proc(ui: ^dui.UI, state: ^State) {
@@ -273,7 +296,15 @@ context_area :: proc(ui: ^dui.UI, state: ^State) {
 
 app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {width = dui.grow(), height = dui.grow()}) {
-		if dui.box(ui, {width = dui.grow(), padding = {16, 8, 16, 8}, border = BORDER, border_sides = {bottom = 1}}) {
+		if dui.box(
+			ui,
+			{
+				width = dui.grow(),
+				padding = {16, 8, 16, 8},
+				border = BORDER,
+				border_sides = {bottom = 1},
+			},
+		) {
 			menubar(ui, state)
 		}
 		if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {

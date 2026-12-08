@@ -56,8 +56,22 @@ state_init :: proc(app_state: ^State) {
 	app_state.selected = -1
 	app_state.editing = -1
 	add_card(app_state, {0, 0}, {220, 130}, "Research", "Interview five users", dui.rgb(0x6366f1))
-	add_card(app_state, {280, 40}, {200, 150}, "Wireframes", "Sketch the main flows", dui.rgb(0x0ea5e9))
-	add_card(app_state, {80, 220}, {240, 120}, "Prototype", "Clickable in Figma", dui.rgb(0x10b981))
+	add_card(
+		app_state,
+		{280, 40},
+		{200, 150},
+		"Wireframes",
+		"Sketch the main flows",
+		dui.rgb(0x0ea5e9),
+	)
+	add_card(
+		app_state,
+		{80, 220},
+		{240, 120},
+		"Prototype",
+		"Clickable in Figma",
+		dui.rgb(0x10b981),
+	)
 	add_card(app_state, {540, -20}, {200, 120}, "Review", "Share with the team", dui.rgb(0xf59e0b))
 	add_card(app_state, {380, 260}, {220, 140}, "Ship", "Release on Friday", dui.rgb(0xef4444))
 }
@@ -67,7 +81,10 @@ to_world :: proc(app_state: ^State, local: dui.Vec2) -> dui.Vec2 {
 }
 
 to_screen :: proc(app_state: ^State, rect: dui.Rect, world: dui.Vec2) -> dui.Vec2 {
-	return {rect.x, rect.y} + (world - {app_state.camera.x, app_state.camera.y}) * app_state.camera.zoom
+	return(
+		{rect.x, rect.y} +
+		(world - {app_state.camera.x, app_state.camera.y}) * app_state.camera.zoom \
+	)
 }
 
 zoom_at :: proc(app_state: ^State, factor: f32, local: dui.Vec2) {
@@ -105,7 +122,11 @@ fit :: proc(app_state: ^State) {
 	}
 
 	size := hi - lo
-	app_state.camera.zoom = clamp(min(app_state.view.w / size.x, app_state.view.h / size.y) * 0.85, MIN_ZOOM, MAX_ZOOM)
+	app_state.camera.zoom = clamp(
+		min(app_state.view.w / size.x, app_state.view.h / size.y) * 0.85,
+		MIN_ZOOM,
+		MAX_ZOOM,
+	)
 
 	center := (lo + hi) / 2
 	app_state.camera.x = center.x - app_state.view.w / 2 / app_state.camera.zoom
@@ -160,7 +181,12 @@ draw_canvas :: proc(ui: ^dui.UI, rect: dui.Rect, app_state: ^State) {
 		box := card_box(app_state, rect, card)
 		radius := CARD_RADIUS * zoom
 
-		dui.draw_shadow(ui, box, radius, {color = SHADOW, offset = {0, 2 * zoom}, blur = 12 * zoom})
+		dui.draw_shadow(
+			ui,
+			box,
+			radius,
+			{color = SHADOW, offset = {0, 2 * zoom}, blur = 12 * zoom},
+		)
 		dui.draw_rect(ui, box, POPOVER_BG, radius, BORDER, 1)
 		dui.draw_rect(ui, {box.x, box.y, 6 * zoom, box.h}, card.color, radius)
 
@@ -176,7 +202,14 @@ draw_canvas :: proc(ui: ^dui.UI, rect: dui.Rect, app_state: ^State) {
 			draw_title_edit(ui, app_state, text_pos)
 		}
 		dui.draw_text(ui, text_pos, string(card.title[:]), ui.fonts.bold, TITLE_SIZE * zoom, FG)
-		dui.draw_text(ui, text_pos + {0, 26 * zoom}, card.body, ui.fonts.regular, BODY_SIZE * zoom, MUTED_FG)
+		dui.draw_text(
+			ui,
+			text_pos + {0, 26 * zoom},
+			card.body,
+			ui.fonts.regular,
+			BODY_SIZE * zoom,
+			MUTED_FG,
+		)
 	}
 }
 
@@ -190,7 +223,14 @@ canvas :: proc(ui: ^dui.UI, app_state: ^State) {
 
 	canvas_region := dui.region(
 		ui,
-		{width = dui.grow(), height = dui.grow(), fill = MUTED, cursor = cursor, label = "Canvas", focusable = true},
+		{
+			width = dui.grow(),
+			height = dui.grow(),
+			fill = MUTED,
+			cursor = cursor,
+			label = "Canvas",
+			focusable = true,
+		},
 		draw_canvas,
 		app_state,
 	)
@@ -386,7 +426,16 @@ status :: proc(ui: ^dui.UI, app_state: ^State) {
 toolbar :: proc(ui: ^dui.UI, app_state: ^State) {
 	center := dui.Vec2{app_state.view.w / 2, app_state.view.h / 2}
 
-	if dui.box(ui, {position = .Absolute, offset = {0, 16}, width = dui.grow(), dir = .Row, justify = .Center}) {
+	if dui.box(
+		ui,
+		{
+			position = .Absolute,
+			offset = {0, 16},
+			width = dui.grow(),
+			dir = .Row,
+			justify = .Center,
+		},
+	) {
 		panel := dui.Box {
 			dir = .Row,
 			align = .Center,

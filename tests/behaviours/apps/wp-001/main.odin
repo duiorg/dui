@@ -193,7 +193,10 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 		if dui.interact(ui, ui.last_id).clicked {
 			state.row_clicks += 1
 		}
-		dui.text(ui, fmt.tprintf("Inner clicks %d, row clicks %d", state.inner_clicks, state.row_clicks))
+		dui.text(
+			ui,
+			fmt.tprintf("Inner clicks %d, row clicks %d", state.inner_clicks, state.row_clicks),
+		)
 
 		if dui.scroll(
 			ui,
@@ -242,14 +245,24 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 			state.size_changes += 1
 		}
 		dui.text(ui, fmt.tprintf("Size %s, changes %d", SIZES[state.size], state.size_changes))
-		dui.radio_group(ui, &state.tier, {"Gold", "Silver"}, {horizontal = true, disabled = true, label = "Tier"})
+		dui.radio_group(
+			ui,
+			&state.tier,
+			{"Gold", "Silver"},
+			{horizontal = true, disabled = true, label = "Tier"},
+		)
 		dui.radio_group(
 			ui,
 			&state.locked_tier,
 			{"Locked A", "Locked B"},
 			{horizontal = true, read_only = true, label = "Locked tier"},
 		)
-		dui.radio_group(ui, &state.channel, {"Red", "Green", "Blue"}, {horizontal = true, label = "Channel"})
+		dui.radio_group(
+			ui,
+			&state.channel,
+			{"Red", "Green", "Blue"},
+			{horizontal = true, label = "Channel"},
+		)
 	}
 }
 

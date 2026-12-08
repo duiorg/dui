@@ -20,7 +20,10 @@ Cull_Mark :: struct {
 cull_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Cull_App)(data)
 	ui.cull_disabled = state.off
-	if dui.scroll(ui, {width = dui.grow(), height = dui.fixed(300), role = .Scroll_Area, label = "List"}) {
+	if dui.scroll(
+		ui,
+		{width = dui.grow(), height = dui.fixed(300), role = .Scroll_Area, label = "List"},
+	) {
 		for row_idx in 0 ..< state.count {
 			if dui.column(ui, {key = u64(row_idx), width = dui.grow(), padding = dui.all(4)}) {
 				if state.buttons {
@@ -28,7 +31,10 @@ cull_app :: proc(ui: ^dui.UI, data: rawptr) {
 				} else {
 					dui.text(
 						ui,
-						fmt.tprintf("Item %d says something long enough to wrap when the window gets narrow", row_idx),
+						fmt.tprintf(
+							"Item %d says something long enough to wrap when the window gets narrow",
+							row_idx,
+						),
 						{key = u64(row_idx), width = dui.grow()},
 					)
 				}
@@ -47,7 +53,10 @@ cull_app :: proc(ui: ^dui.UI, data: rawptr) {
 }
 
 cull_item :: proc(harness: ^dt.Harness, row_idx: int) -> dui.A11y_Node {
-	label := fmt.tprintf("Item %d says something long enough to wrap when the window gets narrow", row_idx)
+	label := fmt.tprintf(
+		"Item %d says something long enough to wrap when the window gets narrow",
+		row_idx,
+	)
 	return dt.find(harness, .Static_Text, label)
 }
 
@@ -62,7 +71,11 @@ cull_skips_offscreen :: proc(t: ^testing.T) {
 
 	dt.advance(&harness, 0.1)
 	testing.expect(t, dui.culled_count(&harness.ui) > 300, "most rows skipped")
-	testing.expect(t, len(harness.ui.nodes) < state.count + 100, "skipped rows are single placeholder nodes")
+	testing.expect(
+		t,
+		len(harness.ui.nodes) < state.count + 100,
+		"skipped rows are single placeholder nodes",
+	)
 
 	area := dt.find(&harness, .Scroll_Area, "List")
 	dt.wheel(&harness, dt.center(area), {0, -6000})
@@ -122,7 +135,10 @@ cull_resize_matches_full_layout :: proc(t: ^testing.T) {
 	testing.expect(t, dui.culled_count(&culled_harness.ui) > 0, "still skipping after resize")
 
 	for row_idx in 0 ..< 300 {
-		label := fmt.tprintf("Item %d says something long enough to wrap when the window gets narrow", row_idx)
+		label := fmt.tprintf(
+			"Item %d says something long enough to wrap when the window gets narrow",
+			row_idx,
+		)
 		if !dt.has(&full_harness, .Static_Text, label) do continue
 
 		full_rect := cull_item(&full_harness, row_idx).rect
@@ -155,7 +171,11 @@ cull_tab_reaches_skipped_rows :: proc(t: ^testing.T) {
 	area := dt.find(&harness, .Scroll_Area, "List")
 	focused_top_inside := focused.rect.y >= area.rect.y
 	focused_bottom_inside := focused.rect.y + focused.rect.h <= area.rect.y + area.rect.h + 1
-	testing.expect(t, focused.rect.h > 0 && focused_top_inside && focused_bottom_inside, "focused row visible")
+	testing.expect(
+		t,
+		focused.rect.h > 0 && focused_top_inside && focused_bottom_inside,
+		"focused row visible",
+	)
 }
 
 @(test)

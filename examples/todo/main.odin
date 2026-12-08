@@ -17,7 +17,8 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.column(ui, {padding = dui.all(24), gap = 12, width = dui.grow()}) {
 		dui.heading(ui, "Todo", 22)
 		if dui.row(ui, {gap = 8, width = dui.grow()}) {
-			entered := dui.field(ui, &state.draft, {label = "New todo", width = dui.grow()}).submitted
+			entered :=
+				dui.field(ui, &state.draft, {label = "New todo", width = dui.grow()}).submitted
 			added := dui.button(ui, "Add", {variant = .Primary}).clicked
 			if (entered || added) && strings.builder_len(state.draft) > 0 {
 				draft_text := strings.to_string(state.draft)

@@ -62,7 +62,13 @@ m_app :: proc(ui: ^dui.UI, data: rawptr) {
 		}
 		if dui.box(
 			ui,
-			{width = dui.fixed(300), height = dui.fixed(300), fill = LIGHT_MUTED, role = .Group, label = "Canvas"},
+			{
+				width = dui.fixed(300),
+				height = dui.fixed(300),
+				fill = LIGHT_MUTED,
+				role = .Group,
+				label = "Canvas",
+			},
 		) {
 		}
 		if dui.context_menu(ui) {

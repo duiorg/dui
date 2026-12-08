@@ -65,7 +65,13 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 	}
 
 	if dui.dialog(ui, &state.outer_open, {title = "Outer"}) {
-		dui.combobox(ui, &state.colour_query, &state.colour, COLOURS[:], {label = "Colour", width = dui.fixed(200)})
+		dui.combobox(
+			ui,
+			&state.colour_query,
+			&state.colour,
+			COLOURS[:],
+			{label = "Colour", width = dui.fixed(200)},
+		)
 		if !state.inner_removed && dui.button(ui, "Open inner").clicked {
 			state.inner_open = true
 		}
@@ -81,7 +87,13 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.dialog(
 		ui,
 		&state.unsaved_open,
-		{title = "Unsaved changes", description = "Your edits are lost.", alert = true, no_close = true, width = 400},
+		{
+			title = "Unsaved changes",
+			description = "Your edits are lost.",
+			alert = true,
+			no_close = true,
+			width = 400,
+		},
 	) {
 		if dui.row(ui, {gap = 8, width = dui.grow(), justify = .End}) {
 			if dui.button(ui, "Discard").clicked {
@@ -98,7 +110,13 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.dialog(
 		ui,
 		&state.item_open,
-		{title = "Remove item?", description = "This cannot be undone.", alert = true, no_close = true, width = 400},
+		{
+			title = "Remove item?",
+			description = "This cannot be undone.",
+			alert = true,
+			no_close = true,
+			width = 400,
+		},
 	) {
 		if dui.row(ui, {gap = 8, width = dui.grow(), justify = .End}) {
 			if dui.button(ui, "Keep").clicked {

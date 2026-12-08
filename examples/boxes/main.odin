@@ -47,7 +47,12 @@ fills :: proc(ui: ^dui.UI) {
 		}
 
 		box = tile(ui)
-		box.gradient = dui.linear_gradient(90, dui.rgb(0xf43f5e), dui.rgb(0xfacc15), dui.rgb(0x22c55e))
+		box.gradient = dui.linear_gradient(
+			90,
+			dui.rgb(0xf43f5e),
+			dui.rgb(0xfacc15),
+			dui.rgb(0x22c55e),
+		)
 		box.text = {
 			color  = dui.rgb(0xffffff),
 			weight = .Bold,

@@ -3,8 +3,26 @@ package gallery
 import "libs:dui"
 
 Colors :: struct {
-	bg, fg, muted, muted_fg, border, input, ring, link, primary, primary_fg, primary_hover: dui.Color,
-	raised, hover, danger, error, popover, selection, overlay, shadow, scrollbar:           dui.Color,
+	bg,
+	fg,
+	muted,
+	muted_fg,
+	border,
+	input,
+	ring,
+	link,
+	primary,
+	primary_fg,
+	primary_hover: dui.Color,
+	raised,
+	hover,
+	danger,
+	error,
+	popover,
+	selection,
+	overlay,
+	shadow,
+	scrollbar:           dui.Color,
 }
 
 LIGHT :: Colors {
@@ -200,7 +218,10 @@ colored_styles :: proc(colors: Colors) -> dui.Styles {
 	styles.field.selection_unfocused = dui.with_alpha(colors.selection, 120)
 
 	styles.scrollbar.thumb = colors.scrollbar
-	styles.scrollbar.thumb_hover = dui.with_alpha(colors.scrollbar, u8(min(255, int(colors.scrollbar.a) * 2)))
+	styles.scrollbar.thumb_hover = dui.with_alpha(
+		colors.scrollbar,
+		u8(min(255, int(colors.scrollbar.a) * 2)),
+	)
 	styles.scrollbar.band = dui.with_alpha(colors.scrollbar, colors.scrollbar.a / 4)
 	return styles
 }

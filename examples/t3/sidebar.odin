@@ -57,7 +57,12 @@ draw_search :: proc(ui: ^dui.UI, state: ^State) {
 		result := dui.field(
 			ui,
 			&state.search,
-			{placeholder = "Search threads", label = "Search threads", width = dui.grow(), borderless = true},
+			{
+				placeholder = "Search threads",
+				label = "Search threads",
+				width = dui.grow(),
+				borderless = true,
+			},
 		)
 		state.search_id = result.id
 		if focused && dui.key_pressed(ui, .Escape) {
@@ -130,7 +135,11 @@ draw_thread_row :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 		text_color := C_TEXT_DIM
 		if selected || hovered do text_color = C_TEXT
 
-		dui.text(ui, thread.title, {size = 13, color = text_color, nowrap = true, ellipsis = true, width = dui.grow()})
+		dui.text(
+			ui,
+			thread.title,
+			{size = 13, color = text_color, nowrap = true, ellipsis = true, width = dui.grow()},
+		)
 		if thread.status != .Running {
 			dui.text(ui, rel_time(thread.updated), {size = 11.5, color = C_FAINT, nowrap = true})
 		}
@@ -181,7 +190,11 @@ draw_project :: proc(ui: ^dui.UI, state: ^State, project: ^Project, query: strin
 
 		dui.icon(ui, chevron, 11, C_FAINT)
 		glyph(ui, .Folder, 12, C_MUTED)
-		dui.text(ui, project.name, {size = 13, color = C_TEXT_DIM, nowrap = true, ellipsis = true, width = dui.grow()})
+		dui.text(
+			ui,
+			project.name,
+			{size = 13, color = C_TEXT_DIM, nowrap = true, ellipsis = true, width = dui.grow()},
+		)
 		if hovered {
 			if icon_button_builtin(ui, .Plus, fmt.tprintf("New thread in %s", project.name), 20) {
 				new_thread(state, project)
@@ -258,12 +271,24 @@ draw_sidebar :: proc(ui: ^dui.UI, state: ^State) {
 		) {
 			if dui.row(
 				ui,
-				{width = dui.grow(), height = dui.fixed(HEADER_H), align = .Center, gap = 8, padding = {6, 0, 0, 0}},
+				{
+					width = dui.grow(),
+					height = dui.fixed(HEADER_H),
+					align = .Center,
+					gap = 8,
+					padding = {6, 0, 0, 0},
+				},
 			) {
 				dui.text(ui, "T3 Code", {size = 15, weight = .Bold})
 				if dui.box(
 					ui,
-					{padding = {5, 1, 5, 1}, radius = 4, fill = C_CARD, border = C_BORDER, border_width = 1},
+					{
+						padding = {5, 1, 5, 1},
+						radius = 4,
+						fill = C_CARD,
+						border = C_BORDER,
+						border_width = 1,
+					},
 				) {
 					dui.text(ui, "ALPHA", {size = 9.5, weight = .Bold, color = C_MUTED})
 				}
@@ -307,7 +332,13 @@ draw_sidebar :: proc(ui: ^dui.UI, state: ^State) {
 			query := strings.to_lower(trimmed_search, context.temp_allocator)
 			if dui.scroll(
 				ui,
-				{width = dui.grow(), height = dui.grow(), gap = 2, role = .Scroll_Area, label = "Threads"},
+				{
+					width = dui.grow(),
+					height = dui.grow(),
+					gap = 2,
+					role = .Scroll_Area,
+					label = "Threads",
+				},
 			) {
 				for project in state.projects {
 					draw_project(ui, state, project, query)

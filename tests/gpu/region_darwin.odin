@@ -43,7 +43,9 @@ region_pipeline :: proc(device: dui.Native_Device, format: dui.Native_Format) ->
 	defer descriptor->release()
 	descriptor->setVertexFunction(vertex)
 	descriptor->setFragmentFunction(fragment)
-	descriptor->colorAttachments()->objectAtIndexedSubscript(0)->setPixelFormat(MTL.PixelFormat(format))
+	descriptor->colorAttachments()->objectAtIndexedSubscript(0)->setPixelFormat(
+		MTL.PixelFormat(format),
+	)
 	pipeline, _ := device->newRenderPipelineStateWithDescriptor(descriptor)
 	return pipeline
 }

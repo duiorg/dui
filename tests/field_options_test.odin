@@ -121,12 +121,20 @@ field_prefix_suffix :: proc(t: ^testing.T) {
 	sel_start, sel_end := sel(&harness, .Text_Field, "Value")
 	testing.expect_value(t, sel_start, 3)
 	testing.expect_value(t, sel_end, 3)
-	testing.expect(t, near(harness.out.ime.rect.x, value.rect.x + 3 * FAKE_CHAR_WIDTH), "caret after the text")
+	testing.expect(
+		t,
+		near(harness.out.ime.rect.x, value.rect.x + 3 * FAKE_CHAR_WIDTH),
+		"caret after the text",
+	)
 
 	dt.type(&harness, "45678901234567890")
 	_, value_clip, _ = text_command(&harness, "31245678901234567890")
 	testing.expect(t, near(value_clip.x, value.rect.x), "scrolled text clips at the text edge")
-	testing.expect(t, near(value_clip.x + value_clip.w, suffix.rect.x - 6 + 3), "room on the right while it fits")
+	testing.expect(
+		t,
+		near(value_clip.x + value_clip.w, suffix.rect.x - 6 + 3),
+		"room on the right while it fits",
+	)
 }
 
 @(test)
@@ -142,7 +150,11 @@ field_begin_end_adornments :: proc(t: ^testing.T) {
 	field_node := dt.find(&harness, .Text_Field, "Value")
 	value, _, _ := text_command(&harness, "40")
 	suffix, _, _ := text_command(&harness, "px")
-	testing.expect(t, near(value.rect.x + 2 * FAKE_CHAR_WIDTH + 6, suffix.rect.x), "value right-aligned before suffix")
+	testing.expect(
+		t,
+		near(value.rect.x + 2 * FAKE_CHAR_WIDTH + 6, suffix.rect.x),
+		"value right-aligned before suffix",
+	)
 
 	dt.click(&harness, {field_node.rect.x + 3, field_node.rect.y + 3})
 	testing.expect_value(t, dt.focused(&harness).label, "Value")
@@ -174,7 +186,11 @@ field_text_align :: proc(t: ^testing.T) {
 	dt.click(&harness, {right - 2 * FAKE_CHAR_WIDTH + 2, y})
 	sel_start, _ := sel(&harness, .Text_Field, "Value")
 	testing.expect_value(t, sel_start, 0)
-	testing.expect(t, near(harness.out.ime.rect.x, right - 2 * FAKE_CHAR_WIDTH), "caret at the text start")
+	testing.expect(
+		t,
+		near(harness.out.ime.rect.x, right - 2 * FAKE_CHAR_WIDTH),
+		"caret at the text start",
+	)
 
 	dt.type(&harness, "xyz")
 	testing.expect_value(t, strings.to_string(state.text), "xyzab")
@@ -196,7 +212,11 @@ field_text_align :: proc(t: ^testing.T) {
 	dt.key(&harness, .A, {.Cmd})
 	dt.type(&harness, "0123456789012345678901234")
 	value, _, _ = text_command(&harness, "0123456789012345678901234")
-	testing.expect(t, near(value.rect.x, right - 25 * FAKE_CHAR_WIDTH), "overflow scrolls to the caret")
+	testing.expect(
+		t,
+		near(value.rect.x, right - 25 * FAKE_CHAR_WIDTH),
+		"overflow scrolls to the caret",
+	)
 	dt.key(&harness, .Home)
 	value, _, _ = text_command(&harness, "0123456789012345678901234")
 	testing.expect(t, near(value.rect.x, field_node.rect.x + 10), "overflow starts at the left")
@@ -220,7 +240,11 @@ field_fits_exactly :: proc(t: ^testing.T) {
 
 	dt.type(&harness, "x")
 	value, _, _ = text_command(&harness, "0123456789x")
-	testing.expect(t, near(value.rect.x, field_node.rect.x + 10 - FAKE_CHAR_WIDTH), "one more glyph scrolls by one")
+	testing.expect(
+		t,
+		near(value.rect.x, field_node.rect.x + 10 - FAKE_CHAR_WIDTH),
+		"one more glyph scrolls by one",
+	)
 
 	state.options.borderless = true
 	dt.frame(&harness)

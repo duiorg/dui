@@ -67,7 +67,10 @@ a_app :: proc(ui: ^dui.UI, data: rawptr) {
 						height = dui.fixed(20),
 						label = name,
 						role = .Group,
-						transition = {properties = {.Position}, position = {duration = 0.2, ease = dui.LINEAR}},
+						transition = {
+							properties = {.Position},
+							position = {duration = 0.2, ease = dui.LINEAR},
+						},
 					},
 				) {
 				}
@@ -105,7 +108,11 @@ cubic_bezier_curves :: proc(t: ^testing.T) {
 	testing.expect(t, abs(dui.cubic_bezier(dui.LINEAR, 0.3) - 0.3) < 0.001, "linear")
 	testing.expect(t, dui.cubic_bezier(dui.EASE_OUT, 0.5) > 0.6, "ease out is ahead halfway")
 	testing.expect(t, dui.cubic_bezier(dui.EASE_IN, 0.5) < 0.4, "ease in is behind halfway")
-	testing.expect(t, dui.cubic_bezier({0.34, 1.56, 0.64, 1}, 0.6) > 1, "y outside 0..1 overshoots")
+	testing.expect(
+		t,
+		dui.cubic_bezier({0.34, 1.56, 0.64, 1}, 0.6) > 1,
+		"y outside 0..1 overshoots",
+	)
 }
 
 @(test)
@@ -127,7 +134,11 @@ box_fill_transitions :: proc(t: ^testing.T) {
 	state.on = false
 	dt.frame(&harness)
 	reversed := a_node(&harness, "Card").look.fill
-	testing.expect(t, abs(int(reversed.b) - int(middle.b)) < 30, "reversing starts from the current color")
+	testing.expect(
+		t,
+		abs(int(reversed.b) - int(middle.b)) < 30,
+		"reversing starts from the current color",
+	)
 
 	dt.advance(&harness, 0.5)
 	testing.expect_value(t, a_node(&harness, "Card").look.fill, GREY)

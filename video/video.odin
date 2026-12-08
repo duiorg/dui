@@ -63,7 +63,10 @@ render :: proc(options: Options, scene: Scene) -> bool {
 
 	if !encode(ui, renderer, scene, size, fps, frames, options.out) do return false
 
-	sheet := fmt.tprintf("%s-sheet.png", strings.trim_suffix(options.out, slashpath.ext(options.out)))
+	sheet := fmt.tprintf(
+		"%s-sheet.png",
+		strings.trim_suffix(options.out, slashpath.ext(options.out)),
+	)
 	sheet_command := fmt.ctprintf(
 		`ffmpeg -loglevel error -y -i %s -vf "select=not(mod(n\,%d)),scale=480:-2,tile=4x3" -frames:v 1 -fps_mode vfr %s`,
 		quote(options.out),
@@ -112,7 +115,8 @@ encode :: proc(
 			ok = false
 			break
 		}
-		if libc.fwrite(raw_data(pixels), 1, uint(len(pixels)), (^libc.FILE)(pipe)) != uint(len(pixels)) {
+		if libc.fwrite(raw_data(pixels), 1, uint(len(pixels)), (^libc.FILE)(pipe)) !=
+		   uint(len(pixels)) {
 			ok = false
 			break
 		}
@@ -127,7 +131,16 @@ encode :: proc(
 
 // The frame's pixels, once the images and glyphs it needs are there.
 @(private)
-draw :: proc(ui: ^dui.UI, renderer: ^dui.Renderer, scene: Scene, size: [2]int, t: f64) -> ([]u8, bool) {
+draw :: proc(
+	ui: ^dui.UI,
+	renderer: ^dui.Renderer,
+	scene: Scene,
+	size: [2]int,
+	t: f64,
+) -> (
+	[]u8,
+	bool,
+) {
 	started := time.tick_now()
 	for time.tick_since(started) < FRAME_TIMEOUT {
 		out: ^dui.Output

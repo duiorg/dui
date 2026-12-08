@@ -126,7 +126,11 @@ picker :: proc(ui: ^dui.UI, state: ^State) {
 tab_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Tab order")
 	if dui.row(ui, {gap = 8, wrap = true, row_gap = 8, align = .Center}) {
-		dui.field(ui, &state.text[.Alpha], {label = "Alpha", placeholder = "Alpha", width = dui.fixed(140)})
+		dui.field(
+			ui,
+			&state.text[.Alpha],
+			{label = "Alpha", placeholder = "Alpha", width = dui.fixed(140)},
+		)
 		dui.button(ui, "Beta")
 		state.delta_id = dui.button(ui, "Delta", {focusable = false}).id
 		if dui.button(ui, "Focus delta").clicked {
@@ -143,7 +147,11 @@ tab_page :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.row(ui, {gap = 8, wrap = true, row_gap = 8, align = .Center}) {
 		state.gamma_id = dui.button(ui, "Gamma", {disabled = true}).id
 		dui.text(ui, "Copy me", {selectable = true})
-		dui.field(ui, &state.text[.Omega], {label = "Omega", placeholder = "Omega", width = dui.fixed(140)})
+		dui.field(
+			ui,
+			&state.text[.Omega],
+			{label = "Omega", placeholder = "Omega", width = dui.fixed(140)},
+		)
 	}
 	box := dui.Box {
 		width        = dui.grow(),
@@ -172,14 +180,25 @@ zero_page :: proc(ui: ^dui.UI, state: ^State) {
 		&state.text[.Zero_Before],
 		{label = "Before zero", placeholder = "Before zero", width = dui.fixed(160)},
 	)
-	if dui.column(ui, {focusable = true, label = "Zero box", width = dui.fixed(0), height = dui.fixed(0)}) {
+	if dui.column(
+		ui,
+		{focusable = true, label = "Zero box", width = dui.fixed(0), height = dui.fixed(0)},
+	) {
 	}
-	dui.field(ui, &state.text[.Zero_After], {label = "After zero", placeholder = "After zero", width = dui.fixed(160)})
+	dui.field(
+		ui,
+		&state.text[.Zero_After],
+		{label = "After zero", placeholder = "After zero", width = dui.fixed(160)},
+	)
 }
 
 visual_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Visual order")
-	dui.field(ui, &state.text[.Start], {label = "Start", placeholder = "Start", width = dui.fixed(140)})
+	dui.field(
+		ui,
+		&state.text[.Start],
+		{label = "Start", placeholder = "Start", width = dui.fixed(140)},
+	)
 	if dui.row(ui, {height = dui.fixed(60), width = dui.grow()}) {
 		if dui.column(ui, {position = .Absolute, offset = {600, 0}}) {
 			dui.button(ui, "First")
@@ -196,11 +215,19 @@ visual_page :: proc(ui: ^dui.UI, state: ^State) {
 claim_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Claimed Tab")
 	if dui.row(ui, {gap = 8, align = .Center}) {
-		result := dui.field(ui, &state.text[.Cell], {label = "Cell", placeholder = "Cell", width = dui.fixed(160)})
+		result := dui.field(
+			ui,
+			&state.text[.Cell],
+			{label = "Cell", placeholder = "Cell", width = dui.fixed(160)},
+		)
 		if result.focused && dui.key_pressed(ui, .Tab) {
 			state.claims += 1
 		}
-		dui.field(ui, &state.text[.Next], {label = "Next", placeholder = "Next", width = dui.fixed(160)})
+		dui.field(
+			ui,
+			&state.text[.Next],
+			{label = "Next", placeholder = "Next", width = dui.fixed(160)},
+		)
 	}
 	dui.text(ui, fmt.tprintf("Tab claimed: %d", state.claims))
 }
@@ -215,20 +242,40 @@ tree_page :: proc(ui: ^dui.UI, state: ^State) {
 			state.removed = true
 		}
 	}
-	dui.field(ui, &state.text[.Before], {label = "Before", placeholder = "Before", width = dui.fixed(160)})
+	dui.field(
+		ui,
+		&state.text[.Before],
+		{label = "Before", placeholder = "Before", width = dui.fixed(160)},
+	)
 	if state.inserted {
-		dui.field(ui, &state.text[.Inserted], {label = "Inserted", placeholder = "Inserted", width = dui.fixed(160)})
+		dui.field(
+			ui,
+			&state.text[.Inserted],
+			{label = "Inserted", placeholder = "Inserted", width = dui.fixed(160)},
+		)
 	}
 	if !state.removed {
-		dui.field(ui, &state.text[.Middle], {label = "Middle", placeholder = "Middle", width = dui.fixed(160)})
+		dui.field(
+			ui,
+			&state.text[.Middle],
+			{label = "Middle", placeholder = "Middle", width = dui.fixed(160)},
+		)
 	}
-	dui.field(ui, &state.text[.After], {label = "After", placeholder = "After", width = dui.fixed(160)})
+	dui.field(
+		ui,
+		&state.text[.After],
+		{label = "After", placeholder = "After", width = dui.fixed(160)},
+	)
 }
 
 overlay_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Overlays")
 	if dui.row(ui, {gap = 8, align = .Center}) {
-		dui.field(ui, &state.text[.Before], {label = "Before", placeholder = "Before", width = dui.fixed(140)})
+		dui.field(
+			ui,
+			&state.text[.Before],
+			{label = "Before", placeholder = "Before", width = dui.fixed(140)},
+		)
 		if dui.button(ui, "Options").clicked {
 			state.options_open = !state.options_open
 		}
@@ -236,17 +283,29 @@ overlay_page :: proc(ui: ^dui.UI, state: ^State) {
 			if dui.button(ui, "Inside").clicked {
 				state.nested_open = !state.nested_open
 			}
-			if dui.popover(ui, &state.nested_open, {label = "Nested menu", width = dui.fixed(200)}) {
+			if dui.popover(
+				ui,
+				&state.nested_open,
+				{label = "Nested menu", width = dui.fixed(200)},
+			) {
 				dui.button(ui, "Deep")
 			}
 		}
-		dui.field(ui, &state.text[.After], {label = "After", placeholder = "After", width = dui.fixed(140)})
+		dui.field(
+			ui,
+			&state.text[.After],
+			{label = "After", placeholder = "After", width = dui.fixed(140)},
+		)
 		if dui.button(ui, "Open dialog").clicked {
 			state.dialog_open = true
 		}
 	}
 	if dui.dialog(ui, &state.dialog_open, {title = "Confirm", no_close = true}) {
-		dui.field(ui, &state.text[.Reason], {label = "Reason", placeholder = "Reason", width = dui.grow()})
+		dui.field(
+			ui,
+			&state.text[.Reason],
+			{label = "Reason", placeholder = "Reason", width = dui.grow()},
+		)
 		if dui.row(ui, {gap = 8, justify = .End}) {
 			dui.button(ui, "Cancel")
 			dui.button(ui, "OK")
@@ -285,7 +344,11 @@ toolbar_page :: proc(ui: ^dui.UI, state: ^State) {
 		dui.toolbar_button(ui, "Bold", {disabled = true})
 		dui.toolbar_toggle(ui, "Italic", &state.italic)
 		if dui.toolbar(ui, {label = "View"}) {
-			dui.slider(ui, &state.zoom, {min = 0, max = 100, step = 1, label = "Zoom", width = dui.fixed(120)})
+			dui.slider(
+				ui,
+				&state.zoom,
+				{min = 0, max = 100, step = 1, label = "Zoom", width = dui.fixed(120)},
+			)
 		}
 		if !state.no_underline {
 			dui.toolbar_toggle(ui, "Underline", &state.underline)
@@ -334,13 +397,22 @@ focus_page :: proc(ui: ^dui.UI, state: ^State) {
 		}
 	}
 	if dui.row(ui, {gap = 8, align = .Center}) {
-		name_field := dui.field(ui, &state.text[.Name], {label = "Name", placeholder = "Name", width = dui.fixed(160)})
+		name_field := dui.field(
+			ui,
+			&state.text[.Name],
+			{label = "Name", placeholder = "Name", width = dui.fixed(160)},
+		)
 		state.name_id = name_field.id
 		if state.show_new {
 			dui.field(
 				ui,
 				&state.text[.New],
-				{id = new_id, label = "New field", placeholder = "New field", width = dui.fixed(160)},
+				{
+					id = new_id,
+					label = "New field",
+					placeholder = "New field",
+					width = dui.fixed(160),
+				},
 			)
 		}
 	}
@@ -366,7 +438,11 @@ autofocus_page :: proc(ui: ^dui.UI, state: ^State) {
 		&state.text[.Second],
 		{label = "Second", placeholder = "Second", width = dui.fixed(160), autofocus = true},
 	)
-	dui.field(ui, &state.text[.Other], {label = "Other", placeholder = "Other", width = dui.fixed(160)})
+	dui.field(
+		ui,
+		&state.text[.Other],
+		{label = "Other", placeholder = "Other", width = dui.fixed(160)},
+	)
 	dui.button(ui, "Rebuild", {focusable = false})
 	other_text := strings.to_string(state.text[.Other])
 	if strings.contains(other_text, "late") {
@@ -380,7 +456,11 @@ autofocus_page :: proc(ui: ^dui.UI, state: ^State) {
 
 scroll_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Scrolling")
-	dui.field(ui, &state.text[.Above], {label = "Above", placeholder = "Above", width = dui.fixed(160)})
+	dui.field(
+		ui,
+		&state.text[.Above],
+		{label = "Above", placeholder = "Above", width = dui.fixed(160)},
+	)
 	if dui.row(ui, {gap = 8, align = .Center}) {
 		if dui.button(ui, "Keep focus").clicked {
 			state.always_focus = true
@@ -405,7 +485,12 @@ scroll_page :: proc(ui: ^dui.UI, state: ^State) {
 
 	if dui.scroll(ui, box, keys = .Page) {
 		state.target_id = dui.button(ui, "Target").id
-		if dui.tabs(ui, &state.scroll_plan, {"Free", "Pro", "Team"}, {label = "Scroll group", width = dui.fit()}) {}
+		if dui.tabs(
+			ui,
+			&state.scroll_plan,
+			{"Free", "Pro", "Team"},
+			{label = "Scroll group", width = dui.fit()},
+		) {}
 		for i in 0 ..< 20 {
 			dui.scope(ui, i)
 			dui.text(ui, fmt.tprintf("Row %d", i + 1))
@@ -486,7 +571,11 @@ nested_page :: proc(ui: ^dui.UI, state: ^State) {
 
 sticky_page :: proc(ui: ^dui.UI, state: ^State) {
 	dui.heading(ui, "Sticky footer")
-	dui.field(ui, &state.text[.Sticky], {label = "Sticky lead", placeholder = "Sticky lead", width = dui.fixed(160)})
+	dui.field(
+		ui,
+		&state.text[.Sticky],
+		{label = "Sticky lead", placeholder = "Sticky lead", width = dui.fixed(160)},
+	)
 	if dui.column(ui, {width = dui.fixed(300), height = dui.fixed(200)}) {
 		box := dui.Box {
 			width        = dui.grow(),
@@ -553,7 +642,11 @@ clicks_page :: proc(ui: ^dui.UI, state: ^State) {
 	track_focus(&state.watched_prev, &state.watched_events, watched.focused)
 	dui.text(ui, fmt.tprintf("Watched events: %d", state.watched_events))
 	if dui.row(ui, {gap = 8, align = .Center}) {
-		dui.field(ui, &state.text[.Notes], {label = "Notes", placeholder = "Notes", width = dui.fixed(240)})
+		dui.field(
+			ui,
+			&state.text[.Notes],
+			{label = "Notes", placeholder = "Notes", width = dui.fixed(240)},
+		)
 		dui.button(ui, "Bold", {focusable = false})
 	}
 }

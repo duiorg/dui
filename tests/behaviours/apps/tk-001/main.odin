@@ -51,14 +51,23 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 				if ui.focus == name_id && dui.key_pressed(ui, .Down) {
 					state.status = "Down reached app"
 				}
-				dui.field(ui, &state.arabic, {label = "Arabic", dir = .RTL, width = dui.fixed(300)})
+				dui.field(
+					ui,
+					&state.arabic,
+					{label = "Arabic", dir = .RTL, width = dui.fixed(300)},
+				)
 				if dui.button(ui, "Select 2 to 4", {variant = .Secondary}).clicked {
 					dui.focus(ui, name_id)
 					dui.set_field_selection(ui, name_id, 4, 2)
 				}
 				if dui.scroll(
 					ui,
-					dui.Box{width = dui.fixed(300), height = dui.fixed(44), role = .Scroll_Area, label = "Strip"},
+					dui.Box {
+						width = dui.fixed(300),
+						height = dui.fixed(44),
+						role = .Scroll_Area,
+						label = "Strip",
+					},
 					horizontal = true,
 				) {
 					if dui.row(ui, {gap = 8}) {
@@ -69,14 +78,34 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 						dui.text(ui, "Far end")
 					}
 				}
-				dui.text_area(ui, &state.short, {label = "Short", width = dui.fixed(300), rows = 2})
+				dui.text_area(
+					ui,
+					&state.short,
+					{label = "Short", width = dui.fixed(300), rows = 2},
+				)
 				dui.text(ui, fmt.tprintf("Status: %s", state.status))
 			}
 			if dui.column(ui, {gap = 10, width = dui.fixed(260)}) {
-				dui.text_area(ui, &state.wrap, {label = "Wrap", width = dui.fixed(260), rows = 4, max_rows = 4})
-				dui.text_area(ui, &state.lines, {label = "Lines", width = dui.fixed(260), rows = 4, max_rows = 4})
-				dui.text_area(ui, &state.code, {label = "Code", width = dui.fixed(260), rows = 3, max_rows = 3})
-				dui.text_area(ui, &state.goal, {label = "Goal", width = dui.fixed(260), rows = 4, max_rows = 4})
+				dui.text_area(
+					ui,
+					&state.wrap,
+					{label = "Wrap", width = dui.fixed(260), rows = 4, max_rows = 4},
+				)
+				dui.text_area(
+					ui,
+					&state.lines,
+					{label = "Lines", width = dui.fixed(260), rows = 4, max_rows = 4},
+				)
+				dui.text_area(
+					ui,
+					&state.code,
+					{label = "Code", width = dui.fixed(260), rows = 3, max_rows = 3},
+				)
+				dui.text_area(
+					ui,
+					&state.goal,
+					{label = "Goal", width = dui.fixed(260), rows = 4, max_rows = 4},
+				)
 			}
 		}
 	}

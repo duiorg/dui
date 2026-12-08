@@ -120,7 +120,11 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 }
 
 multi_fruits :: proc(ui: ^dui.UI, state: ^State) {
-	if dui.listbox_multi(ui, &state.multi, {label = "Multi fruits", height = dui.fixed(320), width = dui.fixed(760)}) {
+	if dui.listbox_multi(
+		ui,
+		&state.multi,
+		{label = "Multi fruits", height = dui.fixed(320), width = dui.fixed(760)},
+	) {
 		for name, fruit_idx in MULTI {
 			dui.scope(ui, name)
 			if _, ok := dui.option_row(ui, name, {key = u64(fruit_idx + 1)}); ok {
@@ -130,7 +134,11 @@ multi_fruits :: proc(ui: ^dui.UI, state: ^State) {
 						dui.muted(ui, "In season")
 					}
 				}
-				dui.field(ui, &state.notes[fruit_idx], {label = fmt.tprintf("Rename %s", name), width = dui.fixed(70)})
+				dui.field(
+					ui,
+					&state.notes[fruit_idx],
+					{label = fmt.tprintf("Rename %s", name), width = dui.fixed(70)},
+				)
 				dui.checkbox(ui, fmt.tprintf("Star %s", name), &state.stars[fruit_idx])
 				if dui.button(ui, fmt.tprintf("Info %s (%d)", name, state.info[fruit_idx]), {size = .Small}).clicked {
 					state.info[fruit_idx] += 1

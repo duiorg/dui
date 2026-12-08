@@ -36,11 +36,17 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 				state.bold = !state.bold
 			}
 			dui.button(ui, "Économiser")
-			if dui.box(ui, {role = .Button, clickable = true, focusable = true, dir = .Row, gap = 4}) {
+			if dui.box(
+				ui,
+				{role = .Button, clickable = true, focusable = true, dir = .Row, gap = 4},
+			) {
 				dui.text(ui, "Save")
 				dui.text(ui, "draft")
 			}
-			if dui.box(ui, {role = .Button, clickable = true, focusable = true, dir = .Row, gap = 4}) {
+			if dui.box(
+				ui,
+				{role = .Button, clickable = true, focusable = true, dir = .Row, gap = 4},
+			) {
 				dui.text(ui, "Go")
 				if dui.box(ui, {hidden = true}) {
 					dui.text(ui, "Fading")
@@ -73,7 +79,15 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 					fill = dui.rgb(0xe4e4e7),
 				},
 			) {}
-			if dui.box(ui, {label = "Panel", padding = dui.all(8), border = dui.rgb(0xa1a1aa), border_width = 1}) {
+			if dui.box(
+				ui,
+				{
+					label = "Panel",
+					padding = dui.all(8),
+					border = dui.rgb(0xa1a1aa),
+					border_width = 1,
+				},
+			) {
 				dui.text(ui, "Panel body")
 			}
 			if dui.box(ui, {role = .None}) {
@@ -115,7 +129,11 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 			dui.button(ui, "Inside disabled")
 		}
 
-		dui.field(ui, &state.code, {label = "Code", disabled = true, no_context_menu = true, width = dui.fixed(260)})
+		dui.field(
+			ui,
+			&state.code,
+			{label = "Code", disabled = true, no_context_menu = true, width = dui.fixed(260)},
+		)
 		dui.field(
 			ui,
 			&state.locked,
@@ -140,7 +158,11 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 		}
 		gone := dui.Id(0xdead)
 		dui.describe(ui, email.id, hint.id, hidden_hint.id, gone)
-		dui.field(ui, &state.search, {placeholder = "Search", no_context_menu = true, width = dui.fixed(260)})
+		dui.field(
+			ui,
+			&state.search,
+			{placeholder = "Search", no_context_menu = true, width = dui.fixed(260)},
+		)
 		if dui.button(ui, "Send").clicked {
 			state.error = true
 			dui.announce(ui, "Enter an email address")

@@ -52,7 +52,10 @@ draw_into_target :: proc(renderer: ^dui.Renderer) {
 	expect(pixel(pixels, w, 16, 16) == {255, 0, 0, 255}, "red square")
 	expect(pixel(pixels, w, 2, 2) == {255, 255, 255, 255}, "clear color")
 	half := pixel(pixels, w, 40, 40)
-	expect(half.b == 255 && half.r > 100 && half.r < 160, fmt.tprint("layer at half opacity", half))
+	expect(
+		half.b == 255 && half.r > 100 && half.r < 160,
+		fmt.tprint("layer at half opacity", half),
+	)
 
 	// A kept buffer drawn with a camera: the square twice the size, moved right.
 	buffer: dui.Gpu_Buffer
@@ -71,7 +74,10 @@ draw_into_target :: proc(renderer: ^dui.Renderer) {
 	expect(ok, "read")
 	if !ok do return
 
-	expect(pixel(pixels, w, 50, 8) == {0, 255, 0, 255}, fmt.tprint("buffer with camera", pixel(pixels, w, 50, 8)))
+	expect(
+		pixel(pixels, w, 50, 8) == {0, 255, 0, 255},
+		fmt.tprint("buffer with camera", pixel(pixels, w, 50, 8)),
+	)
 	expect(pixel(pixels, w, 30, 8) == {0, 0, 0, 255}, "outside the buffer")
 
 	dui.texture_destroy(renderer, target)
@@ -251,7 +257,10 @@ gpu_region_order :: proc(renderer: ^dui.Renderer) {
 			pixel(pixels, w, 20, 25) == {255, 0, 0, 255},
 			fmt.tprint(what, "UI before below", pixel(pixels, w, 20, 25)),
 		)
-		expect(pixel(pixels, w, 45, 15) == {255, 255, 255, 255}, fmt.tprint(what, "clipped", pixel(pixels, w, 45, 15)))
+		expect(
+			pixel(pixels, w, 45, 15) == {255, 255, 255, 255},
+			fmt.tprint(what, "clipped", pixel(pixels, w, 45, 15)),
+		)
 	}
 
 	target := dui.offscreen_render(renderer, harness.out.commands, 64, 64, white)
@@ -277,7 +286,10 @@ gpu_region_order :: proc(renderer: ^dui.Renderer) {
 	_ = dui.offscreen_render(renderer, harness.out.commands, 64, 64, white)
 	expect(app.hosts == 1, "draw_host called once")
 	expect(app.host.command_buffer != nil && app.host.gpu_texture != nil, "draw_host GPU context")
-	expect(app.host.device == renderer.device && app.host.generation == renderer.generation, "draw_host device")
+	expect(
+		app.host.device == renderer.device && app.host.generation == renderer.generation,
+		"draw_host device",
+	)
 
 	// A recreated device: prepare sees a new generation and a fresh texture.
 	renderer.generation += 1
@@ -306,9 +318,18 @@ gpu_box_draws_without_input :: proc(renderer: ^dui.Renderer) {
 	expect(ok, "read")
 	if !ok do return
 
-	expect(pixel(pixels, w, 20, 15) == {255, 255, 0, 255}, fmt.tprint("gpu_box pixels", pixel(pixels, w, 20, 15)))
-	expect(pixel(pixels, w, 12, 12) == {0, 0, 255, 255}, fmt.tprint("UI after on top", pixel(pixels, w, 12, 12)))
-	expect(pixel(pixels, w, 20, 25) == {255, 0, 0, 255}, fmt.tprint("UI before below", pixel(pixels, w, 20, 25)))
+	expect(
+		pixel(pixels, w, 20, 15) == {255, 255, 0, 255},
+		fmt.tprint("gpu_box pixels", pixel(pixels, w, 20, 15)),
+	)
+	expect(
+		pixel(pixels, w, 12, 12) == {0, 0, 255, 255},
+		fmt.tprint("UI after on top", pixel(pixels, w, 12, 12)),
+	)
+	expect(
+		pixel(pixels, w, 20, 25) == {255, 0, 0, 255},
+		fmt.tprint("UI before below", pixel(pixels, w, 20, 25)),
+	)
 }
 
 Read_Later :: struct {
@@ -346,7 +367,10 @@ read_later :: proc(renderer: ^dui.Renderer) {
 
 	// Part of the texture: the red square alone.
 	part: Read_Later
-	expect(dui.texture_read_later(renderer, target, done, rawptr(&part), {10, 2, 4, 4}), "read part")
+	expect(
+		dui.texture_read_later(renderer, target, done, rawptr(&part), {10, 2, 4, 4}),
+		"read part",
+	)
 	dui.texture_read_poll(renderer, wait = true)
 	expect(part.size == {4, 4}, fmt.tprint("part size", part.size))
 	expect(part.color == {255, 0, 0, 255}, fmt.tprint("part pixels", part.color))
@@ -386,7 +410,10 @@ renderer_images :: proc(renderer: ^dui.Renderer) {
 		time.sleep(time.Millisecond)
 	}
 	expect(drawn, "image drawn once decoded")
-	expect(image_reader != 0 && image_reader != sync.current_thread_id(), "source read on a decode thread")
+	expect(
+		image_reader != 0 && image_reader != sync.current_thread_id(),
+		"source read on a decode thread",
+	)
 	if !drawn do return
 
 	white := dui.Color{255, 255, 255, 255}

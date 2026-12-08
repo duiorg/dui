@@ -24,7 +24,11 @@ w_app :: proc(ui: ^dui.UI, data: rawptr) {
 		dui.checkbox(ui, "Check", &state.check)
 		dui.toggle_switch(ui, "Wifi", &state.wifi)
 		dui.radio_group(ui, &state.radio, {"Small", "Medium", "Large"}, {label = "Size"})
-		dui.slider(ui, &state.volume, {min = 0, max = 10, step = 1, label = "Volume", width = dui.fixed(200)})
+		dui.slider(
+			ui,
+			&state.volume,
+			{min = 0, max = 10, step = 1, label = "Volume", width = dui.fixed(200)},
+		)
 		if dui.tabs(ui, &state.tab, {"Account", "Password", "Team"}) {
 			switch state.tab {
 			case 0:

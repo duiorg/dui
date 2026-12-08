@@ -13,7 +13,12 @@ bidi_style :: proc() -> dui.Text_Style {
 	return {size = 10}
 }
 
-bidi_layout :: proc(harness: ^dt.Harness, text: string, max_w: f32 = 0, dir := dui.Text_Dir.Auto) -> ^dui.Text_Layout {
+bidi_layout :: proc(
+	harness: ^dt.Harness,
+	text: string,
+	max_w: f32 = 0,
+	dir := dui.Text_Dir.Auto,
+) -> ^dui.Text_Layout {
 	style := bidi_style()
 	style.dir = dir
 	return dui.layout_text(&harness.ui, text, style, max_w, context.temp_allocator)
@@ -134,10 +139,27 @@ mixed_text_runs_are_reordered :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, line.width, 11 * BIDI_GLYPH)
 
-	caret := [?][2]f32{{0, 0}, {3, 18}, {4, 24}, {6, 60}, {8, 54}, {10, 48}, {11, 42}, {12, 30}, {14, 42}}
+	caret := [?][2]f32 {
+		{0, 0},
+		{3, 18},
+		{4, 24},
+		{6, 60},
+		{8, 54},
+		{10, 48},
+		{11, 42},
+		{12, 30},
+		{14, 42},
+	}
 	for pair in caret {
 		caret_x := dui.caret_pos(text_layout, int(pair[0])).x
-		testing.expectf(t, caret_x == pair[1], "caret at %v: %v, want %v", pair[0], caret_x, pair[1])
+		testing.expectf(
+			t,
+			caret_x == pair[1],
+			"caret at %v: %v, want %v",
+			pair[0],
+			caret_x,
+			pair[1],
+		)
 	}
 
 	plain := bidi_layout(&harness, "abc def 123")
@@ -299,7 +321,15 @@ arrow_keys_move_visually :: proc(t: ^testing.T) {
 			if step.key == .Right {
 				moved_that_way = x > before
 			}
-			testing.expectf(t, moved_that_way, "step %v %v: caret x %v -> %v", step_idx, step.key, before, x)
+			testing.expectf(
+				t,
+				moved_that_way,
+				"step %v %v: caret x %v -> %v",
+				step_idx,
+				step.key,
+				before,
+				x,
+			)
 		}
 	}
 
@@ -309,7 +339,16 @@ arrow_keys_move_visually :: proc(t: ^testing.T) {
 	rtl_steps := []struct {
 		key:  dui.Key,
 		head: int,
-	}{{.Left, 6}, {.Right, 4}, {.Right, 2}, {.Right, 0}, {.Right, 0}, {.Left, 2}, {.End, 6}, {.Home, 0}}
+	} {
+		{.Left, 6},
+		{.Right, 4},
+		{.Right, 2},
+		{.Right, 0},
+		{.Right, 0},
+		{.Left, 2},
+		{.End, 6},
+		{.Home, 0},
+	}
 	for step, step_idx in rtl_steps {
 		dt.key(&harness, step.key)
 		testing.expectf(
@@ -410,7 +449,11 @@ rich_text_reorders_frags :: proc(t: ^testing.T) {
 	dt.start(&harness, bidi_empty_app)
 	defer dt.stop(&harness)
 
-	spans := []dui.Span{{text = "abc "}, {text = "אבג", style = {weight = .Bold}}, {text = " 123"}}
+	spans := []dui.Span {
+		{text = "abc "},
+		{text = "אבג", style = {weight = .Bold}},
+		{text = " 123"},
+	}
 	rich := dui.layout_rich(&harness.ui, spans, bidi_style(), 0, context.temp_allocator)
 	line := rich.lines[0]
 	testing.expect(t, !line.rtl)
@@ -433,7 +476,13 @@ rich_text_reorders_frags :: proc(t: ^testing.T) {
 	testing.expect_value(t, dui.rich_offset_at(&harness.ui, rich, {65, 1}, 200, .Start), 4)
 	testing.expect_value(t, dui.rich_offset_at(&harness.ui, rich, {61, 1}, 200, .Start), 6)
 
-	rtl := dui.layout_rich(&harness.ui, []dui.Span{{text = "שלום"}}, bidi_style(), 0, context.temp_allocator)
+	rtl := dui.layout_rich(
+		&harness.ui,
+		[]dui.Span{{text = "שלום"}},
+		bidi_style(),
+		0,
+		context.temp_allocator,
+	)
 	testing.expect(t, rtl.lines[0].rtl)
 	testing.expect_value(t, rtl.frags[0].level, 1)
 }

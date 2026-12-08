@@ -36,10 +36,18 @@ crud :: proc(ui: ^dui.UI, crud_state: ^Crud) {
 
 		if dui.row(ui, {gap = 12, width = dui.grow()}) {
 			picked_before := crud_state.picked
-			if dui.listbox(ui, &crud_state.picked, {label = "People", width = dui.grow(), height = dui.fixed(180)}) {
+			if dui.listbox(
+				ui,
+				&crud_state.picked,
+				{label = "People", width = dui.grow(), height = dui.fixed(180)},
+			) {
 				for i in visible {
 					person := crud_state.people[i]
-					dui.option(ui, fmt.tprintf("%s, %s", person.surname, person.name), {key = u64(i)})
+					dui.option(
+						ui,
+						fmt.tprintf("%s, %s", person.surname, person.name),
+						{key = u64(i)},
+					)
 				}
 			}
 
@@ -61,7 +69,10 @@ crud :: proc(ui: ^dui.UI, crud_state: ^Crud) {
 		}
 
 		if dui.row(ui, {gap = 8}) {
-			entered := Person{strings.to_string(crud_state.name), strings.to_string(crud_state.surname)}
+			entered := Person {
+				strings.to_string(crud_state.name),
+				strings.to_string(crud_state.surname),
+			}
 			if dui.button(ui, "Create").clicked {
 				append(&crud_state.people, clone_person(entered))
 			}

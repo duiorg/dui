@@ -33,7 +33,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 		if dui.row(ui, {gap = 16, row_gap = 16, wrap = true, width = dui.grow()}) {
 			if dui.scroll(
 				ui,
-				{width = dui.fixed(170), height = dui.fixed(200), role = .Scroll_Area, label = "Scroll A"},
+				{
+					width = dui.fixed(170),
+					height = dui.fixed(200),
+					role = .Scroll_Area,
+					label = "Scroll A",
+				},
 			) {
 				for i in 1 ..= 40 {
 					dui.scope(ui, i)
@@ -56,7 +61,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 			if dui.scroll(
 				ui,
-				{width = dui.fixed(170), height = dui.fixed(200), role = .Scroll_Area, label = "Scroll B"},
+				{
+					width = dui.fixed(170),
+					height = dui.fixed(200),
+					role = .Scroll_Area,
+					label = "Scroll B",
+				},
 			) {
 				for i in 1 ..= 40 {
 					dui.scope(ui, i)
@@ -78,7 +88,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 			if dui.scroll(
 				ui,
-				{width = dui.fixed(170), height = dui.fixed(200), role = .Scroll_Area, label = "Keys area"},
+				{
+					width = dui.fixed(170),
+					height = dui.fixed(200),
+					role = .Scroll_Area,
+					label = "Keys area",
+				},
 				keys = .Page,
 			) {
 				for i in 1 ..= 40 {
@@ -101,10 +116,19 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 			if dui.scroll(
 				ui,
-				{width = dui.fixed(170), height = dui.fixed(200), role = .Scroll_Area, label = "Slider area"},
+				{
+					width = dui.fixed(170),
+					height = dui.fixed(200),
+					role = .Scroll_Area,
+					label = "Slider area",
+				},
 				keys = .Page,
 			) {
-				dui.slider(ui, &state.level, {min = 0, max = 100, step = 1, width = dui.grow(), label = "Level"})
+				dui.slider(
+					ui,
+					&state.level,
+					{min = 0, max = 100, step = 1, width = dui.grow(), label = "Level"},
+				)
 				for i in 1 ..= 30 {
 					dui.scope(ui, i)
 					name := fmt.tprintf("Slide %d", i)
@@ -125,7 +149,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 			if dui.scroll(
 				ui,
-				{width = dui.fixed(170), height = dui.fixed(200), role = .Scroll_Area, label = "Tab list"},
+				{
+					width = dui.fixed(170),
+					height = dui.fixed(200),
+					role = .Scroll_Area,
+					label = "Tab list",
+				},
 			) {
 				for i in 1 ..= 20 {
 					dui.scope(ui, i)
@@ -135,7 +164,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 			if dui.scroll(
 				ui,
-				{width = dui.fixed(170), height = dui.fixed(200), role = .Scroll_Area, label = "Touch list"},
+				{
+					width = dui.fixed(170),
+					height = dui.fixed(200),
+					role = .Scroll_Area,
+					label = "Touch list",
+				},
 			) {
 				for i in 1 ..= 30 {
 					dui.scope(ui, i)
@@ -152,7 +186,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 				}
 				if dui.scroll(
 					ui,
-					{width = dui.fixed(170), height = dui.fixed(200), role = .Scroll_Area, label = "Feed"},
+					{
+						width = dui.fixed(170),
+						height = dui.fixed(200),
+						role = .Scroll_Area,
+						label = "Feed",
+					},
 				) {
 					for id in state.feed {
 						dui.scope(ui, id)
@@ -179,7 +218,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 				}
 				if dui.scroll(
 					ui,
-					{width = dui.fixed(220), height = dui.fixed(200), role = .Scroll_Area, label = "Log"},
+					{
+						width = dui.fixed(220),
+						height = dui.fixed(200),
+						role = .Scroll_Area,
+						label = "Log",
+					},
 					follow = true,
 				) {
 					for i in 1 ..= state.log_lines {
@@ -211,7 +255,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 				}
 				if dui.scroll(
 					ui,
-					{width = dui.fixed(200), height = dui.fixed(200), role = .Scroll_Area, label = "Pane"},
+					{
+						width = dui.fixed(200),
+						height = dui.fixed(200),
+						role = .Scroll_Area,
+						label = "Pane",
+					},
 				) {
 					for i in 1 ..= 40 {
 						dui.scope(ui, i)
@@ -258,7 +307,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 			if dui.scroll(
 				ui,
-				{width = dui.fixed(170), height = dui.fixed(200), role = .Scroll_Area, label = "Long list"},
+				{
+					width = dui.fixed(170),
+					height = dui.fixed(200),
+					role = .Scroll_Area,
+					label = "Long list",
+				},
 			) {
 				for i in 1 ..= 40 {
 					dui.scope(ui, i)
@@ -281,7 +335,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 			if dui.scroll(
 				ui,
-				{width = dui.fixed(220), height = dui.fixed(300), role = .Scroll_Area, label = "Drag outer"},
+				{
+					width = dui.fixed(220),
+					height = dui.fixed(300),
+					role = .Scroll_Area,
+					label = "Drag outer",
+				},
 			) {
 				for i in 1 ..= 3 {
 					dui.scope(ui, i)
@@ -302,7 +361,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 				}
 				if dui.scroll(
 					ui,
-					{width = dui.grow(), height = dui.fixed(120), role = .Scroll_Area, label = "Drag inner"},
+					{
+						width = dui.grow(),
+						height = dui.fixed(120),
+						role = .Scroll_Area,
+						label = "Drag inner",
+					},
 				) {
 					for i in 1 ..= 20 {
 						dui.scope(ui, 100 + i)
@@ -326,7 +390,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 			if dui.scroll(
 				ui,
-				{width = dui.fixed(420), height = dui.fixed(240), role = .Scroll_Area, label = "Outer"},
+				{
+					width = dui.fixed(420),
+					height = dui.fixed(240),
+					role = .Scroll_Area,
+					label = "Outer",
+				},
 				horizontal = true,
 			) {
 				if dui.column(ui, {width = dui.fixed(480), gap = 6}) {
@@ -336,7 +405,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 					}
 					if dui.scroll(
 						ui,
-						{width = dui.grow(), height = dui.fixed(120), role = .Scroll_Area, label = "Inner"},
+						{
+							width = dui.grow(),
+							height = dui.fixed(120),
+							role = .Scroll_Area,
+							label = "Inner",
+						},
 						contain = state.contain,
 					) {
 						for i in 1 ..= 30 {
@@ -353,12 +427,22 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 			if dui.scroll(
 				ui,
-				{width = dui.fixed(260), height = dui.fixed(240), role = .Scroll_Area, label = "Board"},
+				{
+					width = dui.fixed(260),
+					height = dui.fixed(240),
+					role = .Scroll_Area,
+					label = "Board",
+				},
 				horizontal = true,
 			) {
 				if dui.box(
 					ui,
-					{width = dui.fixed(500), height = dui.fixed(500), role = .Group, label = "Board content"},
+					{
+						width = dui.fixed(500),
+						height = dui.fixed(500),
+						role = .Group,
+						label = "Board content",
+					},
 				) {
 					dui.text(ui, "Board")
 				}
@@ -366,7 +450,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 			if dui.scroll(
 				ui,
-				{width = dui.fixed(170), height = dui.fixed(240), role = .Scroll_Area, label = "Vertical"},
+				{
+					width = dui.fixed(170),
+					height = dui.fixed(240),
+					role = .Scroll_Area,
+					label = "Vertical",
+				},
 			) {
 				for i in 1 ..= 30 {
 					dui.scope(ui, i)
@@ -388,7 +477,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 			if dui.scroll(
 				ui,
-				{width = dui.fixed(220), height = dui.fixed(240), role = .Scroll_Area, label = "Chart host"},
+				{
+					width = dui.fixed(220),
+					height = dui.fixed(240),
+					role = .Scroll_Area,
+					label = "Chart host",
+				},
 			) {
 				for i in 1 ..= 2 {
 					dui.scope(ui, i)
@@ -409,7 +503,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 				dui.text(ui, fmt.tprintf("Zoom: %d%%", 100 + 10 * state.zoom))
 				region := dui.region_bare(
 					ui,
-					{width = dui.fixed(200), height = dui.fixed(160), role = .Group, label = "Chart"},
+					{
+						width = dui.fixed(200),
+						height = dui.fixed(160),
+						role = .Group,
+						label = "Chart",
+					},
 				)
 				if region.wheel.y != 0 && (.Ctrl in region.mods || .Cmd in region.mods) {
 					if region.wheel.y < 0 {
@@ -447,7 +546,12 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 			if dui.scroll(
 				ui,
-				{width = dui.fixed(170), height = dui.fixed(200), role = .Scroll_Area, label = "Sticky list"},
+				{
+					width = dui.fixed(170),
+					height = dui.fixed(200),
+					role = .Scroll_Area,
+					label = "Sticky list",
+				},
 			) {
 				sticky := dui.Box {
 					position = .Sticky,

@@ -18,7 +18,12 @@ field_app :: proc(ui: ^dui.UI, data: rawptr) {
 		name_field := dui.field(
 			ui,
 			&state.name,
-			{label = "Name", placeholder = "Your name", max_len = state.max, width = dui.fixed(300)},
+			{
+				label = "Name",
+				placeholder = "Your name",
+				max_len = state.max,
+				width = dui.fixed(300),
+			},
 		)
 		if name_field.submitted {
 			state.submitted += 1
@@ -186,7 +191,11 @@ field_mouse_selection :: proc(t: ^testing.T) {
 	harness.time += 1
 	dt.click(&harness, {text_x + FAKE_CHAR_WIDTH * 10, text_y})
 	harness.time += 1
-	dt.drag(&harness, {text_x + FAKE_CHAR_WIDTH * 1, text_y}, {text_x + FAKE_CHAR_WIDTH * 4, text_y})
+	dt.drag(
+		&harness,
+		{text_x + FAKE_CHAR_WIDTH * 1, text_y},
+		{text_x + FAKE_CHAR_WIDTH * 4, text_y},
+	)
 	sel_start, sel_end = sel(&harness, .Text_Field, "Name")
 	testing.expect_value(t, sel_start, 1)
 	testing.expect_value(t, sel_end, 4)
@@ -296,6 +305,10 @@ textarea_soft_wrap :: proc(t: ^testing.T) {
 	dt.key(&harness, .Up, {.Cmd})
 	dt.key(&harness, .Right, {.Cmd})
 	sel_start, _ := sel(&harness, .Text_Area, "Notes")
-	testing.expect(t, sel_start > 0 && sel_start < len(long_text), "cmd+right stops at the visual line end")
+	testing.expect(
+		t,
+		sel_start > 0 && sel_start < len(long_text),
+		"cmd+right stops at the visual line end",
+	)
 	testing.expect_value(t, sel_start % 5, 4)
 }

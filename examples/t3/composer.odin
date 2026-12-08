@@ -23,7 +23,10 @@ composer_send :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 }
 
 draw_composer :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
-	if dui.column(ui, {width = dui.grow(), align = .Center, padding = {side_pad(state), 4, side_pad(state), 12}}) {
+	if dui.column(
+		ui,
+		{width = dui.grow(), align = .Center, padding = {side_pad(state), 4, side_pad(state), 12}},
+	) {
 		if dui.column(ui, {width = dui.grow(max = COL_MAX), gap = 6}) {
 			focused := state.composer_id != 0 && ui.focus == state.composer_id
 
@@ -49,7 +52,13 @@ draw_composer :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 				result := dui.text_area(
 					ui,
 					&state.composer,
-					{placeholder = PLACEHOLDER, label = "Message", rows = 2, max_rows = 10, borderless = true},
+					{
+						placeholder = PLACEHOLDER,
+						label = "Message",
+						rows = 2,
+						max_rows = 10,
+						borderless = true,
+					},
 				)
 				state.composer_id = result.id
 				draw_toolbar(ui, state, thread)

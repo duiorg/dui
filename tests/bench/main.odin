@@ -169,7 +169,11 @@ cells :: proc(ui: ^dui.UI, state: ^State, shown: Case) {
 				radius = 2,
 			}
 			if dui.box(ui, cell) {
-				dui.text(ui, state.labels[cell_idx][4:min(8, len(state.labels[cell_idx]))], {size = 8, nowrap = true})
+				dui.text(
+					ui,
+					state.labels[cell_idx][4:min(8, len(state.labels[cell_idx]))],
+					{size = 8, nowrap = true},
+				)
 			}
 		}
 	}
@@ -510,7 +514,15 @@ print :: proc(result: Result) {
 save :: proc(path: string, results: []Result) {
 	out := strings.builder_make()
 	for result in results {
-		fmt.sbprintfln(&out, "%s\t%f\t%f\t%f\t%f", result.name, result.builds, result.paints, result.cpu, result.gpu)
+		fmt.sbprintfln(
+			&out,
+			"%s\t%f\t%f\t%f\t%f",
+			result.name,
+			result.builds,
+			result.paints,
+			result.cpu,
+			result.gpu,
+		)
 	}
 	if err := os.write_entire_file(path, out.buf[:]); err != nil do fmt.eprintln("cannot write", path, err)
 }
@@ -519,7 +531,11 @@ compare :: proc(path: string, results: []Result) {
 	data, err := os.read_entire_file(path, context.allocator)
 	if err != nil do return
 
-	fmt.printfln("\nAgainst %s%-13s builds          paints          cpu ms          gpu ms", path, "")
+	fmt.printfln(
+		"\nAgainst %s%-13s builds          paints          cpu ms          gpu ms",
+		path,
+		"",
+	)
 	lines := strings.split_lines(string(data))
 	for result in results {
 		for line in lines {
