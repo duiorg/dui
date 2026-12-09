@@ -134,9 +134,20 @@ app :: proc(ui: ^dui.UI, app_state: ^State) {
 				ui,
 				{padding = dui.all(24), gap = 12, width = dui.grow(), role = .Main},
 			) {
+				reader := "VoiceOver (⌘F5)"
+				switch ui.host.platform {
+				case .Windows:
+					reader = "Narrator (Ctrl+Win+Enter)"
+				case .Linux:
+					reader = "Orca (Super+Alt+S)"
+				case .Mac:
+				}
 				dui.muted(
 					ui,
-					"Turn on VoiceOver (⌘F5) and move through the page, or build with -define:DUI_TEST=true and run with --dui-do=snapshot to print the tree. The header is a banner, the bar at the bottom a status. Cards are groups with role_name = \"product\", and their buttons stay reachable inside the labelled group. Adding to the cart calls announce.",
+					fmt.tprintf(
+						"Turn on %s and move through the page, or build with -define:DUI_TEST=true and run with --dui-do=snapshot to print the tree. The header is a banner, the bar at the bottom a status. Cards are groups with role_name = \"product\", and their buttons stay reachable inside the labelled group. Adding to the cart calls announce.",
+						reader,
+					),
 				)
 				dui.text(ui, "Lamps", {weight = .Bold, size = 16, role = .Heading})
 				if dui.row(ui, {gap = 12, wrap = true, row_gap = 12, width = dui.grow()}) {

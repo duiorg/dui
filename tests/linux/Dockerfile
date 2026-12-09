@@ -30,6 +30,19 @@ RUN arch=$(uname -m | sed 's/aarch64/arm64/;s/x86_64/amd64/') \
 RUN apt-get update && apt-get install -y --no-install-recommends fonts-noto-core fonts-noto-cjk ffmpeg \
 	&& rm -rf /var/lib/apt/lists/*
 
-# llvmpipe starts a thread per core in every container; tests run many containers at once.
-ENV LP_NUM_THREADS=2 XDG_RUNTIME_DIR=/tmp/xdg
+# OS checks (tests/linux/os.nu): another X client's clipboard, ibus; Weston for trying Wayland.
+RUN apt-get update && apt-get install -y --no-install-recommends xclip \
+	ibus ibus-anthy weston \
+	&& rm -rf /var/lib/apt/lists/*
+
+# Wayland (linux.nu --wayland): sway headless, other clients for the clipboard, input and shots,
+# libdecor's title bars as GNOME needs them, fcitx5 for input methods; python3-xlib for an XDND
+# drag source in the X11 file drop check.
+RUN apt-get update && apt-get install -y --no-install-recommends sway wl-clipboard grim wtype wlrctl \
+	libdecor-0-plugin-1-gtk python3-xlib fcitx5 fcitx5-anthy \
+	&& rm -rf /var/lib/apt/lists/*
+
+# llvmpipe starts a thread per core in every container; tests run many containers at once. A UTF-8
+# locale as desktops have: XIM can't hand over kana in the C locale.
+ENV LP_NUM_THREADS=2 XDG_RUNTIME_DIR=/tmp/xdg LANG=C.UTF-8
 WORKDIR /dui

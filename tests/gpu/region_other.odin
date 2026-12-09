@@ -5,31 +5,76 @@ import dui "../../dui"
 import sdl "../../dui/libs/sdl3"
 
 // Yellow where x < 36 and y < 10 in the region's texture, transparent elsewhere. The SPIR-V
-// comes from region.vert and region.frag (scripts/spirv.nu).
-REGION_VERTEX :: #load("region.vert.spv", string)
-REGION_FRAGMENT :: #load("region.frag.spv", string)
+// comes from region.vert and region.frag (scripts/spirv.nu), the DXIL from region.hlsl
+// (scripts/dxil.nu), in the formats dui's device is made for (dui/gpu_sdl.odin).
+Region_Code :: struct {
+	format:           sdl.GPUShaderFormat,
+	vertex, fragment: string,
+	entry:            [2]cstring,
+}
+
+when ODIN_OS == .Windows {
+	REGION_DXIL :: Region_Code {
+		{.DXIL},
+		#load("region.vert.dxil", string),
+		#load("region.frag.dxil", string),
+		{"vs", "fs"},
+	}
+	when #exists("region.vert.spv") && #exists("region.frag.spv") {
+		REGION_SHADERS :: [?]Region_Code {
+			REGION_DXIL,
+			{
+				{.SPIRV},
+				#load("region.vert.spv", string),
+				#load("region.frag.spv", string),
+				{"main", "main"},
+			},
+		}
+	} else {
+		REGION_SHADERS :: [?]Region_Code{REGION_DXIL}
+	}
+} else {
+	REGION_SHADERS :: [?]Region_Code {
+		{
+			{.SPIRV},
+			#load("region.vert.spv", string),
+			#load("region.frag.spv", string),
+			{"main", "main"},
+		},
+	}
+}
 
 Region_Pipeline :: ^sdl.GPUGraphicsPipeline
 
 region_pipeline :: proc(device: dui.Native_Device, format: dui.Native_Format) -> Region_Pipeline {
 	shader :: proc(
 		device: ^sdl.GPUDevice,
-		code: string,
+		code: Region_Code,
 		stage: sdl.GPUShaderStage,
 	) -> ^sdl.GPUShader {
+		text := stage == .VERTEX ? code.vertex : code.fragment
 		return sdl.CreateGPUShader(
 			device,
 			{
-				code_size = len(code),
-				code = raw_data(code),
-				entrypoint = "main",
-				format = {.SPIRV},
+				code_size = len(text),
+				code = raw_data(text),
+				entrypoint = code.entry[0 if stage == .VERTEX else 1],
+				format = code.format,
 				stage = stage,
 			},
 		)
 	}
-	vertex := shader(device, REGION_VERTEX, .VERTEX)
-	fragment := shader(device, REGION_FRAGMENT, .FRAGMENT)
+	supported := sdl.GetGPUShaderFormats(device)
+	code: Region_Code
+	for c in REGION_SHADERS {
+		if c.format <= supported {
+			code = c
+			break
+		}
+	}
+	if code.format == {} do return nil
+	vertex := shader(device, code, .VERTEX)
+	fragment := shader(device, code, .FRAGMENT)
 	defer sdl.ReleaseGPUShader(device, vertex)
 	defer sdl.ReleaseGPUShader(device, fragment)
 

@@ -550,6 +550,7 @@ UI :: struct {
 	native_pick:            [2]Id,
 	culled:                 map[Id]bool,
 	uncull:                 map[Id]bool,
+	recull:                 bool,
 	cull_items:             [dynamic]Cull_Item,
 	grid_runs:              [dynamic]Grid_Run,
 	remembered:             map[Id]Remembered,

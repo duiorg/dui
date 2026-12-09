@@ -1,0 +1,64 @@
+# Runs in the Windows VM's desktop session (tests/windows/vm.nu starts it through desktop.nu):
+# builds the deps and the SPIR-V shaders, then runs the unit, GPU and e2e tests, each even if one
+# before failed. They draw with Vulkan on lavapipe (lavapipe.nu), or with --d3d12 with Direct3D 12
+# on WARP 1.0.23 (warp.nu, x64 machines only), which also runs tests/d3d12.
+#   nu tests/windows/test.nu behaviours [filters]   tests/behaviours.nu, in build/windows/behaviours
+#   nu tests/windows/test.nu examples               tests/examples.nu, in build/windows/examples
+#   nu tests/windows/test.nu os [groups]            os.nu, the OS integration checks
+use lavapipe.nu use-lavapipe
+use warp.nu use-warp
+
+def main [--d3d12] {
+	if $d3d12 { use-warp }
+	prepare $d3d12
+	let tests = $env.PWD | path join build windows tests.exe
+	# On Arm, Windows translates a new x64 binary while it first runs, slowly enough to fail the
+	# timing tests (a decoder deadline, the scheduler's floor); so there that run only warms it up.
+	let unit = if $env.PROCESSOR_ARCHITECTURE == "ARM64" {
+		print "== unit, a first run to have it translated"
+		rm -f $tests
+		try { ^odin test tests -vet $"-out:($tests)" o+e> build/windows/unit-first.log } catch { }
+		[$tests]
+	} else {
+		[odin test tests -vet $"-out:($tests)"]
+	}
+	# A test build is what loads DUI_WARP's WARP.
+	let gpu = [odin run tests/gpu -vet -out:build/windows/gpu-tests.exe] | append (if $d3d12 { [-define:DUI_TEST=true] } else { [] })
+	let steps = [
+		[name cmd];
+		[unit $unit]
+		[gpu $gpu]
+		[e2e [$nu.current-exe tests/e2e.nu]]
+	] | append (if $d3d12 { [{name: d3d12, cmd: [odin run tests/d3d12 -vet -out:build/windows/d3d12.exe]}] } else { [] })
+	let results = $steps | each {|s|
+		print $"== ($s.name)"
+		let ok = try { run-external ...$s.cmd; true } catch { false }
+		{name: $s.name, ok: $ok}
+	}
+	print ""
+	$results | each {|r| print $"(if $r.ok { 'pass' } else { 'FAIL' }) ($r.name)" } | ignore
+	if not ($results | all { $in.ok }) { exit 1 }
+}
+
+def --wrapped "main behaviours" [...args: string] {
+	prepare false
+	^$nu.current-exe tests/behaviours.nu ...$args
+}
+
+def "main os" [...groups: string] {
+	prepare false
+	^$nu.current-exe tests/windows/os.nu ...$groups
+}
+
+def --wrapped "main examples" [...args: string] {
+	prepare false
+	^$nu.current-exe tests/examples.nu ...$args
+}
+
+def --env prepare [d3d12: bool] {
+	cd ($env.FILE_PWD | path join ../..)
+	^$nu.current-exe deps/build.nu
+	^$nu.current-exe scripts/spirv.nu
+	if not $d3d12 { use-lavapipe }
+	mkdir build/windows
+}

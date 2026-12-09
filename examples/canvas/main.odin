@@ -2,7 +2,7 @@ package canvas
 
 import "core:fmt"
 import "core:math"
-import "core:strings"
+import "core:path/filepath"
 import "core:unicode/utf8"
 import "libs:dui"
 
@@ -279,7 +279,7 @@ canvas :: proc(ui: ^dui.UI, app_state: ^State) {
 			app_state,
 			pos,
 			{220, 110},
-			path[strings.last_index_byte(path, '/') + 1:],
+			filepath.base(path),
 			"Dropped file",
 			dui.rgb(0x8b5cf6),
 		)

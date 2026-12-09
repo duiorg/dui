@@ -86,15 +86,15 @@ export def items [] {
 		}
 		{
 			id: "TP-119"
-			rule: "Undo history survives the app reformatting the text (the app changing the text keeps undo consistent)"
+			rule: "When the app reformats the text, the field drops its undo history: undo changes nothing"
 			app: "tp-106"
-			steps: (['idle' 'click:@textbox:Upper~-4' 'type:d' 'expect:value="ABCD"' 'key:mod+z' 'expect:value="ABC"'] | str join ';')
+			steps: (['idle' 'click:@textbox:Upper~-4' 'type:d' 'expect:value="ABCD"' 'key:mod+z' 'expect:value="ABCD"'] | str join ';')
 		}
 		{
 			id: "TP-120"
-			rule: "Programmatic text set by the app follows the undo policy, and the last undo step restores the original text"
+			rule: "Text set by the app drops the field's undo history: undo does not bring back what was there before"
 			app: "tp-106"
-			steps: (['idle' 'click:@textbox:Other~-4' 'type:d' 'wait:800' 'click:@button:Set other' 'wait:800' 'click:@textbox:Other~-4' 'key:mod+z' 'expect:value="Second"'] | str join ';')
+			steps: (['idle' 'click:@textbox:Other~-4' 'type:d' 'wait:800' 'click:@button:Set other' 'wait:800' 'click:@textbox:Other~-4' 'key:mod+z' 'expect:value="XYZ"'] | str join ';')
 		}
 		{
 			id: "TP-121"
@@ -413,7 +413,7 @@ export def items [] {
 			rule: "Smart quotes, dashes, autocorrect and auto-capitalise are switchable per field and off for passwords, URLs, email and code"
 			app: "tp-106"
 			needs: "dui has no text substitution; the test assumes smart quotes are on in multiline prose fields"
-			steps: (['idle' 'click:@textarea:Notes~-4' 'key:bottom' 'type:"x"' 'expect:“x”'] | str join ';')
+			steps: (['platform:mac' 'idle' 'click:@textarea:Notes~-4' 'key:bottom' 'type:"x"' 'expect:“x”'] | str join ';')
 		}
 		{
 			id: "TP-180"

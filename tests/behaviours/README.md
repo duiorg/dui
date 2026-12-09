@@ -7,7 +7,7 @@ mise run e2e:behaviours            # all
 mise run e2e:behaviours TK-00 FO   # ID prefixes
 tests/behaviours.nu --file tk-001  # one file
 tests/behaviours.nu --steps        # steps the harness lacks
-tests/behaviours.nu --all-platforms  # also run the Windows and Linux checks
+tests/behaviours.nu --all-platforms  # also run the Windows checks, and on macOS the Linux ones
 tests/behaviours.nu --changed       # only new or edited tests, tests whose app changed, and last run's failures
 tests/behaviours.nu --clock real    # every test on the real clock
 tests/behaviours.nu --fresh         # every test in its own process
@@ -31,11 +31,12 @@ Each `*.nu` file here exports `items`, a list of records:
 {id: "SY-163", rule: "...", clock: "real", steps: "..."} # on the real clock
 {id: "AX-002", rule: "...", only: "mac", steps: "..."} # about macOS itself
 {id: "SY-108", rule: "...", not_vm: "why", steps: "..."} # fails only in tests/mac/vm.nu's VM
+{id: "SY-122", rule: "...", not_wayland: "why", steps: "..."} # can't pass under Wayland (linux.nu --wayland)
 ```
 
 `app` defaults to `gallery`. It can name an example in `examples/`, or a test app in `apps/<name>/main.odin`. Tests for widgets dui doesn't have target the role and label a real one would expose, so they fail with `not found`.
 
-dui targets macOS for now. Tests marked `later` are skipped and counted apart. In other tests, steps from `platform:windows` or `platform:linux` up to the next `platform:mac` are dropped; `--all-platforms` runs everything. `platform:` switches dui's rules, not the OS, so these sections run the same on macOS and Linux.
+Tests marked `later` are skipped and counted apart. Steps from a `platform:windows` or `platform:linux` step up to the next `platform:` step run only on that OS (on macOS, `platform:linux` ones are dropped; on Linux, they run and a `later` test with them is enabled); `--all-platforms` runs everything. Steps before any `platform:` step use the native rules, so they must hold on every OS: use `mod`, `word`, `top`, `line-start` and the like. `platform:` switches dui's rules, not the OS, so a `platform:mac` section also runs on Linux. Steps from `platform:!windows` (or `!mac`, `!linux`) up to the next `platform:` step run on every OS but that one, under the rules in force; that OS's own section says what it does instead.
 
 Tests run on macOS and Linux unless they say `only: "mac"` (or `bundle: true`): those check macOS itself (Accessibility, the menu bar, the Dock, panels, Launch Services) and count as "other OS" on Linux. A step only macOS has fails there with `macOS only`.
 
@@ -55,11 +56,11 @@ An app run this way keeps its per-run state in `main`, not in globals or `@(stat
 
 ## Steps
 
-Steps are separated by `;`. Targets are `@label` or `@role:label` (exact label, else prefix), or `x,y`. Add `^` for the left/top edge or `~` for the right/bottom edge, with an optional x offset (`@textbox:Name^+12`). In a field, `^cN` is where the caret sits at byte offset N (`@textbox:Mono^c7`, `^c4+2`), and `^aN` the same placed by the text after N, which differs at the ends of a bidi run. Point at text this way, not with pixel offsets, so a test holds with any font (Linux has other fonts than macOS).
+Steps are separated by `;`. Targets are `@label` or `@role:label` (exact label, else prefix), or `x,y`. Add `^` for the left/top edge or `~` for the right/bottom edge, with an optional x offset and then y offset (`@textbox:Name^+12`, `@scrollarea:Bars~-2-30`). In a field, `^cN` is where the caret sits at byte offset N (`@textbox:Mono^c7`, `^c4+2`), and `^aN` the same placed by the text after N, which differs at the ends of a bidi run. Point at text this way, not with pixel offsets, so a test holds with any font (Linux has other fonts than macOS).
 
 | Step | Does |
 |---|---|
-| `idle` `idle:s` | wait until animations settle and the app isn't busy, at most 3 s or s |
+| `idle` `idle:s` | wait until animations settle and the app isn't busy, at most 3 s or s, then up to 20 s more for glyphs and images still being drawn |
 | `wait:ms` `wait-real:ms` | wait; wait real time, with a recording and its clock paused |
 | `click:` `dbl:` `tpl:` `sclick:` `rclick:` `hover:` `move:` | pointer at a target (`sclick` is Shift+click) |
 | `drag:a>b` `mdrag:a>b` | left or middle drag |
@@ -84,7 +85,7 @@ Steps are separated by `;`. Targets are `@label` or `@role:label` (exact label, 
 | `type:text` | one text event per character |
 | `paste:text` | one text event with all of it, not the clipboard |
 | `compose:text` | IME preedit |
-| `key:mods+key` | mods `cmd`, `mod` (Cmd on Mac, Ctrl elsewhere), `shift`, `alt`/`opt`, `ctrl`, `word` (Option); keys `left right up down home end pageup pagedown enter esc tab backspace delete insert space top bottom f1`…`f12 kp0`…`kp9 kpenter menu` or one character |
+| `key:mods+key` | mods `cmd`, `mod` (Cmd on Mac, Ctrl elsewhere), `shift`, `alt`/`opt`, `ctrl`, `word` (Option on Mac, Ctrl elsewhere); keys `left right up down home end pageup pagedown enter esc tab backspace delete insert space top bottom line-start line-end rename f1`…`f12 kp0`…`kp9 kpenter menu` or one character (`top`/`bottom` are Cmd+Up/Down on Mac, Ctrl+Home/End elsewhere; `line-start`/`line-end` Cmd+Left/Right on Mac, Home/End elsewhere; `rename` Enter on Mac, F2 elsewhere) |
 | `keydown:key` `keyup:key` `keyrepeat:key` | key down only, key up only, or a down with the repeat flag |
 | `keytext:key\|text` `tap:alt` | a key with the text the OS types for it; a lone modifier press (`alt shift ctrl cmd`) |
 | `repeat:N\|spec` `burst:spec\|spec` | a `key:`/`type:`/`paste:` spec N times 33 ms apart, or several in one frame |
@@ -120,7 +121,7 @@ Steps are separated by `;`. Targets are `@label` or `@role:label` (exact label, 
 | `a11y:press\|@label` | accessibility action: `press focus inc dec set` (`set` takes `\|value`) |
 | `platform:mac\|windows\|linux` | switch platform rules |
 | `prefers-dark:on\|off` `motion:0..1` `size:WxH` | system and window settings |
-| `display:name=value` / `expect-display:name=value` | feed or check an OS display setting: `appearance=light\|dark`, `motion=reduce\|full`, `scale=N`, `scrollbars=automatic\|when-scrolling\|always`, `paging=page\|spot`, `mouse=none\|connected`; `display:changed` sends a display-changed event. Options dui doesn't read fail |
+| `display:name=value` / `expect-display:name=value` | feed or check an OS display setting: `appearance=light\|dark`, `motion=reduce\|full`, `scale=N`, `scrollbars=automatic\|when-scrolling\|always`, `paging=page\|spot`, `mouse=none\|connected`, `wheel-lines=N\|page` (Windows); `display:changed` sends a display-changed event. Options dui doesn't read fail |
 | `expect-scheme:dark\|light` `expect-scale:N` `expect-layer:match` | rendered background, draw scale, GPU target size against window pixels |
 | `expect-hue:@label\|name` `expect-contrast:text\|ui\|placeholder\|@label\|ratio` `expect-opaque:@label\|yes\|no` `expect-focus-ring:px\|ratio` | read from the rendered frame: accent hue or `graphite`, WCAG contrast, alpha, the focused node's ring |
 | `expect-weight:@label\|bold\|regular` | font weight of the node's text |

@@ -364,7 +364,7 @@ export def items [] {
 			id: "PT-077"
 			rule: "Dragging a window's own controls works with the pointer far off the control axis; a slider keeps tracking horizontally even 500 px above"
 			app: "pt-001"
-			steps: $"($LAB)press:@Slide;move:500,300;idle;expect:Slide value: 83;release"
+			steps: $"($LAB)platform:mac;press:@Slide;move:500,300;idle;expect:Slide value: 83;release;platform:linux;press:@Slide;move:500,300;idle;expect:Slide value: 83;release;platform:windows;key:home;key:pageup;key:pageup;key:pageup;key:pageup;key:pageup;expect:Slide value: 50;press:@Slide;move:500,300;idle;expect:Slide value: 83;release"
 		}
 		{
 			id: "PT-080"
@@ -424,7 +424,7 @@ export def items [] {
 			id: "PT-089"
 			rule: "Ctrl+left click on macOS is a secondary click, with no left-button click also fired"
 			app: "pt-001"
-			steps: $"($LAB)hold:ctrl;click:@Dbl A;hold:;idle;expect:Dbl A: clicks 0, double 0, right 1"
+			steps: $"($LAB)platform:mac;hold:ctrl;click:@Dbl A;hold:;idle;expect:Dbl A: clicks 0, double 0, right 1"
 		}
 		{
 			id: "PT-090"
@@ -471,7 +471,7 @@ export def items [] {
 			id: "PT-099"
 			rule: "Cmd+click on a link whose pressed element is gone by release still delivers the release to the correct handler"
 			app: "pt-001"
-			steps: $"($LAB)hold:cmd;click:@Docs link;hold:;idle;expect:Docs link: clicks 1;hold:cmd;press:@Vanish;key:v;release;hold:;idle;expect:Replacement: clicks 0"
+			steps: $"($LAB)hold:mod;click:@Docs link;hold:;idle;expect:Docs link: clicks 1;hold:mod;press:@Vanish;key:v;release;hold:;idle;expect:Replacement: clicks 0"
 		}
 		{
 			id: "PT-100"

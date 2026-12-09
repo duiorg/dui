@@ -35,7 +35,7 @@ export def items [] {
 			id: "FO-158"
 			rule: "Window close, Cmd+W while a sheet is open closes the sheet first (or is ignored), never the document under it"
 			app: "fo-154"
-			steps: ($DIALOG + 'key:cmd+w;idle;expect:Edit profile')
+			steps: ($DIALOG + 'platform:mac;key:cmd+w;idle;expect:Edit profile')
 		}
 		{
 			id: "FO-159"
@@ -166,7 +166,7 @@ export def items [] {
 			rule: "Popover open with a toast viewport present still restores focus to the right element"
 			app: "fo-154"
 			needs: "no toast widget in dui yet (role status)"
-			steps: ($POPOVER + 'key:cmd+t;expect:status;key:esc;idle;expect:button "Open popover" focused')
+			steps: ($POPOVER + 'key:mod+t;expect:status;key:esc;idle;expect:button "Open popover" focused')
 		}
 		{
 			id: "FO-181"
@@ -286,28 +286,28 @@ export def items [] {
 			rule: "Toasts appear without moving focus or changing the active element, scroll or caret"
 			app: "fo-154"
 			needs: "no toast widget in dui yet (role status)"
-			steps: ($APP + 'click:@textbox:Page name;type:abc;key:cmd+t;expect:status;expect:textbox "Page name" value="abc" focused')
+			steps: ($APP + 'click:@textbox:Page name;type:abc;key:mod+t;expect:status;expect:textbox "Page name" value="abc" focused')
 		}
 		{
 			id: "FO-203"
 			rule: "Toasts are not tab stops by default; their action is reachable via a documented shortcut or region (F6)"
 			app: "fo-154"
 			needs: "no toast widget yet; key:f6 is a proposed key name; assumes the action is labelled Undo"
-			steps: ($APP + 'click:@textbox:Page name;key:cmd+t;expect:status;key:tab;expect-not:button "Undo" focused;key:f6;expect:button "Undo" focused')
+			steps: ($APP + 'click:@textbox:Page name;key:mod+t;expect:status;key:tab;expect-not:button "Undo" focused;key:f6;expect:button "Undo" focused')
 		}
 		{
 			id: "FO-204"
 			rule: "Pausing on hover or focus-within stops the auto-dismiss timer"
 			app: "fo-154"
 			needs: "no toast widget in dui yet (role status)"
-			steps: ($APP + 'key:cmd+t;expect:status;hover:@status:;wait:8000;expect:status')
+			steps: ($APP + 'key:mod+t;expect:status;hover:@status:;wait:8000;expect:status')
 		}
 		{
 			id: "FO-205"
 			rule: "A toast over a modal is above it, but does not break the modal's trap, and its action button remains clickable"
 			app: "fo-154"
 			needs: "no toast widget in dui yet (role status); assumes the action is labelled Undo"
-			steps: ($DIALOG + 'key:cmd+t;expect:status;expect:dialog "Edit profile" modal;key:tab;expect:button "Dialog popover" focused;click:@button:Undo;idle;expect-not:status')
+			steps: ($DIALOG + 'key:mod+t;expect:status;expect:dialog "Edit profile" modal;key:tab;expect:button "Dialog popover" focused;click:@button:Undo;idle;expect-not:status')
 		}
 		{
 			id: "FO-206"
@@ -321,28 +321,28 @@ export def items [] {
 			rule: "Escape does not dismiss a toast unless the toast is focused, so it does not consume the Escape meant for overlays"
 			app: "fo-154"
 			needs: "no toast widget in dui yet (role status)"
-			steps: ($POPOVER + 'key:cmd+t;expect:status;key:esc;idle;expect-not:popover "Dimensions";expect:status')
+			steps: ($POPOVER + 'key:mod+t;expect:status;key:esc;idle;expect-not:popover "Dimensions";expect:status')
 		}
 		{
 			id: "FO-208"
 			rule: "Activating a toast action again (double press) triggers it only once"
 			app: "fo-154"
 			needs: "no toast widget in dui yet; assumes the action is labelled Undo; the run count is not in the dump"
-			steps: ($APP + 'key:cmd+t;expect:status;dbl:@button:Undo;idle;expect-not:status')
+			steps: ($APP + 'key:mod+t;expect:status;dbl:@button:Undo;idle;expect-not:status')
 		}
 		{
 			id: "FO-209"
 			rule: "Toast stack respects reduced motion and never covers the focused control permanently"
 			app: "fo-154"
 			needs: "no toast widget in dui yet; expect-clear is a proposed step"
-			steps: ($APP + 'motion:0;click:@textbox:Page name;key:cmd+t;expect:status;wait:6000;expect-clear:@textbox:Page name|@status:')
+			steps: ($APP + 'motion:0;click:@textbox:Page name;key:mod+t;expect:status;wait:6000;expect-clear:@textbox:Page name|@status:')
 		}
 		{
 			id: "FO-210"
 			rule: "Toast text is exposed as a polite live region (status), alerts as assertive"
 			app: "fo-154"
 			needs: "no toast widget in dui yet; the dump does not show live politeness, so only the status role is checked"
-			steps: ($APP + 'key:cmd+t;expect:status')
+			steps: ($APP + 'key:mod+t;expect:status')
 		}
 		{
 			id: "FO-212"

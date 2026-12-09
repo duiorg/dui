@@ -83,7 +83,7 @@ scheduler_force_waits_for_a_unit :: proc(t: ^testing.T) {
 }
 
 // Frames whose own work runs past the period, as on a loaded machine, keep a slice for small
-// units, so text and images keep coming; a busy frame doesn't.
+// units, so text and images keep coming, until the slice is used; a busy frame doesn't.
 @(test)
 scheduler_floor_on_long_frames :: proc(t: ^testing.T) {
 	sched: dui.Scheduler
@@ -92,11 +92,17 @@ scheduler_floor_on_long_frames :: proc(t: ^testing.T) {
 	sched.history[0] = sched.period
 	dui.sched_begin(&sched, false)
 	testing.expect(t, dui.sched_budget(&sched) < 0)
+	// Each unit is given its time, as sched_unit_end notes it: timed for real, a test thread
+	// preempted on a loaded machine would use the slice up between two clock reads.
+	UNIT_MS :: 0.2
 	for _ in 0 ..< 3 {
 		testing.expect(t, dui.sched_room(&sched, kind))
-		dui.sched_unit_begin(&sched, kind)
-		dui.sched_unit_end(&sched)
+		sched.spent += UNIT_MS
+		sched.ran = true
+		dui.sched_note(&sched, kind, UNIT_MS)
 	}
+	sched.spent = sched.period * dui.SCHED_FLOOR
+	testing.expect(t, !dui.sched_room(&sched, kind))
 	dui.sched_end(&sched)
 
 	sched.history[0] = sched.period

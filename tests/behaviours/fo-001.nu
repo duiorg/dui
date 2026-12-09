@@ -314,7 +314,7 @@ export def items [] {
 		{
 			id: "FO-052"
 			rule: "macOS: clicking a push button or checkbox does not take keyboard focus unless Full Keyboard Access is on"
-			steps: (seq 'display:full-keyboard-access=off' (to-gallery "Buttons") 'click:@button:Primary' 'expect-not:button "Primary" focused' (to-gallery "Forms") 'click:@checkbox:I agree' 'expect-not:checkbox "I agree to the terms" focused')
+			steps: (seq 'platform:mac' 'display:full-keyboard-access=off' (to-gallery "Buttons") 'click:@button:Primary' 'expect-not:button "Primary" focused' (to-gallery "Forms") 'click:@checkbox:I agree' 'expect-not:checkbox "I agree to the terms" focused')
 		}
 		{
 			id: "FO-053"

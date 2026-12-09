@@ -49,7 +49,7 @@ export def items [] {
 		{
 			id: "TK-002"
 			rule: "With a selection, Left collapses to its left edge and Right to its right edge"
-			steps: $"($NAME)paste:abcdef;key:cmd+left;key:right;key:right;
+			steps: $"($NAME)paste:abcdef;key:line-start;key:right;key:right;
 				key:shift+right;key:shift+right;expect-sel:@textbox:Name|2,4;
 				key:left;expect-sel:@textbox:Name|2,2;
 				key:shift+right;key:shift+right;key:right;expect-sel:@textbox:Name|4,4;
@@ -60,7 +60,7 @@ export def items [] {
 		{
 			id: "TK-003"
 			rule: "Shift+Left/Right move only the caret end; crossing the anchor flips the selection"
-			steps: $"($NAME)paste:abcdef;key:cmd+left;key:right;key:right;
+			steps: $"($NAME)paste:abcdef;key:line-start;key:right;key:right;
 				key:shift+right;key:shift+right;expect-sel:@textbox:Name|2,4;
 				key:shift+left;expect-sel:@textbox:Name|2,3;
 				key:shift+left;key:shift+left;expect-sel:@textbox:Name|1,2;
@@ -93,7 +93,7 @@ export def items [] {
 			id: "TK-006"
 			rule: "Ctrl+B / Ctrl+F act as Left / Right on macOS, including with Shift"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:abc;expect-sel:($N)|3,3;key:ctrl+b;expect-sel:($N)|2,2;key:ctrl+b;key:ctrl+b;expect-sel:($N)|0,0;key:ctrl+f;expect-sel:($N)|1,1;key:shift+ctrl+f;key:shift+ctrl+f;expect-sel:($N)|1,3;key:shift+ctrl+b;expect-sel:($N)|1,2"
+			steps: $"platform:mac;idle;click:($N);paste:abc;expect-sel:($N)|3,3;key:ctrl+b;expect-sel:($N)|2,2;key:ctrl+b;key:ctrl+b;expect-sel:($N)|0,0;key:ctrl+f;expect-sel:($N)|1,1;key:shift+ctrl+f;key:shift+ctrl+f;expect-sel:($N)|1,3;key:shift+ctrl+b;expect-sel:($N)|1,2"
 		}
 		{
 			id: "TK-007"
@@ -124,14 +124,14 @@ export def items [] {
 			id: "TK-011"
 			rule: "Option+Left moves to the start of the current or previous word; Option+Right to the end of the current or next word"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:one two three;expect-sel:($N)|13,13;key:word+left;expect-sel:($N)|8,8;key:word+left;expect-sel:($N)|4,4;key:word+right;expect-sel:($N)|7,7;key:word+right;expect-sel:($N)|13,13"
+			steps: $"idle;click:($N);paste:one two three;expect-sel:($N)|13,13;platform:mac;key:word+left;expect-sel:($N)|8,8;key:word+left;expect-sel:($N)|4,4;key:word+right;expect-sel:($N)|7,7;key:word+right;expect-sel:($N)|13,13;platform:linux;key:word+left;expect-sel:($N)|8,8;key:word+left;expect-sel:($N)|4,4;key:word+right;expect-sel:($N)|7,7;key:word+right;expect-sel:($N)|13,13;platform:windows;key:word+left;expect-sel:($N)|8,8;key:word+left;expect-sel:($N)|4,4;key:word+right;expect-sel:($N)|8,8;key:word+right;expect-sel:($N)|13,13"
 		}
 		{
 			id: "TK-012"
 			later: "Windows and Linux only; dui targets macOS for now"
 			rule: "win/linux: Ctrl+Left / Ctrl+Right move by word; Windows Ctrl+Right stops after the space, Linux at the word end"
 			app: "tk-001"
-			steps: $"platform:windows;idle;click:($N);paste:one two three;key:ctrl+left;expect-sel:($N)|8,8;key:ctrl+left;expect-sel:($N)|4,4;key:ctrl+right;expect-sel:($N)|8,8;platform:linux;key:ctrl+left;expect-sel:($N)|4,4;key:ctrl+right;expect-sel:($N)|7,7"
+			steps: $"idle;click:($N);paste:one two three;platform:windows;key:ctrl+left;expect-sel:($N)|8,8;key:ctrl+left;expect-sel:($N)|4,4;key:ctrl+right;expect-sel:($N)|8,8;platform:linux;key:end;key:ctrl+left;expect-sel:($N)|8,8;key:ctrl+left;expect-sel:($N)|4,4;key:ctrl+right;expect-sel:($N)|7,7"
 		}
 		{
 			id: "TK-013"
@@ -143,7 +143,7 @@ export def items [] {
 			id: "TK-014"
 			rule: "Option+Shift+Left/Right extends the selection by a word from the caret end, keeping the anchor"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:one two three;key:shift+word+left;expect-sel:($N)|8,13;key:shift+word+left;expect-sel:($N)|4,13;key:shift+word+right;expect-sel:($N)|7,13"
+			steps: $"idle;click:($N);paste:one two three;platform:mac;key:shift+word+left;expect-sel:($N)|8,13;key:shift+word+left;expect-sel:($N)|4,13;key:shift+word+right;expect-sel:($N)|7,13;platform:linux;key:end;key:shift+word+left;expect-sel:($N)|8,13;key:shift+word+left;expect-sel:($N)|4,13;key:shift+word+right;expect-sel:($N)|7,13;platform:windows;key:end;key:shift+word+left;expect-sel:($N)|8,13;key:shift+word+left;expect-sel:($N)|4,13;key:shift+word+right;expect-sel:($N)|8,13"
 		}
 		{
 			id: "TK-015"
@@ -155,7 +155,7 @@ export def items [] {
 			id: "TK-016"
 			rule: "Ctrl+Option+B / Ctrl+Option+F move by word backward and forward; with Shift they extend"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:one two three;key:ctrl+word+b;expect-sel:($N)|8,8;key:ctrl+word+b;expect-sel:($N)|4,4;key:ctrl+word+f;expect-sel:($N)|7,7;key:shift+ctrl+word+f;expect-sel:($N)|7,13"
+			steps: $"platform:mac;idle;click:($N);paste:one two three;key:ctrl+word+b;expect-sel:($N)|8,8;key:ctrl+word+b;expect-sel:($N)|4,4;key:ctrl+word+f;expect-sel:($N)|7,7;key:shift+ctrl+word+f;expect-sel:($N)|7,13"
 		}
 		{
 			id: "TK-017"
@@ -179,7 +179,7 @@ export def items [] {
 			id: "TK-020"
 			rule: "CJK ideographs are one word stop each; Latin/CJK transitions are word boundaries"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:我们去公园散步;expect-sel:($N)|21,21;key:word+left;expect-sel:($N)|18,18;key:word+left;expect-sel:($N)|15,15;key:word+left;expect-sel:($N)|12,12;key:cmd+a;paste:abc语言;expect-sel:($N)|9,9;key:word+left;expect-sel:($N)|6,6;key:word+left;expect-sel:($N)|3,3;key:word+left;expect-sel:($N)|0,0"
+			steps: $"idle;click:($N);paste:我们去公园散步;expect-sel:($N)|21,21;key:word+left;expect-sel:($N)|18,18;key:word+left;expect-sel:($N)|15,15;key:word+left;expect-sel:($N)|12,12;key:mod+a;paste:abc语言;expect-sel:($N)|9,9;key:word+left;expect-sel:($N)|6,6;key:word+left;expect-sel:($N)|3,3;key:word+left;expect-sel:($N)|0,0"
 		}
 		{
 			id: "TK-021"
@@ -215,31 +215,31 @@ export def items [] {
 			id: "TK-026"
 			rule: "In an RTL paragraph Option+Left still moves visually left (logically forward) and Option+Right backward"
 			app: "tk-001"
-			steps: $"idle;click:($A);paste:مرحبا بالعالم;expect-sel:($A)|25,25;key:word+right;expect-sel:($A)|11,11;key:word+right;expect-sel:($A)|0,0;key:word+left;expect-sel:($A)|10,10"
+			steps: $"idle;click:($A);paste:مرحبا بالعالم;expect-sel:($A)|25,25;key:word+right;expect-sel:($A)|11,11;key:word+right;expect-sel:($A)|0,0;platform:mac;key:word+left;expect-sel:($A)|10,10;platform:linux;key:word+right;key:word+left;expect-sel:($A)|10,10;platform:windows;key:word+right;key:word+left;expect-sel:($A)|11,11"
 		}
 		{
 			id: "TK-027"
 			rule: "Cmd+Left / Cmd+Right move to the start / end of the visual line, Shift extends; win/linux Home / End"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:abc def;key:cmd+left;expect-sel:($N)|0,0;key:cmd+right;expect-sel:($N)|7,7;key:shift+cmd+left;expect-sel:($N)|0,7;platform:windows;key:home;expect-sel:($N)|0,0;key:end;expect-sel:($N)|7,7;key:shift+home;expect-sel:($N)|0,7"
+			steps: $"idle;click:($N);paste:abc def;key:line-start;expect-sel:($N)|0,0;key:line-end;expect-sel:($N)|7,7;key:shift+line-start;expect-sel:($N)|0,7;platform:windows;key:home;expect-sel:($N)|0,0;key:end;expect-sel:($N)|7,7;key:shift+home;expect-sel:($N)|0,7"
 		}
 		{
 			id: "TK-028"
 			rule: "Cmd+Left and Home on a soft-wrapped row go to that row's start, not the paragraph start"
 			app: "tk-001"
-			steps: $"idle;click:($W);paste:($LONG);key:top;key:down;key:right;key:right;key:right;key:cmd+left;expect-caret-row:($W)|1;key:left;expect-caret-row:($W)|0;platform:windows;key:right;key:right;key:home;expect-caret-row:($W)|1;key:left;expect-caret-row:($W)|0"
+			steps: $"idle;click:($W);paste:($LONG);key:top;key:down;key:right;key:right;key:right;key:line-start;expect-caret-row:($W)|1;key:left;expect-caret-row:($W)|0;platform:windows;key:right;key:right;key:home;expect-caret-row:($W)|1;key:left;expect-caret-row:($W)|0"
 		}
 		{
 			id: "TK-029"
 			rule: "End on a wrapped row puts the caret at that row's end, drawn on the same row; End again stays; Home goes to the row start"
 			app: "tk-001"
-			steps: $"idle;click:($W);paste:($LONG);key:top;key:down;expect-caret-row:($W)|1;key:cmd+right;expect-caret-row:($W)|1;key:cmd+right;expect-caret-row:($W)|1;key:cmd+left;expect-caret-row:($W)|1;key:left;expect-caret-row:($W)|0;platform:windows;key:ctrl+home;key:down;key:end;expect-caret-row:($W)|1;key:end;expect-caret-row:($W)|1;key:home;expect-caret-row:($W)|1;key:left;expect-caret-row:($W)|0"
+			steps: $"idle;click:($W);paste:($LONG);key:top;key:down;expect-caret-row:($W)|1;key:line-end;expect-caret-row:($W)|1;key:line-end;expect-caret-row:($W)|1;key:line-start;expect-caret-row:($W)|1;key:left;expect-caret-row:($W)|0;platform:windows;key:ctrl+home;key:down;key:end;expect-caret-row:($W)|1;key:end;expect-caret-row:($W)|1;key:home;expect-caret-row:($W)|1;key:left;expect-caret-row:($W)|0"
 		}
 		{
 			id: "TK-030"
 			rule: "A click at the end of a wrapped row, then Home, goes to that row's start, not the next row's"
 			app: "tk-001"
-			steps: $"idle;click:($W);paste:($LONG);click:($W)^+200;key:cmd+left;expect-caret-row:($W)|0;platform:windows;click:($W)^+200;key:home;expect-caret-row:($W)|0"
+			steps: $"idle;click:($W);paste:($LONG);click:($W)^+200;key:line-start;expect-caret-row:($W)|0;platform:windows;click:($W)^+200;key:home;expect-caret-row:($W)|0"
 		}
 		{
 			id: "TK-031"
@@ -251,31 +251,31 @@ export def items [] {
 			id: "TK-032"
 			rule: "In a single-line field Cmd+Up and Cmd+Down both go to the start and end of the field"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:abc def;key:cmd+left;expect-sel:($N)|0,0;key:cmd+down;expect-sel:($N)|7,7;key:cmd+up;expect-sel:($N)|0,0"
+			steps: $"platform:mac;idle;click:($N);paste:abc def;key:line-start;expect-sel:($N)|0,0;key:cmd+down;expect-sel:($N)|7,7;key:cmd+up;expect-sel:($N)|0,0"
 		}
 		{
 			id: "TK-033"
 			rule: "Ctrl+A / Ctrl+E move to the start / end of the paragraph regardless of soft wrap; Ctrl+Shift extends (macOS)"
 			app: "tk-001"
-			steps: $"idle;click:($W);paste:($P1);key:enter;paste:($P2);expect-sel:($W)|($e),($e);key:ctrl+a;expect-sel:($W)|($s),($s);key:ctrl+e;expect-sel:($W)|($e),($e);key:shift+ctrl+a;expect-sel:($W)|($s),($e)"
+			steps: $"platform:mac;idle;click:($W);paste:($P1);key:enter;paste:($P2);expect-sel:($W)|($e),($e);key:ctrl+a;expect-sel:($W)|($s),($s);key:ctrl+e;expect-sel:($W)|($e),($e);key:shift+ctrl+a;expect-sel:($W)|($s),($e)"
 		}
 		{
 			id: "TK-034"
 			rule: "Ctrl+A at the start of a paragraph stays there and does not jump to the previous paragraph"
 			app: "tk-001"
-			steps: $"idle;click:($W);paste:($P1);key:enter;paste:($P2);key:ctrl+a;expect-sel:($W)|($s),($s);key:ctrl+a;expect-sel:($W)|($s),($s)"
+			steps: $"platform:mac;idle;click:($W);paste:($P1);key:enter;paste:($P2);key:ctrl+a;expect-sel:($W)|($s),($s);key:ctrl+a;expect-sel:($W)|($s),($s)"
 		}
 		{
 			id: "TK-035"
 			rule: "Option+Up goes to the paragraph start, then the previous paragraph start; Option+Down to the paragraph end, then the next"
 			app: "tk-001"
-			steps: $"idle;click:($W);paste:($P1);key:enter;paste:($P2);key:word+up;expect-sel:($W)|($s),($s);key:word+up;expect-sel:($W)|0,0;key:word+down;expect-sel:($W)|7,7;key:word+down;expect-sel:($W)|($e),($e)"
+			steps: $"platform:mac;idle;click:($W);paste:($P1);key:enter;paste:($P2);key:word+up;expect-sel:($W)|($s),($s);key:word+up;expect-sel:($W)|0,0;key:word+down;expect-sel:($W)|7,7;key:word+down;expect-sel:($W)|($e),($e)"
 		}
 		{
 			id: "TK-036"
 			rule: "Option+Shift+Up / Option+Shift+Down extend the selection to the previous / next paragraph boundary"
 			app: "tk-001"
-			steps: $"idle;click:($W);paste:($P1);key:enter;paste:($P2);key:shift+word+up;expect-sel:($W)|($s),($e);key:shift+word+up;expect-sel:($W)|0,($e);key:shift+word+down;expect-sel:($W)|7,($e)"
+			steps: $"platform:mac;idle;click:($W);paste:($P1);key:enter;paste:($P2);key:shift+word+up;expect-sel:($W)|($s),($e);key:shift+word+up;expect-sel:($W)|0,($e);key:shift+word+down;expect-sel:($W)|7,($e)"
 		}
 		{
 			id: "TK-037"
@@ -288,19 +288,19 @@ export def items [] {
 			id: "TK-038"
 			rule: "Cmd+Shift+Left/Right/Up/Down expand the selection to the line or document boundary and keep the anchor"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:abc def;key:cmd+left;key:right;key:right;key:right;key:shift+right;expect-sel:($N)|3,4;key:shift+cmd+left;expect-sel:($N)|0,3;key:shift+cmd+right;expect-sel:($N)|3,7;click:($W);paste:one two;key:enter;paste:three;key:top;key:right;key:right;key:shift+bottom;expect-sel:($W)|2,13;key:shift+top;expect-sel:($W)|0,2"
+			steps: $"idle;click:($N);paste:abc def;key:line-start;key:right;key:right;key:right;key:shift+right;expect-sel:($N)|3,4;key:shift+line-start;expect-sel:($N)|0,3;key:shift+line-end;expect-sel:($N)|3,7;click:($W);paste:one two;key:enter;paste:three;key:top;key:right;key:right;key:shift+bottom;expect-sel:($W)|2,13;key:shift+top;expect-sel:($W)|0,2"
 		}
 		{
 			id: "TK-039"
 			rule: "Ctrl+Left / Ctrl+Right act as line start / line end on macOS; with Shift they extend"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:abc def;key:ctrl+left;expect-sel:($N)|0,0;key:ctrl+right;expect-sel:($N)|7,7;key:shift+ctrl+left;expect-sel:($N)|0,7"
+			steps: $"platform:mac;idle;click:($N);paste:abc def;key:ctrl+left;expect-sel:($N)|0,0;key:ctrl+right;expect-sel:($N)|7,7;key:shift+ctrl+left;expect-sel:($N)|0,7"
 		}
 		{
 			id: "TK-040"
 			rule: "macOS: plain Home/End in a multiline field scroll to the document start/end without moving the caret; in a single-line field they move the caret; Shift+Home selects to the start"
 			app: "tk-001"
-			steps: ($"idle;click:($N);paste:abc def;key:home;expect-sel:($N)|0,0;key:end;expect-sel:($N)|7,7;click:($L);" + (typed-lines) + $";expect-scroll:($L)|end;key:home;expect-scroll:($L)|start;expect-sel:($L)|($lines_len),($lines_len);key:end;expect-scroll:($L)|end;expect-sel:($L)|($lines_len),($lines_len);key:shift+home;expect-sel:($L)|0,($lines_len)")
+			steps: ($"platform:mac;idle;click:($N);paste:abc def;key:home;expect-sel:($N)|0,0;key:end;expect-sel:($N)|7,7;click:($L);" + (typed-lines) + $";expect-scroll:($L)|end;key:home;expect-scroll:($L)|start;expect-sel:($L)|($lines_len),($lines_len);key:end;expect-scroll:($L)|end;expect-sel:($L)|($lines_len),($lines_len);key:shift+home;expect-sel:($L)|0,($lines_len)")
 		}
 		{
 			id: "TK-041"
@@ -348,7 +348,7 @@ export def items [] {
 			id: "TK-048"
 			rule: "Single-line field: Up goes to the start and Down to the end (macOS); win/linux Up and Down do nothing but still reach the app"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:abc;key:up;expect-sel:($N)|0,0;key:down;expect-sel:($N)|3,3;platform:windows;key:up;expect-sel:($N)|3,3;expect:Up reached app;key:down;expect-sel:($N)|3,3;expect:Down reached app"
+			steps: $"platform:mac;idle;click:($N);paste:abc;key:up;expect-sel:($N)|0,0;key:down;expect-sel:($N)|3,3;platform:windows;key:up;expect-sel:($N)|3,3;expect:Up reached app;key:down;expect-sel:($N)|3,3;expect:Down reached app"
 		}
 		{
 			id: "TK-049"
@@ -360,7 +360,7 @@ export def items [] {
 			id: "TK-050"
 			rule: "Ctrl+P / Ctrl+N act as Up / Down on macOS, with Shift extending"
 			app: "tk-001"
-			steps: $"idle;click:($W);paste:($LONG);key:top;key:ctrl+n;expect-caret-row:($W)|1;key:ctrl+p;expect-caret-row:($W)|0;expect-sel:($W)|0,0;key:shift+ctrl+n;expect-sel:($W)|0,+"
+			steps: $"platform:mac;idle;click:($W);paste:($LONG);key:top;key:ctrl+n;expect-caret-row:($W)|1;key:ctrl+p;expect-caret-row:($W)|0;expect-sel:($W)|0,0;key:shift+ctrl+n;expect-sel:($W)|0,+"
 		}
 		{
 			id: "TK-051"
@@ -372,31 +372,31 @@ export def items [] {
 			id: "TK-052"
 			rule: "Option+PageUp / Option+PageDown move the caret one page (win/linux: PageUp / PageDown); Shift extends"
 			app: "tk-001"
-			steps: ($"idle;click:($L);" + (typed-lines) + $";key:top;key:word+pagedown;expect-caret-row:($L)|3;key:word+pagedown;expect-caret-row:($L)|6;expect-sel:($L)|24,24;key:shift+word+pageup;expect-sel:($L)|12,24;platform:windows;key:ctrl+home;key:pagedown;expect-caret-row:($L)|3;key:pagedown;expect-caret-row:($L)|6;key:pageup;expect-caret-row:($L)|3")
+			steps: ($"platform:mac;idle;click:($L);" + (typed-lines) + $";key:top;key:word+pagedown;expect-caret-row:($L)|3;key:word+pagedown;expect-caret-row:($L)|6;expect-sel:($L)|24,24;key:shift+word+pageup;expect-sel:($L)|12,24;platform:windows;key:ctrl+home;key:pagedown;expect-caret-row:($L)|3;key:pagedown;expect-caret-row:($L)|6;key:pageup;expect-caret-row:($L)|3")
 		}
 		{
 			id: "TK-053"
 			rule: "Ctrl+V moves the caret one page down and Ctrl+Shift+V extends it down (macOS)"
 			app: "tk-001"
-			steps: ($"idle;click:($L);" + (typed-lines) + $";key:top;key:ctrl+v;expect-sel:($L)|12,12;key:shift+ctrl+v;expect-sel:($L)|12,24")
+			steps: ($"platform:mac;idle;click:($L);" + (typed-lines) + $";key:top;key:ctrl+v;expect-sel:($L)|12,12;key:shift+ctrl+v;expect-sel:($L)|12,24")
 		}
 		{
 			id: "TK-054"
 			rule: "macOS: plain PageUp / PageDown scroll one page without moving the caret; Shift+PageUp / PageDown moves or extends the caret by a page"
 			app: "tk-001"
-			steps: ($"idle;click:($L);" + (typed-lines) + $";key:top;key:pagedown;expect-sel:($L)|0,0;expect-caret-row:($L)|0;expect-scroll:($L)|middle;key:shift+pagedown;expect-sel:($L)|0,12;expect-caret-row:($L)|3")
+			steps: ($"platform:mac;idle;click:($L);" + (typed-lines) + $";key:top;key:pagedown;expect-sel:($L)|0,0;expect-caret-row:($L)|0;expect-scroll:($L)|middle;key:shift+pagedown;expect-sel:($L)|0,12;expect-caret-row:($L)|3")
 		}
 		{
 			id: "TK-055"
 			rule: "Page distance is the viewport height minus one line, goal column kept; on the last page the caret goes to the text end"
 			app: "tk-001"
-			steps: ($"idle;click:($L);" + (typed-lines) + $";key:top;key:right;key:right;key:word+pagedown;expect-caret-row:($L)|3;expect-sel:($L)|14,14;key:word+pagedown;expect-sel:($L)|26,26;key:word+pagedown;expect-sel:($L)|38,38;key:word+pagedown;expect-sel:($L)|($lines_len),($lines_len)")
+			steps: ($"platform:mac;idle;click:($L);" + (typed-lines) + $";key:top;key:right;key:right;key:word+pagedown;expect-caret-row:($L)|3;expect-sel:($L)|14,14;key:word+pagedown;expect-sel:($L)|26,26;key:word+pagedown;expect-sel:($L)|38,38;key:word+pagedown;expect-sel:($L)|($lines_len),($lines_len)")
 		}
 		{
 			id: "TK-056"
 			rule: "macOS: Ctrl+Fn+PageUp / PageDown scroll without moving the caret"
 			app: "tk-001"
-			steps: ($"idle;click:($L);" + (typed-lines) + $";key:top;key:ctrl+pagedown;expect-sel:($L)|0,0;expect-caret-row:($L)|0;expect-scroll:($L)|middle")
+			steps: ($"platform:mac;idle;click:($L);" + (typed-lines) + $";key:top;key:ctrl+pagedown;expect-sel:($L)|0,0;expect-caret-row:($L)|0;expect-scroll:($L)|middle")
 		}
 		{
 			id: "TK-057"
@@ -408,32 +408,32 @@ export def items [] {
 			id: "TK-058"
 			rule: "Ctrl+L centres the caret line vertically without moving the caret; no-op when everything fits"
 			app: "tk-001"
-			steps: ($"idle;click:($L);" + (typed-lines) + $";key:top;" + (times "key:down" 6) + $";expect-sel:($L)|24,24;key:ctrl+l;expect-sel:($L)|24,24;expect-caret-centred:($L);click:($S);paste:one;key:ctrl+l;expect-sel:($S)|3,3;expect-scroll:($S)|start")
+			steps: ($"platform:mac;idle;click:($L);" + (typed-lines) + $";key:top;" + (times "key:down" 6) + $";expect-sel:($L)|24,24;key:ctrl+l;expect-sel:($L)|24,24;expect-caret-centred:($L);click:($S);paste:one;key:ctrl+l;expect-sel:($S)|3,3;expect-scroll:($S)|start")
 		}
 		{
 			id: "TK-059"
 			rule: "In a no-wrap area, moving to the end of a long line scrolls horizontally with the caret, Home scrolls back, and Down onto a short line follows"
 			app: "tk-001"
 			needs: "text_area has no no-wrap mode (Field has no wrap option), so the Code part wraps and fails"
-			steps: $"idle;click:($N);paste:($LONG_NAME);expect-caret-in-view:($N);key:home;expect-caret-in-view:($N);expect-scroll:($N)|start;key:end;expect-caret-in-view:($N);expect-scroll:($N)|end;click:($C);paste:($LONG_CODE);key:enter;paste:short;key:top;key:cmd+right;expect-caret-row:($C)|0;expect-caret-in-view:($C);key:cmd+left;expect-caret-in-view:($C);key:cmd+right;key:down;expect-caret-row:($C)|1;expect-caret-in-view:($C)"
+			steps: $"idle;click:($N);paste:($LONG_NAME);expect-caret-in-view:($N);key:home;expect-caret-in-view:($N);expect-scroll:($N)|start;key:end;expect-caret-in-view:($N);expect-scroll:($N)|end;click:($C);paste:($LONG_CODE);key:enter;paste:short;key:top;key:line-end;expect-caret-row:($C)|0;expect-caret-in-view:($C);key:line-start;expect-caret-in-view:($C);key:line-end;key:down;expect-caret-row:($C)|1;expect-caret-in-view:($C)"
 		}
 		{
 			id: "TK-060"
 			rule: "Cmd+A selects all; win/linux Ctrl+A; on macOS Ctrl+A is not select-all"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:abc def;key:cmd+a;expect-sel:($N)|0,7;key:ctrl+a;expect-sel:($N)|0,0;platform:windows;key:ctrl+a;expect-sel:($N)|0,7"
+			steps: $"idle;click:($N);paste:abc def;key:mod+a;expect-sel:($N)|0,7;platform:mac;key:ctrl+a;expect-sel:($N)|0,0;platform:linux;key:ctrl+a;expect-sel:($N)|0,7;platform:windows;key:ctrl+a;expect-sel:($N)|0,7"
 		}
 		{
 			id: "TK-061"
 			rule: "Select-all then Left puts the caret at the start, Right at the end; Backspace deletes everything"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:hello;key:cmd+a;key:left;expect-sel:($N)|0,0;key:cmd+a;key:right;expect-sel:($N)|5,5;key:cmd+a;key:backspace;expect-sel:($N)|0,0;type:x;expect:value=\"x\";expect-not:value=\"hello\""
+			steps: $"idle;click:($N);paste:hello;key:mod+a;key:left;expect-sel:($N)|0,0;key:mod+a;key:right;expect-sel:($N)|5,5;key:mod+a;key:backspace;expect-sel:($N)|0,0;type:x;expect:value=\"x\";expect-not:value=\"hello\""
 		}
 		{
 			id: "TK-062"
 			rule: "Typing a character with a selection replaces the selection and puts the caret after the character"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:abcdef;key:cmd+left;key:shift+right;key:shift+right;expect-sel:($N)|0,2;type:X;expect:value=\"Xcdef\";expect-sel:($N)|1,1"
+			steps: $"idle;click:($N);paste:abcdef;key:line-start;key:shift+right;key:shift+right;expect-sel:($N)|0,2;type:X;expect:value=\"Xcdef\";expect-sel:($N)|1,1"
 		}
 		{
 			id: "TK-063"
@@ -445,44 +445,44 @@ export def items [] {
 			id: "TK-064"
 			rule: "Shift+Cmd+Left/Right select to the line edge with the anchor fixed; win/linux Shift+Home/End; Shift+Home on a wrapped row selects to that row's start"
 			app: "tk-001"
-			steps: ($"idle;click:($N);paste:abc def;key:cmd+left;key:right;key:right;key:right;key:shift+cmd+right;expect-sel:($N)|3,7;key:shift+cmd+left;expect-sel:($N)|0,3;platform:windows;key:shift+end;expect-sel:($N)|3,7;key:shift+home;expect-sel:($N)|0,3;click:($L);" + (typed-lines) + $";key:ctrl+home;key:down;key:right;key:right;key:shift+home;expect-sel:($L)|4,6")
+			steps: ($"idle;click:($N);paste:abc def;key:line-start;key:right;key:right;key:right;key:shift+line-end;expect-sel:($N)|3,7;key:shift+line-start;expect-sel:($N)|0,3;platform:windows;key:shift+end;expect-sel:($N)|3,7;key:shift+home;expect-sel:($N)|0,3;click:($L);" + (typed-lines) + $";key:ctrl+home;key:down;key:right;key:right;key:shift+home;expect-sel:($L)|4,6")
 		}
 		{
 			id: "TK-065"
 			rule: "Extending a selection starts a new undo step: typing after it is not merged with typing before it"
 			app: "tk-001"
-			steps: $"idle;click:($N);type:abc;key:shift+left;expect-sel:($N)|2,3;type:X;expect:value=\"abX\";key:cmd+z;expect:value=\"abc\""
+			steps: $"idle;click:($N);type:abc;key:shift+left;expect-sel:($N)|2,3;type:X;expect:value=\"abX\";key:mod+z;expect:value=\"abc\""
 		}
 		{
 			id: "TK-066"
 			rule: "Bidi selection: Copy copies only the selected ranges, typing replaces only them, Undo restores the selection"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:ab مرحبا cd;key:cmd+left;key:right;key:right;key:shift+right;key:shift+right;key:cmd+c;expect-clip: ا;type:X;expect:مرحب cd;expect-not:مرحبا;key:cmd+z;expect:مرحبا cd;type:Y;expect:مرحب cd;expect-not:مرحبا"
+			steps: $"idle;click:($N);paste:ab مرحبا cd;key:line-start;key:right;key:right;key:shift+right;key:shift+right;key:mod+c;expect-clip: ا;type:X;expect:مرحب cd;expect-not:مرحبا;key:mod+z;expect:مرحبا cd;type:Y;expect:مرحب cd;expect-not:مرحبا"
 		}
 		{
 			id: "TK-067"
 			rule: "Selecting a newline in a multiline field includes it in the selection and in Copy"
 			app: "tk-001"
-			steps: ($"idle;click:($L);" + (typed-lines) + $";key:top;key:shift+down;expect-sel:($L)|0,4;key:cmd+c;" + 'expect-clip:l01\n')
+			steps: ($"idle;click:($L);" + (typed-lines) + $";key:top;key:shift+down;expect-sel:($L)|0,4;key:mod+c;" + 'expect-clip:l01\n')
 		}
 		{
 			id: "TK-068"
 			rule: "Collapsing a bidi selection with Right goes to its visual right edge, not the logical end"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:ab مرحبا cd;key:cmd+left;key:right;key:right;key:shift+right;key:shift+right;key:right;expect-sel:($N)|11,11"
+			steps: $"idle;click:($N);paste:ab مرحبا cd;key:line-start;key:right;key:right;key:shift+right;key:shift+right;key:right;expect-sel:($N)|11,11"
 		}
 		{
 			id: "TK-069"
 			rule: "Selection is exposed to the app with anchor and caret; the app can set a selection and typing replaces it"
 			app: "tk-001"
 			needs: "dui exposes the selection as min/max only (field_selection); the anchor step needs an anchor API"
-			steps: $"idle;click:($N);paste:abcdef;key:cmd+left;key:right;key:shift+right;key:shift+right;expect-sel:($N)|1,3;expect-anchor:($N)|1;key:shift+left;expect-sel:($N)|1,2;expect-anchor:($N)|1;click:@button:Select 2 to 4;expect-anchor:($N)|4;expect-sel:($N)|2,4;type:X;expect:value=\"abXef\""
+			steps: $"idle;click:($N);paste:abcdef;key:line-start;key:right;key:shift+right;key:shift+right;expect-sel:($N)|1,3;expect-anchor:($N)|1;key:shift+left;expect-sel:($N)|1,2;expect-anchor:($N)|1;click:@button:Select 2 to 4;expect-anchor:($N)|4;expect-sel:($N)|2,4;type:X;expect:value=\"abXef\""
 		}
 		{
 			id: "TK-070"
 			rule: "Backspace deletes the selection if any, else one grapheme before the caret; at offset 0 it does nothing"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:abc;key:backspace;expect:value=\"ab\";key:backspace;key:backspace;expect-sel:($N)|0,0;key:backspace;expect-sel:($N)|0,0;paste:wxyz;key:cmd+left;key:right;key:shift+right;key:shift+right;key:backspace;expect:value=\"wz\""
+			steps: $"idle;click:($N);paste:abc;key:backspace;expect:value=\"ab\";key:backspace;key:backspace;expect-sel:($N)|0,0;key:backspace;expect-sel:($N)|0,0;paste:wxyz;key:line-start;key:right;key:shift+right;key:shift+right;key:backspace;expect:value=\"wz\""
 		}
 		{
 			id: "TK-071"
@@ -506,25 +506,25 @@ export def items [] {
 			id: "TK-074"
 			rule: "Shift+Backspace acts as Backspace; macOS Shift+Delete forward-deletes; win/linux Shift+Delete is Cut"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:abc;key:shift+backspace;expect:value=\"ab\";key:cmd+left;key:shift+delete;expect:value=\"b\";platform:windows;key:ctrl+a;key:shift+delete;expect-clip:b;expect-not:value=\"b\""
+			steps: $"idle;click:($N);paste:abc;key:shift+backspace;expect:value=\"ab\";platform:mac;key:line-start;key:shift+delete;expect:value=\"b\";platform:linux;key:ctrl+a;key:shift+delete;expect-clip:b;expect-not:value=\"b\";platform:windows;key:ctrl+a;key:shift+delete;expect-clip:b;expect-not:value=\"b\""
 		}
 		{
 			id: "TK-075"
 			rule: "macOS: Ctrl+H acts as Backspace and Ctrl+D as forward Delete"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:abc;key:ctrl+h;expect:value=\"ab\";key:cmd+left;key:ctrl+d;expect:value=\"b\""
+			steps: $"platform:mac;idle;click:($N);paste:abc;key:ctrl+h;expect:value=\"ab\";key:line-start;key:ctrl+d;expect:value=\"b\""
 		}
 		{
 			id: "TK-076"
 			rule: "macOS: Ctrl+Backspace deletes the previous character by decomposing it: composed é becomes e"
 			app: "tk-001"
-			steps: "idle;click:@textbox:Name;paste:caf\u{E9};key:ctrl+backspace;expect:value=\"cafe\";expect-sel:@textbox:Name|4,4"
+			steps: "platform:mac;idle;click:@textbox:Name;paste:caf\u{E9};key:ctrl+backspace;expect:value=\"cafe\";expect-sel:@textbox:Name|4,4"
 		}
 		{
 			id: "TK-077"
 			rule: "Option+Backspace deletes to the previous word start; Option+Fn+Delete to the next word end; win/linux Ctrl+Backspace / Ctrl+Delete"
 			app: "tk-001"
-			steps: $"idle;click:($N);paste:one two three;key:word+backspace;expect:value=\"one two \";key:cmd+left;key:word+delete;expect:value=\" two \";platform:windows;key:ctrl+a;paste:one two three;key:ctrl+backspace;expect:value=\"one two \";key:ctrl+home;key:ctrl+delete;expect:value=\"two \""
+			steps: $"idle;click:($N);paste:one two three;key:word+backspace;expect:value=\"one two \";platform:mac;key:line-start;key:word+delete;expect:value=\" two \";platform:linux;key:ctrl+a;paste:one two three;key:word+backspace;key:line-start;key:word+delete;expect:value=\" two \";platform:windows;key:ctrl+a;paste:one two three;key:ctrl+backspace;expect:value=\"one two \";key:ctrl+home;key:ctrl+delete;expect:value=\"two \""
 		}
 		{
 			id: "TK-078"

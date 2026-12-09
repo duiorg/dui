@@ -1,5 +1,6 @@
-# Runs inside the Linux image: builds the deps, then the unit, GPU and e2e tests, or with `behaviours`
-# the behaviour tests (arguments go to tests/behaviours.nu).
+# Runs inside the Linux image: builds the deps, then the unit, GPU and e2e tests; with `behaviours`
+# the behaviour tests (arguments go to tests/behaviours.nu); with `os` the OS integration checks
+# (os.nu on X11, wayland.nu under linux.nu --wayland); with `examples` a shot of every example.
 def main [] {
 	prepare
 	^odin test tests -vet -out:build/linux/tests
@@ -10,6 +11,16 @@ def main [] {
 def "main behaviours" [...args: string] {
 	prepare
 	^nu tests/behaviours.nu ...$args
+}
+
+def "main os" [] {
+	prepare
+	^nu (if ($env.DUI_WAYLAND? | default "") == "1" { "tests/linux/wayland.nu" } else { "tests/linux/os.nu" })
+}
+
+def "main examples" [...names: string] {
+	prepare
+	^nu tests/examples.nu ...$names
 }
 
 def --env prepare [] {

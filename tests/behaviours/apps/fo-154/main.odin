@@ -32,7 +32,7 @@ State :: struct {
 app :: proc(ui: ^dui.UI, state: ^State) {
 	page_id := dui.id(ui, "page-name")
 
-	if dui.shortcut(ui, {.Cmd}, .T) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .T) {
 		state.toasts += 1
 		dui.toast(ui, "Page archived", {action = "Undo"})
 	}
@@ -195,7 +195,7 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 		&state.dlg_open,
 		{title = "Edit profile", description = "Make changes to your profile here."},
 	) {
-		if dui.shortcut(ui, {.Cmd}, .T) {
+		if dui.shortcut(ui, {dui.primary_mod(ui)}, .T) {
 			state.toasts += 1
 			dui.toast(ui, "Page archived", {action = "Undo"})
 		}

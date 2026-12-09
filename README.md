@@ -4,7 +4,15 @@ Immediate-mode UI library for Odin that behaves like the web: focus, Tab order, 
 
 ## Install
 
-Unzip `dui-macos-arm64.zip` (from `mise run dist`) into your project as `libs/dui`, then `import "libs/dui"`. No flags or system libraries: SDL3 and the rest are inside `libdui.a`. Raw SDL is `import sdl "libs/dui/libs/sdl3"`.
+Unzip `dui-<version>.zip` from the [releases](https://github.com/guillemus/dui/releases) into your project as `libs/dui`, then `import "libs/dui"`. The same folder builds on macOS, Linux and Windows with no flags or system libraries: SDL3 and the rest are inside a library per platform, `libdui_<os>_<arch>`. Raw SDL is `import sdl "libs/dui/libs/sdl3"`.
+
+## Platforms
+
+- **macOS:** arm64, macOS 13 or later.
+- **Linux:** x86_64 and arm64, on X11 and Wayland. Needs a Vulkan driver. On GNOME's Wayland session the title bar comes from `libdecor`, installed by default on current Ubuntu and Fedora.
+- **Windows:** x64, built with the MSVC toolchain Odin uses. Direct3D 12 on a GPU, with Vulkan as a fallback. Build apps with `-subsystem:windows`, or a console window opens beside them. So far tested only in a VM on Vulkan, at 100% and 150% scale: Direct3D 12 has not been run on a real GPU yet.
+- `Config.custom_titlebar`, vibrancy, the native menu bar and toolbar, and dragging out to other apps are macOS only for now.
+- `video/` is tested on macOS and Linux only, and is not in the zip.
 
 ## Use
 
@@ -77,7 +85,7 @@ A container closes when its `if` ends, so `if !dui.column(ui, {}) { return }` cl
 
 ### Your own loop and renderer
 
-`dui.run` owns the window, loop and renderer. To keep your own, drive the core yourself and use `dui.Window` for everything that isn't drawing: input, window focus, cursor, IME, VoiceOver and native context menus.
+`dui.run` owns the window, loop and renderer. To keep your own, drive the core yourself and use `dui.Window` for everything that isn't drawing: input, window focus, cursor, IME, screen readers and, on macOS, native context menus.
 
 ```odin
 host := dui.Host{shape = my_shape, native_menus = true}
@@ -97,7 +105,7 @@ my_draw(out.commands)
 if dui.window_apply(&win, out) do run_again() // a native menu closed
 ```
 
-`window_wake(&win)` wakes a loop blocked in `SDL_WaitEvent`; `window_event` reports it as `.Wake`. VoiceOver actions use it too.
+`window_wake(&win)` wakes a loop blocked in `SDL_WaitEvent`; `window_event` reports it as `.Wake`. Screen reader actions use it too.
 
 ## Videos
 
@@ -123,22 +131,23 @@ main :: proc() {
 - Up to 3 processes share the frames. Each extra one runs your program again up to `video.render`, so the scene must depend on `t` alone; `jobs = 1` or `VIDEO_JOBS=1` turns it off.
 - `VIDEO_PREVIEW=1` plays the video in a window instead of rendering it (no sound): space pauses, arrows seek (shift for 5 s), `,` `.` step a frame, drag the bar. Build the program again while it is open and it reloads at the same moment. `mise run preview promo`.
 - While trying things out, compile with `-o:minimal`: it builds much faster than `-o:speed`.
-- In your own Metal drawing, size things with `gpu.density`, or draft and best frame them differently.
+- In your own GPU drawing, size things with `gpu.density`, or draft and best frame them differently.
 - No audio yet. See `examples/video`; `mise run promo` renders `examples/promo`, with 3D in its own Metal shaders.
 
 ## Develop
 
-- `dui/`: the package. The core makes no draw calls; `sdl_window.odin` is the public `Window` (input, focus, IME, screen readers through [AccessKit](https://accesskit.dev), menus), `sdl_*` the rest of the native host behind `dui.run` (macOS for now), `gpu_*` its renderer, `web_host.odin` the wasm host. `libs/` holds the C bindings, `testing/` a headless harness.
+- `dui/`: the package. The core makes no draw calls; `sdl_window.odin` is the public `Window` (input, focus, IME, screen readers through [AccessKit](https://accesskit.dev), menus), `sdl_*` the rest of the native host behind `dui.run`, `gpu_*` its renderer (Metal on macOS, SDL_GPU elsewhere), `web_host.odin` the wasm host. `libs/` holds the C bindings, `testing/` a headless harness.
 - `video/`: renders a UI to an MP4. Before changing it, `tests/video.nu --save`; then `mise run test:video` checks the frames stay the same.
-- `deps/`: builds SDL3, HarfBuzz, FreeType, SheenBidi, libunibreak and resvg from pinned sources and merges them with AccessKit into `dui/libdui.a`.
+- `deps/`: builds SDL3, HarfBuzz, FreeType, SheenBidi, libunibreak and resvg from pinned sources and merges them with AccessKit into `dui/libdui_<os>_<arch>`, for the machine it runs on.
 - `examples/`: `todo` (the smallest app), `gallery` (every component), `t3` (a chat app), `7guis`, `spec` (the HTML Standard), `canvas` (an infinite canvas). One small app per feature: `styles`, `boxes`, `buttons`, `fields`, `menus`, `reorder`, `layers`, `focus`, `a11y`, `gpu`, `video` (writes `build/dui.mp4`); run one with `mise run example styles`. They import `libs:dui` and `libs:video` from `build/dist`, like an app.
 
-Needs macOS, [mise](https://mise.jdx.dev), cmake and Rust. `mise tasks` lists everything.
+Needs macOS, [mise](https://mise.jdx.dev), cmake and Rust. Linux runs in Docker (`tests/linux`), Windows in a VM (`tests/windows`). `mise tasks` lists everything; RELEASING.md covers releases.
 
 ```sh
-mise run dist          # build libdui.a, fill build/dist/dui and zip it
+mise run dist          # build the library, fill build/dist and zip dui with the libraries dui/ has
 mise run demo:gallery  # run the gallery
 mise run test          # headless tests
+mise run test:linux    # the same and e2e on Linux, in Docker
 mise run e2e           # gallery driven with real events
 mise run web:t3        # T3 example in the browser on port 8080
 ```

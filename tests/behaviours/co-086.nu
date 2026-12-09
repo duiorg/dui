@@ -45,7 +45,7 @@ export def items [] {
 			app: "co-086-tree"
 			rule: "Selecting a parent in a multi-select tree does not implicitly select its descendants (unless the widget is a checkbox tree)"
 			needs: "dui has no tree widget"
-			steps: 'idle;a11y:expand|@treeitem:Projects;hold:cmd;click:@treeitem:Projects;hold:;expect-state:@treeitem:Projects|selected;expect-not:treeitem "Alpha" selected;expect-not:treeitem "Bravo" selected'
+			steps: 'idle;a11y:expand|@treeitem:Projects;hold:mod;click:@treeitem:Projects;hold:;expect-state:@treeitem:Projects|selected;expect-not:treeitem "Alpha" selected;expect-not:treeitem "Bravo" selected'
 		}
 		{
 			id: "CO-093"
@@ -98,7 +98,7 @@ export def items [] {
 			id: "CO-101"
 			rule: "Enter on a single selected row starts rename (macOS); win/linux: F2 starts rename and Enter opens"
 			needs: "no inline rename in dui; win Enter-opens has no observable effect in the gallery"
-			steps: 'platform:mac;idle;click:@option:Lists;idle;click:@option:Banana;key:enter;expect-state:@textbox:Banana|focused;key:esc;expect-not:textbox "Banana";platform:windows;click:@option:Banana;key:f2;expect-state:@textbox:Banana|focused;key:esc'
+			steps: 'platform:mac;idle;click:@option:Lists;idle;click:@option:Banana;key:enter;expect-state:@textbox:Banana|focused;key:esc;expect-not:textbox "Banana";platform:windows;click:@option:Banana;key:f2;expect-state:@textbox:Banana|focused;key:esc;platform:linux;click:@option:Banana;key:f2;expect-state:@textbox:Banana|focused;key:esc'
 		}
 		{
 			id: "CO-102"
@@ -127,43 +127,43 @@ export def items [] {
 			id: "CO-106"
 			rule: "Enter commits the rename and returns focus to the row, which stays selected"
 			needs: "no inline rename in dui"
-			steps: 'idle;click:@option:Lists;idle;click:@option:Banana;key:enter;expect-state:@textbox:Banana|focused;type:Berry;key:enter;expect-not:textbox "Banana";expect:option "Berry" focused selected'
+			steps: 'idle;click:@option:Lists;idle;click:@option:Banana;key:rename;expect-state:@textbox:Banana|focused;type:Berry;key:enter;expect-not:textbox "Banana";expect:option "Berry" focused selected'
 		}
 		{
 			id: "CO-107"
 			rule: "Escape cancels the rename, restores the old name and returns focus to the row"
 			needs: "no inline rename in dui"
-			steps: 'idle;click:@option:Lists;idle;click:@option:Banana;key:enter;expect-state:@textbox:Banana|focused;type:Berry;key:esc;expect-not:textbox "Banana";expect:option "Banana" focused selected'
+			steps: 'idle;click:@option:Lists;idle;click:@option:Banana;key:rename;expect-state:@textbox:Banana|focused;type:Berry;key:esc;expect-not:textbox "Banana";expect:option "Banana" focused selected'
 		}
 		{
 			id: "CO-108"
 			rule: "Blur (click elsewhere) commits the rename; Tab commits and does not move to the next row"
 			needs: "no inline rename in dui"
-			steps: 'idle;click:@option:Lists;idle;click:@option:Banana;key:enter;expect-state:@textbox:Banana|focused;type:Berry;click:@textbox:Account name;wait:200;expect-not:textbox "Banana";click:@option:Mango;key:enter;expect-state:@textbox:Mango|focused;type:Kiwi;key:tab;expect-not:textbox "Mango";expect-not:option "Orange" focused'
+			steps: 'idle;click:@option:Lists;idle;click:@option:Banana;key:rename;expect-state:@textbox:Banana|focused;type:Berry;click:@textbox:Account name;wait:200;expect-not:textbox "Banana";click:@option:Mango;key:rename;expect-state:@textbox:Mango|focused;type:Kiwi;key:tab;expect-not:textbox "Mango";expect-not:option "Orange" focused'
 		}
 		{
 			id: "CO-109"
 			rule: "An empty or invalid name on commit keeps the editor open (or reverts) and does not clear the row"
 			needs: "no inline rename in dui"
-			steps: 'idle;click:@option:Lists;idle;click:@option:Banana;key:enter;expect-state:@textbox:Banana|focused;key:backspace;key:backspace;key:backspace;key:backspace;key:backspace;key:backspace;key:enter;expect:Banana'
+			steps: 'idle;click:@option:Lists;idle;click:@option:Banana;key:rename;expect-state:@textbox:Banana|focused;key:backspace;key:backspace;key:backspace;key:backspace;key:backspace;key:backspace;key:enter;expect:Banana'
 		}
 		{
 			id: "CO-110"
 			rule: "While renaming, list keys (arrows, type-select, Delete) go to the text field, not the list"
 			needs: "no inline rename in dui"
-			steps: 'idle;click:@option:Lists;idle;click:@option:Banana;key:enter;expect-state:@textbox:Banana|focused;key:down;expect-state:@textbox:Banana|focused;expect-not:option "Blueberry" focused'
+			steps: 'idle;click:@option:Lists;idle;click:@option:Banana;key:rename;expect-state:@textbox:Banana|focused;key:down;expect-state:@textbox:Banana|focused;expect-not:option "Blueberry" focused'
 		}
 		{
 			id: "CO-111"
 			rule: "A rename that changes sort order moves the row and keeps it selected and scrolled into view"
 			needs: "no inline rename in dui; the gallery Fruits list is not sorted"
-			steps: 'idle;click:@option:Lists;idle;click:@option:Apple;key:enter;expect-state:@textbox:Apple|focused;type:Zoo;key:enter;expect:option "Zoo" focused selected;expect-visible:@option:Zoo'
+			steps: 'idle;click:@option:Lists;idle;click:@option:Apple;key:rename;expect-state:@textbox:Apple|focused;type:Zoo;key:enter;expect:option "Zoo" focused selected;expect-visible:@option:Zoo'
 		}
 		{
 			id: "CO-112"
 			rule: "Right-click on a rename field shows the text-edit menu, not the row menu"
 			needs: "no inline rename in dui"
-			steps: 'idle;click:@option:Lists;idle;click:@option:Banana;key:enter;rclick:@textbox:Banana;wait:50;expect:menuitem "Paste";expect:menuitem "Select All"'
+			steps: 'idle;click:@option:Lists;idle;click:@option:Banana;key:rename;rclick:@textbox:Banana;wait:50;expect:menuitem "Paste";expect:menuitem "Select All"'
 		}
 		{
 			id: "CO-113"
@@ -305,7 +305,7 @@ export def items [] {
 			id: "CO-135"
 			rule: "Cmd+drag adds rows from the pressed row to the pointer row to the selection, and going back removes only what the drag added"
 			needs: "listbox is single-select and has no drag-select"
-			steps: 'idle;click:@option:Lists;idle;click:@option:Blueberry;hold:cmd;press:@option:Apple;move:@option:Cherry;wait:100;expect:option "Blueberry" selected;expect:option "Cherry" selected;move:@option:Apple;wait:100;release;hold:;wait:100;expect:option "Blueberry" selected;expect-not:option "Cherry" selected'
+			steps: 'idle;click:@option:Lists;idle;click:@option:Blueberry;hold:mod;press:@option:Apple;move:@option:Cherry;wait:100;expect:option "Blueberry" selected;expect:option "Cherry" selected;move:@option:Apple;wait:100;release;hold:;wait:100;expect:option "Blueberry" selected;expect-not:option "Cherry" selected'
 		}
 		{
 			id: "CO-136"
@@ -385,7 +385,7 @@ export def items [] {
 			rule: "Dragging a selected row drags all selected rows, with a badge showing the count when more than one"
 			app: "co-086-rows"
 			needs: "listbox is single-select; dui has no multi-row drag"
-			steps: 'idle;click:@option:Notes.txt;hold:cmd;click:@option:Logo.png;hold:;press:@option:Notes.txt;move:@group:Folder;release;wait:100;expect:text "Dropped 2 items into Folder"'
+			steps: 'idle;click:@option:Notes.txt;hold:mod;click:@option:Logo.png;hold:;press:@option:Notes.txt;move:@group:Folder;release;wait:100;expect:text "Dropped 2 items into Folder"'
 		}
 		{
 			id: "CO-150"

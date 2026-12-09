@@ -19,10 +19,10 @@ State :: struct {
 }
 
 app :: proc(ui: ^dui.UI, state: ^State) {
-	if dui.shortcut(ui, {.Cmd}, .R) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .R) {
 		state.order = {state.order[1], state.order[2], state.order[0]}
 	}
-	if dui.shortcut(ui, {.Cmd}, .G) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .G) {
 		state.gen += 1
 	}
 

@@ -5,6 +5,6 @@ build/
 .wrangler/
 /deps/.cache/
 /deps/resvg_ffi/target/
-/dui/libdui.a
-/dui/libdui_linux.a
+/dui/libdui*.a
+/dui/libdui*.lib
 *.spv

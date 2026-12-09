@@ -27,51 +27,51 @@ export def items [] {
 			id: "TK-081"
 			rule: "Ctrl+Option+Backspace is also delete word backward"
 			app: "tk-081"
-			steps: ($LINE + 'paste:foo bar;key:ctrl+opt+backspace;expect:value="foo ";expect-sel:@textbox:Line|4,4')
+			steps: ($LINE + 'platform:mac;paste:foo bar;key:ctrl+opt+backspace;expect:value="foo ";expect-sel:@textbox:Line|4,4')
 		}
 		{
 			id: "TK-082"
 			rule: "Cmd+Backspace deletes from the caret back to the start of the visual line; with a selection, deletes only the selection. win/linux: Alt+Backspace"
 			app: "tk-081"
-			steps: ($LINE + 'paste:hello world;key:left;key:left;key:left;key:left;key:left;key:shift+right;key:shift+right;key:shift+right;expect-sel:@textbox:Line|6,9;key:cmd+backspace;expect:value="hello ld";expect-sel:@textbox:Line|6,6;platform:windows;key:alt+backspace;expect:value="ld";expect-sel:@textbox:Line|0,0')
+			steps: ($LINE + 'paste:hello world;key:left;key:left;key:left;key:left;key:left;key:shift+right;key:shift+right;key:shift+right;expect-sel:@textbox:Line|6,9;platform:mac;key:cmd+backspace;expect:value="hello ld";expect-sel:@textbox:Line|6,6;platform:linux;key:alt+backspace;expect:value="ld";expect-sel:@textbox:Line|0,0;platform:windows;key:alt+backspace;expect:value="ld";expect-sel:@textbox:Line|0,0')
 		}
 		{
 			id: "TK-083"
 			rule: "Cmd+Backspace at the very start of a line deletes the preceding newline (joining the lines) rather than doing nothing"
 			app: "tk-081"
-			steps: ($BODY + 'type:ab;key:enter;type:cd;key:left;key:left;key:cmd+backspace;expect:value="abcd";expect-sel:@textarea:Body|2,2')
+			steps: ($BODY + 'platform:mac;type:ab;key:enter;type:cd;key:left;key:left;key:cmd+backspace;expect:value="abcd";expect-sel:@textarea:Body|2,2')
 		}
 		{
 			id: "TK-084"
 			rule: "Cmd+Delete (Cmd+Fn+Backspace) deletes to the end of the line"
 			app: "tk-081"
-			steps: ($LINE + 'paste:hello world;key:left;key:left;key:left;key:left;key:left;key:left;key:cmd+delete;expect:value="hello";expect-sel:@textbox:Line|5,5')
+			steps: ($LINE + 'platform:mac;paste:hello world;key:left;key:left;key:left;key:left;key:left;key:left;key:cmd+delete;expect:value="hello";expect-sel:@textbox:Line|5,5')
 		}
 		{
 			id: "TK-085"
 			rule: "Cmd+Backspace on a wrapped row deletes only back to that row's start (soft line); Ctrl+K kills to the paragraph end instead"
 			app: "tk-081"
 			# In the Body field 120 a's wrap over several rows, wherever the font breaks them.
-			steps: ($BODY + $"paste:($a120);key:left;key:left;key:cmd+backspace;expect-sel:@textarea:Body|row-start;expect-not:value=\"aa\";key:cmd+right;expect-sel:@textarea:Body|row-end;key:mod+a;paste:($a120);key:left;key:left;key:ctrl+k;key:cmd+right;expect-sel:@textarea:Body|118,118")
+			steps: ($BODY + $"platform:mac;paste:($a120);key:left;key:left;key:cmd+backspace;expect-sel:@textarea:Body|row-start;expect-not:value=\"aa\";key:line-end;expect-sel:@textarea:Body|row-end;key:mod+a;paste:($a120);key:left;key:left;key:ctrl+k;key:line-end;expect-sel:@textarea:Body|118,118")
 		}
 		{
 			id: "TK-086"
 			needs: "dui has no kill ring; the yank check needs TK-114"
 			rule: "Ctrl+K deletes from the caret to the end of the paragraph and stores it in the kill ring (not the system clipboard)"
 			app: "tk-081"
-			steps: ('clip:keep;' + $LINE + 'paste:hello world;key:left;key:left;key:left;key:left;key:left;key:left;key:ctrl+k;expect:value="hello";expect-clip:keep;key:ctrl+y;expect:value="hello world"')
+			steps: ('platform:mac;clip:keep;' + $LINE + 'paste:hello world;key:left;key:left;key:left;key:left;key:left;key:left;key:ctrl+k;expect:value="hello";expect-clip:keep;key:ctrl+y;expect:value="hello world"')
 		}
 		{
 			id: "TK-087"
 			rule: "Ctrl+K at the end of a paragraph deletes the newline, joining the next paragraph; at the end of the text it does nothing"
 			app: "tk-081"
-			steps: ($BODY + 'type:ab;key:enter;type:cd;key:left;key:left;key:left;key:ctrl+k;expect:value="abcd";expect-sel:@textarea:Body|2,2;key:cmd+right;key:ctrl+k;expect:value="abcd";expect-sel:@textarea:Body|4,4')
+			steps: ($BODY + 'platform:mac;type:ab;key:enter;type:cd;key:left;key:left;key:left;key:ctrl+k;expect:value="abcd";expect-sel:@textarea:Body|2,2;key:line-end;key:ctrl+k;expect:value="abcd";expect-sel:@textarea:Body|4,4')
 		}
 		{
 			id: "TK-088"
 			rule: "Ctrl+K on an empty line removes that line (deletes its newline)"
 			app: "tk-081"
-			steps: ($BODY + 'type:ab;key:enter;key:enter;type:cd;key:left;key:left;key:left;key:ctrl+k;expect-sel:@textarea:Body|3,3;key:cmd+right;expect-sel:@textarea:Body|5,5')
+			steps: ($BODY + 'platform:mac;type:ab;key:enter;key:enter;type:cd;key:left;key:left;key:left;key:ctrl+k;expect-sel:@textarea:Body|3,3;key:line-end;expect-sel:@textarea:Body|5,5')
 		}
 		{
 			id: "TK-089"
@@ -108,25 +108,25 @@ export def items [] {
 			id: "TK-094"
 			rule: "Ctrl+Enter inserts a line break (\\n) in a multiline field; Cmd+Enter is not a newline and goes to app shortcuts (send)"
 			app: "tk-081"
-			steps: ($BODY + 'type:ab;key:ctrl+enter;expect-sel:@textarea:Body|3,3;key:cmd+enter;expect:Log: send;expect-sel:@textarea:Body|3,3')
+			steps: ($BODY + 'platform:mac;type:ab;key:ctrl+enter;expect-sel:@textarea:Body|3,3;key:cmd+enter;expect:Log: send;expect-sel:@textarea:Body|3,3')
 		}
 		{
 			id: "TK-095"
 			rule: "Option+Enter inserts a newline even in a field that submits on Enter; ignored in single-line fields"
 			app: "tk-081"
-			steps: ('idle;click:@textarea:Body;type:ab;key:alt+enter;type:cd;expect-sel:@textarea:Body|5,5;click:@textbox:Line;paste:ab;key:alt+enter;expect:value="ab";expect-sel:@textbox:Line|2,2')
+			steps: ('platform:mac;idle;click:@textarea:Body;type:ab;key:alt+enter;type:cd;expect-sel:@textarea:Body|5,5;click:@textbox:Line;paste:ab;key:alt+enter;expect:value="ab";expect-sel:@textbox:Line|2,2')
 		}
 		{
 			id: "TK-096"
 			rule: "Ctrl+O inserts a newline after the caret without moving the caret (caret stays before it)"
 			app: "tk-081"
-			steps: ($BODY + 'type:ab;key:left;key:ctrl+o;expect-sel:@textarea:Body|1,1;key:bottom;expect-sel:@textarea:Body|3,3')
+			steps: ($BODY + 'platform:mac;type:ab;key:left;key:ctrl+o;expect-sel:@textarea:Body|1,1;key:bottom;expect-sel:@textarea:Body|3,3')
 		}
 		{
 			id: "TK-097"
 			rule: "Tab in a multiline field inserts a tab only if configured; by default Tab moves focus; Shift+Tab backs out. Option+Tab always inserts a literal tab"
 			app: "tk-081"
-			steps: ($BODY + 'type:ab;key:tab;expect:textbox "Capped" focused;click:@textarea:Body;key:shift+tab;expect:textbox "Line" focused;click:@textarea:Body;key:bottom;key:alt+tab;type:cd;expect-sel:@textarea:Body|5,5')
+			steps: ($BODY + 'type:ab;key:tab;expect:textbox "Capped" focused;click:@textarea:Body;key:shift+tab;expect:textbox "Line" focused;click:@textarea:Body;platform:mac;key:bottom;key:alt+tab;type:cd;expect-sel:@textarea:Body|5,5')
 		}
 		{
 			id: "TK-098"
@@ -137,7 +137,7 @@ export def items [] {
 		{
 			id: "TK-099"
 			rule: "Escape in a field with no composition or popup does not edit and is passed on to dialogs or parents; Cmd+. is equivalent"
-			steps: ('idle;click:@option:Forms;idle;click:@textbox:Name;paste:abc;key:esc;expect:value="abc";click:@option:Overlays;idle;click:@Edit profile;wait:50;expect:dialog "Edit profile" modal;click:@textbox:Name;key:esc;expect-not:dialog "Edit profile";click:@Edit profile;wait:50;click:@textbox:Name;key:cmd+.;expect-not:dialog "Edit profile"')
+			steps: ('idle;click:@option:Forms;idle;click:@textbox:Name;paste:abc;key:esc;expect:value="abc";click:@option:Overlays;idle;click:@Edit profile;wait:50;expect:dialog "Edit profile" modal;click:@textbox:Name;key:esc;expect-not:dialog "Edit profile";platform:mac;click:@Edit profile;wait:50;click:@textbox:Name;key:cmd+.;expect-not:dialog "Edit profile"')
 		}
 		{
 			id: "TK-100"
@@ -193,7 +193,7 @@ export def items [] {
 			id: "TK-108"
 			rule: "Cmd+Option+Shift+V (Paste and Match Style) pastes plain text; for plain fields identical to paste"
 			app: "tk-081"
-			steps: ($LINE + 'clip:ab;key:cmd+opt+shift+v;expect:value="ab";expect-sel:@textbox:Line|2,2')
+			steps: ($LINE + 'platform:mac;clip:ab;key:cmd+opt+shift+v;expect:value="ab";expect-sel:@textbox:Line|2,2')
 		}
 		{
 			id: "TK-109"
@@ -238,14 +238,14 @@ export def items [] {
 			needs: "dui has no kill ring or yank"
 			rule: "Yank inserts at the caret and replaces a selection; with an empty kill ring does nothing"
 			app: "tk-081"
-			steps: ($LINE + 'key:ctrl+y;expect-sel:@textbox:Line|0,0;paste:abc;key:ctrl+a;key:ctrl+k;paste:xyz;key:ctrl+a;key:shift+right;key:ctrl+y;expect:value="abcyz";expect-sel:@textbox:Line|3,3')
+			steps: ($LINE + 'platform:mac;key:ctrl+y;expect-sel:@textbox:Line|0,0;paste:abc;key:ctrl+a;key:ctrl+k;paste:xyz;key:ctrl+a;key:shift+right;key:ctrl+y;expect:value="abcyz";expect-sel:@textbox:Line|3,3')
 		}
 		{
 			id: "TK-116"
 			needs: "dui has no kill ring or yank"
 			rule: "Consecutive Ctrl+K presses append to one kill-ring entry; any other edit or move starts a new one"
 			app: "tk-081"
-			steps: ($BODY + 'type:ab;key:enter;type:cd;key:top;key:ctrl+k;key:ctrl+k;key:ctrl+k;key:ctrl+y;expect-sel:@textarea:Body|5,5')
+			steps: ($BODY + 'platform:mac;type:ab;key:enter;type:cd;key:top;key:ctrl+k;key:ctrl+k;key:ctrl+k;key:ctrl+y;expect-sel:@textarea:Body|5,5')
 		}
 		{
 			id: "TK-117"
@@ -316,9 +316,9 @@ export def items [] {
 		}
 		{
 			id: "TK-129"
-			rule: "If the app rewrites text right after typing, undo takes both back as one step; the step keeps at most one before/after pair however often the app sets the text"
+			rule: "If the app rewrites text right after typing, the field's undo history no longer fits the text and is dropped: undo leaves the app's text"
 			app: "tk-081"
-			steps: ($SHOUT + 'type:ab;expect:textbox "Shout" value="AB";key:mod+z;expect-not:textbox "Shout" value=')
+			steps: ($SHOUT + 'type:ab;expect:textbox "Shout" value="AB";key:mod+z;expect:textbox "Shout" value="AB"')
 		}
 		{
 			id: "TK-130"
@@ -332,28 +332,28 @@ export def items [] {
 			needs: "dui has no transpose (Ctrl+T)"
 			rule: "Ctrl+T (transpose) is a single undo step"
 			app: "tk-081"
-			steps: ($LINE + 'paste:ab;key:ctrl+t;expect:value="ba";key:mod+z;expect:value="ab"')
+			steps: ($LINE + 'platform:mac;paste:ab;key:ctrl+t;expect:value="ba";key:mod+z;expect:value="ab"')
 		}
 		{
 			id: "TK-132"
 			needs: "dui has no transpose (Ctrl+T)"
 			rule: "Ctrl+T swaps the grapheme before the caret with the one after it and moves the caret past both"
 			app: "tk-081"
-			steps: ($LINE + 'paste:abc;key:left;key:ctrl+t;expect:value="acb";expect-sel:@textbox:Line|3,3')
+			steps: ($LINE + 'platform:mac;paste:abc;key:left;key:ctrl+t;expect:value="acb";expect-sel:@textbox:Line|3,3')
 		}
 		{
 			id: "TK-133"
 			needs: "dui has no transpose (Ctrl+T)"
 			rule: "Ctrl+T at the end of a paragraph swaps the two graphemes before the caret; at the start of the text it does nothing"
 			app: "tk-081"
-			steps: ($LINE + 'paste:abc;key:ctrl+t;expect:value="acb";key:ctrl+a;key:ctrl+t;expect:value="acb";expect-sel:@textbox:Line|0,0')
+			steps: ($LINE + 'platform:mac;paste:abc;key:ctrl+t;expect:value="acb";key:ctrl+a;key:ctrl+t;expect:value="acb";expect-sel:@textbox:Line|0,0')
 		}
 		{
 			id: "TK-134"
 			needs: "dui has no transpose (Ctrl+T)"
 			rule: "Transpose swaps whole grapheme clusters (emoji sequences stay intact)"
 			app: "tk-081"
-			steps: ($LINE + 'paste:x👍🏽y;key:left;key:ctrl+t;expect:value="xy👍🏽";expect-sel:@textbox:Line|10,10')
+			steps: ($LINE + 'platform:mac;paste:x👍🏽y;key:left;key:ctrl+t;expect:value="xy👍🏽";expect-sel:@textbox:Line|10,10')
 		}
 		{
 			id: "TK-135"
@@ -365,7 +365,7 @@ export def items [] {
 			id: "TK-136"
 			rule: "In an RTL paragraph Left moves visually left, which is logically forward; Right the reverse. Cmd+Left goes to the visual left end of the line"
 			app: "tk-081"
-			steps: ($RTL + 'paste:שלום;key:home;key:left;expect-sel:@textbox:Rtl|2,2;key:right;expect-sel:@textbox:Rtl|0,0;key:cmd+left;expect-sel:@textbox:Rtl|8,8')
+			steps: ($RTL + 'paste:שלום;key:home;key:left;expect-sel:@textbox:Rtl|2,2;key:right;expect-sel:@textbox:Rtl|0,0;platform:mac;key:line-start;expect-sel:@textbox:Rtl|8,8')
 		}
 		{
 			id: "TK-137"

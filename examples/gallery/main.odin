@@ -723,7 +723,7 @@ page_menus :: proc(ui: ^dui.UI, state: ^State) {
 
 page_lists :: proc(ui: ^dui.UI, state: ^State) {
 	section(ui, "Lists and tabs", "Listbox with typeahead, tabs, disclosure.")
-	if dui.row(ui, {gap = 16, width = dui.grow()}) {
+	if dui.row(ui, {gap = 16, row_gap = 16, wrap = true, width = dui.grow()}) {
 		if dui.card(ui, {width = dui.fixed(260)}) {
 			dui.label(ui, "Fruit")
 			picked := &state.picked
@@ -1468,7 +1468,7 @@ split_demo :: proc(ui: ^dui.UI, split: ^Split_Demo) {
 		fill    = C.muted,
 		role    = .Group,
 	}
-	if dui.shortcut(ui, {.Cmd}, .Slash) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .Slash) {
 		split.shut = !split.shut
 	}
 	if dui.row(

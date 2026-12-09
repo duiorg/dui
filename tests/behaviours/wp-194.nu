@@ -261,7 +261,7 @@ export def items [] {
 			id: "WP-237"
 			rule: "A submenu sits right of its parent, aligned with its first item; near the right edge it opens to the left"
 			app: "menus"
-			steps: 'idle;click:@menuitem:File;hover:@menuitem:Export;wait:700;expect-pos:@menuitem:PNG|@menuitem:Export|right;click:@heading:Menus;size:900x1000;idle;rclick:@group:Canvas~-10;hover:@menuitem:Color;wait:700;expect-pos:@menuitem:Red|@menuitem:Color|left'
+			steps: 'idle;click:@menuitem:File;hover:@menuitem:Export;wait:700;expect-pos:@menuitem:PNG|@menuitem:Export|right;click:@heading:Menus;size:900x1040;idle;rclick:@group:Canvas~-10;hover:@menuitem:Color;wait:700;expect-pos:@menuitem:Red|@menuitem:Color|left'
 		}
 		{
 			id: "WP-238"
@@ -353,13 +353,13 @@ export def items [] {
 			id: "WP-253"
 			rule: "Right-click (and Ctrl+click on macOS) opens the context menu at the pointer"
 			app: "wp-194-menu"
-			steps: 'idle;rclick:@Row;expect:menuitem "Row action";key:esc;hold:ctrl;click:@Row;hold:;expect:menuitem "Row action"'
+			steps: 'idle;rclick:@Row;expect:menuitem "Row action";key:esc;platform:mac;hold:ctrl;click:@Row;hold:;expect:menuitem "Row action"'
 		}
 		{
 			id: "WP-254"
 			rule: "The menu key or Shift+F10 opens the context menu for the focused element; Ctrl+Return on macOS too"
 			app: "wp-194-menu"
-			steps: 'idle;a11y:focus|@group:Outer;key:menu;expect:menuitem "Outer action" focused;key:esc;a11y:focus|@group:Outer;key:shift+f10;expect:menuitem "Outer action" focused;key:esc;a11y:focus|@group:Outer;key:ctrl+enter;expect:menuitem "Outer action" focused'
+			steps: 'idle;a11y:focus|@group:Outer;key:menu;expect:menuitem "Outer action" focused;key:esc;a11y:focus|@group:Outer;key:shift+f10;expect:menuitem "Outer action" focused;key:esc;platform:mac;a11y:focus|@group:Outer;key:ctrl+enter;expect:menuitem "Outer action" focused'
 		}
 		{
 			id: "WP-255"
@@ -480,12 +480,12 @@ export def items [] {
 		{
 			id: "WP-276"
 			rule: "Ctrl+Tab, Ctrl+Shift+Tab, and Cmd+Shift+[ or ] cycle tabs regardless of focus"
-			steps: 'idle;click:@option:Lists;idle;a11y:focus|@option:Apple;key:ctrl+tab;expect-state:@tab:Password|selected;key:ctrl+shift+tab;expect-state:@tab:Account|selected;key:cmd+shift+];expect-state:@tab:Password|selected;key:cmd+shift+[;expect-state:@tab:Account|selected'
+			steps: 'idle;click:@option:Lists;idle;a11y:focus|@option:Apple;key:ctrl+tab;expect-state:@tab:Password|selected;key:ctrl+shift+tab;expect-state:@tab:Account|selected;platform:mac;key:cmd+shift+];expect-state:@tab:Password|selected;key:cmd+shift+[;expect-state:@tab:Account|selected'
 		}
 		{
 			id: "WP-277"
 			rule: "Cmd+1 to Cmd+9 jump to tab n, and Cmd+9 goes to the last tab"
-			steps: 'idle;click:@option:Lists;idle;key:cmd+2;expect-state:@tab:Password|selected;key:cmd+9;expect-state:@tab:Team|selected'
+			steps: 'idle;click:@option:Lists;idle;platform:mac;key:cmd+2;expect-state:@tab:Password|selected;key:cmd+9;expect-state:@tab:Team|selected;platform:linux;key:alt+1;expect-state:@tab:Account|selected;key:alt+2;expect-state:@tab:Password|selected;key:alt+9;expect-state:@tab:Team|selected'
 		}
 		{
 			id: "WP-278"

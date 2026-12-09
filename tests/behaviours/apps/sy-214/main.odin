@@ -48,7 +48,7 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.shortcut(ui, {.Alt}, .E) {
 		state.last = "Insert Accent"
 	}
-	if dui.shortcut(ui, {.Cmd}, .Slash) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .Slash) {
 		state.last = "Help shortcut"
 	}
 	if dui.column(ui, {padding = dui.all(8), gap = 12, width = dui.grow(), height = dui.grow()}) {

@@ -60,7 +60,7 @@ export def items [] {
 		{
 			id: "SY-007"
 			rule: "The system accent (blue, purple, pink, red, orange, yellow, green, graphite) drives selection, focus, default button and toggles"
-			steps: ($FORMS + "click:" + $SWITCH + ";click:" + $NAME + ";paste:abc;key:cmd+a;" + (accent_loop))
+			steps: ($FORMS + "click:" + $SWITCH + ";click:" + $NAME + ";paste:abc;key:mod+a;" + (accent_loop))
 		}
 		{
 			id: "SY-008"
@@ -75,12 +75,12 @@ export def items [] {
 		{
 			id: "SY-010"
 			rule: "Graphite accent makes controls render neutral gray, and the selection colour follows the separate highlight setting"
-			steps: ($FORMS + "display:accent=graphite;click:" + $CHECK + ";expect-hue:" + $CHECK + "|graphite;display:highlight=purple;click:" + $NAME + ";paste:abc;key:cmd+a;expect-hue:" + $NAME + "|purple")
+			steps: ($FORMS + "platform:mac;display:accent=graphite;click:" + $CHECK + ";expect-hue:" + $CHECK + "|graphite;display:highlight=purple;click:" + $NAME + ";paste:abc;key:mod+a;expect-hue:" + $NAME + "|purple")
 		}
 		{
 			id: "SY-011"
 			rule: "Selected text uses the system highlight colour, and the inactive variant when the window is not key"
-			steps: ($FORMS + "display:highlight=blue;click:" + $NAME + ";paste:abc;key:cmd+a;idle;expect-hue:" + $NAME + "|blue;window:blur;idle;expect-hue:" + $NAME + "|graphite;window:focus")
+			steps: ($FORMS + "display:highlight=blue;click:" + $NAME + ";paste:abc;key:mod+a;idle;expect-hue:" + $NAME + "|blue;window:blur;idle;expect-hue:" + $NAME + "|graphite;window:focus")
 		}
 		{
 			id: "SY-012"
@@ -224,12 +224,12 @@ export def items [] {
 		{
 			id: "SY-041"
 			rule: "Overlay scrollbars appear on scroll and hide after about a second; legacy scrollbars are always visible"
-			steps: ("click:@option:Layout;idle;display:scrollbars=when-scrolling;idle;expect-bar:@scrollarea:Log|hidden;wheel:@scrollarea:Log|-48;expect-bar:@scrollarea:Log|shown;wait:1500;expect-bar:@scrollarea:Log|hidden;display:scrollbars=always;expect-bar:@scrollarea:Log|shown")
+			steps: ("platform:mac;click:@option:Layout;idle;display:scrollbars=when-scrolling;idle;expect-bar:@scrollarea:Log|hidden;wheel:@scrollarea:Log|-48;expect-bar:@scrollarea:Log|shown;wait:1500;expect-bar:@scrollarea:Log|hidden;display:scrollbars=always;expect-bar:@scrollarea:Log|shown")
 		}
 		{
 			id: "SY-042"
 			rule: "The Automatic scrollbar style switches to always visible live when a mouse connects"
-			steps: ("click:@option:Layout;idle;display:mouse=none;display:scrollbars=automatic;idle;expect-bar:@scrollarea:Log|hidden;display:mouse=connected;idle;expect-bar:@scrollarea:Log|shown")
+			steps: ("platform:mac;click:@option:Layout;idle;display:mouse=none;display:scrollbars=automatic;idle;expect-bar:@scrollarea:Log|hidden;display:mouse=connected;idle;expect-bar:@scrollarea:Log|shown")
 		}
 		{
 			id: "SY-043"
@@ -326,7 +326,7 @@ export def items [] {
 			id: "SY-068"
 			rule: "Text direction is per paragraph, independent of UI direction, and selection works across mixed runs"
 			needs: "the visual caret and selection shape are not checked, only the logical selection"
-			steps: ($TEXT + "rtl:on;click:" + $NOTES + ";paste:abc مرحبا;key:cmd+a;expect-sel:" + $NOTES + "|0,14;rtl:off")
+			steps: ($TEXT + "rtl:on;click:" + $NOTES + ";paste:abc مرحبا;key:mod+a;expect-sel:" + $NOTES + "|0,14;rtl:off")
 		}
 		{
 			id: "SY-069"
@@ -359,7 +359,7 @@ export def items [] {
 		{
 			id: "SY-080"
 			rule: "A window draws active only while key: losing key dims selection and accent colours to gray"
-			steps: ($FORMS + "display:accent=blue;display:highlight=blue;click:" + $SWITCH + ";click:" + $NAME + ";paste:abc;key:cmd+a;expect-hue:" + $SWITCH + "|blue;expect-hue:" + $NAME + "|blue;window:blur;idle;expect-hue:" + $SWITCH + "|graphite;expect-hue:" + $NAME + "|graphite;window:focus;idle;expect-hue:" + $SWITCH + "|blue")
+			steps: ($FORMS + "display:accent=blue;display:highlight=blue;click:" + $SWITCH + ";click:" + $NAME + ";paste:abc;key:mod+a;expect-hue:" + $SWITCH + "|blue;expect-hue:" + $NAME + "|blue;window:blur;idle;expect-hue:" + $SWITCH + "|graphite;expect-hue:" + $NAME + "|graphite;window:focus;idle;expect-hue:" + $SWITCH + "|blue")
 		}
 		{
 			id: "SY-081"
@@ -416,7 +416,7 @@ export def items [] {
 		{
 			id: "SY-091"
 			rule: "Focus ring and caret hide when the window loses key; on return the same widget, content and selection are kept"
-			steps: ($FORMS + "click:" + $NAME + ";paste:abc;key:cmd+a;window:blur;idle;expect-not-state:" + $NAME + "|focus-visible;expect-caret:" + $NAME + "|hidden;expect-sel:" + $NAME + "|0,3;window:focus;idle;expect-state:" + $NAME + "|focused;expect-sel:" + $NAME + "|0,3")
+			steps: ($FORMS + "click:" + $NAME + ";paste:abc;key:mod+a;window:blur;idle;expect-not-state:" + $NAME + "|focus-visible;expect-caret:" + $NAME + "|hidden;expect-sel:" + $NAME + "|0,3;window:focus;idle;expect-state:" + $NAME + "|focused;expect-sel:" + $NAME + "|0,3")
 		}
 		{
 			id: "SY-092"
@@ -437,7 +437,7 @@ export def items [] {
 		{
 			id: "SY-095"
 			rule: "Modifier keys held when focus is lost are cleared, so no key stays pressed after returning"
-			steps: ($FORMS + "click:" + $NAME + ";paste:abcdef;key:cmd+left;hold:shift;window:blur;window:focus;hold:;click:" + $NAME + "^+200;expect-sel:" + $NAME + "|none")
+			steps: ($FORMS + "click:" + $NAME + ";paste:abcdef;key:line-start;hold:shift;window:blur;window:focus;hold:;click:" + $NAME + "^+200;expect-sel:" + $NAME + "|none")
 		}
 		{
 			id: "SY-096"

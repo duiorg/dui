@@ -3242,6 +3242,8 @@ Sel_State :: struct {
 	granularity: int,
 	goal_x:      f32,
 	has_goal:    bool,
+	// the range last put on the PRIMARY selection (Linux)
+	primary:     [2]int,
 }
 
 @(private)
@@ -3471,6 +3473,16 @@ selectable_text :: proc(ui: ^UI, node_idx: i32, result: Result, menu: bool) {
 
 	if !result.focused && !keep && !selection.menu_open {
 		selection.anchor = selection.head
+	}
+
+	// On Linux the selection is the PRIMARY selection, for a middle click to paste.
+	if result.focused && ui.host.platform == .Linux && ui.host.primary_set != nil {
+		lo := min(selection.anchor, selection.head)
+		hi := max(selection.anchor, selection.head)
+		if lo != hi && selection.primary != {lo, hi} {
+			ui.host.primary_set(ui.host.user, text[lo:hi])
+		}
+		selection.primary = {lo, hi}
 	}
 
 	node.a11y.sel_start = i32(min(selection.anchor, selection.head))

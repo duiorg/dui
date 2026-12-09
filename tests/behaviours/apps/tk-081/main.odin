@@ -127,13 +127,13 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 		}
 	}
 
-	if dui.shortcut(ui, {.Cmd}, .A) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .A) {
 		state.log = "cmd+a"
 	}
-	if dui.shortcut(ui, {.Cmd}, .F) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .F) {
 		state.log = "cmd+f"
 	}
-	if dui.shortcut(ui, {.Cmd}, .Enter) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .Enter) {
 		state.log = "send"
 	}
 	if dui.shortcut(ui, {}, .F10) {

@@ -325,6 +325,12 @@ check_culled :: proc(ui: ^UI) {
 	zone(.Cull_Check)
 
 	clear(&ui.uncull)
+	// The pass after a resize built every item at the new width; one more culls the far ones
+	// again, so the frame settles with the tree the next frame would have.
+	if ui.recull {
+		ui.recull = false
+		ui.dirty = true
+	}
 	if len(ui.culled) == 0 do return
 
 	for &node in ui.nodes {
@@ -346,6 +352,7 @@ check_culled :: proc(ui: ^UI) {
 				ui.uncull[item.id] = true
 			}
 			ui.dirty = true
+			ui.recull = true
 			continue
 		}
 

@@ -187,14 +187,17 @@ programmatic :: proc(ui: ^dui.UI, state: ^State) {
 	section(
 		ui,
 		"Menus without a trigger",
-		"Right click the canvas: open_menu_at opens a menu at a point. ⌘. toggles a menu anchored to the button with toggle_menu, and menu_open tells whether it is open.",
+		fmt.tprintf(
+			"Right click the canvas: open_menu_at opens a menu at a point. %s toggles a menu anchored to the button with toggle_menu, and menu_open tells whether it is open.",
+			dui.shortcut_glyphs(ui, "⌘."),
+		),
 	)
 	canvas_menu := dui.id(ui, "canvas menu")
 	more_menu := dui.id(ui, "more menu")
 
 	if dui.row(ui, {gap = 12, align = .Center}) {
 		more := dui.button(ui, "More", {icon_right = .More})
-		if more.clicked || dui.shortcut(ui, {.Cmd}, .Period) {
+		if more.clicked || dui.shortcut(ui, {dui.primary_mod(ui)}, .Period) {
 			dui.toggle_menu(ui, more_menu, more.id)
 		}
 		more_open := dui.menu_open(ui, more_menu)

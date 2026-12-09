@@ -348,3 +348,36 @@ scrollbar_overlay_takes_presses_on_thumb_only :: proc(t: ^testing.T) {
 	dt.click(&harness, {bar_x, area.rect.y + 185})
 	testing.expect_value(t, state.clicked, -1)
 }
+
+squeezed_scroll_app :: proc(ui: ^dui.UI, data: rawptr) {
+	if dui.row(ui, {width = dui.grow(), height = dui.grow()}) {
+		if dui.box(ui, {width = dui.fixed(200), height = dui.grow()}) {}
+		if dui.scroll(
+			ui,
+			{width = dui.grow(), height = dui.grow(), role = .Scroll_Area, label = "Page"},
+		) {
+			wide := dui.Box {
+				width  = dui.fixed(900),
+				height = dui.fixed(2000),
+				role   = .Group,
+				label  = "Wide",
+			}
+			if dui.box(ui, wide) {}
+		}
+	}
+}
+
+// Squeezed below its content's width, a scroll area clips it and keeps its bar in the window,
+// as an overflow: auto box does.
+@(test)
+scroll_area_squeezed_stays_in_window :: proc(t: ^testing.T) {
+	harness: dt.Harness
+	dt.start(&harness, squeezed_scroll_app, size = {800, 600})
+	defer dt.stop(&harness)
+
+	dt.advance(&harness, 0.1)
+	area, _ := dt.drawn(&harness, .Scroll_Area, "Page")
+	testing.expect_value(t, area.x + area.w, 800)
+	bar, bar_drawn := dt.drawn(&harness, .Scroll_Bar, "")
+	testing.expect(t, bar_drawn && bar.x + bar.w <= 800, "the bar is in the window")
+}

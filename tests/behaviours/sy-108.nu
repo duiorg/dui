@@ -4,6 +4,7 @@ export def items [] {
 	[
 		{
 			id: "SY-108"
+			not_wayland: "a Wayland client can't place its windows (window:move)"
 			rule: "Full screen exit restores the previous frame exactly; content is laid out for the new size before the animation ends"
 			app: "sy-108"
 			not_vm: "macOS in the VM puts the window back where it opened, not where it was moved; a plain AppKit window does the same there, and both keep 100,100 on a real Mac"
@@ -23,12 +24,14 @@ export def items [] {
 		}
 		{
 			id: "SY-111"
+			not_wayland: "a Wayland client can't place its windows (window:move); sway doesn't maximize floating windows either"
 			rule: "Maximised or zoomed state is stored separately from its normal frame; unmaximising restores the earlier size"
 			app: "sy-108"
 			steps: 'idle;window:move|100,100;window:maximize;idle;expect-window-state:maximized;window:restore;idle;expect-window-state:normal;expect-window-pos:100,100;expect-window:800,600'
 		}
 		{
 			id: "SY-112"
+			not_wayland: "a Wayland client can't place its windows (window:move)"
 			rule: "Minimised and maximised states keep the last normal bounds in both DIPs and pixels"
 			app: "sy-108"
 			steps: 'display:scale=2;idle;window:move|100,100;window:minimize;idle;window:restore;idle;expect-window:800,600;expect-window-px:1600,1200;window:maximize;idle;window:restore;idle;expect-window-pos:100,100;expect-window:800,600;expect-window-px:1600,1200'
@@ -89,6 +92,7 @@ export def items [] {
 		}
 		{
 			id: "SY-122"
+			not_wayland: "a Wayland client can't place its windows (window:move)"
 			rule: "Window position and size persist per window ID across launches, including maximised and full-screen state"
 			app: "sy-108"
 			steps: 'idle;size:640x480;idle;window:move|120,140;idle;relaunch;idle;expect-window:640,480;expect-window-pos:120,140'
@@ -96,6 +100,7 @@ export def items [] {
 		}
 		{
 			id: "SY-123"
+			not_wayland: "a Wayland client can't place its windows (window:move)"
 			rule: "Restored frame is clamped to the visible area of a display; a frame fully off-screen (unplugged monitor) is moved onto a display and resized to fit"
 			app: "sy-108"
 			steps: 'idle;window:move|99999,99999;idle;relaunch;idle;expect-window-on-screen'
@@ -108,6 +113,7 @@ export def items [] {
 		}
 		{
 			id: "SY-125"
+			not_wayland: "a Wayland client can't place its windows (window:move)"
 			rule: "Restore never places the title bar under the menu bar or the Dock, so the window can always be dragged"
 			app: "sy-108"
 			steps: 'idle;window:move|200,-400;idle;relaunch;idle;expect-window-pos:*,>=24;expect-window-on-screen'
@@ -115,6 +121,7 @@ export def items [] {
 		}
 		{
 			id: "SY-126"
+			not_wayland: "a Wayland client can't place its windows (window:move)"
 			rule: "Cascading new windows offsets from the key window and wraps back; a new window does not open exactly on top of another unless restored"
 			app: "sy-108"
 			steps: 'window:move|300,300;idle;window:new;idle;expect-windows:2;expect-window-pos:>=301,>=301'
@@ -135,6 +142,7 @@ export def items [] {
 		}
 		{
 			id: "SY-129"
+			not_wayland: "a Wayland client can't place its windows (window:move)"
 			rule: "Clearing saved window states (reset, or on quit if configured) leaves no stale file and the next launch uses defaults"
 			app: "sy-108"
 			steps: 'idle;window:move|120,140;idle;state:clear;relaunch;idle;expect-window:800,600;expect-state-file:none'
@@ -304,6 +312,7 @@ export def items [] {
 		}
 		{
 			id: "SY-166"
+			not_wayland: "Wayland doesn't tell a client its window is minimized"
 			rule: "Occlusion: when a window is fully covered, minimised, on another Space, or the display sleeps, rendering stops"
 			clock: "real"
 			app: "sy-108"
@@ -312,6 +321,7 @@ export def items [] {
 		}
 		{
 			id: "SY-167"
+			not_wayland: "Wayland doesn't tell a client its window is minimized"
 			rule: "Becoming visible again repaints immediately with the current state and no stale frame"
 			clock: "real"
 			app: "sy-108"
@@ -524,14 +534,14 @@ export def items [] {
 			id: "SY-208"
 			rule: "Menu items support icons (16 pt, template tinted), subtitles, checkmarks, mixed state, key equivalent glyphs in Ctrl Opt Shift Cmd order, and submenus"
 			app: "sy-108-menu"
-			steps: 'click:@button:Options;wait:50;expect:menuitem "Profile";expect:menuitem "Show grid" checked;expect-shortcut:@menuitem:Save as|⌃⌥⇧⌘S;expect:menuitem "Export" haspopup;key:esc'
+			steps: 'click:@button:Options;wait:50;expect:menuitem "Profile";expect:menuitem "Show grid" checked;expect:menuitem "Export" haspopup;key:esc;platform:mac;click:@button:Options;wait:50;expect-shortcut:@menuitem:Save as|⌃⌥⇧⌘S;key:esc;platform:linux;click:@button:Options;wait:50;expect-shortcut:@menuitem:Save as|Ctrl+Alt+Shift+S;key:esc;platform:windows;click:@button:Options;wait:50;expect-shortcut:@menuitem:Save as|Ctrl+Alt+Shift+S;key:esc'
 			needs: "icon tint and size and subtitles are not in the dump; dui menu items have no subtitle or mixed state"
 		}
 		{
 			id: "SY-209"
 			rule: "Menu item keyboard glyphs render for special keys (Return, Delete, arrows, F-keys, Space)"
 			app: "sy-108-menu"
-			steps: 'click:@button:Options;wait:50;expect-shortcut:@menuitem:Confirm|⌘⏎;expect-shortcut:@menuitem:Remove|⌫;expect-shortcut:@menuitem:Previous|⌘←;expect-shortcut:@menuitem:Refresh|F5;expect-shortcut:@menuitem:Play|Space;key:esc'
+			steps: 'platform:mac;click:@button:Options;wait:50;expect-shortcut:@menuitem:Confirm|⌘⏎;expect-shortcut:@menuitem:Remove|⌫;expect-shortcut:@menuitem:Previous|⌘←;expect-shortcut:@menuitem:Refresh|F5;expect-shortcut:@menuitem:Play|Space;key:esc;platform:linux;click:@button:Options;wait:50;expect-shortcut:@menuitem:Confirm|Ctrl+Enter;expect-shortcut:@menuitem:Remove|Backspace;expect-shortcut:@menuitem:Previous|Ctrl+Left;expect-shortcut:@menuitem:Refresh|F5;expect-shortcut:@menuitem:Play|Space;key:esc;platform:windows;click:@button:Options;wait:50;expect-shortcut:@menuitem:Confirm|Ctrl+Enter;expect-shortcut:@menuitem:Remove|Backspace;expect-shortcut:@menuitem:Previous|Ctrl+Left;expect-shortcut:@menuitem:Refresh|F5;expect-shortcut:@menuitem:Play|Space;key:esc'
 		}
 		{
 			id: "SY-210"
@@ -541,7 +551,7 @@ export def items [] {
 		{
 			id: "SY-211"
 			rule: "Context menus open on right-click, Ctrl-click and the Menu key or two-finger click, at the pointer, and flip within screen bounds"
-			steps: 'idle;click:@option:Menus;idle;rclick:@Right click area;wait:50;expect:menuitem "Back";key:esc;hold:ctrl;click:@Right click area;hold:;wait:50;expect:menuitem "Back";key:esc;size:900x330;idle;rclick:@Right click area;wait:50;expect-visible:@menuitem:Back;expect-visible:@menuitem:Reload;key:esc;click:@option:Forms;idle;click:@textbox:Name;key:menu;wait:50;expect:menuitem "Copy";key:esc'
+			steps: 'idle;click:@option:Menus;idle;rclick:@Right click area;wait:50;expect:menuitem "Back";key:esc;size:900x330;idle;rclick:@Right click area;wait:50;expect-visible:@menuitem:Back;expect-visible:@menuitem:Reload;key:esc;click:@option:Forms;idle;click:@textbox:Name;key:menu;wait:50;expect:menuitem "Copy";key:esc;platform:mac;click:@option:Menus;idle;hold:ctrl;click:@Right click area;hold:;wait:50;expect:menuitem "Back";key:esc'
 			needs: "the two-finger click is sent as a right click"
 		}
 		{

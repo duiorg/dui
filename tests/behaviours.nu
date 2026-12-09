@@ -1,7 +1,8 @@
 #!/usr/bin/env nu
 # Runs the behaviour tests in tests/behaviours/*.nu, each as its own app run driven with real SDL events.
 # Filters match ID prefixes: `tests/behaviours.nu TK-00 FO`. Results land in build/behaviours, or
-# build/linux/behaviours on Linux, where each app run gets its own X display (linux/display.nu).
+# build/linux/behaviours on Linux, where each app run gets its own X display (linux/display.nu), or
+# build/windows/behaviours on Windows, run on the desktop (windows/test.nu behaviours).
 
 use linux/display.nu with-display
 
@@ -15,14 +16,14 @@ def main [
 	--build-only # build the apps the picked items need, then stop (tests/mac/vm.nu runs them in a VM)
 	--using: string # only tests that use this step, e.g. press
 	--steps # list the steps the tests use that dui/sdl_script.odin lacks, by how many tests need them
-	--all-platforms # also run Windows and Linux checks, which are off while dui targets macOS
+	--all-platforms # also run the Windows checks, and on macOS the Linux ones
 	--changed # only new or edited items, those whose app binary changed, and those that didn't pass last time
 	--fresh # every test in its own process, as the reference for the served runs
 	--vm # in tests/mac/vm.nu's VM: items marked not_vm count apart instead of running
 ] {
 	cd ($env.FILE_PWD | path join ..)
-	let os = if $nu.os-info.name == macos { "mac" } else { "linux" }
-	let out = if $os == "mac" { "build/behaviours" } else { "build/linux/behaviours" }
+	let os = match $nu.os-info.name { "macos" => "mac", "windows" => "windows", _ => "linux" }
+	let out = if $os == "mac" { "build/behaviours" } else { $"build/($os)/behaviours" }
 	mkdir $"($out)/logs" $"($out)/bin" $"($out)/serve"
 
 	let files = glob tests/behaviours/*.nu | sort | where { $file == null or ($in | path parse | get stem) == $file }
@@ -34,7 +35,11 @@ def main [
 		print $"duplicate ids: ($dupes | str join ', ')"
 		exit 2
 	}
-	let all = if $all_platforms { $all | reject -o later } else { $all | each {|b| mac-only $b } }
+	# Platform rules a run checks: macOS's everywhere, Linux's or Windows' on those too, all with
+	# --all-platforms.
+	let keep = if $all_platforms { [mac windows linux] } else if $os != "mac" { [mac $os] } else { [mac] }
+	let all = $all | each {|b| not-os-sections $b $os }
+	let all = if $all_platforms { $all | reject -o later } else { $all | each {|b| platform-sections $b $keep } }
 	let picked = $all | where {|b| ($filters | is-empty) or ($filters | any {|f| $b.id | str starts-with $f }) }
 		| where {|b| $using == null or ($b.steps? | default "" | split row ";" | any { str trim | split row ":" | first | $in == $using }) }
 	if $list {
@@ -51,6 +56,11 @@ def main [
 	let picked = $picked | where { (item-os $in) in [null $os] }
 	let not_vm = if $vm { $picked | where { $in.not_vm? != null } | each {|b| {id: $b.id, status: "not-vm", checks: 0, fails: [], rule: $b.rule, file: $b.file} } } else { [] }
 	let picked = if $vm { $picked | where { $in.not_vm? == null } } else { $picked }
+	# Under Wayland (tests/linux/linux.nu --wayland) a client can't place its windows or learn that
+	# they're minimized; items that need that count apart.
+	let wayland = ($env.DUI_WAYLAND? | default "") == "1"
+	let not_wayland = if $wayland { $picked | where { $in.not_wayland? != null } | each {|b| {id: $b.id, status: "not-wayland", checks: 0, fails: [], rule: $b.rule, file: $b.file} } } else { [] }
+	let picked = if $wayland { $picked | where { $in.not_wayland? == null } } else { $picked }
 	let runnable = $picked | where {|b| ($b.steps? | default "") != "" }
 	let built = $runnable | get -o app | each { default "gallery" } | uniq | par-each --threads $threads {|app|
 		let bin = build $out $app
@@ -78,25 +88,30 @@ def main [
 	# unless --fresh.
 	let free = $runnable | where { $in.bundle? != true }
 	let window = $free | where { shows-window $in }
-	let rest = $free | where { not (shows-window $in) }
-	let jobs = if $fresh {
-		$rest | each {|b| {items: [$b], serve: false} }
-	} else {
-		let served = $rest | where { servable $in }
-		let alone = $rest | where { not (servable $in) } | each {|b| {items: [$b], serve: false, est: ($times | get -o $b.id | default 1000)} }
-		batches $served $times $threads | append $alone | sort-by -r est
+	# Windows has one clipboard for the whole session, so the tests that may use it take turns.
+	let clip = if $os == "windows" { $free | where { not (shows-window $in) and (uses-clipboard $in) } } else { [] }
+	let clip_ids = $clip | each { $in.id }
+	let rest = $free | where { not (shows-window $in) and $in.id not-in $clip_ids }
+	let plan = {|items: list, threads: int|
+		if $fresh {
+			$items | each {|b| {items: [$b], serve: false} }
+		} else {
+			let served = $items | where { servable $in }
+			let alone = $items | where { not (servable $in) } | each {|b| {items: [$b], serve: false, est: ($times | get -o $b.id | default 1000)} }
+			batches $served $times $threads | append $alone | sort-by -r est
+		}
 	}
 	let lanes = [
 		{threads: 1, jobs: ($window | each {|b| {items: [$b], serve: false} })}
-		{threads: $threads, jobs: $jobs}
-	]
-	let results = $lanes | enumerate | par-each --threads 2 {|lane|
+		{threads: $threads, jobs: (do $plan $rest $threads)}
+	] | append (if ($clip | is-empty) { [] } else { [{threads: 1, jobs: (do $plan $clip 1)}] })
+	let results = $lanes | enumerate | par-each --threads ($lanes | length) {|lane|
 		$lane.item.jobs | enumerate | par-each --threads $lane.item.threads {|j|
 			let job = $j.item
 			let app = $job.items.0.app? | default "gallery"
 			let bin = $built | where app == $app | get bin.0
 			let run = {|| if $job.serve { run-batch $out $job.items $clock $bin } else { [(run-one $out $job.items.0 $clock $bin)] } }
-			if $os == "mac" { do $run } else { with-display (100 + $lane.index * 1000 + $j.index) $run }
+			if $os == "linux" { with-display (100 + $lane.index * 1000 + $j.index) $run } else { do $run }
 		} | flatten
 	} | flatten
 	# A bundle's tests share its OS state, like its delivered notifications, so they run in turn.
@@ -116,7 +131,7 @@ def main [
 	}
 	$bundled | each {|b| unbundle $b.bin } | ignore
 	let manual = $picked | where {|b| ($b.steps? | default "") == "" } | each {|b| {id: $b.id, status: "manual", checks: 0, fails: [], rule: $b.rule, file: $b.file} }
-	let results = $results | append $manual | append $later | append $other | append $not_vm | sort-by id
+	let results = $results | append $manual | append $later | append $other | append $not_vm | append $not_wayland | sort-by id
 	# Items left out by --changed keep their last result.
 	let results = if $changed {
 		let ran = $results | get id
@@ -149,32 +164,59 @@ def main [
 		later: ($g | where status == "later" | length)
 		other_os: ($g | where status == "other" | length)
 		not_vm: ($g | where status == "not-vm" | length)
+		not_wayland: ($g | where status == "not-wayland" | length)
 		flaky: ($g | where flaky? != null | length)
 	} }
 	print ($summary | table)
 	let failed = $results | where status == "fail" | length
-	print $"($results | where status == 'pass' | length) passed, ($failed) failed, ($manual | length) manual, ($later | length) later, ($other | length) for the other OS, ($not_vm | length) not in the VM, ($results | where flaky? != null | length) flaky; details in ($out)/results.json"
+	print $"($results | where status == 'pass' | length) passed, ($failed) failed, ($manual | length) manual, ($later | length) later, ($other | length) for the other OS, ($not_vm | length) not in the VM, ($not_wayland | length) not on Wayland, ($results | where flaky? != null | length) flaky; details in ($out)/results.json"
 	if $failed > 0 { exit 1 }
 }
 
-# Drops the steps that run as Windows or Linux, from a platform:windows or platform:linux step to the
-# next platform:mac. A test left with no checks, or marked later, waits until dui targets those platforms.
-def mac-only [b: record]: nothing -> record {
-	if ($b.later? != null) or not ($b.steps? | default "" | str contains "platform:") { return $b }
-	let kept = $b.steps | split row ";" | reduce -f {mac: true, out: []} {|s, acc|
+# Drops the steps that run under a platform's rules the run doesn't check, from its platform: step to
+# the next kept one. An item marked later runs once it has steps for a kept platform other than
+# macOS; one left with no checks waits as later.
+def platform-sections [b: record, keep: list<string>]: nothing -> record {
+	let steps = $b.steps? | default ""
+	let name = {|p| if $p == "win" { "windows" } else { $p } }
+	let others = $keep | where $it != mac
+	let b = if $b.later? != null and ($others | any {|p| $steps =~ $"platform:($p)\\b" }) { $b | reject later } else { $b }
+	if ($b.later? != null) or not ($steps | str contains "platform:") { return $b }
+	let kept = $steps | split row ";" | reduce -f {on: true, out: []} {|s, acc|
 		let step = $s | str trim
 		if ($step | str starts-with "platform:") {
-			let mac = ($step | str substring 9..) not-in [windows win linux]
-			{mac: $mac, out: (if $mac { $acc.out | append $s } else { $acc.out })}
-		} else if $acc.mac {
-			{mac: true, out: ($acc.out | append $s)}
+			let on = (do $name ($step | str substring 9..)) in $keep
+			{on: $on, out: (if $on { $acc.out | append $s } else { $acc.out })}
+		} else if $acc.on {
+			{on: true, out: ($acc.out | append $s)}
 		} else {
 			$acc
 		}
 	} | get out
 	if not ($kept | any { str trim | $in starts-with "expect" or $in starts-with "audit:" }) {
-		return ($b | insert later "Only checks Windows or Linux")
+		return ($b | insert later $"Only checks platforms this run leaves out \(($keep | str join ', ') kept\)")
 	}
+	$b | update steps ($kept | str join ";")
+}
+
+# Drops the steps from a platform:!os step to the next platform: step when the run is on that OS,
+# and the marker itself everywhere: what holds on every OS but one, whose own section says what it
+# does instead. The rules in force don't change.
+def not-os-sections [b: record, os: string]: nothing -> record {
+	let steps = $b.steps? | default ""
+	if not ($steps | str contains "platform:!") { return $b }
+	let kept = $steps | split row ";" | reduce -f {on: true, out: []} {|s, acc|
+		let step = $s | str trim
+		if ($step | str starts-with "platform:!") {
+			{on: (($step | str substring 10..) != $os), out: $acc.out}
+		} else if ($step | str starts-with "platform:") {
+			{on: true, out: ($acc.out | append $s)}
+		} else if $acc.on {
+			{on: true, out: ($acc.out | append $s)}
+		} else {
+			$acc
+		}
+	} | get out
 	$b | update steps ($kept | str join ";")
 }
 
@@ -186,6 +228,11 @@ def item-os [b: record]: nothing -> any {
 # Whether the app shows its window for these steps, as script_app_shows_window in dui/sdl_script_app.odin decides.
 def shows-window [b: record]: nothing -> bool {
 	$b.steps =~ '(^|;)\s*(window:(?!blur|focus)|resizelive|expect-window-state|expect-window-pos|expect-window-on-screen|expect-key-window|app:|dock:|menu:|expect-menu-item|expect-ax-attr:window\|AXMain|ax-watch:AX(Focused|Main)WindowChanged)'
+}
+
+# Whether the steps may touch the clipboard: its steps, the copy and paste keys, or a Copy or Paste menu item.
+def uses-clipboard [b: record]: nothing -> bool {
+	$b.steps =~ '(?i)clip|pasteboard|\+(c|x|v|insert|delete)\b|\b(copy|cut|paste)'
 }
 
 def missing-steps [items: list]: nothing -> table {
@@ -203,20 +250,21 @@ def missing-steps [items: list]: nothing -> table {
 # Builds examples/<app> or tests/behaviours/apps/<app>; returns the binary, or "" if it doesn't build.
 def build [out: string, app: string]: nothing -> string {
 	let src = if ($"examples/($app)" | path exists) { $"examples/($app)" } else { $"tests/behaviours/apps/($app)" }
-	let bin = $"($out)/bin/($app)"
-	# On Linux the tests build dui from the source; the dist is the Mac's.
+	let exe = if $nu.os-info.name == windows { ".exe" } else { "" }
+	let bin = $"($out)/bin/($app)($exe)"
+	# On Linux and Windows the tests build dui from the source; the dist is the Mac's.
 	let libs = if $nu.os-info.name == macos { "build/dist" } else { "." }
 	if ($bin | path exists) {
 		let newest = ls ...(glob $"{($src),(if $libs == "." { "dui" } else { $"($libs)/dui" })}/**/*.{odin,a}") | get modified | math max
 		if (ls $bin | get modified.0) > $newest { return $bin }
 	}
-	let tmp = $"($bin).($nu.pid)"
+	let tmp = $"($out)/bin/($app).($nu.pid)($exe)"
 	let res = ^odin build $src $"-out:($tmp)" -o:speed -use-separate-modules -define:DUI_TEST=true ...($env.DUI? | default $"-collection:libs=($libs)" | split row " ") | complete
 	if $res.exit_code != 0 {
 		print $"build of ($app) failed:\n($res.stderr)"
 		return ""
 	}
-	^mv -f $tmp $bin
+	mv -f $tmp $bin
 	$bin
 }
 
@@ -333,7 +381,7 @@ def run-batch [out: string, items: list, clock: string, bin: string]: nothing ->
 	}
 	let batch = $"($dir)/($items.0.id).batch"
 	$lines | str join (char nl) | save -f $batch
-	^perl -e 'alarm shift; exec @ARGV' (($items | length) * 60 + 60) $bin $"--dui-serve=($batch)" | complete | ignore
+	limited (($items | length) * 60 + 60) $bin $"--dui-serve=($batch)" | ignore
 	$items | each {|b|
 		let base = $"($dir)/($b.id)"
 		if not ($"($base).code" | path exists) {
@@ -370,7 +418,7 @@ def launch [bin: string, steps: string, args: list<string>, first?: record] {
 	mut first = $first
 	loop {
 		let todo = $steps
-		let res = if $first != null { $first } else { ^perl -e 'alarm shift; exec @ARGV' 60 $bin ...$args $"--dui-do=($todo)" | complete }
+		let res = if $first != null { $first } else { limited 60 $bin ...$args $"--dui-do=($todo)" }
 		$first = null
 		$stdout += $res.stdout
 		$stderr += $res.stderr
@@ -384,6 +432,26 @@ def launch [bin: string, steps: string, args: list<string>, first?: record] {
 		}
 		$steps = $next.0 | str replace -r '^(relaunch|kill): ' '' | default -e "idle"
 	}
+}
+
+# Runs the binary to completion, killed after the seconds. Windows has no perl, so there the run is
+# a job the runner kills; its result comes through a file, as job recv would make parallel runs wait
+# on each other.
+def limited [seconds: int, bin: string, ...args: string]: nothing -> record {
+	if $nu.os-info.name != windows {
+		return (^perl -e 'alarm shift; exec @ARGV' $seconds $bin ...$args | complete)
+	}
+	let res = $env.TEMP | path join $"dui-run-(random uuid).nuon"
+	let job = job spawn { ^$bin ...$args | complete | to nuon | save -f $res }
+	let deadline = (date now) + ($seconds * 1sec)
+	while ($job in (job list | get id)) and (date now) < $deadline { sleep 50ms }
+	if ($job in (job list | get id)) {
+		job kill $job
+		return {stdout: "", stderr: $"killed after ($seconds) seconds\n", exit_code: 124}
+	}
+	let r = open $res
+	rm -f $res
+	$r
 }
 
 def after-exit [rest: string]: nothing -> list<string> {

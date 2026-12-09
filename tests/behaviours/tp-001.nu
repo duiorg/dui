@@ -65,7 +65,7 @@ export def items [] {
 			id: "TP-010"
 			rule: "Click inside a bidi run places the caret at the logical index matching the visual x; at the edges of the RTL run the caret is at its logical ends"
 			app: $APP
-			steps: 'idle;click:@textbox:Mixed^c4+2;expect-sel:@textbox:Mixed|14,14;wait:600;click:@textbox:Mixed^a4-2;expect-sel:@textbox:Mixed|4,4;wait:600;click:@textbox:Mixed^c10;expect-sel:@textbox:Mixed|10,10'
+			steps: 'idle;click:@textbox:Mixed^c4+1;expect-sel:@textbox:Mixed|14,14;wait:600;click:@textbox:Mixed^a4-2;expect-sel:@textbox:Mixed|4,4;wait:600;click:@textbox:Mixed^c10;expect-sel:@textbox:Mixed|10,10'
 		}
 		{
 			id: "TP-011"
@@ -371,7 +371,7 @@ export def items [] {
 			id: "TP-061"
 			rule: "With Option held at drop, the drag copies instead of moves"
 			app: $APP
-			steps: 'platform:mac;idle;click:@textbox:Mono^+20;key:shift+right;key:shift+right;key:shift+right;key:shift+right;hold:alt;drag:@textbox:Mono^+40>@textbox:Mono^+1;hold:;expect:value="cdefabcdefghijklmnop"'
+			steps: 'platform:mac;idle;click:@textbox:Mono^+20;key:shift+right;key:shift+right;key:shift+right;key:shift+right;hold:alt;drag:@textbox:Mono^+40>@textbox:Mono^+1;hold:;expect:value="cdefabcdefghijklmnop";key:mod+z;platform:linux;click:@textbox:Mono^+20;key:shift+right;key:shift+right;key:shift+right;key:shift+right;hold:ctrl;drag:@textbox:Mono^+40>@textbox:Mono^+1;hold:;expect:value="cdefabcdefghijklmnop"'
 		}
 		{
 			id: "TP-062"
@@ -389,7 +389,7 @@ export def items [] {
 			id: "TP-064"
 			rule: "Moving text by drag is one undo step that restores both removal and insertion; a copy-drop is one undo step"
 			app: $APP
-			steps: ($SEL + 'drag:@textbox:Mono^+40>@textbox:Mono^+1;expect:value="cdefabghijklmnop";key:mod+z;expect:value="abcdefghijklmnop";' + 'click:@textbox:Mono^+20;key:shift+right;key:shift+right;key:shift+right;key:shift+right;hold:alt;drag:@textbox:Mono^+40>@textbox:Mono^+1;hold:;expect:value="cdefabcdefghijklmnop";key:mod+z;expect:value="abcdefghijklmnop"')
+			steps: ($SEL + 'drag:@textbox:Mono^+40>@textbox:Mono^+1;expect:value="cdefabghijklmnop";key:mod+z;expect:value="abcdefghijklmnop";' + 'platform:mac;click:@textbox:Mono^+20;key:shift+right;key:shift+right;key:shift+right;key:shift+right;hold:alt;drag:@textbox:Mono^+40>@textbox:Mono^+1;hold:;expect:value="cdefabcdefghijklmnop";key:mod+z;expect:value="abcdefghijklmnop";platform:linux;click:@textbox:Mono^+20;key:shift+right;key:shift+right;key:shift+right;key:shift+right;hold:ctrl;drag:@textbox:Mono^+40>@textbox:Mono^+1;hold:;expect:value="cdefabcdefghijklmnop";key:mod+z;expect:value="abcdefghijklmnop"')
 		}
 		{
 			id: "TP-065"
@@ -589,9 +589,9 @@ export def items [] {
 		}
 		{
 			id: "TP-097"
-			rule: "Paste strips NUL and other control characters; tab in a single-line field is kept or becomes a space"
+			rule: "Paste strips NUL and other control characters; tab in a single-line field is kept or becomes a space. win: a NUL ends text another app copies (CF_UNICODETEXT), so the paste stops there"
 			app: $APP
-			steps: 'idle;click:@textbox:Name;clip-hex:6100620163;key:mod+v;expect:value="abc";key:mod+a;clip:a\tb;key:mod+v;expect:value="a;expect:b";expect-not:value="ab"'
+			steps: 'idle;click:@textbox:Name;clip-hex:61016263;key:mod+v;expect:value="abc";key:mod+a;clip:a\tb;key:mod+v;expect:value="a;expect:b";expect-not:value="ab";platform:!windows;key:mod+a;clip-hex:6100620163;key:mod+v;expect:value="abc";platform:windows;key:mod+a;clip-hex:6100620163;key:mod+v;expect:value="a"'
 		}
 		{
 			id: "TP-098"

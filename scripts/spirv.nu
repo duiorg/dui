@@ -3,13 +3,15 @@
 # Vulkan, from gpu.wgsl: naga writes GLSL, which combines each texture with its sampler as SDL's
 # Vulkan backend binds them, then glslang compiles it after the resources get SDL's sets: the
 # vertex uniform at set 1; in the fragment stage the textures (the ramp, then the slots) from set 2
-# binding 0, then the glyph storage. Also compiles the GPU test's region shader (tests/gpu).
+# binding 0, then the glyph storage. Also compiles the region shaders of the GPU test (tests/gpu)
+# and the gpu example.
 # naga's GLSL has no binding arrays, so the slots become separate textures picked by a switch.
-# Needs naga and glslangValidator, so it runs in the Linux image (tests/linux/test.nu); the
-# outputs aren't committed.
+# Needs naga and glslangValidator (glslang in its Windows release), so it runs in the Linux image
+# (tests/linux/test.nu) and on Windows after tests/windows/setup.nu; the outputs aren't committed.
 
 def main [] {
 	cd ($env.FILE_PWD | path join ..)
+	let glslang = if (which glslangValidator | is-empty) { "glslang" } else { "glslangValidator" }
 	let tmp = mktemp -d
 	try {
 		open --raw dui/gpu.wgsl | decode utf-8 | unroll_slots | save -f $"($tmp)/gpu.wgsl"
@@ -19,8 +21,9 @@ def main [] {
 			^naga --keep-coordinate-space --entry-point $entry --profile core450 $"($tmp)/gpu.wgsl" $glsl
 			let fixed = open --raw $glsl | lines | each {|l| if $stage == vert { vertex_line $l } else { fragment_line $l } }
 			($fixed | str join "\n") + "\n" | save -f $glsl
-			^glslangValidator -V --quiet -S $stage -o $"dui/gpu.($stage).spv" $glsl
-			^glslangValidator -V --quiet -S $stage -o $"tests/gpu/region.($stage).spv" $"tests/gpu/region.($stage)"
+			^$glslang -V --quiet -S $stage -o $"dui/gpu.($stage).spv" $glsl
+			^$glslang -V --quiet -S $stage -o $"tests/gpu/region.($stage).spv" $"tests/gpu/region.($stage)"
+			^$glslang -V --quiet -S $stage -o $"examples/gpu/rings.($stage).spv" $"examples/gpu/rings.($stage)"
 		}
 	} finally {
 		rm -rf $tmp

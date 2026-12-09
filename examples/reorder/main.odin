@@ -60,7 +60,10 @@ tasks :: proc(ui: ^dui.UI, state: ^State) {
 	section(
 		ui,
 		"List",
-		"reorder wraps the list, reorder_item each row. The dragged row follows the pointer on one axis and the others slide out of the way. Click, Cmd+click and Shift+click select rows; dragging a selected row moves them all. Escape cancels.",
+		fmt.tprintf(
+			"reorder wraps the list, reorder_item each row. The dragged row follows the pointer on one axis and the others slide out of the way. Click, %s+click and Shift+click select rows; dragging a selected row moves them all. Escape cancels.",
+			ui.host.platform == .Mac ? "Cmd" : "Ctrl",
+		),
 	)
 	result: dui.Reorder
 	list := dui.Box {

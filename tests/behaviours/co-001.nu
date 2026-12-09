@@ -37,12 +37,12 @@ export def items [] {
 			steps: (steps [
 				'click:@option:Kiwi'
 				(fsel "Kiwi")
-				'hold:cmd'
+				'hold:mod'
 				'click:@option:Melon'
 				'hold:'
 				(fsel "Melon")
 				(sel "Kiwi")
-				'hold:cmd'
+				'hold:mod'
 				'click:@option:Fig'
 				'hold:'
 				(fsel "Fig")
@@ -63,10 +63,10 @@ export def items [] {
 			needs: "multi-select listbox (Multi fruits)"
 			steps: (steps [
 				'click:@option:Kiwi'
-				'hold:cmd'
+				'hold:mod'
 				'click:@option:Melon'
 				'hold:'
-				'hold:cmd'
+				'hold:mod'
 				'click:@option:Kiwi'
 				'hold:'
 				(foc "Kiwi")
@@ -85,7 +85,7 @@ export def items [] {
 			needs: "multi-select listbox (Multi fruits)"
 			steps: (steps [
 				'click:@option:Kiwi'
-				'hold:cmd'
+				'hold:mod'
 				'click:@option:Kiwi'
 				'hold:'
 				(unsel "Kiwi")
@@ -141,10 +141,10 @@ export def items [] {
 			needs: "multi-select listbox (Multi fruits)"
 			steps: (steps [
 				'click:@option:Lime'
-				'hold:cmd'
+				'hold:mod'
 				'click:@option:Kiwi'
 				'hold:'
-				'hold:shift+cmd'
+				'hold:shift+mod'
 				'click:@option:Fig'
 				'hold:'
 				(sel "Lime")
@@ -185,7 +185,7 @@ export def items [] {
 			needs: "multi-select listbox (Multi fruits)"
 			steps: (steps [
 				'click:@option:Melon'
-				'hold:cmd'
+				'hold:mod'
 				'click:@listbox:Multi fruits~'
 				'hold:'
 				(fsel "Melon")
@@ -200,7 +200,7 @@ export def items [] {
 			needs: "multi-select listbox (Multi fruits)"
 			steps: (steps [
 				'click:@option:Kiwi'
-				'hold:cmd'
+				'hold:mod'
 				'click:@option:Melon'
 				'hold:'
 				'press:@option:Kiwi'
@@ -228,7 +228,7 @@ export def items [] {
 			app: "co-001"
 			steps: (steps [
 				'click:@option:Banana'
-				'hold:cmd'
+				'hold:mod'
 				'click:@option:Mango'
 				'hold:'
 				(fsel "Mango")
@@ -288,7 +288,7 @@ export def items [] {
 				(says "Row clicks: 2")
 				'key:down'
 				(says "Row clicks: 2")
-				'hold:cmd'
+				'hold:mod'
 				'click:@option:Mango'
 				'hold:'
 				(says "Row clicks: 2")
@@ -440,7 +440,7 @@ export def items [] {
 			rule: "Cmd+Up goes to the first row and Cmd+Down to the last (macOS equivalent of Home/End on laptops); fn+Up/Down is Page Up/Down."
 			app: "co-001"
 			steps: (steps [
-				'click:@option:Banana'
+				'platform:mac' 'click:@option:Banana'
 				'key:cmd+down'
 				(fsel "Strawberry")
 				'key:cmd+up'

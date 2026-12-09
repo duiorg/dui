@@ -110,19 +110,19 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 			}
 		}
 	}
-	if dui.shortcut(ui, {.Cmd}, .C) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .C) {
 		state.hits[0] += 1
 	}
-	if dui.shortcut(ui, {.Cmd}, .V) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .V) {
 		state.hits[1] += 1
 	}
-	if dui.shortcut(ui, {.Cmd}, .X) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .X) {
 		state.hits[2] += 1
 	}
-	if dui.shortcut(ui, {.Cmd}, .A) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .A) {
 		state.hits[3] += 1
 	}
-	if dui.shortcut(ui, {.Cmd}, .Z) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .Z) {
 		state.hits[4] += 1
 	}
 }

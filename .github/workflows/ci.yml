@@ -1,0 +1,235 @@
+# Builds and tests dui on each platform, then merges the platform libraries into one zip
+# (scripts/dist.nu), checks it by building an app against it (scripts/check-zip.nu) and, for a
+# pushed tag, attaches it to that tag's GitHub Release. See RELEASING.md.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NU_VERSION: "0.117.0"
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+
+jobs:
+  macos:
+    runs-on: macos-15
+    env:
+      LIBS_CACHE: ${{ github.workspace }}/build/libs-cache
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hustcer/setup-nu@v3
+        with:
+          version: ${{ env.NU_VERSION }}
+      - uses: jdx/mise-action@v5
+      - name: Install ffmpeg (test:video)
+        run: brew install ffmpeg
+      - name: Deps hash
+        id: deps
+        shell: nu {0}
+        run: |
+          $"stamp=(^nu deps/build.nu stamp | str trim)\n" | save -a $env.GITHUB_OUTPUT
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/libs-cache
+            deps/.cache/accesskit
+          key: deps-macos-arm64-${{ steps.deps.outputs.stamp }}-${{ hashFiles('deps/accesskit.nu') }}
+      # The behaviour, e2e and a11y tests drive real windows and the Accessibility API: not here.
+      - name: Test
+        run: mise run test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lib-macos-arm64
+          path: dui/libdui_darwin_arm64.a
+          if-no-files-found: error
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hustcer/setup-nu@v3
+        with:
+          version: ${{ env.NU_VERSION }}
+      # Everything runs in the image tests/linux builds, as it does locally (linux.nu sets
+      # LIBS_CACHE to build/linux/libs).
+      - name: Build the Linux image
+        run: nu tests/linux/linux.nu
+      - name: Deps hash
+        id: deps
+        shell: nu {0}
+        run: |
+          let stamp = ^nu tests/linux/linux.nu nu deps/build.nu stamp | lines | last | str trim
+          $"stamp=($stamp)\n" | save -a $env.GITHUB_OUTPUT
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/linux/libs
+            deps/.cache/linux/accesskit
+          key: deps-linux-${{ matrix.arch }}-${{ steps.deps.outputs.stamp }}-${{ hashFiles('deps/accesskit.nu') }}
+      - name: Test (unit, GPU and e2e on lavapipe under Xvfb)
+        run: nu tests/linux/linux.nu nu tests/linux/test.nu
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: linux-${{ matrix.arch }}-e2e
+          path: build/linux/e2e
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lib-linux-${{ matrix.arch }}
+          path: |
+            dui/libdui_linux_${{ matrix.arch }}.a
+            dui/gpu.vert.spv
+            dui/gpu.frag.spv
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2025
+    env:
+      LIBS_CACHE: ${{ github.workspace }}\build\libs-cache
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: C:\tools
+          key: tools-windows-${{ hashFiles('tests/windows/setup.nu', 'tests/windows/bootstrap.ps1', 'mise.toml', 'deps/resvg_ffi/rust-toolchain.toml') }}
+      # Nushell, Odin, Rust, CMake, Ninja, naga, glslang, the Vulkan loader and lavapipe, onto
+      # GITHUB_PATH; the image has Visual Studio with the C++ tools.
+      - name: Install the toolchain
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows\bootstrap.ps1
+
+      # Informational: does Windows' own software renderer (WARP, all a PC without a GPU has) draw
+      # dui's Direct3D 12 shaders? It crashes on them on Arm and under emulation.
+      - name: Direct3D 12 on the runner's own WARP (tests/d3d12)
+        id: inbox_warp
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: nu {0}
+        run: |
+          mkdir build
+          ^odin build tests/d3d12 -vet -out:build/d3d12.exe
+          cp (^odin root | str trim | path join vendor sdl3 SDL3.dll) build/
+          ^(pwd | path join build d3d12.exe) build/d3d12.png o+e> build/d3d12-inbox.log
+      - name: Report the WARP result
+        if: always()
+        shell: nu {0}
+        run: |
+          let outcome = "${{ steps.inbox_warp.outcome }}"
+          let log = if ("build/d3d12-inbox.log" | path exists) { open --raw build/d3d12-inbox.log | decode utf-8 } else { "" }
+          print $log
+          let verdict = if $outcome == "success" { "draws correctly" } else { $"($outcome): crashed, hung \(10 min limit\) or drew wrong" }
+          $"### Direct3D 12 on inbox WARP\n\n`tests/d3d12` ($verdict).\n\n```\n($log)\n```\n" | save -a $env.GITHUB_STEP_SUMMARY
+
+      - name: Deps hash
+        id: deps
+        shell: nu {0}
+        run: |
+          $"stamp=(^nu deps/build.nu stamp | str trim)\n" | save -a $env.GITHUB_OUTPUT
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/libs-cache
+            deps/.cache/windows/accesskit
+          key: deps-windows-amd64-${{ steps.deps.outputs.stamp }}-${{ hashFiles('deps/accesskit.nu') }}
+      - name: Test (unit, GPU and e2e on Vulkan with lavapipe)
+        run: nu tests/windows/test.nu
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: windows-e2e
+          path: build/windows/e2e
+
+      # Non-blocking for now: the same tests and tests/d3d12 on Direct3D 12, with Microsoft's
+      # redistributable WARP (test.nu --d3d12 fetches it).
+      - name: Test on Direct3D 12 (redistributable WARP)
+        id: d3d12
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 45
+        shell: nu {0}
+        run: |
+          mkdir build/windows
+          let res = do { ^nu tests/windows/test.nu --d3d12 } | complete
+          $res.stdout + $res.stderr | save -f build/windows/d3d12.log
+          print $res.stdout $res.stderr
+          let verdict = if $res.exit_code == 0 { "pass" } else { $"fail \(exit code ($res.exit_code)\)" }
+          let tail = $res.stdout | lines | last 6 | str join "\n"
+          $"### Direct3D 12 on redistributable WARP\n\n`tests/windows/test.nu --d3d12`: ($verdict)\n\n```\n($tail)\n```\n" | save -a $env.GITHUB_STEP_SUMMARY
+          exit $res.exit_code
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.d3d12.outcome != 'skipped' }}
+        with:
+          name: windows-d3d12
+          path: |
+            build/windows/d3d12.log
+            build/windows/e2e
+            build/d3d12*.png
+            build/d3d12-inbox.log
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lib-windows-amd64
+          path: dui/libdui_windows_amd64.lib
+          if-no-files-found: error
+
+  zip:
+    needs: [macos, linux, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hustcer/setup-nu@v3
+        with:
+          version: ${{ env.NU_VERSION }}
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: odin
+      # The libraries and the SPIR-V shaders, into dui/ beside the committed Metal and DXIL ones.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: lib-*
+          path: dui
+          merge-multiple: true
+      - name: Zip
+        shell: nu {0}
+        run: |
+          let tag = if "${{ github.ref_type }}" == "tag" { ["--version" "${{ github.ref_name }}"] } else { [] }
+          ^nu scripts/dist.nu --all ...$tag
+          ls build/dui*.zip
+      - name: Build an app against the zip (Linux x86_64)
+        shell: nu {0}
+        run: ^nu scripts/check-zip.nu (glob build/dui*.zip | first)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dui-zip
+          path: build/dui*.zip
+          if-no-files-found: error
+      - name: Attach to the GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        shell: nu {0}
+        run: |
+          let zip = glob build/dui*.zip | first
+          if (^gh release view $env.TAG | complete).exit_code == 0 {
+            ^gh release upload $env.TAG $zip --clobber
+          } else {
+            ^gh release create $env.TAG $zip --verify-tag --title $env.TAG --generate-notes
+          }

@@ -146,7 +146,7 @@ export def items [] {
 			id: "WP-314"
 			rule: "Items that do not fit collapse into a » overflow menu in order, with their state kept"
 			needs: "no toolbar widget; fixture as in WP-309"
-			steps: 'idle;click:@option:Text;idle;click:@button:Bold;size:340x600;wait:300;expect-not:button "Bold";click:@button:»;expect:menuitem "Bold" checked;expect:menuitem "Italic"'
+			steps: 'idle;click:@option:Text;idle;click:@button:Bold;size:400x600;wait:300;expect-not:button "Bold";click:@button:»;expect:menuitem "Bold" checked;expect:menuitem "Italic"'
 		}
 		{
 			id: "WP-315"
@@ -376,7 +376,7 @@ export def items [] {
 			id: "WP-354"
 			rule: "An overflowing trail collapses its middle items into a menu, keeps the first and last, and Escape closes the menu"
 			needs: "no breadcrumb widget in dui"
-			steps: 'idle;click:@option:Layout;idle;expect:navigation "Breadcrumb";size:320x600;wait:300;expect:link "Home";expect:text "Settings";expect-not:link "Projects";click:@button:Show hidden levels;wait:100;expect:menuitem "Projects";key:esc;wait:100;expect-not:menuitem "Projects"'
+			steps: 'idle;click:@option:Layout;idle;expect:navigation "Breadcrumb";size:380x600;wait:300;expect:link "Home";expect:text "Settings";expect-not:link "Projects";click:@button:Show hidden levels;wait:100;expect:menuitem "Projects";key:esc;wait:100;expect-not:menuitem "Projects"'
 		}
 		{
 			id: "WP-355"

@@ -331,8 +331,7 @@ process_pointer :: proc(ui: ^UI) {
 		for id in hit_chain(ui) {
 			if .Scroll_Y not_in prev_get(ui, id).flags do continue
 
-			if click_target == sub_id(id, SCROLLBAR_TAG) ||
-			   click_target == sub_id(id, SCROLLBAR_TAG + 0x100) {
+			if scrollbar_part(id, click_target) {
 				focus_target = 0
 				keep_focus = true
 			}
@@ -355,9 +354,7 @@ process_pointer :: proc(ui: ^UI) {
 		for id in hit_chain(ui) {
 			flags := prev_get(ui, id).flags
 			if .Scroll_Y in flags {
-				on_bar =
-					click_target == sub_id(id, SCROLLBAR_TAG) ||
-					click_target == sub_id(id, SCROLLBAR_TAG + 0x100)
+				on_bar = scrollbar_part(id, click_target)
 				if !on_control || on_bar do ui.scroll_click = id
 				break
 			}

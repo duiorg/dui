@@ -325,3 +325,29 @@ submenu_pick_restores_root_trigger :: proc(t: ^testing.T) {
 	testing.expect(t, !dt.has(&harness, .Menu, ""), "menus closed")
 	testing.expect(t, dt.focused(&harness).label == "Actions", "focus back on Actions")
 }
+
+@(test)
+menu_shortcut_follows_platform :: proc(t: ^testing.T) {
+	for platform in ([?]dui.Platform{.Mac, .Linux}) {
+		state: M_App
+		harness: dt.Harness
+		dt.start(&harness, m_app, &state, platform = platform)
+
+		dt.click_on(&harness, .Menu_Item, "File")
+		shown := dt.find(&harness, .Menu_Item, "New").shortcut
+		primary := dui.Mod.Cmd
+		if platform == .Linux {
+			testing.expect_value(t, shown, "Ctrl+N")
+			// ⌘ means the primary modifier there, never the Super key.
+			dt.key(&harness, .N, {.Cmd})
+			testing.expect_value(t, state.last, "")
+			primary = .Ctrl
+		} else {
+			testing.expect_value(t, shown, "⌘N")
+		}
+		dt.key(&harness, .N, {primary})
+		testing.expect_value(t, state.last, "file.new")
+
+		dt.stop(&harness)
+	}
+}

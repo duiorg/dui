@@ -72,7 +72,7 @@ export def items [] {
 		{
 			id: "SY-232"
 			rule: "Shortcuts match letters by logical key on Latin layouts (Cmd-Z is the key labelled Z on AZERTY), and fall back to the physical position when the layout has no Latin letters (Cmd-C still copies in Russian)"
-			steps: ($TEXT + "click:@textbox:Notes;input-source:French (AZERTY);type:abc;key:cmd+z;expect-not:value=\"abc\";input-source:Russian;click:@textbox:Notes;paste:abc;key:cmd+a;key:cmd+c;expect-clip:abc")
+			steps: ($TEXT + "click:@textbox:Notes;input-source:French (AZERTY);type:abc;key:mod+z;expect-not:value=\"abc\";input-source:Russian;click:@textbox:Notes;paste:abc;key:mod+a;key:mod+c;expect-clip:abc")
 			needs: "input-source: is proposed"
 		}
 		{
@@ -86,7 +86,7 @@ export def items [] {
 			id: "SY-234"
 			rule: "Shortcuts with punctuation (Cmd-[, Cmd-/, Cmd-+) work on layouts where the character needs Shift or sits elsewhere (German)"
 			app: "sy-214"
-			steps: "idle;click:@textbox:Notes;input-source:German;keytext:cmd+shift+7|/;expect:Last: Help shortcut"
+			steps: "idle;click:@textbox:Notes;input-source:German;keytext:mod+shift+7|/;expect:Last: Help shortcut"
 		}
 		{
 			id: "SY-235"
@@ -97,7 +97,7 @@ export def items [] {
 		{
 			id: "SY-236"
 			rule: "IME composition shows marked text at the caret and does not leak raw keys to shortcuts (candidate window placement is manual)"
-			steps: ($FORMS + "click:@textbox:Name;compose:ni;expect-marked:@textbox:Name|ni;key:cmd+a;expect-marked:@textbox:Name|ni;type:你;expect-marked:@textbox:Name|none;expect:value=\"你\"")
+			steps: ($FORMS + "click:@textbox:Name;compose:ni;expect-marked:@textbox:Name|ni;key:mod+a;expect-marked:@textbox:Name|ni;type:你;expect-marked:@textbox:Name|none;expect:value=\"你\"")
 		}
 		{
 			id: "SY-237"
@@ -137,13 +137,13 @@ export def items [] {
 		{
 			id: "SY-250"
 			rule: "Copy writes plain text plus rich formats (RTF/HTML) from rich fields; plain fields write plain text only"
-			steps: ($DOC + "tpl:@text:Rich text with mixed styles;key:cmd+c;expect-pasteboard:public.html;expect-pasteboard:public.utf8-plain-text;click:@option:Text;idle;click:@textbox:Scratch;paste:plain;key:cmd+a;key:cmd+c;expect-pasteboard-not:public.html;expect-pasteboard:public.utf8-plain-text")
+			steps: ($DOC + "tpl:@text:Rich text with mixed styles;key:mod+c;expect-pasteboard:public.html;expect-pasteboard:public.utf8-plain-text;click:@option:Text;idle;click:@textbox:Scratch;paste:plain;key:mod+a;key:mod+c;expect-pasteboard-not:public.html;expect-pasteboard:public.utf8-plain-text")
 			needs: "dui writes plain text only"
 		}
 		{
 			id: "SY-251"
 			rule: "Paste negotiates the richest format the target accepts and falls back to plain text"
-			steps: ($TEXT + "click:@textbox:Scratch;clip-html:<b>Ada</b> Lovelace;key:cmd+v;expect:value=\"Ada Lovelace\";expect-not:value=\"<b>\"")
+			steps: ($TEXT + "click:@textbox:Scratch;clip-html:<b>Ada</b> Lovelace;key:mod+v;expect:value=\"Ada Lovelace\";expect-not:value=\"<b>\"")
 		}
 		{
 			id: "SY-253"
@@ -155,7 +155,7 @@ export def items [] {
 		{
 			id: "SY-254"
 			rule: "File copies from Finder appear as file URLs; paste yields the list of files (multiple)"
-			steps: ($TEXT + "clip-files:examples/gallery/assets/landscape.png|examples/gallery/assets/portrait.png;expect-pasteboard:public.file-url;click:@textbox:Scratch;key:cmd+v;expect-files:2|landscape.png|portrait.png")
+			steps: ($TEXT + "clip-files:examples/gallery/assets/landscape.png|examples/gallery/assets/portrait.png;expect-pasteboard:public.file-url;click:@textbox:Scratch;key:mod+v;expect-files:2|landscape.png|portrait.png")
 			needs: "clip-files: and expect-files: are proposed; paths with spaces and NFC/NFD names are not covered yet"
 		}
 		{
@@ -169,7 +169,7 @@ export def items [] {
 			id: "SY-256"
 			rule: "Clipboard watchers share a single watch, do no reads when no one listens, and stop at shutdown"
 			app: "sy-214"
-			steps: "expect-clip-reads:0;clip:a;wait:800;expect-clip-reads:0;key:cmd+q;expect-app:quit"
+			steps: "expect-clip-reads:0;clip:a;wait:800;expect-clip-reads:0;platform:mac;key:cmd+q;expect-app:quit"
 			needs: "dui has no clipboard watch API; expect-clip-reads: is proposed"
 		}
 		{
@@ -190,23 +190,23 @@ export def items [] {
 			id: "SY-259"
 			rule: "Clipboard changes made by the app itself are marked and can be ignored"
 			app: "sy-214-doc"
-			steps: "idle;click:@textbox:Notes;paste:mine;key:cmd+a;key:cmd+c;wait:300;expect-clip-own:1;expect-clip-changes:0"
+			steps: "idle;click:@textbox:Notes;paste:mine;key:mod+a;key:mod+c;wait:300;expect-clip-own:1;expect-clip-changes:0"
 			needs: "expect-clip-own: is proposed"
 		}
 		{
 			id: "SY-260"
 			rule: "Lazy (promised) clipboard data uses a provider called when pasted, and provider failures yield empty data, not a crash"
-			steps: ($TEXT + "click:@textbox:Notes;paste:lazy;key:cmd+a;key:cmd+c;expect-clip-provider:0;expect-clip:lazy;expect-clip-provider:1;clip-fail-provider:on;click:@textbox:Notes;key:cmd+a;key:cmd+c;click:@textbox:Scratch;key:cmd+v;expect-clip-provider:1;expect-not:textbox \"Scratch\" value=\"lazy\";clip-fail-provider:off")
+			steps: ($TEXT + "click:@textbox:Notes;paste:lazy;key:mod+a;key:mod+c;expect-clip-provider:0;expect-clip:lazy;expect-clip-provider:1;clip-fail-provider:on;click:@textbox:Notes;key:mod+a;key:mod+c;click:@textbox:Scratch;key:mod+v;expect-clip-provider:1;expect-not:textbox \"Scratch\" value=\"lazy\";clip-fail-provider:off")
 		}
 		{
 			id: "SY-261"
 			rule: "When another app takes the clipboard, the provider is released and no stale data is served"
-			steps: ($TEXT + "click:@textbox:Scratch;paste:promised;key:cmd+a;key:cmd+c;clip-other:theirs;wait:300;expect-clip:theirs;expect-clip-provider:0")
+			steps: ($TEXT + "click:@textbox:Scratch;paste:promised;key:mod+a;key:mod+c;clip-other:theirs;wait:300;expect-clip:theirs;expect-clip-provider:0")
 		}
 		{
 			id: "SY-262"
 			rule: "A failed write does not clear the existing clipboard content"
-			steps: ($TEXT + "clip:keep;clip-fail:on;click:@textbox:Scratch;paste:x;key:cmd+a;key:cmd+c;clip-fail:off;expect-clip:keep")
+			steps: ($TEXT + "clip:keep;clip-fail:on;click:@textbox:Scratch;paste:x;key:mod+a;key:mod+c;clip-fail:off;expect-clip:keep")
 			needs: "clip-fail:on|off is proposed"
 		}
 		{
@@ -217,7 +217,7 @@ export def items [] {
 		{
 			id: "SY-264"
 			rule: "Copying from a password field is disabled, or marked concealed"
-			steps: ($FORMS + "click:@password:Password;paste:hunter2;key:cmd+a;key:cmd+c;expect-clip-safe:hunter2")
+			steps: ($FORMS + "click:@password:Password;paste:hunter2;key:mod+a;key:mod+c;expect-clip-safe:hunter2")
 			needs: "expect-clip-safe: is proposed (passes when the clipboard lacks the text or is marked concealed)"
 		}
 		{
@@ -225,7 +225,7 @@ export def items [] {
 			only: "mac"
 			rule: "Clipboard content persists after the app quits (promised data is resolved on quit before exit)"
 			app: "sy-214"
-			steps: "click:@textbox:Notes;paste:persisted;key:cmd+a;key:cmd+c;key:cmd+q;expect-app:quit;expect-clip-persisted:persisted"
+			steps: "click:@textbox:Notes;paste:persisted;key:mod+a;key:mod+c;key:cmd+q;expect-app:quit;expect-clip-persisted:persisted"
 			needs: "expect-clip-persisted: is checked by the harness after exit"
 		}
 		{
@@ -241,14 +241,14 @@ export def items [] {
 		{
 			id: "SY-268"
 			rule: "Large clipboard payloads (100 MB text) do not hang the UI"
-			steps: ($TEXT + "clip-size:100MB;click:@textbox:Scratch;frames:mark;key:cmd+v;idle;expect-sel:@textbox:Scratch|32767,32767;expect-frame-ms:250;click:@option:Forms;idle;expect:heading \"Forms\"")
+			steps: ($TEXT + "clip-size:100MB;click:@textbox:Scratch;frames:mark;key:mod+v;idle;expect-sel:@textbox:Scratch|32767,32767;expect-frame-ms:250;click:@option:Forms;idle;expect:heading \"Forms\"")
 			needs: "clip-size: is proposed"
 		}
 		{
 			id: "SY-269"
 			only: "mac"
 			rule: "Drag and drop: dragging text out of the app into another app provides the right pasteboard types and a drag image"
-			steps: ($TEXT + "click:@textbox:Notes;paste:drag me;key:cmd+a;drag-out:@textbox:Notes^+10>desktop;expect-drag-types:public.utf8-plain-text;expect-drag-image:shown")
+			steps: ($TEXT + "click:@textbox:Notes;paste:drag me;key:mod+a;drag-out:@textbox:Notes^+10>desktop;expect-drag-types:public.utf8-plain-text;expect-drag-image:shown")
 		}
 		{
 			id: "SY-270"
@@ -273,13 +273,13 @@ export def items [] {
 			id: "SY-273"
 			only: "mac"
 			rule: "Escape during a drag cancels it, and the source gets an end event with no operation"
-			steps: ($TEXT + "click:@textbox:Notes;paste:dragme;key:cmd+a;dragesc:@textbox:Notes^+10>@textbox:Right to left;expect-drag-end:none;expect:value=\"dragme\"")
+			steps: ($TEXT + "click:@textbox:Notes;paste:dragme;key:mod+a;dragesc:@textbox:Notes^+10>@textbox:Right to left;expect-drag-end:none;expect:value=\"dragme\"")
 		}
 		{
 			id: "SY-274"
 			only: "mac"
 			rule: "Drag begins only after a movement threshold, so ordinary clicks do not start drags"
-			steps: ($TEXT + "click:@textbox:Notes;paste:abc;key:cmd+a;drag:@textbox:Notes^+10>@textbox:Notes^+12;expect-drag:none;expect:value=\"abc\"")
+			steps: ($TEXT + "click:@textbox:Notes;paste:abc;key:mod+a;drag:@textbox:Notes^+10>@textbox:Notes^+12;expect-drag:none;expect:value=\"abc\"")
 		}
 		{
 			id: "SY-275"
@@ -319,7 +319,7 @@ export def items [] {
 			id: "SY-283"
 			rule: "A dialog opened while the window is closing or the app is quitting does not crash"
 			app: "sy-214"
-			steps: "click:@button:Choose file;key:cmd+q;expect-app:quit"
+			steps: "click:@button:Choose file;platform:mac;key:cmd+q;expect-app:quit"
 		}
 		{
 			id: "SY-284"
@@ -365,7 +365,7 @@ export def items [] {
 			id: "SY-291"
 			rule: "Closing a dirty document prompts Save, Don't Save or Cancel as a sheet"
 			app: "sy-214-doc"
-			steps: "click:@textbox:Notes;paste:x;key:cmd+w;expect:Save changes?;expect:Don't Save;expect:Cancel;click:@button:Cancel;expect-not:Save changes?"
+			steps: "click:@textbox:Notes;paste:x;platform:mac;key:cmd+w;expect:Save changes?;expect:Don't Save;expect:Cancel;click:@button:Cancel;expect-not:Save changes?;platform:linux;window:close;expect:Save changes?;expect:Don't Save;click:@button:Cancel;expect-not:Save changes?;expect-app:running"
 			needs: "dui has no close interception; the sheet wording is the expected text"
 		}
 		{
@@ -385,7 +385,7 @@ export def items [] {
 			id: "SY-298"
 			rule: "The app quits cleanly on Cmd-Q, Dock > Quit, logout and shutdown (applicationShouldTerminate), and cancels shutdown only if truly needed"
 			app: "sy-214"
-			steps: "key:cmd+q;expect-app:quit"
+			steps: "platform:mac;key:cmd+q;expect-app:quit"
 		}
 		{
 			id: "SY-299"
@@ -431,7 +431,7 @@ export def items [] {
 			id: "SY-333"
 			rule: "Every OS notification handler runs on the main thread and does nothing if the app is shutting down"
 			app: "sy-214"
-			steps: "click:@button:Ping;wait:300;expect-app:running;key:cmd+q;expect-app:quit"
+			steps: "click:@button:Ping;wait:300;expect-app:running;platform:mac;key:cmd+q;expect-app:quit"
 			needs: "dui has no notification handler; Cmd-Q is needed while a notification is in flight"
 		}
 		{
@@ -451,7 +451,7 @@ export def items [] {
 			id: "SY-336"
 			rule: "An app that watches quit_requested is asked on Cmd-Q instead of quitting, and quits when it calls quit"
 			app: "sy-336"
-			steps: "idle;key:cmd+q;idle;expect:Asked to quit: 1;expect-app:running;click:@button:Quit now;idle;expect-app:quit"
+			steps: "idle;platform:mac;key:cmd+q;idle;expect:Asked to quit: 1;expect-app:running;platform:linux;window:close;idle;expect:Asked to quit: 2;expect-app:running;platform:mac;click:@button:Quit now;idle;expect-app:quit"
 		}
 		{
 			id: "SY-337"

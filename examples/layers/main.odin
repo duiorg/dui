@@ -140,7 +140,7 @@ status :: proc(ui: ^dui.UI, state: ^State) {
 		fmt.tprintf("layer_takes_pointer: %v", dui.layer_takes_pointer(ui)),
 		fmt.tprintf("ui.open_layers: %d", len(ui.open_layers)),
 		fmt.tprintf("Escape seen by the app: %d", state.escapes),
-		fmt.tprintf("⌘Z seen by the app: %d", state.undos),
+		fmt.tprintf("%s seen by the app: %d", dui.shortcut_glyphs(ui, "⌘Z"), state.undos),
 	}
 	if dui.column(
 		ui,
@@ -158,7 +158,7 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 		state.escapes += 1
 		state.swatches = false
 	}
-	if dui.key_pressed(ui, .Z, {.Cmd}) {
+	if dui.key_pressed(ui, .Z, {dui.primary_mod(ui)}) {
 		state.undos += 1
 		if len(state.marks) > 0 {
 			pop(&state.marks)
@@ -169,7 +169,10 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 		dui.heading(ui, "Layers")
 		dui.muted(
 			ui,
-			"layer puts any panel above everything. With keep_focus the tool palette and its color popover leave focus, Escape and shortcuts to the app, and their buttons use focusable = false. Click the canvas, pick a tool or color, then press ⌘Z or Escape. Turn keep_focus off to compare.",
+			fmt.tprintf(
+				"layer puts any panel above everything. With keep_focus the tool palette and its color popover leave focus, Escape and shortcuts to the app, and their buttons use focusable = false. Click the canvas, pick a tool or color, then press %s or Escape. Turn keep_focus off to compare.",
+				dui.shortcut_glyphs(ui, "⌘Z"),
+			),
 		)
 		if dui.row(ui, {gap = 16, align = .Center}) {
 			dui.toggle_switch(ui, "keep_focus", &state.keep)

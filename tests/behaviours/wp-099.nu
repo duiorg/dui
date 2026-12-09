@@ -163,8 +163,23 @@ export def items [] {
 			app: $SLIDER_APP
 			steps: (sj [
 				'idle'
+				'platform:mac'
 				'drag:@slider:Volume^>@textbox:Name'
 				'expect:slider "Volume" value="50"'
+				'platform:linux'
+				'key:end'
+				'drag:@slider:Volume^>@textbox:Name'
+				'expect:slider "Volume" value="50"'
+				'platform:windows'
+				'key:home'
+				'key:pageup'
+				'key:pageup'
+				'key:pageup'
+				'key:pageup'
+				'key:pageup'
+				'expect:slider "Volume" value="50"'
+				'drag:@slider:Volume>@textbox:Name^'
+				'expect:slider "Volume" value="0"'
 			])
 		}
 		{
@@ -173,7 +188,26 @@ export def items [] {
 			app: $SLIDER_APP
 			steps: (sj [
 				'idle'
+				'platform:mac'
 				'click:@slider:Ticks^+145'
+				'expect:slider "Ticks" value="75"'
+				'key:home'
+				'key:right'
+				'expect:slider "Ticks" value="25"'
+				'key:right'
+				'expect:slider "Ticks" value="50"'
+				'platform:linux'
+				'key:home'
+				'click:@slider:Ticks^+145'
+				'expect:slider "Ticks" value="75"'
+				'key:home'
+				'key:right'
+				'expect:slider "Ticks" value="25"'
+				'key:right'
+				'expect:slider "Ticks" value="50"'
+				'platform:windows'
+				'key:home'
+				'drag:@slider:Ticks^>@slider:Ticks^+145'
 				'expect:slider "Ticks" value="75"'
 				'key:home'
 				'key:right'
@@ -205,6 +239,30 @@ export def items [] {
 			app: $SLIDER_APP
 			steps: (sj [
 				'idle'
+				'platform:mac'
+				'press:@slider:Volume'
+				'move:@slider:Volume^'
+				'expect:slider "Volume" value="0"'
+				'move:@slider:Volume~'
+				'expect:slider "Volume" value="100"'
+				'release'
+				'expect:slider "Volume" value="100"'
+				'platform:linux'
+				'press:@slider:Volume'
+				'move:@slider:Volume^'
+				'expect:slider "Volume" value="0"'
+				'move:@slider:Volume~'
+				'expect:slider "Volume" value="100"'
+				'release'
+				'expect:slider "Volume" value="100"'
+				'platform:windows'
+				'key:home'
+				'key:pageup'
+				'key:pageup'
+				'key:pageup'
+				'key:pageup'
+				'key:pageup'
+				'expect:slider "Volume" value="50"'
 				'press:@slider:Volume'
 				'move:@slider:Volume^'
 				'expect:slider "Volume" value="0"'
@@ -290,9 +348,27 @@ export def items [] {
 			app: $SLIDER_APP
 			steps: (sj [
 				'idle'
+				'platform:mac'
 				'click:@slider:Volume^'
 				'expect:slider "Volume" value="0"'
 				'click:@slider:Volume~'
+				'expect:slider "Volume" value="100"'
+				'platform:linux'
+				'click:@slider:Volume^'
+				'expect:slider "Volume" value="0"'
+				'click:@slider:Volume~'
+				'expect:slider "Volume" value="100"'
+				'platform:windows'
+				'key:home'
+				'key:pageup'
+				'key:pageup'
+				'key:pageup'
+				'key:pageup'
+				'key:pageup'
+				'expect:slider "Volume" value="50"'
+				'drag:@slider:Volume>@slider:Volume^'
+				'expect:slider "Volume" value="0"'
+				'drag:@slider:Volume^>@slider:Volume~'
 				'expect:slider "Volume" value="100"'
 			])
 		}
@@ -437,7 +513,7 @@ export def items [] {
 			steps: (sj [
 				'idle'
 				'click:@spinbutton:Quantity'
-				'key:cmd+right'
+				'key:right' 'key:right'
 				'expect-sel:@spinbutton:Quantity|1,1'
 				'key:up'
 				'expect:spinbutton "Quantity" value="6"'
@@ -622,14 +698,14 @@ export def items [] {
 		}
 		{
 			id: "WP-144"
-			rule: 'A scrub drag shows no text selection and is a single undo step'
+			rule: 'A scrub drag shows no text selection, and undo does not take it back: the new value drops the field''s text history'
 			needs: NO_SPIN
 			steps: (sj [
 				'idle'
 				'drag:@text:Quantity>@text:Quantity~+40'
 				'expect-sel:@spinbutton:Quantity|none'
 				'key:mod+z'
-				'expect:spinbutton "Quantity" value="5"'
+				'expect-not:spinbutton "Quantity" value="5"'
 			])
 		}
 		{

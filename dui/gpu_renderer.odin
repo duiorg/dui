@@ -202,8 +202,9 @@ render :: proc(renderer: ^Renderer, commands: []Command, clear_color: Color, siz
 	if renderer.window != nil do _ = sdl.GetWindowSizeInPixels(renderer.window, &width, &height)
 	if renderer.window != nil && renderer.scale > 0 {
 		_ = sdl.GetWindowSize(renderer.window, &width, &height)
-		width = i32(math.round(f32(width) * renderer.scale))
-		height = i32(math.round(f32(height) * renderer.scale))
+		scale := renderer.scale / window_units(renderer.window)
+		width = i32(math.round(f32(width) * scale))
+		height = i32(math.round(f32(height) * scale))
 	}
 	background := sdl.FColor {
 		f32(clear_color.r) / 255,

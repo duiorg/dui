@@ -276,7 +276,7 @@ export def items [] {
 			id: "AX-044"
 			rule: "A disabled text field is distinct from read-only: read-only text stays focusable, selectable and copyable"
 			app: "ax-001"
-			steps: 'idle;expect:textbox "Code" disabled;click:@textbox:Code;idle;expect-not:textbox "Code" focused;click:@textbox:Locked;key:cmd+a;expect-sel:@textbox:Locked|0,11;key:cmd+c;expect-clip:Locked text'
+			steps: 'idle;expect:textbox "Code" disabled;click:@textbox:Code;idle;expect-not:textbox "Code" focused;click:@textbox:Locked;key:mod+a;expect-sel:@textbox:Locked|0,11;key:mod+c;expect-clip:Locked text'
 		}
 		{
 			id: "AX-045"

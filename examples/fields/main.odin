@@ -38,10 +38,13 @@ search :: proc(ui: ^dui.UI, app_state: ^State) {
 	section(
 		ui,
 		"Custom adornments",
-		"field_begin, field_text and field_end put any content around the text. Press ⌘K anywhere: dui.focus works on the field's id even before it is drawn.",
+		fmt.tprintf(
+			"field_begin, field_text and field_end put any content around the text. Press %s anywhere: dui.focus works on the field's id even before it is drawn.",
+			dui.shortcut_glyphs(ui, "⌘K"),
+		),
 	)
 	search_id := dui.id(ui, "search")
-	if dui.shortcut(ui, {.Cmd}, .K) do dui.focus(ui, search_id)
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .K) do dui.focus(ui, search_id)
 
 	dui.field_begin(
 		ui,
@@ -57,7 +60,7 @@ search :: proc(ui: ^dui.UI, app_state: ^State) {
 			dui.focus(ui, search_id)
 		}
 	} else {
-		dui.kbd(ui, "⌘K")
+		dui.kbd(ui, dui.shortcut_glyphs(ui, "⌘K"))
 	}
 
 	dui.field_end(ui)

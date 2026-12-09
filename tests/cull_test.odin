@@ -108,6 +108,27 @@ cull_keeps_state :: proc(t: ^testing.T) {
 	testing.expect_value(t, state.next, 1)
 }
 
+// A resize unculls the rows to measure them at the new width; the same frame culls the far ones
+// again, so the next frame (a pointer move that needs none) shows the same tree.
+@(test)
+cull_resize_settles_in_its_frame :: proc(t: ^testing.T) {
+	state := Cull_App {
+		count = 100,
+	}
+	harness: dt.Harness
+	dt.start(&harness, cull_app, &state)
+	defer dt.stop(&harness)
+
+	dt.advance(&harness, 0.1)
+	harness.size = {1200, 800}
+	dt.frame(&harness)
+	settled := len(harness.out.a11y)
+	dt.frame(&harness)
+	testing.expect(t, !harness.out.a11y_changed, "the tree settled in the resize frame")
+	testing.expect_value(t, len(harness.out.a11y), settled)
+	testing.expect(t, dui.culled_count(&harness.ui) > 0, "far rows culled again")
+}
+
 @(test)
 cull_resize_matches_full_layout :: proc(t: ^testing.T) {
 	culled_state := Cull_App {

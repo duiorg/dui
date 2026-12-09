@@ -17,7 +17,7 @@ State :: struct {
 }
 
 app :: proc(ui: ^dui.UI, state: ^State) {
-	if dui.shortcut(ui, {.Cmd}, .K) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .K) {
 		state.cmd_k += 1
 	}
 

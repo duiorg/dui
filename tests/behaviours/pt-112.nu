@@ -98,7 +98,7 @@ export def items [] {
 			id: "PT-131"
 			rule: "Drag with Alt/Option held toggles copy; the cursor badge updates live when the key changes mid-drag without a mouse move."
 			app: "pt-112-drag"
-			steps: "idle;press:@button:Item A^+20;move:@group:Drop zone;hold:alt;wait:100;expect:Operation: copy;hold:;wait:100;expect:Operation: move;release"
+			steps: "idle;platform:mac;press:@button:Item A^+20;move:@group:Drop zone;hold:alt;wait:100;expect:Operation: copy;hold:;wait:100;expect:Operation: move;key:esc;release;idle;platform:linux;press:@button:Item A^+20;move:@group:Drop zone;hold:ctrl;wait:100;expect:Operation: copy;hold:;wait:100;expect:Operation: move;key:esc;release"
 		}
 		{
 			id: "PT-132"

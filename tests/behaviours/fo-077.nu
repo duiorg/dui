@@ -327,7 +327,7 @@ export def items [] {
 		{
 			id: "FO-132"
 			rule: "macOS: Cmd+. is an alias of Escape for cancel in dialogs, sheets and menus"
-			steps: $"($GALLERY_OVERLAYS)click:@Open popover;wait:50;expect:popover \"Dimensions\";key:cmd+.;idle;expect-not:popover \"Dimensions\";click:@Edit profile;wait:50;expect:dialog \"Edit profile\" modal;key:cmd+.;idle;expect-not:dialog \"Edit profile\""
+			steps: $"($GALLERY_OVERLAYS)platform:mac;click:@Open popover;wait:50;expect:popover \"Dimensions\";key:cmd+.;idle;expect-not:popover \"Dimensions\";click:@Edit profile;wait:50;expect:dialog \"Edit profile\" modal;key:cmd+.;idle;expect-not:dialog \"Edit profile\""
 		}
 		{
 			id: "FO-133"

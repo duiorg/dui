@@ -6,22 +6,15 @@ odin = "dev-2026-12"
 DUI = "-collection:libs=build/dist"
 
 [tasks.deps]
-description = "Build SDL3, HarfBuzz, FreeType, SheenBidi, libunibreak and resvg, fetch AccessKit, and merge them into dui/libdui.a"
-sources = ["deps/build.nu", "deps/accesskit.nu", "deps/config/*", "deps/resvg_ffi/Cargo.*", "deps/resvg_ffi/src/*"]
-outputs = ["dui/libdui.a"]
+description = "Build SDL3, HarfBuzz, FreeType, SheenBidi, libunibreak and resvg, fetch AccessKit, and merge them into dui/libdui_darwin_arm64.a"
+sources = ["deps/build.nu", "deps/accesskit.nu", "deps/config/*", "deps/patches/*", "deps/resvg_ffi/Cargo.*", "deps/resvg_ffi/src/*"]
+outputs = ["dui/libdui_darwin_arm64.a"]
 run = "deps/build.nu"
 
 [tasks.dist]
-description = "Copy dui and video into build/dist, and zip dui as build/dui-macos-arm64.zip"
+description = "Copy dui and video into build/dist, and zip dui with the platform libraries dui/ holds (scripts/dist.nu)"
 depends = ["deps"]
-sources = ["dui/**/*", "video/*", "LICENSE"]
-outputs = ["build/dui-macos-arm64.zip", "build/dist/dui/libdui.a", "build/dist/video/*"]
-shell = "nu -c"
-run = [
-  "mkdir build/dist/dui; rsync -a --delete --exclude gpu.wgsl --exclude '*.spv' --exclude libdui_linux.a dui/ LICENSE build/dist/dui/",
-  "rsync -a --delete video/ build/dist/video/",
-  "rm -f build/dui-macos-arm64.zip; cd build/dist; ^zip -qr ../dui-macos-arm64.zip dui",
-]
+run = "scripts/dist.nu"
 
 [tasks."demo:gallery"]
 description = "Run the gallery"
@@ -80,7 +73,7 @@ shell = "nu -c"
 run = 'mkdir build; odin build examples/gallery -vet -o:speed -out:build/gallery $env.DUI'
 
 [tasks.test]
-description = "Headless tests of the whole library, and a check that the Metal shader is current"
+description = "Headless tests of the whole library, and a check that the Metal and D3D12 shaders are current"
 depends = ["test:unit", "test:gpu", "test:shader", "test:video"]
 
 [tasks."test:unit"]
@@ -118,7 +111,7 @@ let save = if $base { 'base' } else { 'last' }
 
 [tasks."test:shader"]
 hide = true
-run = "scripts/msl.nu --check"
+run = ["scripts/msl.nu --check", "scripts/dxil.nu --check"]
 
 [tasks.shader]
 description = "Translate dui/gpu.wgsl into dui/gpu.metal"
@@ -126,9 +119,19 @@ sources = ["dui/gpu.wgsl", "scripts/msl.nu"]
 outputs = ["dui/gpu.metal"]
 run = "scripts/msl.nu"
 
+[tasks."shader:d3d12"]
+description = "Compile dui/gpu.wgsl into dui/gpu.*.dxil for Direct3D 12 (dxc, or Docker)"
+sources = ["dui/gpu.wgsl", "tests/gpu/region.hlsl", "examples/gpu/rings.hlsl", "scripts/dxil.nu"]
+outputs = ["dui/gpu.*.dxil", "tests/gpu/region.*.dxil", "examples/gpu/rings.*.dxil", "scripts/dxil.md5"]
+run = "scripts/dxil.nu"
+
 [tasks."test:linux"]
 description = "Unit, GPU and e2e tests on Linux, in Docker under a virtual X display (tests/linux)"
 run = "tests/linux/linux.nu nu tests/linux/test.nu"
+
+[tasks."test:windows"]
+description = "Unit, GPU and e2e tests on Windows, on the desktop of the UTM VM doui-win (tests/windows)"
+run = "tests/windows/vm.nu"
 
 [tasks.e2e]
 description = "Gallery driven with real SDL events, shots in build/e2e"

@@ -113,7 +113,7 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 					dui.badge(ui, "Badge")
 					dui.badge(ui, "Primary", .Primary)
 					dui.badge(ui, "Danger", .Danger)
-					dui.kbd(ui, "⌘K")
+					dui.kbd(ui, dui.shortcut_glyphs(ui, "⌘K"))
 					dui.link(ui, "A link")
 				}
 			}

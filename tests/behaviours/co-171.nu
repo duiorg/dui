@@ -102,14 +102,14 @@ export def items [] {
 			app: "co-171-table"
 			rule: "Cmd+click (Ctrl on win/linux) adds a secondary sort; again reverses it, a third removes it; a plain click returns to one column"
 			needs: "dui has no table widget"
-			steps: "idle;click:@columnheader:Name;hold:cmd;click:@columnheader:Size;hold:;expect-attr:@columnheader:Size|aria-sort=ascending;hold:cmd;click:@columnheader:Size;hold:;expect-attr:@columnheader:Size|aria-sort=descending;hold:cmd;click:@columnheader:Size;hold:;expect-attr:@columnheader:Size|aria-sort=none;click:@columnheader:Size;expect-attr:@columnheader:Name|aria-sort=none"
+			steps: "idle;click:@columnheader:Name;hold:mod;click:@columnheader:Size;hold:;expect-attr:@columnheader:Size|aria-sort=ascending;hold:mod;click:@columnheader:Size;hold:;expect-attr:@columnheader:Size|aria-sort=descending;hold:mod;click:@columnheader:Size;hold:;expect-attr:@columnheader:Size|aria-sort=none;click:@columnheader:Size;expect-attr:@columnheader:Name|aria-sort=none"
 		}
 		{
 			id: "CO-187"
 			app: "co-171-table"
 			rule: "Headers with several sort columns show their sort priority number"
 			needs: "dui has no table widget"
-			steps: "idle;click:@columnheader:Name;hold:cmd;click:@columnheader:Size;hold:;expect:columnheader \"Name\" value=\"1\";expect:columnheader \"Size\" value=\"2\""
+			steps: "idle;click:@columnheader:Name;hold:mod;click:@columnheader:Size;hold:;expect:columnheader \"Name\" value=\"1\";expect:columnheader \"Size\" value=\"2\""
 		}
 		{
 			id: "CO-188"
@@ -233,7 +233,7 @@ export def items [] {
 			app: "co-171-grid"
 			rule: "Spreadsheet style: Shift+click and Shift+arrow extend a block; Cmd+A selects all cells"
 			needs: "dui has no grid widget"
-			steps: "idle;click:@gridcell:A1;sclick:@gridcell:B2;expect-state:@gridcell:B2|selected;key:cmd+a;expect-state:@gridcell:C3|selected"
+			steps: "idle;click:@gridcell:A1;sclick:@gridcell:B2;expect-state:@gridcell:B2|selected;key:mod+a;expect-state:@gridcell:C3|selected"
 		}
 		{
 			id: "CO-206"
@@ -427,7 +427,7 @@ export def items [] {
 			id: "CO-236"
 			rule: "Selection is exposed as aria-selected; a multi-select container has aria-multiselectable"
 			app: "co-171-list"
-			steps: "idle;click:@option:Cherry;expect-state:@option:Cherry|selected;hold:cmd;click:@option:Elder;hold:;expect-attr:@listbox:Fruits|aria-multiselectable=true"
+			steps: "idle;click:@option:Cherry;expect-state:@option:Cherry|selected;hold:mod;click:@option:Elder;hold:;expect-attr:@listbox:Fruits|aria-multiselectable=true"
 		}
 		{
 			id: "CO-237"
@@ -475,7 +475,7 @@ export def items [] {
 			rule: "Cmd+A skips disabled rows"
 			app: "co-171-list"
 			needs: "the Fruits list is single-select; no select-all"
-			steps: "idle;click:@option:Apple;key:cmd+a;expect-state:@option:Cherry|selected;expect-not-state:@option:Banana|selected"
+			steps: "idle;click:@option:Apple;key:mod+a;expect-state:@option:Cherry|selected;expect-not-state:@option:Banana|selected"
 		}
 		{
 			id: "CO-245"

@@ -29,13 +29,13 @@ set_text :: proc(builder: ^strings.Builder, text: string) {
 }
 
 app :: proc(ui: ^dui.UI, state: ^State) {
-	if dui.shortcut(ui, {.Cmd}, .J) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .J) {
 		state.shortcuts += 1
 	}
-	if dui.shortcut(ui, {.Cmd}, .R) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .R) {
 		set_text(&state.name, "Quarterly report")
 	}
-	if dui.shortcut(ui, {.Cmd}, .L) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .L) {
 		set_text(&state.name, "Hi")
 	}
 

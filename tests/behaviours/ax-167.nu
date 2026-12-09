@@ -322,7 +322,7 @@ export def items [] {
 			id: "AX-225"
 			later: "Windows and Linux only; dui targets macOS for now"
 			rule: "win and linux: focus events fire with the focused node, once per change"
-			steps: 'platform:windows;idle;click:@option:Forms;idle;click:@textbox:Name;expect-focus-log:gained textbox "Name";platform:linux;click:@textbox:Email;expect-focus-log:gained textbox "Email"'
+			steps: 'idle;click:@option:Forms;idle;platform:windows;click:@textbox:Name;expect-focus-log:gained textbox "Name";platform:linux;click:@textbox:Email;expect-focus-log:gained textbox "Email"'
 		}
 		{
 			id: "AX-226"

@@ -53,14 +53,14 @@ export def items [] {
 			rule: "Scrollbar style follows the system setting 'Show scroll bars': overlay bars with a trackpad, legacy always-visible with a mouse; reacts to the setting and to device changes live"
 			app: "pt-222"
 			needs: "Only the system setting is scripted; trackpad versus mouse detection and live device changes need a person"
-			steps: ($BARS + 'display:scrollbars=always;idle;expect-bar:@scrollarea:Bars|shown;display:scrollbars=when-scrolling;idle;expect-bar:@scrollarea:Bars|hidden')
+			steps: ($BARS + 'platform:mac;display:scrollbars=always;idle;expect-bar:@scrollarea:Bars|shown;display:scrollbars=when-scrolling;idle;expect-bar:@scrollarea:Bars|hidden')
 		}
 		{
 			id: "PT-231"
 			rule: "Overlay bars fade in on scroll, on hover over the bar zone (thickening on pointer near), and fade out after ~0.5-1 s; they stay while dragged"
 			app: "pt-222"
 			needs: "Thickening near the pointer and staying while dragged are not in the dump"
-			steps: ($BARS + 'wheel:@scrollarea:Bars|-40;wait:100;expect-bar:@scrollarea:Bars|shown;move:5,5;wait:2500;expect-bar:@scrollarea:Bars|hidden')
+			steps: ($BARS + 'platform:mac;wheel:@scrollarea:Bars|-40;wait:100;expect-bar:@scrollarea:Bars|shown;move:5,5;wait:2500;expect-bar:@scrollarea:Bars|hidden;platform:linux;display:auto-hide-scrollbars=on;idle;expect-bar:@scrollarea:Bars|hidden;wheel:@scrollarea:Bars|40;wait:100;expect-bar:@scrollarea:Bars|shown;move:5,5;wait:2500;expect-bar:@scrollarea:Bars|hidden')
 		}
 		{
 			id: "PT-232"
@@ -108,19 +108,19 @@ export def items [] {
 			id: "PT-238"
 			rule: "Click on the track: 'Jump to the next page' (default) scrolls one page toward the click and repeats while held; 'Jump to the spot that's clicked' sets the thumb's centre at the click. The setting is read from the system (AppleScrollerPagingBehavior)"
 			app: "pt-222"
-			steps: ($BARS + 'display:paging=page;idle;wheel:@scrollarea:Bars|-40;idle;click:@scrollarea:Bars~-2;idle;expect-hidden:@button:Row 3;expect-hidden:@button:Row 40')
+			steps: ($BARS + 'display:paging=page;idle;wheel:@scrollarea:Bars|-40;idle;platform:mac;click:@scrollarea:Bars~-2;idle;expect-hidden:@button:Row 3;expect-hidden:@button:Row 40;platform:linux;wheel:@scrollarea:Bars|4000;idle;wheel:@scrollarea:Bars|-40;idle;click:@scrollarea:Bars~-2;idle;expect-hidden:@button:Row 3;expect-hidden:@button:Row 40;platform:windows;wheel:@scrollarea:Bars|4000;idle;wheel:@scrollarea:Bars|-40;idle;click:@scrollarea:Bars~-2-8;idle;expect-hidden:@button:Row 3;expect-hidden:@button:Row 40')
 		}
 		{
 			id: "PT-239"
 			rule: "Option+click on the track inverts the setting (page vs jump to spot)"
 			app: "pt-222"
-			steps: ($BARS + 'display:paging=page;idle;wheel:@scrollarea:Bars|-40;idle;aclick:@scrollarea:Bars~-2;idle;expect-visible:@button:Row 40')
+			steps: ($BARS + 'display:paging=page;idle;platform:mac;wheel:@scrollarea:Bars|-40;idle;aclick:@scrollarea:Bars~-2;idle;expect-visible:@button:Row 40;platform:linux;wheel:@scrollarea:Bars|4000;idle;wheel:@scrollarea:Bars|-40;idle;hold:shift;click:@scrollarea:Bars~-2;hold:;idle;expect-visible:@button:Row 40')
 		}
 		{
 			id: "PT-240"
 			rule: "Holding on the track repeats paging until the thumb reaches the pointer, then stops; the page step is ~viewport minus overlap"
 			app: "pt-222"
-			steps: ($BARS + 'display:paging=page;idle;wheel:@scrollarea:Bars|-40;idle;press:@scrollarea:Bars~-2;wait:2500;release;idle;expect-visible:@button:Row 40')
+			steps: ($BARS + 'display:paging=page;idle;wheel:@scrollarea:Bars|-40;idle;platform:mac;press:@scrollarea:Bars~-2;wait:2500;release;idle;expect-visible:@button:Row 40;platform:linux;wheel:@scrollarea:Bars|4000;idle;wheel:@scrollarea:Bars|-40;idle;press:@scrollarea:Bars~-2;wait:2500;release;idle;expect-visible:@button:Row 40;platform:windows;wheel:@scrollarea:Bars|4000;idle;wheel:@scrollarea:Bars|-40;idle;press:@scrollarea:Bars~-2-8;wait:2500;release;idle;expect-visible:@button:Row 40')
 		}
 		{
 			id: "PT-241"
@@ -188,7 +188,7 @@ export def items [] {
 			id: "PT-251"
 			rule: "Scroll bars show on hover only where the pointer is on the container (not the whole window), and VoiceOver/accessibility exposes them as scroll bars with values"
 			app: "pt-222"
-			steps: ($BARS + 'move:5,5;idle;expect-bar:@scrollarea:Bars|hidden;hover:@button:Row 2;idle;expect-bar:@scrollarea:Bars|shown;move:5,5;idle;expect-bar:@scrollarea:Bars|hidden;expect:scrollbar')
+			steps: ($BARS + 'platform:mac;move:5,5;idle;expect-bar:@scrollarea:Bars|hidden;hover:@button:Row 2;idle;expect-bar:@scrollarea:Bars|shown;move:5,5;idle;expect-bar:@scrollarea:Bars|hidden;expect:scrollbar;platform:linux;display:auto-hide-scrollbars=on;move:5,5;idle;expect-bar:@scrollarea:Bars|hidden;hover:@button:Row 2;idle;expect-bar:@scrollarea:Bars|shown;move:5,5;idle;expect-bar:@scrollarea:Bars|hidden;expect:scrollbar')
 		}
 		{
 			id: "PT-252"
@@ -483,8 +483,9 @@ export def items [] {
 			later: "Windows and Linux only; dui targets macOS for now"
 			rule: "win/linux: Wheel scroll lines per notch follow the system setting (SPI_GETWHEELSCROLLLINES, default 3; GTK), and WM_MOUSEHWHEEL gives horizontal wheels"
 			app: "pt-222"
-			needs: "Wheel lines per notch and horizontal wheels are not in dui or the steps yet"
-			steps: ('platform:windows;display:wheel-lines=3;' + $ROWS + 'remember:@text:Row 1;wheel:@scrollarea:Rows|-24;wait:400;expect-moved:@text:Row 1|40;' + 'click:@option:Wide;idle;remember:@text:Column 2;hwheel:@scrollarea:Wide|-24;wait:400;expect-moved:@text:Column 2|20')
+			needs: "dui reads no GTK setting; on Windows the characters per tilt (SPI_GETWHEELSCROLLCHARS) are read but not checked"
+			# 3 lines are 40 points, as a notch on macOS; one screen at a time is the window's height (700).
+			steps: ('platform:windows;' + $ROWS + 'display:wheel-lines=3;notch:@scrollarea:Rows|-1;wait:500;expect-offset:@scrollarea:Rows|0,40;display:wheel-lines=6;notch:@scrollarea:Rows|-1;wait:500;expect-offset:@scrollarea:Rows|0,120;display:wheel-lines=page;notch:@scrollarea:Rows|-1;wait:500;expect-offset:@scrollarea:Rows|0,820')
 		}
 		{
 			id: "PT-329"
@@ -503,7 +504,7 @@ export def items [] {
 			id: "PT-331"
 			later: "Windows and Linux only; dui targets macOS for now"
 			rule: "linux: middle-click paste of PRIMARY selection at the pointer; the selection does not overwrite the clipboard"
-			steps: 'platform:linux;clip:keep me;idle;click:@option:Document;idle;dbl:@text:Selection starts here^+10;mclick:@searchbox:Search notes;idle;expect-clip:keep me;expect:value="Selection"'
+			steps: 'platform:linux;clip:keep me;idle;click:@option:Document;idle;dbl:@text:Selection starts here^+10;mclick:@searchbox:Search notes;idle;expect-clip:keep me;expect:value="Selection";click:@option:Text;idle;dbl:@text:Immediate^+10;idle;expect-primary:Immediate'
 		}
 		{
 			id: "PT-332"

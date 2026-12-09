@@ -23,13 +23,13 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.shortcut(ui, {}, .X) {
 		state.window_x += 1
 	}
-	if dui.shortcut(ui, {.Cmd}, .K) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .K) {
 		state.cmd_k += 1
 	}
-	if dui.shortcut(ui, {.Cmd}, .W) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .W) {
 		state.closed += 1
 	}
-	if dui.shortcut(ui, {.Cmd}, .Z) {
+	if dui.shortcut(ui, {dui.primary_mod(ui)}, .Z) {
 		state.undone += 1
 	}
 	if state.armed > 0 && dui.shortcut(ui, {}, .K) {

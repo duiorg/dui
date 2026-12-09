@@ -174,7 +174,7 @@ Behaviours for single-line and multiline text fields, macOS first; `win/linux:` 
 - **TK-126** A keystroke refused by MaxLength leaves no undo step. — mygo maxlength_test.go:80
 - **TK-127** A run of Backspaces coalesces per editor policy; every non-typing edit (paste, cut, word-delete, Ctrl+K, Enter) is its own step. — mygo editor_navigation.go:277-281 record(true) for backspace
 - **TK-128** History is capped (mygo 200 steps); the oldest step is dropped silently. — mygo editor_history.go:86
-- **TK-129** If the app rewrites text right after typing, undo takes both back as one step; the step keeps at most one before/after pair however often the app sets the text. — mygo textarea_test.go:546, 578
+- **TK-129** If the app rewrites text right after typing, the field's undo history no longer fits the text and is dropped: undo leaves the app's text. — dui component_field.odin undo_check
 - **TK-130** Repeated Cmd+Z by key repeat steps back one step each; Cmd+Z during IME composition belongs to the IME. — mygo editor_input_test.go:44
 - **TK-131** Ctrl+T (transpose) is a single undo step. — W3C insertTranspose
 
@@ -339,7 +339,7 @@ Testable behaviours for pointer, selection, clipboard, IME and system text servi
 - **TP-094** Plain fields do not copy rich flavours; rich-capable fields copy RTF/HTML plus plain text, and paste into plain fields uses the plain flavour. — AppKit NSTextView richText
 - **TP-095** Paste in a plain field with only HTML/RTF on the clipboard pastes the text stripped of markup (derived plain text). — AppKit
 - **TP-096** Cmd+Shift+V / Cmd+Opt+Shift+V pastes and matches style (plain); in rich fields plain paste strips formatting. — AppKit; Chrome
-- **TP-097** Paste of NUL or other control chars (except tab and newline) strips them; tab in a single-line field is kept or turned into a space (document). — browser
+- **TP-097** Paste of NUL or other control chars (except tab and newline) strips them; tab in a single-line field is kept or turned into a space (document). win: a NUL ends text another app copies (CF_UNICODETEXT), so the paste stops there. — browser
 - **TP-098** Paste respects maxlength: truncates to remaining capacity by grapheme clusters, never splitting a cluster or surrogate pair; selection counted as freed capacity. — browser maxlength
 - **TP-099** Pasting very large text (e.g. 50 MB) does not freeze the UI beyond the layout cost; a limit may be applied with a defined result. (manual) — Flutter issue pitfalls
 - **TP-100** Pasting files/images: an app paste hook can take the clipboard before text insertion; if the hook replaces the text, it's inserted at the caret/selection in the same frame as one undo step. — mygo paste_test.go TestOnPasteReplaceText
@@ -367,8 +367,8 @@ Testable behaviours for pointer, selection, clipboard, IME and system text servi
 - **TP-116** Typing runs coalesce into one undo step until a pause, caret move, click, or focus change; a click breaks coalescing. — AppKit; Chrome
 - **TP-117** An IME composition commit is one undo step for the whole composition, not one per keystroke. — mygo ime_undo_test.go TestWidgetCompositionUndoesOnce
 - **TP-118** Undo while composing first cancels the composition rather than undoing an older step. (manual) — AppKit
-- **TP-119** Undo history survives app-side reformatting of the text (the app changing the text keeps undo consistent). — mygo textarea_test.go TestTextAreaUndoAppChanges
-- **TP-120** Programmatic text set by the app clears or logs undo per documented policy and the last undo step restores the original. — mygo textarea_test.go TestTextAreaUndoAppLog
+- **TP-119** When the app reformats the text, the field drops its undo history: undo changes nothing. — dui component_field.odin undo_check
+- **TP-120** Text set by the app drops the field's undo history: undo does not bring back what was there before. — dui component_field.odin undo_check
 - **TP-121** Undo stack is per field and is dropped when the field is destroyed or loses its identity; Cmd+Z on an unfocused field does nothing. — AppKit
 
 ### Appearance: selection, caret, scrolling
@@ -905,7 +905,7 @@ Testable per-widget behaviours for a desktop UI toolkit, macOS primary, `win/lin
 - **WP-141** Typing math expressions (e.g. "10+5*2") evaluated on commit is optional in design tools; invalid expression reverts. — Figma/Sketch convention (manual)
 - **WP-142** Wheel over a focused number field steps value by one step (scrolling up = increase); never when unfocused, to avoid accidental edits. — RA useNumberField isWheelDisabled; Chrome number input (manual)
 - **WP-143** Scrub-by-drag on the field's label (or icon) changes the value horizontally with a resize cursor; Shift = x10, Alt = x0.1; pointer wraps at the screen edge (pointer lock). — Figma/Sketch/Blender convention (manual)
-- **WP-144** Scrub drag shows no text selection or I-beam; one undo step per scrub gesture. — Figma convention (manual)
+- **WP-144** Scrub drag shows no text selection or I-beam; undo does not take a scrub back, as the new value drops the field's text history. — dui component_field.odin undo_check (manual)
 - **WP-145** Click on label without dragging focuses the field and selects the content. — design-tool convention; Apple HIG Text fields
 - **WP-146** Tab/click into a number field selects all text; typing replaces. — HIG Text fields (macOS full select on Tab)
 - **WP-147** Increment/decrement preserve unit suffix (e.g. "12 px") when units are supported. — RA useNumberField formatOptions (manual)
