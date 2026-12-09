@@ -705,9 +705,27 @@ fn spread_radii(r: vec4f, spread: f32) -> vec4f {
 // grow before it is drawn. params.y is a gaussian sigma in texels and params.z its axis (1 x,
 // 2 y), one pass of a separable blur. kinds.w: 1 keeps only the layer's alpha, in color1; 2 runs
 // the effect record at color0's bytes (layer_effects). kinds.y is a CSS blend mode with the
-// backdrop copied in slot extra.x over the same rect.
-fn layer_composite(v: Varyings, uv: vec2f, pos: vec2f) -> vec4f {
-	var color = layer_sample(v.kinds.z, uv, v.params.y, u32(v.params.z));
+// backdrop copied in slot extra.x over the same rect. An effect record with flag 16 draws the
+// layer through a perspective: the 3x3 after its matrix, row by row, maps `pos` to texels, and
+// uv.zw is the layer's size in texels, outside which nothing is drawn.
+fn layer_composite(v: Varyings, uv_in: vec2f, pos: vec2f) -> vec4f {
+	var uv = uv_in;
+	var reach = 1.0;
+	if ((v.kinds.w & 2u) != 0u) {
+		let b = vec4u(round(v.color0 * 255.0));
+		let at = b.x | (b.y << 8u) | (b.z << 16u) | (b.w << 24u);
+		if ((band(at) & 16u) != 0u) {
+			let h = at + 24u;
+			let w = word_f(h + 6u) * pos.x + word_f(h + 7u) * pos.y + word_f(h + 8u);
+			uv = vec2f(
+				(word_f(h) * pos.x + word_f(h + 1u) * pos.y + word_f(h + 2u)) / w,
+				(word_f(h + 3u) * pos.x + word_f(h + 4u) * pos.y + word_f(h + 5u)) / w);
+			let inside = clamp(vec2f(uv.x, uv.y) + 0.5, vec2f(0.0), vec2f(1.0))
+				* clamp(v.uv.zw - uv + 0.5, vec2f(0.0), vec2f(1.0));
+			reach = select(0.0, inside.x * inside.y, w > 0.0);
+		}
+	}
+	var color = layer_sample(v.kinds.z, uv, v.params.y, u32(v.params.z)) * reach;
 	if ((v.kinds.w & 1u) != 0u) {
 		color = premul(v.color1) * color.a;
 	}
