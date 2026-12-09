@@ -1797,40 +1797,54 @@ metal::float4 layer_composite(
             float _e73 = word_f(h_4 + 4u, bands, _buffer_sizes);
             float _e79 = word_f(h_4 + 5u, bands, _buffer_sizes);
             uv_2 = metal::float2((((_e52 * pos_1.x) + (_e57 * pos_1.y)) + _e63) / w_8, (((_e68 * pos_1.x) + (_e73 * pos_1.y)) + _e79) / w_8);
-            float _e84 = uv_2.x;
-            float _e86 = uv_2.y;
-            metal::float2 _e98 = uv_2;
-            metal::float2 inside_2 = metal::clamp(metal::float2(_e84, _e86) + metal::float2(0.5), metal::float2(0.0), metal::float2(1.0)) * metal::clamp((v_2.uv.zw - _e98) + metal::float2(0.5), metal::float2(0.0), metal::float2(1.0));
+            metal::float2 _e85 = word_v2_(h_4 + 9u, bands, _buffer_sizes);
+            float _e86 = word_f(h_4, bands, _buffer_sizes);
+            float _e88 = uv_2.x;
+            float _e91 = word_f(h_4 + 6u, bands, _buffer_sizes);
+            float _e96 = word_f(h_4 + 1u, bands, _buffer_sizes);
+            float _e98 = uv_2.x;
+            float _e101 = word_f(h_4 + 7u, bands, _buffer_sizes);
+            metal::float2 gu = metal::float2(_e86 - (_e88 * _e91), _e96 - (_e98 * _e101));
+            float _e107 = word_f(h_4 + 3u, bands, _buffer_sizes);
+            float _e109 = uv_2.y;
+            float _e112 = word_f(h_4 + 6u, bands, _buffer_sizes);
+            float _e117 = word_f(h_4 + 4u, bands, _buffer_sizes);
+            float _e119 = uv_2.y;
+            float _e122 = word_f(h_4 + 7u, bands, _buffer_sizes);
+            metal::float2 gv = metal::float2(_e107 - (_e109 * _e112), _e117 - (_e119 * _e122));
+            metal::float2 per_px = metal::max(metal::float2(metal::length(gu), metal::length(gv)) / metal::float2(metal::abs(w_8)), metal::float2(0.000001));
+            metal::float2 _e135 = uv_2;
+            metal::float2 _e145 = uv_2;
+            metal::float2 inside_2 = metal::clamp((_e135 / per_px) + metal::float2(0.5), metal::float2(0.0), metal::float2(1.0)) * metal::clamp(((_e85 - _e145) / per_px) + metal::float2(0.5), metal::float2(0.0), metal::float2(1.0));
             reach = (w_8 > 0.0) ? (inside_2.x * inside_2.y) : 0.0;
         }
     }
-    metal::float2 _e118 = uv_2;
-    metal::float4 _e124 = layer_sample(v_2.kinds.z, _e118, v_2.params.y, naga_f2u32(v_2.params.z), smp, slots);
-    float _e125 = reach;
-    color_3 = _e124 * _e125;
+    metal::float2 _e166 = uv_2;
+    metal::float4 _e172 = layer_sample(v_2.kinds.z, _e166, v_2.params.y, naga_f2u32(v_2.params.z), smp, slots);
+    float _e173 = reach;
+    color_3 = _e172 * _e173;
     if ((v_2.kinds.w & 1u) != 0u) {
-        metal::float4 _e135 = premul(v_2.color1_);
-        float _e137 = color_3.w;
-        color_3 = _e135 * _e137;
+        metal::float4 _e183 = premul(v_2.color1_);
+        float _e185 = color_3.w;
+        color_3 = _e183 * _e185;
     }
     if ((v_2.kinds.w & 2u) != 0u) {
         metal::uint4 b_9 = naga_f2u32(metal::rint(v_2.color0_ * 255.0));
         uint at_10 = ((b_9.x | (b_9.y << 8u)) | (b_9.z << 16u)) | (b_9.w << 24u);
         metal::float2 local_20 = (metal::float2x2(v_2.radii.xy, v_2.radii.zw) * pos_1) + v_2.radii_y.xy;
-        metal::float4 _e172 = color_3;
-        metal::float4 _e175 = layer_effects(at_10, _e172, local_20, v_2.radii_y.z, bands, _buffer_sizes);
-        color_3 = _e175;
+        metal::float4 _e220 = color_3;
+        metal::float4 _e223 = layer_effects(at_10, _e220, local_20, v_2.radii_y.z, bands, _buffer_sizes);
+        color_3 = _e223;
     }
     if (v_2.kinds.y != 0u) {
-        metal::float2 _e182 = uv_2;
-        metal::float2 _e185 = slot_size(v_2.extra.x, slots);
-        metal::float4 _e191 = sample_slot(v_2.extra.x, _e182 / _e185, metal::float2(0.0), metal::float2(0.0), smp, slots);
-        metal::float4 _e194 = color_3;
-        metal::float4 _e195 = blend_over(v_2.kinds.y, _e194, _e191);
-        color_3 = _e195;
+        metal::float2 _e232 = slot_size(v_2.extra.x, slots);
+        metal::float4 _e238 = sample_slot(v_2.extra.x, uv_in / _e232, metal::float2(0.0), metal::float2(0.0), smp, slots);
+        metal::float4 _e241 = color_3;
+        metal::float4 _e242 = blend_over(v_2.kinds.y, _e241, _e238);
+        color_3 = _e242;
     }
-    metal::float4 _e196 = color_3;
-    return _e196;
+    metal::float4 _e243 = color_3;
+    return _e243;
 }
 
 struct vsInput {

@@ -707,7 +707,7 @@ fn spread_radii(r: vec4f, spread: f32) -> vec4f {
 // the effect record at color0's bytes (layer_effects). kinds.y is a CSS blend mode with the
 // backdrop copied in slot extra.x over the same rect. An effect record with flag 16 draws the
 // layer through a perspective: the 3x3 after its matrix, row by row, maps `pos` to texels, and
-// uv.zw is the layer's size in texels, outside which nothing is drawn.
+// the 2 words after it are the layer's size in texels, outside which nothing is drawn.
 fn layer_composite(v: Varyings, uv_in: vec2f, pos: vec2f) -> vec4f {
 	var uv = uv_in;
 	var reach = 1.0;
@@ -720,8 +720,14 @@ fn layer_composite(v: Varyings, uv_in: vec2f, pos: vec2f) -> vec4f {
 			uv = vec2f(
 				(word_f(h) * pos.x + word_f(h + 1u) * pos.y + word_f(h + 2u)) / w,
 				(word_f(h + 3u) * pos.x + word_f(h + 4u) * pos.y + word_f(h + 5u)) / w);
-			let inside = clamp(vec2f(uv.x, uv.y) + 0.5, vec2f(0.0), vec2f(1.0))
-				* clamp(v.uv.zw - uv + 0.5, vec2f(0.0), vec2f(1.0));
+			// Coverage of the layer's edges, a device px wide: each texel coordinate over the length
+			// of its gradient is its distance in device px.
+			let size = word_v2(h + 9u);
+			let gu = vec2f(word_f(h) - uv.x * word_f(h + 6u), word_f(h + 1u) - uv.x * word_f(h + 7u));
+			let gv = vec2f(word_f(h + 3u) - uv.y * word_f(h + 6u), word_f(h + 4u) - uv.y * word_f(h + 7u));
+			let per_px = max(vec2f(length(gu), length(gv)) / abs(w), vec2f(1e-6));
+			let inside = clamp(uv / per_px + 0.5, vec2f(0.0), vec2f(1.0))
+				* clamp((size - uv) / per_px + 0.5, vec2f(0.0), vec2f(1.0));
 			reach = select(0.0, inside.x * inside.y, w > 0.0);
 		}
 	}
@@ -738,7 +744,9 @@ fn layer_composite(v: Varyings, uv_in: vec2f, pos: vec2f) -> vec4f {
 		color = layer_effects(at, color, local, v.radii_y.z);
 	}
 	if (v.kinds.y != 0u) {
-		let backdrop = sample_slot(v.extra.x, uv / slot_size(v.extra.x), vec2f(0.0), vec2f(0.0));
+		// The backdrop is copied under the instance, so it is sampled where the instance is, not
+		// where a warp finds the layer's texel.
+		let backdrop = sample_slot(v.extra.x, uv_in / slot_size(v.extra.x), vec2f(0.0), vec2f(0.0));
 		color = blend_over(v.kinds.y, color, backdrop);
 	}
 	return color;
