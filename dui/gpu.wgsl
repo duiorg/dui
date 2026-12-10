@@ -707,28 +707,27 @@ fn spread_radii(r: vec4f, spread: f32) -> vec4f {
 // the effect record at color0's bytes (layer_effects). kinds.y is a CSS blend mode with the
 // backdrop copied in slot extra.x over the same rect. An effect record with flag 16 draws the
 // layer through a perspective: the 3x3 after its matrix, row by row, maps `pos` to texels, and
-// the 2 words after it are the layer's size in texels, outside which nothing is drawn.
+// the 2 words after it are the layer's size in texels, outside which nothing is drawn. kinds.w 4
+// warps it the same way by the 3x3 in radii, radii_y and clip_radii.x (Box.transform), showing the
+// texels from uv.xy to uv.zw.
 fn layer_composite(v: Varyings, uv_in: vec2f, pos: vec2f) -> vec4f {
 	var uv = uv_in;
 	var reach = 1.0;
-	if ((v.kinds.w & 2u) != 0u) {
+	if ((v.kinds.w & 4u) != 0u) {
+		let warped = warp(v.radii.xyz, vec3f(v.radii.w, v.radii_y.xy), vec3f(v.radii_y.zw, v.clip_radii.x),
+			pos, v.uv.xy, v.uv.zw);
+		uv = warped.xy;
+		reach = warped.z;
+	} else if ((v.kinds.w & 2u) != 0u) {
 		let b = vec4u(round(v.color0 * 255.0));
 		let at = b.x | (b.y << 8u) | (b.z << 16u) | (b.w << 24u);
 		if ((band(at) & 16u) != 0u) {
 			let h = at + 24u;
-			let w = word_f(h + 6u) * pos.x + word_f(h + 7u) * pos.y + word_f(h + 8u);
-			uv = vec2f(
-				(word_f(h) * pos.x + word_f(h + 1u) * pos.y + word_f(h + 2u)) / w,
-				(word_f(h + 3u) * pos.x + word_f(h + 4u) * pos.y + word_f(h + 5u)) / w);
-			// Coverage of the layer's edges, a device px wide: each texel coordinate over the length
-			// of its gradient is its distance in device px.
-			let size = word_v2(h + 9u);
-			let gu = vec2f(word_f(h) - uv.x * word_f(h + 6u), word_f(h + 1u) - uv.x * word_f(h + 7u));
-			let gv = vec2f(word_f(h + 3u) - uv.y * word_f(h + 6u), word_f(h + 4u) - uv.y * word_f(h + 7u));
-			let per_px = max(vec2f(length(gu), length(gv)) / abs(w), vec2f(1e-6));
-			let inside = clamp(uv / per_px + 0.5, vec2f(0.0), vec2f(1.0))
-				* clamp((size - uv) / per_px + 0.5, vec2f(0.0), vec2f(1.0));
-			reach = select(0.0, inside.x * inside.y, w > 0.0);
+			let warped = warp(vec3f(word_f(h), word_f(h + 1u), word_f(h + 2u)),
+				vec3f(word_f(h + 3u), word_f(h + 4u), word_f(h + 5u)),
+				vec3f(word_f(h + 6u), word_f(h + 7u), word_f(h + 8u)), pos, vec2f(0.0), word_v2(h + 9u));
+			uv = warped.xy;
+			reach = warped.z;
 		}
 	}
 	var color = layer_sample(v.kinds.z, uv, v.params.y, u32(v.params.z)) * reach;
@@ -750,6 +749,21 @@ fn layer_composite(v: Varyings, uv_in: vec2f, pos: vec2f) -> vec4f {
 		color = blend_over(v.kinds.y, color, backdrop);
 	}
 	return color;
+}
+
+// The texel a warped layer shows at pos through the 3x3 with rows r0, r1 and r2, and how much of
+// the pixel its texels from lo to hi cover, with edges a device px wide: each texel coordinate
+// over the length of its gradient is its distance in device px. Nothing shows behind the viewer.
+fn warp(r0: vec3f, r1: vec3f, r2: vec3f, pos: vec2f, lo: vec2f, hi: vec2f) -> vec3f {
+	let p = vec3f(pos, 1.0);
+	let w = dot(r2, p);
+	let uv = vec2f(dot(r0, p), dot(r1, p)) / w;
+	let gu = r0.xy - uv.x * r2.xy;
+	let gv = r1.xy - uv.y * r2.xy;
+	let per_px = max(vec2f(length(gu), length(gv)) / abs(w), vec2f(1e-6));
+	let inside = clamp((uv - lo) / per_px + 0.5, vec2f(0.0), vec2f(1.0))
+		* clamp((hi - uv) / per_px + 0.5, vec2f(0.0), vec2f(1.0));
+	return vec3f(uv, select(0.0, inside.x * inside.y, w > 0.0));
 }
 
 fn layer_sample(s: u32, uv: vec2f, sigma: f32, axis: u32) -> vec4f {

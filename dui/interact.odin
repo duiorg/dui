@@ -211,7 +211,8 @@ compute_chain :: proc(ui: ^UI) {
 	exact := -1
 	for hit_idx := len(ui.prev_hits) - 1; hit_idx >= 0; hit_idx -= 1 {
 		hit := ui.prev_hits[hit_idx]
-		if rect_contains(hit.rect, at) && in_rounded(hit, at) {
+		local := hit_local(ui, hit, at) or_continue
+		if rect_contains(hit.rect, local) && in_rounded(hit, local) {
 			exact = hit_idx
 			break
 		}
@@ -236,7 +237,7 @@ compute_chain :: proc(ui: ^UI) {
 				hit.rect.w + grow.x * 2,
 				hit.rect.h + grow.y * 2,
 			}
-			if rect_contains(reach, at) {
+			if local, ok := hit_local(ui, hit, at); ok && rect_contains(reach, local) {
 				exact = hit_idx
 				break
 			}
@@ -252,6 +253,49 @@ compute_chain :: proc(ui: ^UI) {
 		previous := prev_get(ui, id) or_break
 		id = previous.parent
 	}
+}
+
+// at, a point in the window, in the coordinates of a hit's frame (Box.transform); false outside
+// the clips around the frame or behind the viewer.
+@(private)
+hit_local :: proc(ui: ^UI, hit: Hit, at: Vec2) -> (Vec2, bool) {
+	if hit.frame <= 0 || int(hit.frame) >= len(ui.prev_frames) do return at, true
+
+	frame := ui.prev_frames[hit.frame]
+	if !rect_contains(frame.clip, at) do return {}, false
+
+	return mat3_point(frame.inverse, at)
+}
+
+// A point in the window in the coordinates the box id was laid out in, as last painted: where a
+// transformed box (Box.transform) and what is in it take the point. Unchanged for other boxes.
+local_point :: proc(ui: ^UI, id: Id, at: Vec2) -> Vec2 {
+	previous, ok := prev_get(ui, id)
+	if !ok || previous.frame <= 0 || int(previous.frame) >= len(ui.prev_frames) do return at
+
+	local, front := mat3_point(ui.prev_frames[previous.frame].inverse, at)
+	return local if front else at
+}
+
+// The pointer in the coordinates the box id was laid out in (local_point).
+pointer_local :: proc(ui: ^UI, id: Id) -> Vec2 {
+	return local_point(ui, id, pointer_pos(ui))
+}
+
+// A rect in the coordinates of node node_idx, just painted, as upright bounds in the window.
+@(private)
+screen_rect :: proc(ui: ^UI, node_idx: i32, rect: Rect) -> Rect {
+	if int(node_idx) >= len(ui.previous) do return rect
+
+	painted := ui.previous[node_idx]
+	if painted.id != ui.nodes[node_idx].id do return rect
+	if painted.frame <= 0 || int(painted.frame) >= len(ui.prev_frames) do return rect
+
+	frame := ui.prev_frames[painted.frame]
+	bounds, ok := mat3_bounds(frame.world, rect)
+	if !ok do return {}
+
+	return rect_intersect(bounds, frame.clip)
 }
 
 @(private)

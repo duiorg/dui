@@ -242,6 +242,7 @@ frame_end :: proc(ui: ^UI) -> ^Output {
 		ui.dirty = true
 	}
 	ui.prev_hits, ui.hits = ui.hits, ui.prev_hits
+	ui.prev_frames, ui.frames = ui.frames, ui.prev_frames
 
 	clear(&ui.prev_order)
 	for entry in ui.focus_order {

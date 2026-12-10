@@ -444,6 +444,7 @@ main :: proc() {
 	gpu_box_draws_without_input(&renderer)
 	read_later(&renderer)
 	renderer_images(&renderer)
+	transform_draws(&renderer)
 	dui.offscreen_destroy(&renderer)
 
 	if failures > 0 do os.exit(1)

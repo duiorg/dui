@@ -49,7 +49,7 @@ run = 'mkdir build; odin run examples/todo -o:none -out:build/todo-dev $env.DUI'
 [tasks.example]
 description = "Run a feature example: mise run example styles"
 depends = ["dist"]
-usage = 'arg "<name>" help="styles, boxes, buttons, fields, menus, reorder, layers, focus, a11y, gpu or video"'
+usage = 'arg "<name>" help="styles, boxes, buttons, fields, menus, reorder, layers, focus, a11y, gpu, transforms or video"'
 shell = "nu -c"
 run = 'mkdir build; odin run $"examples/($env.usage_name)" -o:none $"-out:build/($env.usage_name)-dev" $env.DUI'
 

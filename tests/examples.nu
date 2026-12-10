@@ -9,7 +9,7 @@
 
 use linux/display.nu with-display
 
-const EXAMPLES = [gallery t3 7guis canvas todo styles boxes buttons fields menus reorder layers focus a11y gpu]
+const EXAMPLES = [gallery t3 7guis canvas todo styles boxes buttons fields menus reorder layers focus a11y gpu transforms]
 
 def main [...names: string] {
 	cd ($env.FILE_PWD | path join ..)

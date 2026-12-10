@@ -689,7 +689,8 @@ autoclick :: proc(host: ^Sdl_Host, arg: string) {
 	ui := &host.ui
 	for hit_idx := len(ui.prev_hits) - 1; hit_idx >= 0; hit_idx -= 1 {
 		prev_hit := ui.prev_hits[hit_idx]
-		if rect_contains(prev_hit.rect, centre) {
+		local := hit_local(ui, prev_hit, centre) or_continue
+		if rect_contains(prev_hit.rect, local) {
 			hit = prev_hit.id
 			break
 		}

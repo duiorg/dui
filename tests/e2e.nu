@@ -22,6 +22,7 @@ def main [
 		{src: examples/t3, bin: $"($bin)/t3-test($exe)"}
 		{src: examples/canvas, bin: $"($bin)/canvas-test($exe)"}
 		{src: tests/behaviours/apps/harness-ext, bin: $"($bin)/harness-ext-test($exe)"}
+		{src: examples/transforms, bin: $"($bin)/transforms-test($exe)"}
 	]
 	let built = $apps | par-each {|a|
 		let res = ^odin build $a.src $"-out:($a.bin)" -o:speed -use-separate-modules -define:DUI_TEST=true ...($env.DUI? | default (if $mac { "-collection:libs=build/dist" } else { "-collection:libs=." }) | split row " ") | complete
@@ -153,6 +154,12 @@ def main [
 		key:enter;expect-text-input:off;drop-file:examples/gallery/assets/landscape.png@window;expect:text "landscape.png"' + (
 		# On Linux SDL accepts every drag itself, so the app has no say in the drop cursor.
 		if $mac { ';drag-over:file|@window;expect-drop-cursor:copy;drag-over:file|@button:Fit;expect-drop-cursor:none;drag-leave' } else { '' }))}
+		# Box.transform: clicks, typing and drags through 2D and 3D transforms.
+		{name: transforms, app: $"($bin)/transforms-test($exe)", steps: $'size:1240x3400;idle;click:@button:Pressed;expect:Pressed 1 times;
+		click:@textbox:Note;type:hello;expect:value="hello";click:@button:Flip card;idle;expect:Showing the back;shot:($out)/transforms-flip.png;
+		click:@button:Play Copper;expect:Playing Copper;expect:spin 34°;drag:@Front>@Front~+150;expect-not:spin 34°;
+		click:@button:Static;idle;expect:Static, by Radio Mast;key:left;key:left;expect:Copper, by Field Notes;
+		drag:@slider:Volume>@slider:Volume~-4;expect-num:@slider:Volume|*,*,>80;idle;shot:($out)/transforms.png'}
 		# An app's own steps and targets (dui.script_extend), and a recording with its contact sheet.
 		{name: harness-ext, app: $"($bin)/harness-ext-test($exe)", steps: $'idle;snapshot;click:@card:Blue;expect:Selected Blue;expect-hits:Blue|1;
 		expect-visible:@card:Green;expect-hidden:@card:Purple;twice:click:@card:Red;expect-hits:Red|2;

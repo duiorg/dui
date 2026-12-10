@@ -53,6 +53,7 @@ A container closes when its `if` ends, so `if !dui.column(ui, {}) { return }` cl
 - **Quit:** call `quit_requested(ui)` every frame to be asked before Cmd-Q, the Quit menu item, the Dock or logout quit the app, then call `quit(ui)` or ignore it to cancel. Apps that never call it quit right away.
 - **Clipboard:** `clipboard_image(ui)` and `set_clipboard_image(ui, bytes, mime)` read and write images, alongside text, HTML and `clipboard_files`.
 - **Motion:** give a box a `transition` and it eases to new values. `presence` fades boxes in and out; `tween` animates your own values.
+- **Transforms:** `Box.transform` turns, scales, skews and tilts a box and what is inside it, like CSS transforms: `{rotate_y = 0.5, perspective = 800}`. Fields are `scale`, `rotate`, `skew`, `rotate_x`, `rotate_y`, `translate_z`, `perspective`, `origin` (from the centre, as fractions), `backface_hidden`, or your own `mat`. Layout ignores it; drawing, hits and a11y follow it. 2D draws in place; perspective draws through an offscreen layer. A look's `transform` replaces the box's, and `.Transform` transitions ease it. `pointer_local(ui, id)` and `local_point` map the pointer into a box's own coordinates. The web build draws transforms flat. See `examples/transforms`.
 
 **Components:**
 - Basics: `button`, `icon_button`, `link`, `text`, `rich_text`, `heading`, `label`, `muted`, `badge`, `kbd`, `card`, `divider`.
@@ -139,7 +140,7 @@ main :: proc() {
 - `dui/`: the package. The core makes no draw calls; `sdl_window.odin` is the public `Window` (input, focus, IME, screen readers through [AccessKit](https://accesskit.dev), menus), `sdl_*` the rest of the native host behind `dui.run`, `gpu_*` its renderer (Metal on macOS, SDL_GPU elsewhere), `web_host.odin` the wasm host. `libs/` holds the C bindings, `testing/` a headless harness.
 - `video/`: renders a UI to an MP4. Before changing it, `tests/video.nu --save`; then `mise run test:video` checks the frames stay the same.
 - `deps/`: builds SDL3, HarfBuzz, FreeType, SheenBidi, libunibreak and resvg from pinned sources and merges them with AccessKit into `dui/libdui_<os>_<arch>`, for the machine it runs on.
-- `examples/`: `todo` (the smallest app), `gallery` (every component), `t3` (a chat app), `7guis`, `spec` (the HTML Standard), `canvas` (an infinite canvas). One small app per feature: `styles`, `boxes`, `buttons`, `fields`, `menus`, `reorder`, `layers`, `focus`, `a11y`, `gpu`, `video` (writes `build/dui.mp4`); run one with `mise run example styles`. They import `libs:dui` and `libs:video` from `build/dist`, like an app.
+- `examples/`: `todo` (the smallest app), `gallery` (every component), `t3` (a chat app), `7guis`, `spec` (the HTML Standard), `canvas` (an infinite canvas). One small app per feature: `styles`, `boxes`, `buttons`, `fields`, `menus`, `reorder`, `layers`, `focus`, `a11y`, `gpu`, `transforms`, `video` (writes `build/dui.mp4`); run one with `mise run example styles`. They import `libs:dui` and `libs:video` from `build/dist`, like an app.
 
 Needs macOS, [mise](https://mise.jdx.dev), cmake and Rust. Linux runs in Docker (`tests/linux`), Windows in a VM (`tests/windows`). `mise tasks` lists everything; RELEASING.md covers releases.
 
