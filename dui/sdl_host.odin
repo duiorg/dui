@@ -157,7 +157,7 @@ host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 		image               = image_tramp,
 		wake                = wake_tramp,
 		substitutions_panel = substitutions_panel_tramp,
-		native_menus        = ODIN_OS == .Darwin && !host.script.active,
+		native_menus        = ODIN_OS == .Darwin && !config.drawn_menus && !host.script.active,
 	}
 	window_clipboard(&dui_host)
 	ui_init(&host.ui, dui_host)

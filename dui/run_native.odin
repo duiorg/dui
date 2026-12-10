@@ -32,6 +32,9 @@ Config :: struct {
 	vibrancy:         bool,
 	// macOS: the app draws its own title bar; see Window.custom_titlebar.
 	custom_titlebar:  bool,
+	// macOS: draw menus like elsewhere instead of NSMenu, which reports a pick only after it
+	// has blinked and faded out.
+	drawn_menus:      bool,
 	// Open filling the screen's usable area, unless restore has a saved frame.
 	maximize:         bool,
 	// Frames per second instead of the display's refresh rate (Window.hz); --dui-hz=N in test
