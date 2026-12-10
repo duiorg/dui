@@ -52,3 +52,27 @@ cursor_buttons_hand_when_asked :: proc(t: ^testing.T) {
 	testing.expect_value(t, cur_over(&harness, .Menu_Item, "Copy"), dui.Cursor.Pointer)
 	testing.expect_value(t, cur_over(&harness, .Menu_Item, "Delete"), dui.Cursor.Default)
 }
+
+cur_drag_app :: proc(ui: ^dui.UI, _: rawptr) {
+	if dui.column(ui, {padding = dui.all(20), clickable = true, label = "Row"}) {
+		dui.drag_source(ui, Cur_Drag{})
+		if dui.column(ui, {}) {
+			actions := dui.menu_button(ui, "Actions")
+			if dui.menu(ui, actions) {
+				_ = dui.menu_item(ui, "Copy")
+			}
+		}
+	}
+}
+
+Cur_Drag :: struct {}
+
+@(test)
+cursor_popup_ignores_what_it_opened_from :: proc(t: ^testing.T) {
+	harness: dt.Harness
+	dt.start(&harness, cur_drag_app)
+	defer dt.stop(&harness)
+
+	dt.click_on(&harness, .Button, "Actions")
+	testing.expect_value(t, cur_over(&harness, .Menu_Item, "Copy"), dui.Cursor.Default)
+}
