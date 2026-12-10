@@ -196,6 +196,12 @@ depends = ["dist"]
 shell = "nu -c"
 run = 'scripts/web.nu t3; npx -y wrangler@latest deploy -c scripts/wrangler.jsonc'
 
+[tasks.api]
+description = "Write the public API of dui to api/darwin.api"
+depends = ["deps"]
+shell = "nu -c"
+run = 'mkdir build api; odin run scripts/api -vet -out:build/api -- dui | save -f api/darwin.api'
+
 [tasks.format]
 description = "Format the Odin sources"
 shell = "nu -c"
