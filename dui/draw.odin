@@ -683,7 +683,6 @@ layer_parent :: proc(ui: ^UI, node_idx: i32) -> Id {
 @(private)
 remember_culled_run :: proc(ui: ^UI, node: ^Node, rect: Rect, clip: Rect, parent_width: f32) {
 	run := ui.cull_items[node.cull_first:][:node.cull_count]
-	predicted_top := run[0].rect.y
 	parent_resized := abs(parent_width - node.cull_width) > 0.5
 	if parent_resized {
 		for item in run {
@@ -692,7 +691,7 @@ remember_culled_run :: proc(ui: ^UI, node: ^Node, rect: Rect, clip: Rect, parent
 		return
 	}
 
-	run_moved := abs(rect.y - predicted_top) > 0.5
+	run_moved := abs(rect.y - run[0].rect.y) > 0.5 || abs(rect.x - run[0].rect.x) > 0.5
 	if !run_moved do return
 
 	gap: f32 = 0

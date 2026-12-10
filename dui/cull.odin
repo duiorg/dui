@@ -382,13 +382,16 @@ run_item_rect :: proc(
 	item_y: ^f32,
 	gap: f32,
 ) -> Rect {
+	// An outer scroll can move the run sideways as well as down.
+	dx := spacer_rect.x - first.rect.x
 	if spacer.grid_run > 0 {
 		item_rect := item.rect
+		item_rect.x += dx
 		item_rect.y += spacer_rect.y - first.rect.y
 		return item_rect
 	}
 
-	item_rect := Rect{item.rect.x, item_y^, item.rect.w, item.rect.h}
+	item_rect := Rect{item.rect.x + dx, item_y^, item.rect.w, item.rect.h}
 	item_y^ += item.rect.h + gap
 	return item_rect
 }

@@ -223,3 +223,65 @@ cull_thumb_drag_builds_visible_rows :: proc(t: ^testing.T) {
 	testing.expect(t, scroll.offset.y > 1000, "thumb drag scrolls")
 	dt.release(&harness, {bar_x, area.rect.y + 250})
 }
+
+Cull_Board :: struct {
+	lists: int,
+}
+
+// A board of lists side by side in a sideways scroll, each list scrolling its own cards.
+cull_board_app :: proc(ui: ^dui.UI, data: rawptr) {
+	state := (^Cull_Board)(data)
+	if dui.scroll(
+		ui,
+		{dir = .Row, width = dui.grow(), height = dui.grow(), gap = 12, role = .Scroll_Area, label = "Board"},
+		horizontal = true,
+	) {
+		for list_idx in 0 ..< state.lists {
+			box := dui.Box {
+				key     = u64(list_idx),
+				width   = dui.fixed(280),
+				padding = dui.all(8),
+				role    = .Group,
+				label   = fmt.tprintf("List %02d", list_idx),
+			}
+			if dui.column(ui, box) {
+				if dui.scroll(ui, {width = dui.grow(), height = dui.fit(0, 500), gap = 8, key = u64(list_idx)}) {
+					for card_idx in 0 ..< 4 {
+						if dui.column(ui, {key = u64(card_idx), width = dui.grow(), padding = dui.all(6)}) {
+							dui.button(ui, fmt.tprintf("Card %d-%d", list_idx, card_idx), {key = u64(card_idx)})
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// Every list in view shows all its cards, at each step of a sweep right and back.
+@(test)
+cull_sideways_scroll_brings_cards_back :: proc(t: ^testing.T) {
+	state := Cull_Board {
+		lists = 12,
+	}
+	harness: dt.Harness
+	dt.start(&harness, cull_board_app, &state)
+	defer dt.stop(&harness)
+
+	dt.advance(&harness, 0.1)
+	area := dt.find(&harness, .Scroll_Area, "Board")
+	for step in 0 ..< 24 {
+		dx: f32 = step < 12 ? -250 : 250
+		dt.wheel(&harness, dt.center(area), {dx, 0})
+		dt.advance(&harness, 0.1)
+		for list_idx in 0 ..< state.lists {
+			list, shown := dui.a11y_find(harness.out.a11y, .Group, fmt.tprintf("List %02d", list_idx))
+			if !shown do continue
+			view := dui.rect_intersect(list.rect, area.rect)
+			if view.w <= 0 do continue
+			for card_idx in 0 ..< 4 {
+				label := fmt.tprintf("Card %d-%d", list_idx, card_idx)
+				testing.expectf(t, dt.has(&harness, .Button, label), "step %d: %s drawn", step, label)
+			}
+		}
+	}
+}
