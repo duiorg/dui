@@ -51,6 +51,11 @@ cursor_buttons_hand_when_asked :: proc(t: ^testing.T) {
 	dt.click_on(&harness, .Button, "Actions")
 	testing.expect_value(t, cur_over(&harness, .Menu_Item, "Copy"), dui.Cursor.Pointer)
 	testing.expect_value(t, cur_over(&harness, .Menu_Item, "Delete"), dui.Cursor.Default)
+
+	// The panel around the items too, so the hand doesn't blink on the way to one.
+	copy := dt.find(&harness, dui.Role.Menu_Item, "Copy").rect
+	dt.move(&harness, {copy.x + 8, copy.y - 2})
+	testing.expect_value(t, harness.out.cursor, dui.Cursor.Pointer)
 }
 
 cur_drag_app :: proc(ui: ^dui.UI, _: rawptr) {

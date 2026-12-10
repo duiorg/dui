@@ -184,6 +184,7 @@ menu_layer_begin :: proc(
 		role  = .Menu,
 	}
 	surface_box(&menu_box, style.panel)
+	if ui.styles.pointer_on_buttons do menu_box.cursor = .Pointer
 	menu_box.focusable = true
 	menu_box.focus = {
 		border = style.panel.border,
