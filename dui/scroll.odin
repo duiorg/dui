@@ -1033,9 +1033,10 @@ scroll_end :: proc(
 	scroll_finish(ui)
 }
 
-// contain keeps wheel gestures that reach the end from chaining to the containers around it.
-// follow keeps the view at the end as content grows, while it is at the end.
-// bars picks the policy for this area's scroll bars; gutter overrides Scrollbar_Style.gutter.
+// - contain: wheel scrolling that hits an end doesn't carry on to the outer scroll areas.
+// - follow: if the view is at the end, it stays there as content grows.
+// - bars: when this area shows its scroll bars.
+// - gutter: overrides Scrollbar_Style.gutter.
 @(require_results, deferred_in = scroll_end)
 scroll :: proc(
 	ui: ^UI,
