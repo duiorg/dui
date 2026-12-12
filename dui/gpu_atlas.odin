@@ -244,11 +244,15 @@ shelf_alloc :: proc(
 		texture := gpu_create_texture(renderer, page_size, page_size, atlas.format)
 		if texture == 0 do return 0, 0, 0, false
 
+		shadow: []u8
+		if !gpu_texture_is_shared(renderer, texture) {
+			shadow = make([]u8, int(page_size) * int(page_size) * int(atlas_pixel_bytes(atlas)))
+		}
 		new_page := Shelf_Page {
 			texture  = texture,
 			size     = page_size,
 			shelves  = make([dynamic]Shelf, 0, 32),
-			data     = make([]u8, int(page_size) * int(page_size) * int(atlas_pixel_bytes(atlas))),
+			data     = shadow,
 			dirty_y0 = max(i32),
 		}
 		append(&atlas.pages, new_page)
@@ -439,7 +443,7 @@ raster_budget_spent :: proc(renderer: ^Renderer) -> bool {
 
 atlas_upload :: proc(renderer: ^Renderer, atlas: ^Atlas) {
 	for &page in atlas.pages {
-		if page.dirty_y0 >= page.dirty_y1 do continue
+		if len(page.data) == 0 || page.dirty_y0 >= page.dirty_y1 do continue
 
 		rows := page.dirty_y1 - page.dirty_y0
 		first_dirty_byte := int(page.dirty_y0 * page.size * atlas_pixel_bytes(atlas))
@@ -547,6 +551,32 @@ raster_outline :: proc(
 		contours   = raw_data(scratch.contours),
 	}
 
+	if len(page.data) == 0 {
+		cell_bytes := int(w * h)
+		if cap(scratch.pixels) < cell_bytes {
+			reserve(&scratch.pixels, max(cell_bytes, 4096))
+		}
+		non_zero_resize(&scratch.pixels, cell_bytes)
+		slice.zero(scratch.pixels[:cell_bytes])
+
+		target := freetype.FT_Bitmap {
+			rows       = c.uint(h),
+			width      = c.uint(w),
+			pitch      = c.int(w),
+			buffer     = raw_data(scratch.pixels),
+			num_grays  = 256,
+			pixel_mode = freetype.FT_PIXEL_MODE_GRAY,
+		}
+		params := freetype.FT_Raster_Params {
+			target = &target,
+			source = &outline,
+			flags  = freetype.FT_RASTER_FLAG_AA,
+		}
+		_ = freetype.FT_Outline_Render(renderer.fonts.library, &outline, &params)
+		gpu_texture_upload(renderer, page.texture, x, y, w, h, TEX_R8, raw_data(scratch.pixels))
+		return
+	}
+
 	for row in y ..< y + h {
 		row_start := int(row * page.size + x)
 		for &pixel in page.data[row_start:][:w] {
@@ -579,10 +609,12 @@ Raster_Scratch :: struct {
 	points:   [dynamic]freetype.FT_Vector,
 	tags:     [dynamic]u8,
 	contours: [dynamic]u16,
+	pixels:   [dynamic]u8,
 }
 
 raster_scratch_destroy :: proc(scratch: ^Raster_Scratch) {
 	delete(scratch.points)
 	delete(scratch.tags)
 	delete(scratch.contours)
+	delete(scratch.pixels)
 }

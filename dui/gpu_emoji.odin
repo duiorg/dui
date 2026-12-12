@@ -103,13 +103,17 @@ emoji_glyph :: proc(
 	}
 
 	page := &atlas.pages[page_idx]
-	row_bytes := int(w) * 4
-	for row in 0 ..< int(h) {
-		row_start := ((int(y) + row) * int(page.size) + int(x)) * 4
-		copy(page.data[row_start:][:row_bytes], cell_pixels[row * row_bytes:][:row_bytes])
+	if len(page.data) == 0 {
+		gpu_texture_upload(renderer, page.texture, x, y, w, h, TEX_RGBA8, raw_data(cell_pixels))
+	} else {
+		row_bytes := int(w) * 4
+		for row in 0 ..< int(h) {
+			row_start := ((int(y) + row) * int(page.size) + int(x)) * 4
+			copy(page.data[row_start:][:row_bytes], cell_pixels[row * row_bytes:][:row_bytes])
+		}
+		page.dirty_y0 = min(page.dirty_y0, y)
+		page.dirty_y1 = max(page.dirty_y1, y + h)
 	}
-	page.dirty_y0 = min(page.dirty_y0, y)
-	page.dirty_y1 = max(page.dirty_y1, y + h)
 	page.last_frame = renderer.frame
 
 	entry = Glyph_Entry {

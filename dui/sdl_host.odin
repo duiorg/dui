@@ -559,6 +559,19 @@ extra_timeout :: proc(host: ^Sdl_Host, timeout: i32) -> i32 {
 	return timeout
 }
 
+@(private)
+extra_all_quiet :: proc(host: ^Sdl_Host) -> bool {
+	for extra in host.windows {
+		if extra.out == nil || extra.out.rerun || extra.more_frames || extra.out.next_frame {
+			return false
+		}
+		if extra.out.wake_at > 0 && now(extra) >= extra.out.wake_at {
+			return false
+		}
+	}
+	return true
+}
+
 handle :: proc(host: ^Sdl_Host, event: ^sdl.Event) {
 	if host.config.on_event != nil do host.config.on_event(&host.ui, event, host.data)
 	changes := window_event(&host.win, event)
@@ -682,6 +695,13 @@ frame :: proc(host: ^Sdl_Host) {
 	commands := out.commands
 	when DUI_TEST do commands = script_overlay(host, commands)
 	host.win.on_rendered = host_rendered
+	direct_ok := host.config.on_rendered == nil
+	when DUI_TEST {
+		if host.script.pending_shot != "" || host.script.record.on {
+			direct_ok = false
+		}
+	}
+	host.win.direct_ok = direct_ok
 	render_start := sdl.GetTicksNS()
 	if window_paint(&host.win, out, commands) {
 		host.stats.render_ms = f64(host.rendered_at - render_start) / NS_PER_MS
@@ -689,6 +709,14 @@ frame :: proc(host: ^Sdl_Host) {
 		host.stats.paints += 1
 		host.paints += 1
 		host.paint_at = now(host)
+	} else if !host.more_frames && !out.next_frame {
+		allow_trim := true
+		when DUI_TEST {
+			if host.script.record.on || host.script.pending_shot != "" {
+				allow_trim = false
+			}
+		}
+		if allow_trim do _ = window_trim_if_idle(&host.win)
 	}
 
 	more, gpu_ok := window_frame_end(&host.win)

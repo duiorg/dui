@@ -1592,6 +1592,17 @@ gray_at :: proc(pixels: []u8, width: int, x, y: int) -> f32 {
 // an edge, the bits above the gray level halved.
 @(private = "file")
 capture_edges :: proc(host: ^Sdl_Host, rect: Rect) -> (edges: []u8, w, h: int, ok: bool) {
+	if host.win.gpu.main.texture == 0 && host.out != nil {
+		render(
+			&host.win.gpu,
+			host.out.commands,
+			host.out.clear_color,
+			has_gpu = host.out.has_gpu,
+			direct = false,
+			force_present = true,
+		)
+		defer gpu_end_frame(&host.win.gpu, false)
+	}
 	pixels, frame_w, frame_h, captured := gpu_capture(&host.win.gpu)
 	if !captured do return edges, w, h, ok
 

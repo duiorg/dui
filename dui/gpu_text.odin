@@ -46,6 +46,8 @@ set_density :: proc(renderer: ^Renderer, density: f32) {
 
 	renderer.density = density
 	renderer.prev_valid = false
+	renderer.screen_valid = false
+	when ODIN_OS == .Darwin do metal_invalidate_drawables(renderer)
 	atlas_reset(renderer, &renderer.atlas)
 	atlas_reset(renderer, &renderer.emoji)
 }

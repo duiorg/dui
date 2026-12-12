@@ -9,6 +9,7 @@ import sdl "libs/sdl3"
 @(private)
 Group :: struct {
 	target:  Target,
+	rect:    Rect, // device px drawn into (0, 0) .. (rect.w, rect.h) of target.texture
 	opacity: f32,
 }
 
@@ -61,7 +62,11 @@ renderer_frame_begin :: proc(
 	sched_begin(&renderer.sched, busy, start)
 	texture_read_poll(renderer)
 	arrived = images_poll(renderer)
-	if arrived do renderer.prev_valid = false
+	if arrived {
+		renderer.prev_valid = false
+		renderer.screen_valid = false
+		when ODIN_OS == .Darwin do metal_invalidate_drawables(renderer)
+	}
 	return arrived
 }
 
@@ -129,38 +134,116 @@ gpu_set_clip :: proc(renderer: ^Renderer, rect: Rect) {
 }
 
 @(private)
-group_texture :: proc(renderer: ^Renderer, depth: int, w, h: u32) -> u32 {
+group_texture :: proc(renderer: ^Renderer, depth: int, w, h, max_w, max_h: u32) -> u32 {
 	for len(renderer.group_textures) <= depth {
 		append(&renderer.group_textures, 0)
 	}
 
+	need_w := max(w, 1)
+	need_h := max(h, 1)
 	texture := renderer.group_textures[depth]
-	existing := renderer.textures[texture]
-	size_changed := existing.w != w || existing.h != h
-	if texture != 0 && size_changed {
+	if texture != 0 {
+		existing := renderer.textures[texture]
+		if existing.texture != nil && existing.w >= need_w && existing.h >= need_h {
+			return texture
+		}
 		gpu_delete_texture(renderer, texture)
-		texture = 0
+		renderer.group_textures[depth] = 0
+		need_w = max(need_w, existing.w)
+		need_h = max(need_h, existing.h)
 	}
-	if texture == 0 {
-		texture = gpu_create_target(renderer, w, h)
-		renderer.group_textures[depth] = texture
-	}
+
+	STEP :: u32(64)
+	tw := min(((need_w + STEP - 1) / STEP) * STEP, max(max_w, need_w))
+	th := min(((need_h + STEP - 1) / STEP) * STEP, max(max_h, need_h))
+	texture = gpu_create_target(renderer, tw, th)
+	renderer.group_textures[depth] = texture
 	return texture
 }
 
-// An opacity group takes the size and camera of the target it opens in: the frame's, or a warped
-// transform's (gpu_transform.odin).
+// An opacity group allocates only a tight render target around its subtree's bounds (rounded up
+// in 64px steps) rather than a full-window offscreen surface.
 @(private)
-begin_group :: proc(renderer: ^Renderer, opacity: f32) {
+begin_group :: proc(renderer: ^Renderer, rect: Rect, opacity: f32) {
 	flush(renderer)
 	outer := current_target(renderer)
-	w, h := renderer.frame_w, renderer.frame_h
-	if outer.camera.scale != 0 {
-		w, h = renderer.textures[outer.texture].w, renderer.textures[outer.texture].h
+	outer_x, outer_y: f32
+	outer_w, outer_h := renderer.frame_w, renderer.frame_h
+	if len(renderer.groups) > 0 {
+		og := renderer.groups[len(renderer.groups) - 1]
+		if og.rect.w > 0 && og.rect.h > 0 {
+			outer_x, outer_y = og.rect.x, og.rect.y
+			outer_w, outer_h = u32(math.ceil(og.rect.w)), u32(math.ceil(og.rect.h))
+		} else {
+			if outer.camera.scale != 0 {
+				outer_x, outer_y = -outer.camera.offset.x, -outer.camera.offset.y
+			}
+			outer_w = renderer.textures[outer.texture].w
+			outer_h = renderer.textures[outer.texture].h
+		}
+	} else if outer.camera.scale != 0 {
+		outer_x, outer_y = -outer.camera.offset.x, -outer.camera.offset.y
+		outer_w = renderer.textures[outer.texture].w
+		outer_h = renderer.textures[outer.texture].h
 	}
-	texture := group_texture(renderer, len(renderer.groups), w, h)
+
+	x0, y0 := outer_x, outer_y
+	x1, y1 := outer_x + f32(outer_w), outer_y + f32(outer_h)
+	if renderer.draw_host == nil {
+		if rect.w < 0 || rect.h < 0 {
+			x1, y1 = x0 + 1, y0 + 1
+		} else if rect.w > 0 && rect.h > 0 {
+			d := renderer.density
+			if renderer.batch.space == DEVICE_SPACE {
+				gx0 := math.floor(rect.x * d) - 2
+				gy0 := math.floor(rect.y * d) - 2
+				gx1 := math.ceil((rect.x + rect.w) * d) + 2
+				gy1 := math.ceil((rect.y + rect.h) * d) + 2
+				x0 = clamp(gx0, outer_x, outer_x + f32(outer_w))
+				y0 = clamp(gy0, outer_y, outer_y + f32(outer_h))
+				x1 = clamp(gx1, x0, outer_x + f32(outer_w))
+				y1 = clamp(gy1, y0, outer_y + f32(outer_h))
+				if renderer.clip.z < 1e8 {
+					cx0 := math.floor(renderer.clip.x)
+					cy0 := math.floor(renderer.clip.y)
+					cx1 := math.ceil(renderer.clip.x + renderer.clip.z)
+					cy1 := math.ceil(renderer.clip.y + renderer.clip.w)
+					x0 = clamp(max(x0, cx0), outer_x, outer_x + f32(outer_w))
+					y0 = clamp(max(y0, cy0), outer_y, outer_y + f32(outer_h))
+					x1 = clamp(min(x1, cx1), x0, outer_x + f32(outer_w))
+					y1 = clamp(min(y1, cy1), y0, outer_y + f32(outer_h))
+				}
+			} else {
+				space := renderer.batch.space
+				lo := [2]f32{max(f32), max(f32)}
+				hi := [2]f32{min(f32), min(f32)}
+				rx, ry, rw, rh := rect.x * d, rect.y * d, rect.w * d, rect.h * d
+				for corner in ([4][2]f32{{0, 0}, {1, 0}, {0, 1}, {1, 1}}) {
+					p := mat2_apply(
+						space.xform,
+						[2]f32{rx, ry} + corner * [2]f32{rw, rh} + space.shift,
+					)
+					lo = {min(lo.x, p.x), min(lo.y, p.y)}
+					hi = {max(hi.x, p.x), max(hi.y, p.y)}
+				}
+				x0 = clamp(math.floor(lo.x) - 2, outer_x, outer_x + f32(outer_w))
+				y0 = clamp(math.floor(lo.y) - 2, outer_y, outer_y + f32(outer_h))
+				x1 = clamp(math.ceil(hi.x) + 2, x0, outer_x + f32(outer_w))
+				y1 = clamp(math.ceil(hi.y) + 2, y0, outer_y + f32(outer_h))
+			}
+		}
+	}
+
+	gw := max(x1 - x0, 1)
+	gh := max(y1 - y0, 1)
+	texture := group_texture(renderer, len(renderer.groups), u32(gw), u32(gh), outer_w, outer_h)
+	cam := Camera{1, {-x0, -y0}}
+	if x0 == 0 && y0 == 0 && outer.camera.scale == 0 {
+		cam = {}
+	}
 	group := Group {
-		target = {texture = texture, camera = outer.camera},
+		target  = {texture = texture, camera = cam},
+		rect    = {x0, y0, gw, gh},
 		opacity = opacity,
 	}
 	append(&renderer.groups, group)
@@ -170,14 +253,15 @@ begin_group :: proc(renderer: ^Renderer, opacity: f32) {
 end_group :: proc(renderer: ^Renderer) {
 	flush(renderer)
 	group := pop(&renderer.groups)
+	if group.target.texture == 0 do return
 	size := renderer.textures[group.target.texture]
-	full := Rect{0, 0, f32(size.w), f32(size.h)}
-	if camera := group.target.camera; camera.scale != 0 {
-		full.x, full.y = -camera.offset.x, -camera.offset.y
-	}
+	if size.w == 0 || size.h == 0 do return
+
+	dst := group.rect
+	uv := [4]f32{0, 0, dst.w / f32(size.w), dst.h / f32(size.h)}
 	space := renderer.batch.space
 	renderer.batch.space = DEVICE_SPACE
-	push_texture(renderer, group.target.texture, full, {0, 0, 1, 1}, 0, group.opacity, NO_CLIP)
+	push_texture(renderer, group.target.texture, dst, uv, 0, group.opacity, NO_CLIP)
 	renderer.batch.space = space
 }
 
@@ -339,6 +423,7 @@ prepare_damage :: proc(
 	commands: []Command,
 	clear_color: Color,
 	has_gpu: bool,
+	w, h: u32,
 ) -> (
 	damage: [4]f32, // x, y, w, h in whole device px
 	use_partial: bool,
@@ -351,8 +436,8 @@ prepare_damage :: proc(
 		return {}, false, false
 	}
 
-	fw := f32(renderer.frame_w)
-	fh := f32(renderer.frame_h)
+	fw := f32(w)
+	fh := f32(h)
 	d := renderer.density
 	n := len(commands)
 	if cap(renderer.cur_cmds) < n {
@@ -375,15 +460,17 @@ prepare_damage :: proc(
 				active_clip = {x0, y0, max(x0, x1), max(y0, y1)}
 			}
 		}
-		h, bbox, ok := cmd_hash_and_bbox(cmd, d, active_clip, fw)
+		h_cmd, bbox, ok := cmd_hash_and_bbox(cmd, d, active_clip, fw)
 		if !ok {
 			return {}, false, false
 		}
-		cur[i] = {h, bbox}
+		cur[i] = {h_cmd, bbox}
 	}
 
 	can_cache = true
 	if !renderer.prev_valid ||
+	   renderer.prev_w != w ||
+	   renderer.prev_h != h ||
 	   renderer.prev_clear != clear_color ||
 	   renderer.prev_density != d ||
 	   renderer.prev_atlas_gen != renderer.atlas.gen ||
@@ -452,6 +539,8 @@ render :: proc(
 	clear_color: Color,
 	size := [2]i32{},
 	has_gpu := true,
+	direct := false,
+	force_present := true,
 ) {
 	zone(.Render)
 
@@ -464,13 +553,54 @@ render :: proc(
 		width = i32(math.round(f32(width) * scale))
 		height = i32(math.round(f32(height) * scale))
 	}
+	target_w := u32(max(width, 1))
+	target_h := u32(max(height, 1))
 	background := sdl.FColor {
 		f32(clear_color.r) / 255,
 		f32(clear_color.g) / 255,
 		f32(clear_color.b) / 255,
 		f32(clear_color.a) / 255,
 	}
-	gpu_begin_frame(renderer, width, height, background)
+
+	// Compute damage before acquiring a command buffer or drawable: a frame with zero visual
+	// damage skips GPU work entirely, avoiding drawable allocation and driver pool wakeups.
+	damage, use_partial, can_cache := prepare_damage(
+		renderer,
+		commands,
+		clear_color,
+		has_gpu,
+		target_w,
+		target_h,
+	)
+	if use_partial &&
+	   (damage[2] <= 0 || damage[3] <= 0) &&
+	   renderer.screen_valid &&
+	   !force_present &&
+	   !renderer.oom {
+		renderer.prev_cmds, renderer.cur_cmds = renderer.cur_cmds, renderer.prev_cmds
+		renderer.frame_skipped = true
+		renderer.partial = false
+		renderer.held = false
+		renderer.held_since = 0
+		return
+	}
+
+	renderer.frame_skipped = false
+	had_prev_diff := use_partial
+	frame_damage_box := [4]f32{0, 0, f32(target_w), f32(target_h)}
+	if use_partial {
+		frame_damage_box = {damage[0], damage[1], damage[0] + damage[2], damage[1] + damage[3]}
+	}
+
+	gpu_begin_frame(renderer, width, height, background, direct)
+	if !renderer.prev_valid || renderer.frame_w != target_w || renderer.frame_h != target_h {
+		use_partial = false
+		had_prev_diff = false
+		frame_damage_box = {0, 0, f32(renderer.frame_w), f32(renderer.frame_h)}
+		if renderer.frame_w != target_w || renderer.frame_h != target_h {
+			can_cache = false
+		}
+	}
 	renderer.main_scissor = {}
 	batch_begin(&renderer.batch)
 	renderer.clip = NO_CLIP
@@ -485,7 +615,16 @@ render :: proc(
 		renderer.gpu_again = false
 	}
 
-	damage, use_partial, can_cache := prepare_damage(renderer, commands, clear_color, has_gpu)
+	when ODIN_OS == .Darwin {
+		if renderer.direct_frame {
+			if force_present && (damage[2] <= 0 || damage[3] <= 0) {
+				use_partial = false
+			} else if use_partial {
+				damage, use_partial = metal_drawable_damage(renderer, damage, use_partial)
+			}
+		}
+	}
+
 	if use_partial {
 		if damage[2] <= 0 || damage[3] <= 0 {
 			renderer.main.cleared = true
@@ -567,15 +706,27 @@ render :: proc(
 		if !renderer.partial {
 			renderer.prev_cmds, renderer.cur_cmds = renderer.cur_cmds, renderer.prev_cmds
 			renderer.prev_valid = true
+			renderer.prev_w = renderer.frame_w
+			renderer.prev_h = renderer.frame_h
 			renderer.prev_clear = clear_color
 			renderer.prev_density = density
 			renderer.prev_atlas_gen = renderer.atlas.gen
 			renderer.prev_emoji_gen = renderer.emoji.gen
+			when ODIN_OS == .Darwin {
+				if renderer.direct_frame {
+					metal_record_drawable(renderer, frame_damage_box)
+				}
+				renderer.screen_valid = !renderer.direct_frame || renderer.frame_tex != nil
+			} else {
+				renderer.screen_valid = true
+			}
 			renderer.held = false
 			renderer.held_since = 0
 			return
 		}
 		renderer.prev_valid = false
+		renderer.screen_valid = false
+		when ODIN_OS == .Darwin do metal_invalidate_drawables(renderer)
 		now := real_ms()
 		if renderer.held_since == 0 {
 			renderer.held_since = now
@@ -634,7 +785,7 @@ render :: proc(
 			gpu_draw_svg(renderer, command)
 
 		case .Group_Begin:
-			begin_group(renderer, command.opacity)
+			begin_group(renderer, command.rect, command.opacity)
 
 		case .Group_End:
 			if len(renderer.groups) > 0 do end_group(renderer)
@@ -669,18 +820,34 @@ render :: proc(
 		if can_cache {
 			renderer.prev_cmds, renderer.cur_cmds = renderer.cur_cmds, renderer.prev_cmds
 			renderer.prev_valid = true
+			renderer.prev_w = renderer.frame_w
+			renderer.prev_h = renderer.frame_h
 			renderer.prev_clear = clear_color
 			renderer.prev_density = density
 			renderer.prev_atlas_gen = renderer.atlas.gen
 			renderer.prev_emoji_gen = renderer.emoji.gen
+			when ODIN_OS == .Darwin {
+				if renderer.direct_frame {
+					rec_box := frame_damage_box if had_prev_diff else [4]f32{0, 0, f32(renderer.frame_w), f32(renderer.frame_h)}
+					metal_record_drawable(renderer, rec_box)
+				}
+			}
 		} else {
 			renderer.prev_valid = false
+			when ODIN_OS == .Darwin do metal_invalidate_drawables(renderer)
+		}
+		when ODIN_OS == .Darwin {
+			renderer.screen_valid = !renderer.direct_frame || renderer.frame_tex != nil
+		} else {
+			renderer.screen_valid = true
 		}
 		renderer.held = false
 		renderer.held_since = 0
 		return
 	}
 	renderer.prev_valid = false
+	renderer.screen_valid = false
+	when ODIN_OS == .Darwin do metal_invalidate_drawables(renderer)
 
 	now := real_ms()
 	if renderer.held_since == 0 {
@@ -690,7 +857,53 @@ render :: proc(
 }
 
 present :: proc(renderer: ^Renderer) {
+	if renderer.frame_skipped {
+		renderer.frame_skipped = false
+		return
+	}
 	gpu_end_frame(renderer, !renderer.held)
+}
+
+// Releases transient GPU targets, buffers, and spare swapchain drawables after a window sits idle.
+@(private)
+renderer_idle_trim :: proc(renderer: ^Renderer) {
+	if renderer.device == nil || renderer.pass != nil do return
+	if len(renderer.uploads) > 0 || len(renderer.groups) > 0 || len(renderer.frames) > 0 do return
+
+	for h in renderer.group_textures {
+		if h != 0 do gpu_delete_texture(renderer, h)
+	}
+	clear(&renderer.group_textures)
+
+	for h in renderer.warp_textures {
+		if h != 0 do gpu_delete_texture(renderer, h)
+	}
+	clear(&renderer.warp_textures)
+
+	for &h in renderer.layers {
+		if h != 0 {
+			gpu_delete_texture(renderer, h)
+			h = 0
+		}
+	}
+
+	if renderer.window != nil && renderer.main.texture != 0 {
+		gpu_delete_texture(renderer, renderer.main.texture)
+		renderer.main.texture = 0
+		renderer.prev_valid = false
+		renderer.screen_valid = false
+	}
+
+	if len(renderer.batch.instances) == 0 && cap(renderer.batch.instances) > 1024 {
+		shrink(&renderer.batch.instances)
+	}
+	if len(renderer.batch.fast_quads) == 0 && cap(renderer.batch.fast_quads) > 1024 {
+		shrink(&renderer.batch.fast_quads)
+	}
+	shrink(&renderer.svgs.pixels)
+	shrink(&renderer.svgs.coverage)
+	shrink(&renderer.raster_scratch.pixels)
+	gpu_trim_idle(renderer)
 }
 
 screenshot :: proc(renderer: ^Renderer, path: string) -> bool {

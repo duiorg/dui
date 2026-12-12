@@ -474,7 +474,22 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 	}
 	grouped := .Has_Opacity in bits
 	if grouped {
-		append(&ui.commands, Command{kind = .Group_Begin, opacity = ui.node_extras[node.extra_idx].opacity})
+		gbounds := paint_bounds(ui, node_idx)
+		gbounds = {gbounds.x - 4, gbounds.y - 4, gbounds.w + 8, gbounds.h + 8}
+		if clip != UNCLIPPED {
+			gbounds = rect_intersect(gbounds, clip)
+		}
+		if gbounds.w <= 0 || gbounds.h <= 0 {
+			gbounds = {-1, -1, -1, -1}
+		}
+		append(
+			&ui.commands,
+			Command {
+				kind    = .Group_Begin,
+				rect    = gbounds,
+				opacity = ui.node_extras[node.extra_idx].opacity,
+			},
+		)
 	}
 
 	visible_rect := rect_intersect(rect, clip)
@@ -752,7 +767,7 @@ paint_bounds :: proc(ui: ^UI, node_idx: i32) -> Rect {
 	bounds := node_rect(node)
 	if .Has_Shadow in node.bits {
 		shadow := ui.node_extras[node.extra_idx].shadow
-		reach := shadow.blur + max(shadow.spread, 0)
+		reach := 1.5 * shadow.blur + max(shadow.spread, 0) + 1
 		cast_by := Rect {
 			bounds.x + shadow.offset.x - reach,
 			bounds.y + shadow.offset.y - reach,

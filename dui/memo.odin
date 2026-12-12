@@ -539,6 +539,15 @@ memo_replay_paint :: proc(ui: ^UI, node_idx: i32, rect, clip: Rect, parent: Id) 
 					c.a.y += dy
 					c.b.x += dx
 					c.b.y += dy
+				case .Group_Begin:
+					if c.rect.w > 0 && c.rect.h > 0 {
+						c.rect.x += dx
+						c.rect.y += dy
+						c.rect = rect_intersect(c.rect, clip)
+						if c.rect.w <= 0 || c.rect.h <= 0 {
+							c.rect = {-1, -1, -1, -1}
+						}
+					}
 				case:
 					c.rect.x += dx
 					c.rect.y += dy

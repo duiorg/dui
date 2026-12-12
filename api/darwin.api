@@ -602,6 +602,9 @@ dui.DOUBLE_CLICK_DISTANCE :: const untyped integer
 dui.DOUBLE_CLICK_TIME :: const untyped float
 dui.DRAG_LIFT_TAG :: const untyped integer
 dui.DRAG_PREVIEW_TAG :: const untyped integer
+dui.Damage_Record :: struct
+dui.Damage_Record.epoch: u64
+dui.Damage_Record.rect: [4]f32
 dui.Date :: struct
 dui.Date.day: int
 dui.Date.month: int
@@ -798,6 +801,11 @@ dui.Draw_Target.generation: u32
 dui.Draw_Target.gpu_texture: ^dui.Mtl_Texture
 dui.Draw_Target.size: [2]u32
 dui.Draw_Target.texture: u32
+dui.Drawable_Slot :: struct
+dui.Drawable_Slot.epoch: u64
+dui.Drawable_Slot.h: u32
+dui.Drawable_Slot.texture: ^dui.Mtl_Texture
+dui.Drawable_Slot.w: u32
 dui.Drop_Kind :: enum u8
 dui.Drop_Kind.Files = 2
 dui.Drop_Kind.Text = 1
@@ -1087,9 +1095,14 @@ dui.Gpu_Backend.buffers: [dynamic]dui.Kept_Buffer
 dui.Gpu_Backend.command_buffer: ^dui.Mtl_Command_Buffer
 dui.Gpu_Backend.completed: u64
 dui.Gpu_Backend.copy_pipeline: ^Object
+dui.Gpu_Backend.damage_epoch: u64
+dui.Gpu_Backend.damage_history: [4]dui.Damage_Record
 dui.Gpu_Backend.device: ^dui.Mtl_Device
+dui.Gpu_Backend.direct_frame: bool
 dui.Gpu_Backend.doomed: [dynamic]dui.Doomed
 dui.Gpu_Backend.download_pipeline: ^Object
+dui.Gpu_Backend.drawable_slot_count: int
+dui.Gpu_Backend.drawable_slots: [4]dui.Drawable_Slot
 dui.Gpu_Backend.empty: ^dui.Mtl_Texture
 dui.Gpu_Backend.empty_storage: ^dui.Mtl_Buffer
 dui.Gpu_Backend.fast_lease: dui.Lease
@@ -1097,10 +1110,14 @@ dui.Gpu_Backend.fast_pipeline: ^Object
 dui.Gpu_Backend.fast_pipeline_replace: ^Object
 dui.Gpu_Backend.fence: ^dui.Mtl_Command_Buffer
 dui.Gpu_Backend.format: dui.Mtl_Pixel_Format
+dui.Gpu_Backend.frame_drawable: ^Object
+dui.Gpu_Backend.frame_tex: ^dui.Mtl_Texture
 dui.Gpu_Backend.free_buffers: [dynamic]u32
 dui.Gpu_Backend.in_flight: [dynamic]dui.In_Flight
 dui.Gpu_Backend.instance_lease: dui.Lease
 dui.Gpu_Backend.layer: ^Object
+dui.Gpu_Backend.layer_has_drawables: bool
+dui.Gpu_Backend.layer_trimmed: bool
 dui.Gpu_Backend.leases: [dynamic]dui.Lease
 dui.Gpu_Backend.metal_view: MetalView
 dui.Gpu_Backend.pass: ^Object
@@ -1167,6 +1184,7 @@ dui.Grid_Run.rows: i32
 dui.Grid_Run.rows_height: f32
 dui.Group :: struct
 dui.Group.opacity: f32
+dui.Group.rect: dui.Rect
 dui.Group.target: dui.Target
 dui.HOVER_CARD_CLOSE :: const untyped float
 dui.HOVER_CARD_OPEN :: const untyped float
@@ -2204,6 +2222,7 @@ dui.Range_Slider.style: ^dui.Slider_Style
 dui.Range_Slider.width: dui.Size
 dui.Raster_Scratch :: struct
 dui.Raster_Scratch.contours: [dynamic]u16
+dui.Raster_Scratch.pixels: [dynamic]u8
 dui.Raster_Scratch.points: [dynamic]FT_Vector
 dui.Raster_Scratch.tags: [dynamic]u8
 dui.Readback :: struct
@@ -2269,6 +2288,7 @@ dui.Renderer.emoji: dui.Atlas
 dui.Renderer.fonts: dui.Fonts
 dui.Renderer.frame: u64
 dui.Renderer.frame_h: u32
+dui.Renderer.frame_skipped: bool
 dui.Renderer.frame_w: u32
 dui.Renderer.frames: [dynamic]dui.Draw_Frame
 dui.Renderer.free_handles: [dynamic]u32
@@ -2294,13 +2314,16 @@ dui.Renderer.prev_clear: [4]u8
 dui.Renderer.prev_cmds: [dynamic]dui.Prev_Cmd
 dui.Renderer.prev_density: f32
 dui.Renderer.prev_emoji_gen: u32
+dui.Renderer.prev_h: u32
 dui.Renderer.prev_valid: bool
+dui.Renderer.prev_w: u32
 dui.Renderer.ramps: dui.Ramps
 dui.Renderer.raster_scratch: dui.Raster_Scratch
 dui.Renderer.readbacks: [dynamic]dui.Readback
 dui.Renderer.recording: int
 dui.Renderer.scale: f32
 dui.Renderer.sched: dui.Scheduler
+dui.Renderer.screen_valid: bool
 dui.Renderer.shaper: dui.Shaper
 dui.Renderer.staging: [dynamic]u8
 dui.Renderer.storage: [2]dui.Storage
@@ -3984,6 +4007,7 @@ dui.Window.cursor: dui.Cursor
 dui.Window.cursors: [dui.Cursor]^Cursor
 dui.Window.custom_titlebar: bool
 dui.Window.detached: bool
+dui.Window.direct_ok: bool
 dui.Window.extra: bool
 dui.Window.fixed_prefs: bool
 dui.Window.gpu: dui.Renderer
@@ -3994,7 +4018,9 @@ dui.Window.headless: bool
 dui.Window.hid_pointer: bool
 dui.Window.hit_test: bool
 dui.Window.hz: f64
+dui.Window.idle_trimmed: bool
 dui.Window.ime_rect: dui.Rect
+dui.Window.last_paint_ns: u64
 dui.Window.maximize: bool
 dui.Window.native_cursors: [dui.Cursor]rawptr
 dui.Window.on_rendered: proc(win: ^dui.Window)

@@ -423,6 +423,120 @@ renderer_images :: proc(renderer: ^dui.Renderer) {
 	if ok do expect(pixel(pixels, w, 16, 16) != {255, 255, 255, 255}, "image pixels")
 }
 
+// Small opacity groups size their offscreen target to the subtree instead of the whole window,
+// and still composite accurately at offset, nested, and clipped.
+opacity_group_bounds :: proc(renderer: ^dui.Renderer) {
+	Group_App :: struct {}
+	app: Group_App
+	build :: proc(ui: ^dui.UI, data: rawptr) {
+		// Small 24x24 button at (300, 200) with opacity 0.5 on a 512x512 white canvas.
+		if dui.box(
+			ui,
+			{
+				position = .Absolute,
+				offset   = {300, 200},
+				width    = dui.fixed(24),
+				height   = dui.fixed(24),
+				fill     = {255, 0, 0, 255},
+				opacity  = 0.5,
+			},
+		) {}
+		// Nested opacity 0.5 inside 0.5 at (60, 60): red over white -> ~25% red.
+		if dui.box(
+			ui,
+			{
+				position = .Absolute,
+				offset   = {60, 60},
+				width    = dui.fixed(40),
+				height   = dui.fixed(40),
+				opacity  = 0.5,
+			},
+		) {
+			dui.leaf(
+				ui,
+				{
+					position = .Absolute,
+					offset   = {8, 8},
+					width    = dui.fixed(24),
+					height   = dui.fixed(24),
+					fill     = {0, 0, 255, 255},
+					opacity  = 0.5,
+				},
+			)
+		}
+		// Clipped opacity group at (160, 60): only left half visible inside 20x40 clip box.
+		if dui.box(
+			ui,
+			{
+				position = .Absolute,
+				offset   = {160, 60},
+				width    = dui.fixed(20),
+				height   = dui.fixed(40),
+				clip     = true,
+			},
+		) {
+			dui.leaf(
+				ui,
+				{
+					width   = dui.fixed(40),
+					height  = dui.fixed(40),
+					fill    = {0, 255, 0, 255},
+					opacity = 0.5,
+				},
+			)
+		}
+	}
+
+	harness: dt.Harness
+	dt.start(&harness, build, &app, {512, 512})
+	defer dt.stop(&harness)
+
+	target := dui.offscreen_render(renderer, harness.out.commands, 512, 512, {255, 255, 255, 255})
+	expect(target != 0, "opacity group offscreen render")
+	expect(len(renderer.group_textures) >= 2, "nested group textures allocated")
+	if len(renderer.group_textures) >= 1 {
+		sz := dui.texture_size(renderer, renderer.group_textures[0])
+		expect(
+			sz.x > 0 && sz.x <= 128 && sz.y > 0 && sz.y <= 128,
+			fmt.tprint("tight group texture size", sz),
+		)
+	}
+
+	pixels, w, _, ok := dui.texture_read(renderer, target)
+	expect(ok, "opacity group read")
+	if !ok do return
+
+	// 50% red over white -> (255, ~128, ~128, 255)
+	p1 := pixel(pixels, w, 312, 212)
+	expect(
+		p1[0] == 255 && p1[1] >= 125 && p1[1] <= 131 && p1[2] >= 125 && p1[2] <= 131,
+		fmt.tprint("single group pixel", p1),
+	)
+	expect(pixel(pixels, w, 290, 212) == {255, 255, 255, 255}, "outside single group stays white")
+
+	// 25% blue over white -> (~191, ~191, 255, 255)
+	p2 := pixel(pixels, w, 80, 80)
+	expect(
+		p2[2] == 255 && p2[0] >= 188 && p2[0] <= 195 && p2[1] >= 188 && p2[1] <= 195,
+		fmt.tprint("nested group pixel", p2),
+	)
+
+	// Clipped 50% green over white: inside clip (170, 80) blended, outside clip (190, 80) white.
+	p3 := pixel(pixels, w, 170, 80)
+	expect(
+		p3[1] == 255 && p3[0] >= 125 && p3[0] <= 131 && p3[2] >= 125 && p3[2] <= 131,
+		fmt.tprint("clipped group inside", p3),
+	)
+	expect(pixel(pixels, w, 190, 80) == {255, 255, 255, 255}, "clipped group outside stays white")
+
+	// On unified-memory Metal, shared glyph atlas pages keep no permanent CPU shadow copy.
+	when ODIN_OS == .Darwin {
+		if renderer.unified_memory && len(renderer.atlas.pages) > 0 {
+			expect(len(renderer.atlas.pages[0].data) == 0, "unified-memory atlas has no CPU shadow")
+		}
+	}
+}
+
 main :: proc() {
 	if !sdl.Init({.VIDEO}) {
 		fmt.eprintln("gpu test skipped:", sdl.GetError())
@@ -445,6 +559,7 @@ main :: proc() {
 	read_later(&renderer)
 	renderer_images(&renderer)
 	transform_draws(&renderer)
+	opacity_group_bounds(&renderer)
 	dui.offscreen_destroy(&renderer)
 
 	if failures > 0 do os.exit(1)

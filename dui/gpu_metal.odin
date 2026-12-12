@@ -107,6 +107,20 @@ In_Flight :: struct {
 	serial:         u64,
 }
 
+MAX_DRAWABLE_SLOTS :: 4
+MAX_DAMAGE_HISTORY :: 4
+
+Drawable_Slot :: struct {
+	texture: ^Mtl_Texture,
+	w, h:    u32,
+	epoch:   u64,
+}
+
+Damage_Record :: struct {
+	epoch: u64,
+	rect:  [4]f32, // x0, y0, x1, y1 in device px
+}
+
 Gpu_Backend :: struct {
 	device:            ^Mtl_Device,
 	queue:             Obj,
@@ -152,9 +166,19 @@ Gpu_Backend :: struct {
 	completed:         u64,
 	in_flight:         [dynamic]In_Flight,
 	fence:             Gpu_Fence,
-	readback_fence:    Gpu_Fence,
-	unified_memory:    bool,
-	pass_desc:         Obj,
+	readback_fence:      Gpu_Fence,
+	unified_memory:      bool,
+	pass_desc:           Obj,
+	// Direct-to-CAMetalLayer rendering: skips offscreen main.texture + present_texture pass.
+	direct_frame:        bool,
+	frame_drawable:      Obj,
+	frame_tex:           ^Mtl_Texture,
+	layer_has_drawables: bool,
+	layer_trimmed:       bool,
+	drawable_slots:      [MAX_DRAWABLE_SLOTS]Drawable_Slot,
+	drawable_slot_count: int,
+	damage_history:      [MAX_DAMAGE_HISTORY]Damage_Record,
+	damage_epoch:        u64,
 }
 
 Mtl_Region :: struct {
@@ -543,6 +567,10 @@ gpu_device_destroy :: proc(renderer: ^Renderer) {
 
 	gpu_pass_end(renderer)
 	if renderer.command_buffer != nil do _ = commit(renderer)
+	release(renderer.frame_drawable)
+	renderer.frame_drawable = nil
+	renderer.frame_tex = nil
+	renderer.direct_frame = false
 	wait_idle(renderer)
 	if renderer.fence != nil do release(renderer.fence)
 	renderer.fence = nil
@@ -861,6 +889,9 @@ begin_pass :: proc(
 	encoder := msg(Obj, command_buffer, "renderCommandEncoderWithDescriptor:", descriptor)
 	if encoder != nil do msg(nil, encoder, "retain")
 	objc_autoreleasePoolPop(pool)
+	// Clear the retained texture reference so pass_desc never pins a freed render target or
+	// CAMetalLayer drawable across idle periods.
+	msg(nil, attachment, "setTexture:", Obj(nil))
 	return encoder
 }
 
@@ -1120,6 +1151,10 @@ gpu_create_texture :: proc(renderer: ^Renderer, w, h: i32, format: i32) -> u32 {
 	return new_handle(renderer, {texture = texture, w = u32(w), h = u32(h), format = format, shared = shared})
 }
 
+gpu_texture_is_shared :: proc(renderer: ^Renderer, handle: u32) -> bool {
+	return handle != 0 && int(handle) < len(renderer.textures) && renderer.textures[handle].shared
+}
+
 gpu_create_target :: proc(renderer: ^Renderer, w, h: u32) -> u32 {
 	texture := new_texture(renderer, renderer.format, w, h)
 	if texture == nil do return 0
@@ -1188,10 +1223,210 @@ texture_of :: proc(renderer: ^Renderer, handle: u32) -> ^Mtl_Texture {
 	return renderer.textures[handle].texture
 }
 
-gpu_begin_frame :: proc(renderer: ^Renderer, w, h: i32, clear_color: sdl.FColor) {
+@(private = "file")
+metal_layer_set_size :: proc(layer: Obj, w, h: f64) {
+	pool := objc_autoreleasePoolPush()
+	tx := class("CATransaction")
+	msg(nil, tx, "begin")
+	msg(nil, tx, "setDisableActions:", NS.BOOL(true))
+	msg(nil, layer, "setDrawableSize:", NS.Size{NS.Float(w), NS.Float(h)})
+	msg(nil, tx, "commit")
+	objc_autoreleasePoolPop(pool)
+}
+
+@(private = "file")
+metal_can_direct :: proc(renderer: ^Renderer, direct: bool) -> bool {
+	if !direct || renderer.layer == nil do return false
+	if renderer.scale > 0 || renderer.draw_host != nil do return false
+	if renderer.window != nil && .HIDDEN in sdl.GetWindowFlags(renderer.window) do return false
+	return true
+}
+
+@(private = "file")
+target_mtl_texture :: proc(renderer: ^Renderer, target: ^Target) -> (^Mtl_Texture, u32, u32) {
+	if target == &renderer.main && renderer.direct_frame {
+		return renderer.frame_tex, renderer.frame_w, renderer.frame_h
+	}
+	if target.texture == 0 || int(target.texture) >= len(renderer.textures) do return nil, 0, 0
+	t := renderer.textures[target.texture]
+	return t.texture, t.w, t.h
+}
+
+@(private)
+metal_invalidate_drawables :: proc(renderer: ^Renderer) {
+	renderer.drawable_slot_count = 0
+}
+
+// Expands this frame's damage to cover every frame missed by the swapchain drawable we acquired.
+@(private)
+metal_drawable_damage :: proc(
+	renderer: ^Renderer,
+	frame_damage: [4]f32,
+	use_partial: bool,
+) -> (
+	combined: [4]f32,
+	ok: bool,
+) {
+	if !use_partial || renderer.frame_tex == nil do return {}, false
+	if frame_damage[2] <= 0 || frame_damage[3] <= 0 do return {}, false
+
+	slot_idx := -1
+	for i in 0 ..< renderer.drawable_slot_count {
+		s := renderer.drawable_slots[i]
+		if s.texture == renderer.frame_tex && s.w == renderer.frame_w && s.h == renderer.frame_h {
+			slot_idx = i
+			break
+		}
+	}
+	if slot_idx < 0 do return {}, false
+
+	slot_epoch := renderer.drawable_slots[slot_idx].epoch
+	if slot_epoch == 0 ||
+	   renderer.damage_epoch < slot_epoch ||
+	   renderer.damage_epoch - slot_epoch > MAX_DAMAGE_HISTORY {
+		return {}, false
+	}
+
+	box := [4]f32 {
+		frame_damage[0],
+		frame_damage[1],
+		frame_damage[0] + frame_damage[2],
+		frame_damage[1] + frame_damage[3],
+	}
+	for e := slot_epoch + 1; e <= renderer.damage_epoch; e += 1 {
+		rec := renderer.damage_history[e % MAX_DAMAGE_HISTORY]
+		if rec.epoch != e do return {}, false
+		bbox_union(&box, rec.rect)
+	}
+
+	fw := f32(renderer.frame_w)
+	fh := f32(renderer.frame_h)
+	x0 := max(math.floor(box[0]), 0)
+	y0 := max(math.floor(box[1]), 0)
+	x1 := min(math.ceil(box[2]), fw)
+	y1 := min(math.ceil(box[3]), fh)
+	w := x1 - x0
+	h := y1 - y0
+	if w <= 0 || h <= 0 do return {}, false
+	if w * h >= 0.45 * fw * fh do return {}, false
+	return {x0, y0, w, h}, true
+}
+
+@(private)
+metal_record_drawable :: proc(renderer: ^Renderer, frame_damage_box: [4]f32) {
+	if !renderer.direct_frame || renderer.frame_tex == nil do return
+
+	renderer.damage_epoch += 1
+	renderer.damage_history[renderer.damage_epoch % MAX_DAMAGE_HISTORY] = {
+		epoch = renderer.damage_epoch,
+		rect  = frame_damage_box,
+	}
+	for i in 0 ..< renderer.drawable_slot_count {
+		if renderer.drawable_slots[i].texture == renderer.frame_tex {
+			renderer.drawable_slots[i] = {
+				renderer.frame_tex,
+				renderer.frame_w,
+				renderer.frame_h,
+				renderer.damage_epoch,
+			}
+			return
+		}
+	}
+	if renderer.drawable_slot_count < MAX_DRAWABLE_SLOTS {
+		renderer.drawable_slots[renderer.drawable_slot_count] = {
+			renderer.frame_tex,
+			renderer.frame_w,
+			renderer.frame_h,
+			renderer.damage_epoch,
+		}
+		renderer.drawable_slot_count += 1
+		return
+	}
+	oldest := 0
+	for i in 1 ..< MAX_DRAWABLE_SLOTS {
+		if renderer.drawable_slots[i].epoch < renderer.drawable_slots[oldest].epoch {
+			oldest = i
+		}
+	}
+	renderer.drawable_slots[oldest] = {
+		renderer.frame_tex,
+		renderer.frame_w,
+		renderer.frame_h,
+		renderer.damage_epoch,
+	}
+}
+
+gpu_begin_frame :: proc(
+	renderer: ^Renderer,
+	w, h: i32,
+	clear_color: sdl.FColor,
+	direct := false,
+) {
 	ensure_cmd(renderer)
-	renderer.frame_w = u32(max(w, 1))
-	renderer.frame_h = u32(max(h, 1))
+	new_w := u32(max(w, 1))
+	new_h := u32(max(h, 1))
+	if renderer.frame_w != new_w || renderer.frame_h != new_h {
+		renderer.prev_valid = false
+		renderer.screen_valid = false
+		renderer.drawable_slot_count = 0
+	}
+	renderer.frame_w = new_w
+	renderer.frame_h = new_h
+
+	if renderer.frame_drawable != nil {
+		release(renderer.frame_drawable)
+		renderer.frame_drawable = nil
+		renderer.frame_tex = nil
+	}
+	renderer.direct_frame = false
+
+	if metal_can_direct(renderer, direct) {
+		if renderer.main.texture != 0 {
+			gpu_delete_texture(renderer, renderer.main.texture)
+			renderer.main.texture = 0
+		}
+		renderer.main = {
+			clear = clear_color,
+		}
+		cur_size := msg(NS.Size, renderer.layer, "drawableSize")
+		if renderer.layer_trimmed ||
+		   cur_size.width != NS.Float(new_w) ||
+		   cur_size.height != NS.Float(new_h) {
+			metal_layer_set_size(renderer.layer, f64(new_w), f64(new_h))
+			renderer.layer_trimmed = false
+			renderer.drawable_slot_count = 0
+		}
+
+		wait_start := real_ms()
+		pool := objc_autoreleasePoolPush()
+		drawable := msg(Obj, renderer.layer, "nextDrawable")
+		if drawable != nil do msg(nil, drawable, "retain")
+		objc_autoreleasePoolPop(pool)
+		renderer.sched.waited += real_ms() - wait_start
+
+		renderer.direct_frame = true
+		renderer.frame_drawable = drawable
+		if drawable != nil {
+			renderer.layer_has_drawables = true
+			dtex := msg(^Mtl_Texture, drawable, "texture")
+			renderer.frame_tex = dtex
+			dw := u32(msg(UInt, dtex, "width"))
+			dh := u32(msg(UInt, dtex, "height"))
+			if dw != renderer.frame_w || dh != renderer.frame_h {
+				renderer.frame_w = max(dw, 1)
+				renderer.frame_h = max(dh, 1)
+				renderer.prev_valid = false
+				renderer.screen_valid = false
+				renderer.drawable_slot_count = 0
+			}
+		} else {
+			renderer.frame_tex = nil
+			renderer.prev_valid = false
+			renderer.screen_valid = false
+		}
+		return
+	}
+
 	renderer.main = {
 		texture = renderer.main.texture,
 		clear   = clear_color,
@@ -1201,6 +1436,7 @@ gpu_begin_frame :: proc(renderer: ^Renderer, w, h: i32, clear_color: sdl.FColor)
 	size_changed := main.w != renderer.frame_w || main.h != renderer.frame_h
 	if renderer.main.texture == 0 || size_changed {
 		renderer.prev_valid = false
+		renderer.screen_valid = false
 		gpu_delete_texture(renderer, renderer.main.texture)
 		renderer.main.texture = gpu_create_target(renderer, renderer.frame_w, renderer.frame_h)
 	}
@@ -1280,9 +1516,9 @@ pass_open :: proc(renderer: ^Renderer, info: Pass_Info, load: UInt, clear_color 
 }
 
 gpu_clear_target :: proc(renderer: ^Renderer, target: ^Target) {
-	if target.texture == 0 do return
+	texture, _, _ := target_mtl_texture(renderer, target)
+	if texture == nil do return
 
-	texture := texture_of(renderer, target.texture)
 	flush_uploads(renderer)
 	command_buffer := ensure_cmd(renderer)
 	if command_buffer == nil do return
@@ -1304,7 +1540,8 @@ gpu_pass_begin :: proc(
 	fast_quads: rawptr = nil,
 	fast_size := 0,
 ) -> bool {
-	if renderer.pipeline == nil || target.texture == 0 do return false
+	target_tex, target_w, target_h := target_mtl_texture(renderer, target)
+	if renderer.pipeline == nil || target_tex == nil do return false
 
 	if ensure_cmd(renderer) == nil do return false
 	vertex: ^Mtl_Buffer
@@ -1323,17 +1560,16 @@ gpu_pass_begin :: proc(
 	if target.cleared do load = 1
 	target.cleared = true
 
-	target_texture := renderer.textures[target.texture]
 	info := Pass_Info {
-		texture     = target_texture.texture,
+		texture     = target_tex,
 		replace     = replace,
 		vertex      = vertex,
 		offset      = u32(offset),
 		fast_vertex = fast_vertex,
 		fast_offset = u32(fast_offset),
 		view    = {
-			f32(target_texture.w),
-			f32(target_texture.h),
+			f32(target_w),
+			f32(target_h),
 			0,
 			0,
 			camera[0],
@@ -1725,6 +1961,40 @@ gpu_trim :: proc(renderer: ^Renderer) {
 	renderer.read_buffer = nil
 }
 
+// Releases idle GPU buffers, doomed objects, and spare CAMetalLayer drawables. Core Animation
+// keeps displaying the last presented frame while all unshown full-size IOSurfaces return to the OS.
+gpu_trim_idle :: proc(renderer: ^Renderer) {
+	if len(renderer.uploads) > 0 || renderer.pass != nil do return
+
+	if renderer.command_buffer != nil do _ = commit(renderer)
+	wait_idle(renderer)
+	if renderer.fence != nil {
+		release(renderer.fence)
+		renderer.fence = nil
+	}
+	// GPU is completely idle and no command buffer is open: every doomed object is safe to free now.
+	for doomed in renderer.doomed {
+		delete_key(&renderer.bound, (^Mtl_Buffer)(doomed.object))
+		release(doomed.object)
+	}
+	clear(&renderer.doomed)
+	gpu_trim(renderer)
+
+	if renderer.layer != nil && renderer.layer_has_drawables && !renderer.layer_trimmed {
+		pool := objc_autoreleasePoolPush()
+		tx := class("CATransaction")
+		msg(nil, tx, "begin")
+		msg(nil, tx, "setDisableActions:", NS.BOOL(true))
+		msg(nil, renderer.layer, "setDrawableSize:", NS.Size{1, 1})
+		msg(nil, tx, "commit")
+		_ = msg(Obj, renderer.layer, "nextDrawable")
+		objc_autoreleasePoolPop(pool)
+		renderer.layer_trimmed = true
+		renderer.layer_has_drawables = false
+		renderer.drawable_slot_count = 0
+	}
+}
+
 gpu_capture :: proc(renderer: ^Renderer) -> (pixels: []u8, w, h: u32, ok: bool) {
 	ensure_cmd(renderer)
 	flush_uploads(renderer)
@@ -1823,8 +2093,34 @@ download_pixels :: proc(
 }
 
 gpu_end_frame :: proc(renderer: ^Renderer, show := true) {
+	if renderer.frame_skipped {
+		renderer.frame_skipped = false
+		return
+	}
 	command_buffer := ensure_cmd(renderer)
 	flush_uploads(renderer)
+	if renderer.direct_frame {
+		if !renderer.main.cleared && renderer.frame_tex != nil {
+			gpu_clear_target(renderer, &renderer.main)
+		}
+		drawable := renderer.frame_drawable
+		renderer.frame_drawable = nil
+		renderer.frame_tex = nil
+		renderer.direct_frame = false
+		if command_buffer != nil {
+			present_d := drawable if show else nil
+			if readbacks_count(renderer, .Recorded) > 0 {
+				fence := commit(renderer, present_d)
+				msg(nil, fence, "retain")
+				if !readbacks_submitted(renderer, fence) do renderer.fence = fence
+			} else {
+				_ = commit(renderer, present_d)
+			}
+		}
+		release(drawable)
+		release_doomed(renderer)
+		return
+	}
 	if !renderer.main.cleared do gpu_clear_target(renderer, &renderer.main)
 	if command_buffer == nil do return
 
@@ -1848,6 +2144,11 @@ gpu_end_frame :: proc(renderer: ^Renderer, show := true) {
 present_texture :: proc(renderer: ^Renderer, source: Gpu_Texture, clear_color: sdl.FColor) -> Obj {
 	if source.texture == nil || renderer.layer == nil || renderer.present_pipeline == nil do return nil
 
+	if renderer.layer_trimmed {
+		metal_layer_set_size(renderer.layer, f64(renderer.frame_w), f64(renderer.frame_h))
+		renderer.layer_trimmed = false
+		renderer.drawable_slot_count = 0
+	}
 	wait_start := real_ms()
 	pool := objc_autoreleasePoolPush()
 	drawable := msg(Obj, renderer.layer, "nextDrawable")
@@ -1855,6 +2156,7 @@ present_texture :: proc(renderer: ^Renderer, source: Gpu_Texture, clear_color: s
 	objc_autoreleasePoolPop(pool)
 	renderer.sched.waited += real_ms() - wait_start
 	if drawable == nil do return nil
+	renderer.layer_has_drawables = true
 
 	window := msg(^Mtl_Texture, drawable, "texture")
 	copy_w := min(u32(msg(UInt, window, "width")), source.w)

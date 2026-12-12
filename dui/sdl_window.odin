@@ -52,6 +52,9 @@ Window :: struct {
 	gpu_setup:       Gpu_Setup,
 	gpu_user:        rawptr,
 	painted:         bool,
+	direct_ok:       bool,
+	last_paint_ns:   u64,
+	idle_trimmed:    bool,
 	// No display is attached (a closed lid, a headless Mac): nothing is painted.
 	headless:        bool,
 	// Scripts simulate the last display going away.
