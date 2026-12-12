@@ -6,6 +6,12 @@ import sdl "libs/sdl3"
 
 Draw_Host :: proc(renderer: ^Renderer, rect_px: Rect, density: f32, user: rawptr)
 
+@(private)
+Prev_Cmd :: struct {
+	hash: u64,
+	rect: [4]f32, // device px: x0, y0, x1, y1
+}
+
 Renderer :: struct {
 	// The GPU API's side: SDL_GPU (gpu_sdl.odin) or Metal on macOS (gpu_metal.odin).
 	using backend:  Gpu_Backend,
@@ -18,6 +24,14 @@ Renderer :: struct {
 	layers:         [LAYER_DEPTH]u32,
 	layer_stack:    [dynamic]Open_Layer,
 	main:           Target,
+	main_scissor:   [4]f32,
+	prev_cmds:      [dynamic]Prev_Cmd,
+	cur_cmds:       [dynamic]Prev_Cmd,
+	prev_valid:     bool,
+	prev_clear:     Color,
+	prev_density:   f32,
+	prev_atlas_gen: u32,
+	prev_emoji_gen: u32,
 	frame_w:        u32,
 	frame_h:        u32,
 	ramps:          Ramps,
@@ -91,13 +105,25 @@ push_rect :: proc(
 
 	if !has_gradient && !(per_side && stroke_width > 0) {
 		batch := &renderer.batch
-		dst := batch_alloc(batch)
 		r := [4]f32{rect.x, rect.y, rect.w, rect.h}
 		c := renderer.clip
 		if shift := batch.space.shift; shift != {} {
 			r.xy += shift
 			if c.z < 1e8 do c.xy += shift
 		}
+		if style == 0 && batch_can_fast(batch) {
+			dst := batch_alloc_fast(batch)
+			dst^ = Fast_Quad {
+				rect   = r,
+				clip   = c,
+				uv     = {radius, stroke_width, 0, 0},
+				color0 = fill,
+				color1 = border,
+				meta   = {u8(Fast_Kind.Rect), 0, 1 if fill.a > 0 else 0, 0},
+			}
+			return
+		}
+		dst := batch_alloc(batch)
 		dst^ = Instance {
 			rect       = r,
 			radii      = radius,

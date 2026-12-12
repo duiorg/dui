@@ -84,7 +84,7 @@ region_begin :: proc(ui: ^UI, id: Id, #by_ptr box: Box) {
 }
 
 @(private)
-sel_register :: proc(ui: ^UI, node_idx: i32) {
+sel_register :: #force_inline proc(ui: ^UI, node_idx: i32) {
 	if len(ui.sel_regions) > 0 do append(&ui.sel_items, node_idx)
 }
 

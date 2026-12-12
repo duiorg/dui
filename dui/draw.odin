@@ -21,29 +21,46 @@ Command_Kind :: enum u8 {
 }
 
 Command :: struct {
-	kind:         Command_Kind,
 	rect:         Rect,
-	uv:           Rect,
-	image:        string,
 	color:        Color,
-	border:       Color,
-	border_width: f32,
-	border_sides: Pad,
-	border_style: Border_Style,
-	gradient:     ^Gradient,
 	radius:       f32,
-	a, b:         Vec2,
-	width:        f32,
-	text:         string,
-	font:         Font,
-	size:         f32,
 	opacity:      f32,
-	user:         rawptr,
-	callback:     rawptr,
-	id:           Id,
+	width:        f32,
+	kind:         Command_Kind,
+	border_style: Border_Style,
 	rtl:          bool,
-	mat:          Mat3,
+	_:            u8,
+	using _: struct #raw_union {
+		using _rect: struct {
+			gradient:     ^Gradient,
+			border_sides: Pad,
+			border:       Color,
+			border_width: f32,
+		},
+		using _text: struct {
+			text: string,
+			font: Font,
+			size: f32,
+		},
+		using _image: struct {
+			image: string,
+			uv:    Rect,
+		},
+		using _line: struct {
+			a, b: Vec2,
+		},
+		using _gpu: struct {
+			user:     rawptr,
+			callback: rawptr,
+			id:       Id,
+		},
+		using _mat: struct {
+			mat: Mat3,
+		},
+	},
 }
+
+#assert(size_of(Command) == 80)
 
 @(private)
 Paint_State :: struct {
@@ -66,6 +83,16 @@ ui_alpha :: #force_inline proc(ui: ^UI) -> f32 {
 	return ui.paint_alpha
 }
 
+@(private)
+cmd_alloc :: #force_inline proc(ui: ^UI) -> ^Command {
+	n := len(ui.commands)
+	if n == cap(ui.commands) {
+		reserve(&ui.commands, max(cap(ui.commands) * 2, 256))
+	}
+	non_zero_resize(&ui.commands, n + 1)
+	return &ui.commands[n]
+}
+
 draw_rect :: proc(
 	ui: ^UI,
 	rect: Rect,
@@ -83,35 +110,37 @@ draw_rect :: proc(
 		return
 	}
 
-	command := Command {
-		kind         = .Rect,
-		rect         = rect,
-		color        = fade(ui, fill),
-		border       = fade(ui, border),
-		border_width = border_width,
-		border_sides = border_sides,
-		border_style = border_style,
-		radius       = radius,
-	}
+	dst := cmd_alloc(ui)
+	dst.rect = rect
+	dst.color = fade(ui, fill)
+	dst.radius = radius
+	dst.opacity = 0
+	dst.width = 0
+	dst.kind = .Rect
+	dst.border_style = border_style
+	dst.rtl = false
+	dst.border = fade(ui, border)
+	dst.border_width = border_width
+	dst.border_sides = border_sides
+	dst.gradient = nil
 	if has_gradient {
 		faded := gradient^
 		for &stop in faded.stops[:faded.count] {
 			stop.color = fade(ui, stop.color)
 		}
-		command.gradient = new_clone(faded, ui.temp)
+		dst.gradient = new_clone(faded, ui.temp)
 	}
-	append(&ui.commands, command)
 }
 
 draw_line :: proc(ui: ^UI, a, b: Vec2, width: f32, color: Color) {
-	command := Command {
+	dst := cmd_alloc(ui)
+	dst^ = Command {
 		kind  = .Line,
 		a     = a,
 		b     = b,
 		width = width,
 		color = fade(ui, color),
 	}
-	append(&ui.commands, command)
 }
 
 draw_text :: proc(
@@ -122,19 +151,22 @@ draw_text :: proc(
 	size: f32,
 	color: Color,
 	rtl := false,
+	bounds := Vec2{},
 ) {
 	if len(text) == 0 do return
 
-	command := Command {
-		kind  = .Text,
-		rect  = {pos.x, pos.y, 0, 0},
-		text  = text,
-		font  = font,
-		size  = size,
-		color = fade(ui, color),
-		rtl   = rtl,
-	}
-	append(&ui.commands, command)
+	dst := cmd_alloc(ui)
+	dst.rect = {pos.x, pos.y, bounds.x, bounds.y}
+	dst.color = fade(ui, color)
+	dst.radius = 0
+	dst.opacity = 0
+	dst.width = 0
+	dst.kind = .Text
+	dst.border_style = .Solid
+	dst.rtl = rtl
+	dst.text = text
+	dst.font = font
+	dst.size = size
 }
 
 draw_shadow :: proc(ui: ^UI, rect: Rect, radius: f32, shadow: Shadow) {
@@ -273,6 +305,7 @@ draw_layout :: proc(ui: ^UI, text_layout: ^Text_Layout, x, y, w: f32, align: Ali
 				text_layout.font,
 				text_layout.size,
 				color,
+				bounds = {line.width, text_layout.line_h},
 			)
 			return
 		}
@@ -293,6 +326,7 @@ draw_layout :: proc(ui: ^UI, text_layout: ^Text_Layout, x, y, w: f32, align: Ali
 				text_layout.font,
 				text_layout.size,
 				color,
+				bounds = {line.width, text_layout.line_h},
 			)
 			continue
 		}
@@ -307,6 +341,7 @@ draw_layout :: proc(ui: ^UI, text_layout: ^Text_Layout, x, y, w: f32, align: Ali
 				text_layout.size,
 				color,
 				run.level & 1 == 1,
+				bounds = {run.w, text_layout.line_h},
 			)
 		}
 	}
@@ -386,6 +421,13 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 	clip := clip
 	bits := node.bits
 	flags := node.flags
+	if .Memo_Hit in bits {
+		_ = memo_replay_paint(ui, node_idx, rect, clip, parent)
+		return
+	}
+	is_memo_rec := .Memo_Record in bits
+	memo_cmd_start := len(ui.commands) if is_memo_rec else 0
+	memo_hit_start := len(ui.hits) if is_memo_rec else 0
 	special := bits & SPECIAL_PAINT_BITS != {}
 
 	transformed := false
@@ -682,6 +724,9 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 	}
 	if alpha_changed {
 		ui.paint_alpha = saved_alpha
+	}
+	if is_memo_rec {
+		memo_record_paint(ui, node_idx, rect, clip, memo_cmd_start, memo_hit_start)
 	}
 }
 

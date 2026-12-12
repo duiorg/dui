@@ -840,7 +840,11 @@ gpu_pass_begin :: proc(
 	camera := CAMERA_IDENTITY,
 	own := Pass_Own{},
 	replace := false,
+	fast_quads: rawptr = nil,
+	fast_size := 0,
 ) -> bool {
+	_ = fast_quads
+	_ = fast_size
 	if renderer.pipeline == nil || target.texture == 0 do return false
 
 	// The batch's instances go after those the frame's earlier passes put in the buffer, which
@@ -1034,6 +1038,14 @@ gpu_backdrop_copy :: proc(renderer: ^Renderer, depth: int, rect: [4]f32) {
 		sdl.EndGPUCopyPass(copy_pass)
 	}
 	pass_open(renderer, info, .LOAD)
+}
+
+gpu_draw_fast :: proc(renderer: ^Renderer, first, count: i32, textures: [^]u32, texture_count: i32) {
+	_ = renderer
+	_ = first
+	_ = count
+	_ = textures
+	_ = texture_count
 }
 
 gpu_draw :: proc(renderer: ^Renderer, first, count: i32, textures: [^]u32, texture_count: i32) {

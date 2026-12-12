@@ -105,6 +105,7 @@ Output :: struct {
 	clear_color:  Color,
 	menu:         ^Native_Menu,
 	hide_pointer: bool,
+	has_gpu:      bool,
 }
 
 Node_Kind :: enum u8 {
@@ -173,6 +174,8 @@ Node_Bit :: enum u8 {
 	Has_Label,
 	Has_Size_Trans,
 	Has_Pos_Trans,
+	Memo_Hit,
+	Memo_Record,
 }
 
 Node_Bits :: bit_set[Node_Bit;u32]
@@ -536,6 +539,10 @@ UI :: struct {
 	allocator:              mem.Allocator,
 	arena:                  Arena,
 	temp:                   mem.Allocator,
+	str_cur:                [^]u8,
+	str_rem:                int,
+	tl_cur:                 [^]Text_Layout,
+	tl_rem:                 int,
 	frame:                  u64,
 	time:                   f64,
 	size:                   Vec2,
@@ -571,7 +578,9 @@ UI :: struct {
 	box_motion_count:       i32,
 	shapes:                 map[u64]^Shape_Entry,
 	shape_free:             [dynamic]^Shape_Entry,
-	shape_fast:             [256]Shape_Fast_Slot,
+	shape_fast:             []Shape_Fast_Slot,
+	memos:                  map[Id]^Memo_Cache,
+	memo_stack:             [dynamic]Memo_Frame,
 	pointer:                Pointer,
 	pending:                [dynamic]Event,
 	events:                 [dynamic]Event,
@@ -598,6 +607,7 @@ UI :: struct {
 	dismissed:              [dynamic]Id,
 	open_layers:            [dynamic]Layer_Prev,
 	commands:               [dynamic]Command,
+	has_gpu_region:         bool,
 	last_hash:              u64,
 	carry_changed:          bool,
 	repaint:                bool,
@@ -876,7 +886,9 @@ ui_destroy :: proc(ui: ^UI) {
 	delete(ui.prev_frames)
 	delete(ui.states)
 	delete(ui.shapes)
+	delete(ui.shape_fast, ui.allocator)
 	delete(ui.shape_free)
+	memos_destroy(ui)
 	delete(ui.pending)
 	delete(ui.events)
 	delete(ui.pending_text)
@@ -921,12 +933,34 @@ ui_destroy :: proc(ui: ^UI) {
 	arena_destroy(&ui.arena)
 }
 
-tclone :: proc(ui: ^UI, text: string) -> string {
-	if len(text) == 0 do return ""
+tclone :: #force_inline proc(ui: ^UI, text: string) -> string {
+	n := len(text)
+	if n == 0 do return ""
 
-	cloned := make([]u8, len(text), ui.temp)
-	copy(cloned, text)
-	return string(cloned)
+	if n <= ui.str_rem {
+		dst := ui.str_cur[:n]
+		ui.str_cur = ui.str_cur[n:]
+		ui.str_rem -= n
+		copy(dst, text)
+		return string(dst)
+	}
+	return tclone_slow(ui, text)
+}
+
+@(private)
+tclone_slow :: proc(ui: ^UI, text: string) -> string {
+	n := len(text)
+	slab := max(n, 64 * 1024)
+	bytes, err := mem.alloc_bytes_non_zeroed(slab, 1, ui.temp)
+	if err != nil {
+		cloned := make([]u8, n, ui.temp)
+		copy(cloned, text)
+		return string(cloned)
+	}
+	copy(bytes[:n], text)
+	ui.str_cur = raw_data(bytes)[n:]
+	ui.str_rem = slab - n
+	return string(bytes[:n])
 }
 
 // Asks for another frame as soon as the window can show one, as for an animation of the app's.

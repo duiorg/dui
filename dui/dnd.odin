@@ -103,11 +103,14 @@ paint_drag_preview :: proc(ui: ^UI) {
 
 		command.rect.x += offset.x
 		command.rect.y += offset.y
-		command.a += offset
-		command.b += offset
 		command.color.a = u8(f32(command.color.a) * fade)
-		command.border.a = u8(f32(command.border.a) * fade)
-		if command.kind == .Image {
+		#partial switch command.kind {
+		case .Rect:
+			command.border.a = u8(f32(command.border.a) * fade)
+		case .Line:
+			command.a += offset
+			command.b += offset
+		case .Image:
 			command.opacity *= fade
 		}
 		append(&ui.commands, command)

@@ -89,6 +89,10 @@ frame_begin :: proc(ui: ^UI, size: Vec2, time: f64) {
 	ui.size = size
 	ui.in_frame = true
 	arena_free_all(&ui.arena)
+	ui.str_cur = nil
+	ui.str_rem = 0
+	ui.tl_cur = nil
+	ui.tl_rem = 0
 	app_menu_begin(ui)
 	clear(&ui.nodes)
 	clear(&ui.node_extras)
@@ -98,6 +102,7 @@ frame_begin :: proc(ui: ^UI, size: Vec2, time: f64) {
 	clear(&ui.style_stack)
 	clear(&ui.scopes)
 	clear(&ui.cull_stack)
+	clear(&ui.memo_stack)
 	ui.focus_ancestors_for = 0
 	seen_reset(ui)
 	clear(&ui.traps)
@@ -109,6 +114,7 @@ frame_begin :: proc(ui: ^UI, size: Vec2, time: f64) {
 	ui.selection_note = {}
 	clear(&ui.dismissed)
 	ui.dirty = false
+	ui.has_gpu_region = false
 	ui.wake_at = 0
 	// Hover comes back when the scroll settles, with or without a pointer move.
 	if time < ui.scroll_busy_until do ui.wake_at = ui.scroll_busy_until
@@ -308,6 +314,7 @@ frame_end :: proc(ui: ^UI) -> ^Output {
 	}
 	drag_frame_end(ui)
 	gc_states(ui)
+	gc_memos(ui)
 	fix_focus(ui)
 	carry_events(ui)
 
@@ -358,6 +365,7 @@ frame_end :: proc(ui: ^UI) -> ^Output {
 	out.cursor = pick_cursor(ui)
 	out.ime = ui.ime
 	out.hide_pointer = ui.pointer.typing
+	out.has_gpu = ui.has_gpu_region
 	out.a11y = ui.a11y[:]
 	out.a11y_changed = a11y_changed || ui.carry_a11y
 	out.a11y_focus = ui.focus

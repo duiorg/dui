@@ -63,7 +63,7 @@ window_paint :: proc(win: ^Window, out: ^Output, commands: []Command = nil) -> b
 
 	commands := commands
 	if commands == nil do commands = out.commands
-	render(&win.gpu, commands, out.clear_color)
+	render(&win.gpu, commands, out.clear_color, has_gpu = out.has_gpu)
 	if win.on_rendered != nil do win.on_rendered(win)
 	present(&win.gpu)
 	win.painted = true

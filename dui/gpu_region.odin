@@ -76,6 +76,7 @@ gpu_command :: proc(ui: ^UI, id: Id, rect: Rect, prepare, data: rawptr) {
 		id       = id,
 		opacity  = ui_alpha(ui),
 	}
+	ui.has_gpu_region = true
 	append(&ui.commands, command)
 }
 
@@ -111,7 +112,7 @@ gpu_regions_prepare :: proc(renderer: ^Renderer, commands: []Command) {
 	renderer.gpu_again = false
 	if renderer.device == nil do return
 
-	for command in commands {
+	for &command in commands {
 		if command.kind != .Gpu || command.callback == nil do continue
 
 		rect := gpu_region_rect(renderer, command)

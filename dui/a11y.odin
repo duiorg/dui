@@ -422,6 +422,13 @@ a11y_walk :: proc(
 	node := &ui.nodes[node_idx]
 	if .Hidden_A11y in node.flags do return
 	if wf.has_menus && !hosted && node_idx in ui.a11y_menus do return
+	if !folded && .Memo_Hit in node.bits {
+		memo_replay_a11y(ui, node_idx, parent)
+		return
+	}
+	is_memo_rec := !folded && .Memo_Record in node.bits
+	memo_a11y_start := len(ui.a11y) if is_memo_rec else 0
+	defer if is_memo_rec do memo_record_a11y(ui, node_idx, memo_a11y_start)
 
 	child_parent := parent
 	fold_children := folded

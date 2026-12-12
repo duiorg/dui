@@ -11,6 +11,7 @@ import harfbuzz "libs/harfbuzz"
 ATLAS_SIZE :: 2048
 ATLAS_FAST_SIZE :: 1024
 ATLAS_FAST_MASK :: ATLAS_FAST_SIZE - 1
+ASCII_GLYPH_BUCKETS :: 8
 MAX_PAGES :: 8
 MAX_ENTRIES :: 100_000
 BUCKET_LINEAR_MAX :: 48
@@ -52,13 +53,78 @@ Atlas_Fast_Slot :: struct {
 	entry: Glyph_Entry,
 }
 
+Ascii_Glyph :: struct {
+	uv:    [4]f32,
+	off_x: f32,
+	off_y: f32,
+	w:     f32,
+	h:     f32,
+	page:  i16, // -1 = uncached, -2 = empty/NO_CELL, >= 0 = page index
+	_:     i16,
+}
+
+Ascii_Bucket :: struct {
+	face_idx:    int,
+	bucket:      u32,
+	gen:         u32,
+	pages_mask:  u16,
+	single_page: i16, // -1 = none yet, -2 = multiple pages, >= 0 = sole page index
+	glyphs:      [ASCII_COUNT][SUBPIXEL_BINS]Ascii_Glyph,
+}
+
 Atlas :: struct {
-	pages:     [dynamic]Shelf_Page,
-	entries:   map[u64]Glyph_Entry,
-	latest:    map[u64]u64,
-	fast:      []Atlas_Fast_Slot,
-	format:    i32,
-	max_pages: int,
+	pages:         [dynamic]Shelf_Page,
+	entries:       map[u64]Glyph_Entry,
+	latest:        map[u64]u64,
+	fast:          []Atlas_Fast_Slot,
+	ascii_buckets: [ASCII_GLYPH_BUCKETS]^Ascii_Bucket,
+	ascii_used:    int,
+	gen:           u32,
+	format:        i32,
+	max_pages:     int,
+}
+
+ascii_bucket_reset :: proc(ab: ^Ascii_Bucket, gen: u32) {
+	ab.gen = gen
+	ab.pages_mask = 0
+	ab.single_page = -1
+	for &row in ab.glyphs {
+		for &g in row {
+			g.page = -1
+		}
+	}
+}
+
+atlas_ascii_bucket :: proc(atlas: ^Atlas, face_idx: int, bucket: u32) -> ^Ascii_Bucket {
+	for i in 0 ..< atlas.ascii_used {
+		ab := atlas.ascii_buckets[i]
+		if ab.face_idx == face_idx && ab.bucket == bucket {
+			if i > 0 {
+				atlas.ascii_buckets[i] = atlas.ascii_buckets[0]
+				atlas.ascii_buckets[0] = ab
+			}
+			if ab.gen != atlas.gen {
+				ascii_bucket_reset(ab, atlas.gen)
+			}
+			return ab
+		}
+	}
+	ab: ^Ascii_Bucket
+	if atlas.ascii_used < ASCII_GLYPH_BUCKETS {
+		ab = new(Ascii_Bucket)
+		idx := atlas.ascii_used
+		atlas.ascii_used += 1
+		atlas.ascii_buckets[idx] = atlas.ascii_buckets[0]
+		atlas.ascii_buckets[0] = ab
+	} else {
+		ab = atlas.ascii_buckets[ASCII_GLYPH_BUCKETS - 1]
+		atlas.ascii_buckets[ASCII_GLYPH_BUCKETS - 1] = atlas.ascii_buckets[0]
+		atlas.ascii_buckets[0] = ab
+	}
+	ab.face_idx = face_idx
+	ab.bucket = bucket
+	ascii_bucket_reset(ab, atlas.gen)
+	return ab
 }
 
 atlas_fast_index :: #force_inline proc(face_idx: int, glyph, bucket, bin: u32) -> u32 {
@@ -99,9 +165,15 @@ atlas_destroy :: proc(atlas: ^Atlas) {
 	delete(atlas.entries)
 	delete(atlas.latest)
 	delete(atlas.fast)
+	for i in 0 ..< atlas.ascii_used {
+		free(atlas.ascii_buckets[i])
+		atlas.ascii_buckets[i] = nil
+	}
+	atlas.ascii_used = 0
 }
 
 atlas_reset :: proc(renderer: ^Renderer, atlas: ^Atlas) {
+	atlas.gen += 1
 	clear(&atlas.entries)
 	clear(&atlas.latest)
 	if len(atlas.fast) > 0 do slice.zero(atlas.fast)
@@ -195,6 +267,7 @@ shelf_alloc :: proc(
 	}
 	if oldest < 0 do return 0, 0, 0, false
 
+	atlas.gen += 1
 	page_reset(renderer, &atlas.pages[oldest])
 	x, y, ok = page_alloc(&atlas.pages[oldest], w, h)
 	return oldest, x, y, ok

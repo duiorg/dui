@@ -191,10 +191,28 @@ dui.App_Menu.toolbar_next: [dynamic]dui.Native_Toolbar_Item
 dui.App_Menu.toolbar_picked: int
 dui.App_Proc :: distinct proc(ui: ^dui.UI, data: rawptr)
 dui.Arena :: Arena
+dui.Ascii_Bucket :: struct
+dui.Ascii_Bucket.bucket: u32
+dui.Ascii_Bucket.face_idx: int
+dui.Ascii_Bucket.gen: u32
+dui.Ascii_Bucket.glyphs: [95][4]dui.Ascii_Glyph
+dui.Ascii_Bucket.pages_mask: u16
+dui.Ascii_Bucket.single_page: i16
+dui.Ascii_Glyph :: struct
+dui.Ascii_Glyph._: i16
+dui.Ascii_Glyph.h: f32
+dui.Ascii_Glyph.off_x: f32
+dui.Ascii_Glyph.off_y: f32
+dui.Ascii_Glyph.page: i16
+dui.Ascii_Glyph.uv: [4]f32
+dui.Ascii_Glyph.w: f32
 dui.Atlas :: struct
+dui.Atlas.ascii_buckets: [8]^dui.Ascii_Bucket
+dui.Atlas.ascii_used: int
 dui.Atlas.entries: map[u64]dui.Glyph_Entry
 dui.Atlas.fast: []dui.Atlas_Fast_Slot
 dui.Atlas.format: i32
+dui.Atlas.gen: u32
 dui.Atlas.latest: map[u64]u64
 dui.Atlas.max_pages: int
 dui.Atlas.pages: [dynamic]dui.Shelf_Page
@@ -223,6 +241,8 @@ dui.Badge_Style.variants: [dui.Variant]dui.Variant_Look
 dui.Batch :: struct
 dui.Batch.commands: [dynamic]dui.Draw_Command
 dui.Batch.current: dui.Draw_Command
+dui.Batch.fast_enabled: bool
+dui.Batch.fast_quads: [dynamic]dui.Fast_Quad
 dui.Batch.instances: [dynamic]dui.Instance
 dui.Batch.space: dui.Space
 dui.Bidi_Class :: enum u8
@@ -472,28 +492,15 @@ dui.Combobox_Style.option: dui.Option_Style
 dui.Combobox_Style.popup: dui.Surface
 dui.Combobox_Style.width: f32
 dui.Command :: struct
-dui.Command.a: [2]f32
-dui.Command.b: [2]f32
-dui.Command.border: [4]u8
-dui.Command.border_sides: dui.Pad
+dui.Command._: u8
 dui.Command.border_style: dui.Border_Style
-dui.Command.border_width: f32
-dui.Command.callback: rawptr
 dui.Command.color: [4]u8
-dui.Command.font: dui.Font
-dui.Command.gradient: ^dui.Gradient
-dui.Command.id: dui.Id
-dui.Command.image: string
 dui.Command.kind: dui.Command_Kind
-dui.Command.mat: [9]f32
 dui.Command.opacity: f32
 dui.Command.radius: f32
 dui.Command.rect: dui.Rect
 dui.Command.rtl: bool
-dui.Command.size: f32
-dui.Command.text: string
-dui.Command.user: rawptr
-dui.Command.uv: dui.Rect
+dui.Command.using _: struct #raw_union {using _rect: struct {gradient: ^dui.Gradient, border_sides: dui.Pad, border: [4]u8, border_width: f32}, using _text: struct {text: string, font: dui.Font, size: f32}, using _image: struct {image: string, uv: dui.Rect}, using _line: struct {a: [2]f32, b: [2]f32}, using _gpu: struct {user: rawptr, callback: rawptr, id: dui.Id}, using _mat: struct {mat: [9]f32}}
 dui.Command.width: f32
 dui.Command_Kind :: enum u8
 dui.Command_Kind.Clip = 3
@@ -760,6 +767,7 @@ dui.Draw_Command.copy: u32
 dui.Draw_Command.copy_clip: [4]f32
 dui.Draw_Command.copy_opacity: f32
 dui.Draw_Command.count: int
+dui.Draw_Command.fast: bool
 dui.Draw_Command.first: int
 dui.Draw_Command.layer: i32
 dui.Draw_Command.layer_rect: [4]f32
@@ -924,6 +932,17 @@ dui.Face_Ascii.has_kern: bool
 dui.Face_Ascii.kern: [95][95]f32
 dui.Face_Ascii.ok: bool
 dui.Face_Ascii.space_blank: bool
+dui.Fast_Kind :: enum u8
+dui.Fast_Kind.Glyph = 0
+dui.Fast_Kind.Rect = 1
+dui.Fast_Quad :: struct
+dui.Fast_Quad.clip: [4]f32
+dui.Fast_Quad.color0: [4]u8
+dui.Fast_Quad.color1: [4]u8
+dui.Fast_Quad.extra: f32
+dui.Fast_Quad.meta: [4]u8
+dui.Fast_Quad.rect: [4]f32
+dui.Fast_Quad.uv: [4]f32
 dui.Field :: struct
 dui.Field.align: dui.Align
 dui.Field.autofocus: bool
@@ -1073,6 +1092,9 @@ dui.Gpu_Backend.doomed: [dynamic]dui.Doomed
 dui.Gpu_Backend.download_pipeline: ^Object
 dui.Gpu_Backend.empty: ^dui.Mtl_Texture
 dui.Gpu_Backend.empty_storage: ^dui.Mtl_Buffer
+dui.Gpu_Backend.fast_lease: dui.Lease
+dui.Gpu_Backend.fast_pipeline: ^Object
+dui.Gpu_Backend.fast_pipeline_replace: ^Object
 dui.Gpu_Backend.fence: ^dui.Mtl_Command_Buffer
 dui.Gpu_Backend.format: dui.Mtl_Pixel_Format
 dui.Gpu_Backend.free_buffers: [dynamic]u32
@@ -1568,6 +1590,7 @@ dui.MAX_GRADIENT_STOPS :: const untyped integer
 dui.MAX_RERUNS :: const untyped integer
 dui.MAX_UNCULL_RERUNS :: const untyped integer
 dui.MAX_UNIT_KINDS :: const untyped integer
+dui.MEMO_MAX_AGE :: const untyped integer
 dui.MENU_LAYER_TAG :: const untyped integer
 dui.MENU_RELEASE_GRACE :: const untyped float
 dui.MENU_SCROLL_TAG :: const untyped integer
@@ -1579,6 +1602,51 @@ dui.Mat3 :: [9]f32
 dui.Material :: enum u8
 dui.Material.None = 0
 dui.Material.Sidebar = 1
+dui.Memo_Cache :: struct
+dui.Memo_Cache.a11y: [dynamic]dui.A11y_Node
+dui.Memo_Cache.a11y_parents: [dynamic]i32
+dui.Memo_Cache.a11y_strings: [dynamic]u8
+dui.Memo_Cache.box_hash: u64
+dui.Memo_Cache.child_prevs: [dynamic]dui.Prev
+dui.Memo_Cache.clip: dui.Rect
+dui.Memo_Cache.cmd_strings: [dynamic]u8
+dui.Memo_Cache.commands: [dynamic]dui.Command
+dui.Memo_Cache.density: f32
+dui.Memo_Cache.focus_ids: [dynamic]dui.Id
+dui.Memo_Cache.forced_colors: bool
+dui.Memo_Cache.gradients: [dynamic]dui.Gradient
+dui.Memo_Cache.h: f32
+dui.Memo_Cache.has_focusable: bool
+dui.Memo_Cache.has_hit: bool
+dui.Memo_Cache.has_live: bool
+dui.Memo_Cache.hash: u64
+dui.Memo_Cache.hits: [dynamic]dui.Hit
+dui.Memo_Cache.id: dui.Id
+dui.Memo_Cache.inert: bool
+dui.Memo_Cache.last_frame: u64
+dui.Memo_Cache.min_h: f32
+dui.Memo_Cache.min_w: f32
+dui.Memo_Cache.painted_frame: u64
+dui.Memo_Cache.pref_h: f32
+dui.Memo_Cache.pref_w: f32
+dui.Memo_Cache.rtl: bool
+dui.Memo_Cache.see_through: bool
+dui.Memo_Cache.state_ids: [dynamic]dui.Id
+dui.Memo_Cache.text_scale: f32
+dui.Memo_Cache.text_style: dui.Text_Style
+dui.Memo_Cache.valid: bool
+dui.Memo_Cache.w: f32
+dui.Memo_Cache.x: f32
+dui.Memo_Cache.y: f32
+dui.Memo_Frame :: struct
+dui.Memo_Frame.box_motion_before: i32
+dui.Memo_Frame.cache: ^dui.Memo_Cache
+dui.Memo_Frame.has_gpu_before: bool
+dui.Memo_Frame.layers_before: int
+dui.Memo_Frame.next_frame_before: bool
+dui.Memo_Frame.node_idx: i32
+dui.Memo_Frame.text_style: dui.Text_Style
+dui.Memo_Frame.wake_at_before: f64
 dui.Menu :: struct
 dui.Menu.align: dui.Align
 dui.Menu.anchor: dui.Id
@@ -1819,6 +1887,8 @@ dui.Node_Bit.Has_Tint = 10
 dui.Node_Bit.Has_Transform = 6
 dui.Node_Bit.Has_Transition = 7
 dui.Node_Bit.Has_Translate = 18
+dui.Node_Bit.Memo_Hit = 24
+dui.Node_Bit.Memo_Record = 25
 dui.Node_Bit.Select_Text = 4
 dui.Node_Bit.Selectable = 3
 dui.Node_Bit.Wrap = 0
@@ -1949,6 +2019,7 @@ dui.Output.changed: bool
 dui.Output.clear_color: [4]u8
 dui.Output.commands: []dui.Command
 dui.Output.cursor: dui.Cursor
+dui.Output.has_gpu: bool
 dui.Output.hide_pointer: bool
 dui.Output.ime: dui.Ime
 dui.Output.menu: ^dui.Native_Menu
@@ -1969,6 +2040,9 @@ dui.Pad.left: f32
 dui.Pad.right: f32
 dui.Pad.top: f32
 dui.Pass_Info :: struct
+dui.Pass_Info.bound_fast: bool
+dui.Pass_Info.fast_offset: u32
+dui.Pass_Info.fast_vertex: ^dui.Mtl_Buffer
 dui.Pass_Info.offset: u32
 dui.Pass_Info.ramp: u32
 dui.Pass_Info.replace: bool
@@ -2071,6 +2145,9 @@ dui.Prev.parent_width: f32
 dui.Prev.rect: dui.Rect
 dui.Prev.scroll_offset: [2]f32
 dui.Prev.scroller: dui.Id
+dui.Prev_Cmd :: struct
+dui.Prev_Cmd.hash: u64
+dui.Prev_Cmd.rect: [4]f32
 dui.Profile :: struct
 dui.Profile.counters: [dui.Counter]int
 dui.Profile.enabled: bool
@@ -2185,6 +2262,7 @@ dui.Renderer :: struct
 dui.Renderer.atlas: dui.Atlas
 dui.Renderer.batch: dui.Batch
 dui.Renderer.clip: [4]f32
+dui.Renderer.cur_cmds: [dynamic]dui.Prev_Cmd
 dui.Renderer.density: f32
 dui.Renderer.draw_host: dui.Draw_Host
 dui.Renderer.emoji: dui.Atlas
@@ -2208,8 +2286,15 @@ dui.Renderer.layer_stack: [dynamic]dui.Open_Layer
 dui.Renderer.layers: [16]u32
 dui.Renderer.lost: bool
 dui.Renderer.main: dui.Target
+dui.Renderer.main_scissor: [4]f32
 dui.Renderer.oom: bool
 dui.Renderer.partial: bool
+dui.Renderer.prev_atlas_gen: u32
+dui.Renderer.prev_clear: [4]u8
+dui.Renderer.prev_cmds: [dynamic]dui.Prev_Cmd
+dui.Renderer.prev_density: f32
+dui.Renderer.prev_emoji_gen: u32
+dui.Renderer.prev_valid: bool
 dui.Renderer.ramps: dui.Ramps
 dui.Renderer.raster_scratch: dui.Raster_Scratch
 dui.Renderer.readbacks: [dynamic]dui.Readback
@@ -2481,6 +2566,8 @@ dui.SEL_MODE_CHAR :: const untyped integer
 dui.SEL_MODE_LINE :: const untyped integer
 dui.SEL_MODE_WORD :: const untyped integer
 dui.SEL_ROW_WEIGHT :: const untyped integer
+dui.SHAPE_FAST_MASK :: const untyped integer
+dui.SHAPE_FAST_SIZE :: const untyped integer
 dui.SHAPE_FREE_CAP :: const untyped integer
 dui.SHAPE_MAX_AGE :: const untyped integer
 dui.SIZE_H_TAG :: const untyped integer
@@ -3650,6 +3737,7 @@ dui.UI.full_clip: dui.Rect
 dui.UI.full_next: bool
 dui.UI.grid_runs: [dynamic]dui.Grid_Run
 dui.UI.groups: [dynamic]dui.Id
+dui.UI.has_gpu_region: bool
 dui.UI.held: [dynamic]dui.Event
 dui.UI.held_text: [dynamic]u8
 dui.UI.hidden_states: [dynamic]dui.Id
@@ -3689,6 +3777,8 @@ dui.UI.look_key: dui.Look_Key
 dui.UI.look_snap: bool
 dui.UI.main_scroll: dui.Id
 dui.UI.main_scroll_area: f32
+dui.UI.memo_stack: [dynamic]dui.Memo_Frame
+dui.UI.memos: map[dui.Id]^dui.Memo_Cache
 dui.UI.menu_item: ^dui.Menu_Item_Open
 dui.UI.menu_mode: bool
 dui.UI.menu_right: bool
@@ -3761,7 +3851,7 @@ dui.UI.sel_items: [dynamic]i32
 dui.UI.sel_pins: [dynamic]dui.Id
 dui.UI.sel_regions: [dynamic]dui.Sel_Frame
 dui.UI.selection_note: dui.Selection_Note
-dui.UI.shape_fast: [256]dui.Shape_Fast_Slot
+dui.UI.shape_fast: []dui.Shape_Fast_Slot
 dui.UI.shape_free: [dynamic]^dui.Shape_Entry
 dui.UI.shapes: map[u64]^dui.Shape_Entry
 dui.UI.shell: dui.Shell
@@ -3769,6 +3859,8 @@ dui.UI.shrink_streak: int
 dui.UI.size: [2]f32
 dui.UI.stack: [dynamic]i32
 dui.UI.states: map[dui.Id]dui.State_Entry
+dui.UI.str_cur: [^]u8
+dui.UI.str_rem: int
 dui.UI.style_stack: [dynamic]dui.Text_Style
 dui.UI.styles: dui.Styles
 dui.UI.submit_carried: bool
@@ -3785,6 +3877,8 @@ dui.UI.text_region: dui.Id
 dui.UI.text_region_last: dui.Id
 dui.UI.time: f64
 dui.UI.title: string
+dui.UI.tl_cur: [^]dui.Text_Layout
+dui.UI.tl_rem: int
 dui.UI.toolbar: ^dui.Toolbar_Open
 dui.UI.tooltip: dui.Tooltip_State
 dui.UI.touch: dui.Touch_State
@@ -3966,16 +4060,21 @@ dui.arena_free_all :: proc(arena: ^Arena)
 dui.arena_init :: proc(arena: ^Arena)
 dui.badge :: proc(ui: ^dui.UI, content: string, variant: dui.Variant = .Secondary, style: ^dui.Badge_Style = nil, loc: Source_Code_Location = #caller_location)
 dui.batch_alloc :: proc(batch: ^dui.Batch) -> ^dui.Instance
+dui.batch_alloc_fast :: proc(batch: ^dui.Batch) -> ^dui.Fast_Quad
 dui.batch_backdrop :: proc(batch: ^dui.Batch, depth: int, rect: [4]f32)
 dui.batch_begin :: proc(batch: ^dui.Batch)
+dui.batch_can_fast :: proc(batch: ^dui.Batch) -> bool
 dui.batch_close :: proc(batch: ^dui.Batch)
 dui.batch_copy :: proc(batch: ^dui.Batch, texture: u32, rect: [4]f32, clip: [4]f32, opacity: f32)
 dui.batch_destroy :: proc(batch: ^dui.Batch)
+dui.batch_ensure_fast :: proc(batch: ^dui.Batch)
+dui.batch_ensure_slow :: proc(batch: ^dui.Batch)
 dui.batch_init :: proc(batch: ^dui.Batch, allocator: Allocator)
 dui.batch_layer :: proc(batch: ^dui.Batch, layer: i32, rect: [4]f32 = {})
 dui.batch_push :: proc(batch: ^dui.Batch, instance: dui.Instance)
 dui.batch_rotated :: proc(batch: ^dui.Batch) -> bool
 dui.batch_slot :: proc(batch: ^dui.Batch, texture: u32) -> u8
+dui.batch_slot_fast :: proc(batch: ^dui.Batch, texture: u32) -> u8
 dui.behind_modal :: proc(ui: ^dui.UI) -> bool
 dui.bidi_class :: proc(r: rune) -> dui.Bidi_Class
 dui.bidi_levels :: proc(text: string, dir: dui.Text_Dir, levels: []u8, allocator: Allocator = context.temp_allocator) -> u8
@@ -4081,7 +4180,7 @@ dui.draw_selection :: proc(ui: ^dui.UI, text_layout: ^dui.Text_Layout, x: f32, y
 dui.draw_shadow :: proc(ui: ^dui.UI, rect: dui.Rect, radius: f32, shadow: dui.Shadow)
 dui.draw_svg :: proc(ui: ^dui.UI, rect: dui.Rect, markup: string, color: [4]u8)
 dui.draw_target :: proc(renderer: ^dui.Renderer) -> dui.Draw_Target
-dui.draw_text :: proc(ui: ^dui.UI, pos: [2]f32, text: string, font: dui.Font, size: f32, color: [4]u8, rtl: bool = false)
+dui.draw_text :: proc(ui: ^dui.UI, pos: [2]f32, text: string, font: dui.Font, size: f32, color: [4]u8, rtl: bool = false, bounds: [2]f32 = Vec2{})
 dui.drop_target :: proc(ui: ^dui.UI, $T: typeid) -> ($T, bool)
 dui.dropped_files :: proc(ui: ^dui.UI) -> ([]string, [2]f32)
 dui.ease_progress :: proc(ease: dui.Ease, progress: f32) -> f32
@@ -4234,6 +4333,9 @@ dui.mat3_mul :: proc(a: [9]f32, b: [9]f32) -> [9]f32
 dui.mat3_point :: proc(m: [9]f32, p: [2]f32) -> ([2]f32, bool)
 dui.mat3_scale :: proc(x: f32, y: f32) -> [9]f32
 dui.mat3_translate :: proc(x: f32, y: f32) -> [9]f32
+dui.memo :: proc(ui: ^dui.UI, hash: u64, box: dui.Box = {}, loc: Source_Code_Location = #caller_location) -> bool @(require_results) @(deferred_in_out=memo_end)
+dui.memo_clear :: proc(ui: ^dui.UI)
+dui.memo_invalidate :: proc(ui: ^dui.UI, id: dui.Id)
 dui.menu :: proc(ui: ^dui.UI, trigger: dui.Result, options: dui.Menu = {}, loc: Source_Code_Location = #caller_location) -> bool @(require_results) @(deferred_in_out=menu_end)
 dui.menu_button :: proc(ui: ^dui.UI, label: string, options: dui.Button = {}, loc: Source_Code_Location = #caller_location) -> dui.Result
 dui.menu_check :: proc(ui: ^dui.UI, label: string, value: ^bool, options: dui.Menu_Item = {}, loc: Source_Code_Location = #caller_location) -> bool

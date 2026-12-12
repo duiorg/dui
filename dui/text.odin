@@ -1,6 +1,7 @@
 package dui
 
 import "core:mem"
+import "core:slice"
 import "core:strings"
 import "core:unicode/utf8"
 
@@ -8,6 +9,8 @@ import "core:unicode/utf8"
 // one is never drawn again, so keeping shapes longer grows the cache by the paragraph per key.
 SHAPE_MAX_AGE :: 2
 SHAPE_FREE_CAP :: 1024
+SHAPE_FAST_SIZE :: 4096
+SHAPE_FAST_MASK :: SHAPE_FAST_SIZE - 1
 
 Shape_Entry :: struct {
 	shaped: Shaped,
@@ -19,7 +22,10 @@ shape :: proc(ui: ^UI, font: Font, size: f32, text: string, rtl := false) -> ^Sh
 	key := mix(font_size_hash, hash_string(text)) ~ u64(len(text))
 	if rtl do key = mix(key, 0x7a1)
 
-	slot := &ui.shape_fast[key & 255]
+	if len(ui.shape_fast) == 0 {
+		ui.shape_fast = make([]Shape_Fast_Slot, SHAPE_FAST_SIZE, ui.allocator)
+	}
+	slot := &ui.shape_fast[key & SHAPE_FAST_MASK]
 	if slot.entry != nil && slot.key == key {
 		cached := slot.entry
 		if !cached.shaped.pending {
@@ -111,7 +117,7 @@ evict_shapes :: proc(ui: ^UI) {
 	}
 
 	if len(dead_keys) > 0 {
-		ui.shape_fast = {}
+		if len(ui.shape_fast) > 0 do slice.zero(ui.shape_fast)
 		for key in dead_keys {
 			entry := ui.shapes[key]
 			delete_key(&ui.shapes, key)
@@ -148,7 +154,7 @@ shapes_clear :: proc(ui: ^UI) {
 		free_shape(ui, entry)
 	}
 	clear(&ui.shape_free)
-	ui.shape_fast = {}
+	if len(ui.shape_fast) > 0 do slice.zero(ui.shape_fast)
 }
 
 @(private)
@@ -299,6 +305,31 @@ can_break_between :: proc(before, after: rune) -> bool {
 	return is_cjk(before) || is_cjk(after)
 }
 
+@(private)
+alloc_text_layout :: #force_inline proc(ui: ^UI, allocator: mem.Allocator) -> ^Text_Layout {
+	if allocator.procedure == ui.temp.procedure && allocator.data == ui.temp.data {
+		if ui.tl_rem > 0 {
+			p := ui.tl_cur
+			ui.tl_cur = ui.tl_cur[1:]
+			ui.tl_rem -= 1
+			return p
+		}
+		return alloc_text_layout_slow(ui)
+	}
+	return new(Text_Layout, allocator)
+}
+
+@(private)
+alloc_text_layout_slow :: proc(ui: ^UI) -> ^Text_Layout {
+	SLAB :: 256
+	bytes, err := mem.alloc_bytes_non_zeroed(SLAB * size_of(Text_Layout), align_of(Text_Layout), ui.temp)
+	if err != nil do return new(Text_Layout, ui.temp)
+	base := ([^]Text_Layout)(raw_data(bytes))
+	ui.tl_cur = base[1:]
+	ui.tl_rem = SLAB - 1
+	return base
+}
+
 layout_text :: proc(
 	ui: ^UI,
 	text: string,
@@ -315,60 +346,68 @@ layout_text :: proc(
 		shaped := shape(ui, font, style.size, text)
 		if !shaped.bidi {
 			if len(shaped.clusters) == 0 {
-				text_layout := new(Text_Layout, allocator)
-				text_layout.text = text
-				text_layout.font = font
-				text_layout.size = style.size
-				text_layout.line_h = line_h
-				text_layout.ascent = shaped.ascent
-				text_layout.descent = shaped.descent
+				text_layout := alloc_text_layout(ui, allocator)
+				text_layout^ = {
+					text    = text,
+					font    = font,
+					size    = style.size,
+					line_h  = line_h,
+					ascent  = shaped.ascent,
+					descent = shaped.descent,
+					height  = line_h,
+					single  = {{shape = shaped}},
+				}
 				if text_layout.ascent == 0 {
 					empty_s := shape(ui, font, style.size, "")
 					text_layout.ascent = empty_s.ascent
 					text_layout.descent = empty_s.descent
 				}
-				text_layout.single[0] = {shape = shaped}
 				text_layout.lines = text_layout.single[:]
-				text_layout.height = line_h
 				return text_layout
 			}
 
 			if !shaped.measured do measure_para(shaped, text)
 			if max_w <= 0 || shaped.extent <= max_w + 0.01 {
-				text_layout := new(Text_Layout, allocator)
-				text_layout.text = text
-				text_layout.font = font
-				text_layout.size = style.size
-				text_layout.line_h = line_h
-				text_layout.ascent = shaped.ascent
-				text_layout.descent = shaped.descent
+				text_layout := alloc_text_layout(ui, allocator)
+				text_layout^ = {
+					text     = text,
+					font     = font,
+					size     = style.size,
+					line_h   = line_h,
+					ascent   = shaped.ascent,
+					descent  = shaped.descent,
+					width    = shaped.trim_width,
+					height   = line_h,
+					max_word = shaped.max_word,
+					single   = {
+						{
+							start = 0,
+							end   = len(text),
+							shape = shaped,
+							x0    = shaped.x0,
+							width = shaped.trim_width,
+						},
+					},
+				}
 				if text_layout.ascent == 0 {
 					empty_s := shape(ui, font, style.size, "")
 					text_layout.ascent = empty_s.ascent
 					text_layout.descent = empty_s.descent
-				}
-				text_layout.max_word = shaped.max_word
-				text_layout.width = shaped.trim_width
-				text_layout.height = line_h
-				text_layout.single[0] = {
-					start = 0,
-					end   = len(text),
-					shape = shaped,
-					x0    = shaped.x0,
-					width = shaped.trim_width,
 				}
 				text_layout.lines = text_layout.single[:]
 				return text_layout
 			}
 
 			// Single-paragraph wrapping LTR text (already shaped & measured!).
-			text_layout := new(Text_Layout, allocator)
-			text_layout.text = text
-			text_layout.font = font
-			text_layout.size = style.size
-			text_layout.line_h = line_h
-			text_layout.ascent = shaped.ascent
-			text_layout.descent = shaped.descent
+			text_layout := alloc_text_layout(ui, allocator)
+			text_layout^ = {
+				text    = text,
+				font    = font,
+				size    = style.size,
+				line_h  = line_h,
+				ascent  = shaped.ascent,
+				descent = shaped.descent,
+			}
 			if text_layout.ascent == 0 {
 				empty_s := shape(ui, font, style.size, "")
 				text_layout.ascent = empty_s.ascent

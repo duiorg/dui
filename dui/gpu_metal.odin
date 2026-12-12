@@ -59,16 +59,19 @@ Upload :: struct {
 }
 
 Pass_Info :: struct {
-	texture: ^Mtl_Texture,
-	replace: bool,
-	vertex:  ^Mtl_Buffer,
-	offset:  u32,
-	view:    [8]f32,
+	texture:     ^Mtl_Texture,
+	replace:     bool,
+	bound_fast:  bool,
+	vertex:      ^Mtl_Buffer,
+	offset:      u32,
+	fast_vertex: ^Mtl_Buffer,
+	fast_offset: u32,
+	view:        [8]f32,
 	// What the pass's instances read: dui's gradient ramp and glyph curves, or the app's (Pass_Own).
-	ramp:    u32,
-	storage: [2]^Mtl_Buffer,
+	ramp:        u32,
+	storage:     [2]^Mtl_Buffer,
 	// Where draws land, in the target's pixels; empty: the whole target.
-	scissor: [4]f32,
+	scissor:     [4]f32,
 }
 
 // Shared memory a command buffer writes into as it is recorded: instances or upload data. It
@@ -110,10 +113,12 @@ Gpu_Backend :: struct {
 	metal_view:        sdl.MetalView,
 	layer:             Obj,
 	format:            Mtl_Pixel_Format,
-	pipeline:          Obj,
+	pipeline:              Obj,
 	// The same shader without blending: what it draws replaces what it covers.
-	pipeline_replace:  Obj,
-	attribs:           [dynamic]Attrib,
+	pipeline_replace:      Obj,
+	fast_pipeline:         Obj,
+	fast_pipeline_replace: Obj,
+	attribs:               [dynamic]Attrib,
 	// Draw texture uploads (R8, RGBA8, the target format), copy a frame to the window, read
 	// textures back.
 	utility:           Obj,
@@ -135,6 +140,7 @@ Gpu_Backend :: struct {
 	uploads:           [dynamic]Upload,
 	leases:            [dynamic]Lease,
 	instance_lease:    Lease,
+	fast_lease:        Lease,
 	upload_lease:      Lease,
 	command_buffer:    ^Mtl_Command_Buffer,
 	pass:              Obj,
@@ -214,6 +220,99 @@ fragment float4 copy_fs(float4 pos [[position]], texture2d<float> source [[textu
 kernel void download(texture2d<float> source [[texture(0)]], device uint* out [[buffer(0)]], constant uint4& r [[buffer(1)]], uint2 p [[thread_position_in_grid]]) {
 	if (p.x >= r.z || p.y >= r.w) return;
 	out[p.y * r.z + p.x] = pack_float_to_unorm4x8(source.read(p + r.xy));
+}
+
+struct Fast_View {
+	float4 size;
+	float4 cam;
+};
+
+struct Fast_Quad {
+	float4 rect;
+	float4 clip;
+	float4 uv;
+	uchar4 color0;
+	uchar4 color1;
+	float extra;
+	uchar4 meta;
+};
+
+struct Fast_Out {
+	float4 position [[position]];
+	float2 pos;
+	uint iid [[flat]];
+};
+
+vertex Fast_Out fast_vs(
+	uint vid [[vertex_id]],
+	uint iid [[instance_id]],
+	constant Fast_View& vp [[buffer(0)]],
+	device const Fast_Quad* quads [[buffer(2)]]
+) {
+	Fast_Quad q = quads[iid];
+	float2 corner = float2(float(vid & 1u), float(vid >> 1u));
+	float pad = (q.meta.x == 1u) ? 1.0f : 0.0f;
+	float2 lo = max(q.rect.xy - pad, q.clip.xy);
+	float2 hi = max(min(q.rect.xy + q.rect.zw + pad, q.clip.xy + q.clip.zw), lo);
+	float2 pos = mix(lo, hi, corner);
+	float2 screen = pos;
+	if (any(vp.cam.xyz != float3(1.0f, 0.0f, 0.0f))) {
+		screen = pos * vp.cam.x + vp.cam.yz;
+	}
+	float2 ndc = screen / vp.size.xy * 2.0f - 1.0f;
+	Fast_Out o;
+	o.position = float4(ndc.x, -ndc.y, 0.0f, 1.0f);
+	o.pos = pos;
+	o.iid = iid;
+	return o;
+}
+
+fragment float4 fast_fs(
+	Fast_Out v [[stage_in]],
+	device const Fast_Quad* quads [[buffer(4)]],
+	sampler smp [[sampler(0)]],
+	array<texture2d<float, access::sample>, 15> slots [[texture(1)]]
+) {
+	Fast_Quad q = quads[v.iid];
+	float4 c0 = float4(q.color0) * (1.0f / 255.0f);
+	float4 color;
+	if (q.meta.x == 0u) {
+		float2 uv = mix(q.uv.xy, q.uv.zw, (v.pos - q.rect.xy) / q.rect.zw);
+		float a = slots[q.meta.y].sample(smp, uv, gradient2d(dfdx(uv), dfdy(uv))).r;
+		if (a == 0.0f) return float4(0.0f);
+		if (q.extra > 1.0f) {
+			a = clamp((a - 0.5f) * q.extra + 0.5f, 0.0f, 1.0f);
+		}
+		float4 pm = float4(c0.rgb * c0.a, c0.a);
+		if ((q.meta.z & 2u) != 0u || a >= 1.0f) {
+			color = pm * a;
+		} else {
+			float lum = dot(c0.rgb, float3(0.2126f, 0.7152f, 0.0722f));
+			color = pm * pow(a, 1.0f - 0.45f * lum);
+		}
+	} else {
+		float2 hs = q.rect.zw * 0.5f;
+		float2 p = v.pos - (q.rect.xy + hs);
+		float rad = min(q.uv.x, min(hs.x, hs.y));
+		float2 qq = abs(p) - hs + rad;
+		float d = min(max(qq.x, qq.y), 0.0f) + length(max(qq, float2(0.0f))) - rad;
+		float cov = clamp(0.5f - d, 0.0f, 1.0f);
+		color = ((q.meta.z & 1u) != 0u) ? (float4(c0.rgb * c0.a, c0.a) * cov) : float4(0.0f);
+		float sw = q.uv.y;
+		if (sw > 0.0f) {
+			float s = clamp(cov - clamp(0.5f - (d + sw), 0.0f, 1.0f), 0.0f, 1.0f);
+			float4 c1 = float4(q.color1) * (1.0f / 255.0f);
+			float4 st = float4(c1.rgb * c1.a, c1.a) * s;
+			color = st + color * (1.0f - st.a);
+		}
+	}
+	if (q.clip.z < 1e8f) {
+		float2 ch = q.clip.zw * 0.5f;
+		float2 cp = abs(v.pos - (q.clip.xy + ch)) - ch;
+		float cd = min(max(cp.x, cp.y), 0.0f) + length(max(cp, float2(0.0f)));
+		color *= clamp(0.5f - cd, 0.0f, 1.0f);
+	}
+	return color;
 }
 `
 
@@ -459,9 +558,12 @@ gpu_device_destroy :: proc(renderer: ^Renderer) {
 	}
 	for lease in renderer.leases do release(lease.buffer)
 	release(renderer.instance_lease.buffer)
+	release(renderer.fast_lease.buffer)
 	release(renderer.upload_lease.buffer)
 	release(renderer.pipeline)
 	release(renderer.pipeline_replace)
+	release(renderer.fast_pipeline)
+	release(renderer.fast_pipeline_replace)
 	for pipeline in renderer.upload_pipelines do release(pipeline)
 	release(renderer.present_pipeline)
 	release(renderer.copy_pipeline)
@@ -906,11 +1008,15 @@ utility_init :: proc(renderer: ^Renderer) {
 	present := function_of(renderer.utility, "present_fs")
 	copy_fn := function_of(renderer.utility, "copy_fs")
 	download := function_of(renderer.utility, "download")
+	fast_v := function_of(renderer.utility, "fast_vs")
+	fast_f := function_of(renderer.utility, "fast_fs")
 	defer release(quad)
 	defer release(upload)
 	defer release(present)
 	defer release(copy_fn)
 	defer release(download)
+	defer release(fast_v)
+	defer release(fast_f)
 
 	formats := [3]Mtl_Pixel_Format{.R8Unorm, .RGBA8Unorm, .BGRA8Unorm}
 	for format, slot in formats {
@@ -918,6 +1024,10 @@ utility_init :: proc(renderer: ^Renderer) {
 	}
 	renderer.present_pipeline = render_pipeline(renderer, quad, present, .BGRA8Unorm, false)
 	renderer.copy_pipeline = render_pipeline(renderer, quad, copy_fn, renderer.format, true)
+	if fast_v != nil && fast_f != nil {
+		renderer.fast_pipeline = render_pipeline(renderer, fast_v, fast_f, renderer.format, true)
+		renderer.fast_pipeline_replace = render_pipeline(renderer, fast_v, fast_f, renderer.format, false)
+	}
 
 	error: Obj
 	renderer.download_pipeline = msg(
@@ -1090,6 +1200,7 @@ gpu_begin_frame :: proc(renderer: ^Renderer, w, h: i32, clear_color: sdl.FColor)
 	main := renderer.textures[renderer.main.texture]
 	size_changed := main.w != renderer.frame_w || main.h != renderer.frame_h
 	if renderer.main.texture == 0 || size_changed {
+		renderer.prev_valid = false
 		gpu_delete_texture(renderer, renderer.main.texture)
 		renderer.main.texture = gpu_create_target(renderer, renderer.frame_w, renderer.frame_h)
 	}
@@ -1107,6 +1218,24 @@ pass_bind :: proc(renderer: ^Renderer, info: Pass_Info) {
 			UInt(INSTANCE_BUFFER),
 		)
 	}
+	if info.fast_vertex != nil {
+		msg(
+			nil,
+			renderer.pass,
+			"setVertexBuffer:offset:atIndex:",
+			info.fast_vertex,
+			UInt(info.fast_offset),
+			UInt(2),
+		)
+		msg(
+			nil,
+			renderer.pass,
+			"setFragmentBuffer:offset:atIndex:",
+			info.fast_vertex,
+			UInt(info.fast_offset),
+			UInt(4),
+		)
+	}
 	renderer.view = info.view
 	msg(
 		nil,
@@ -1120,6 +1249,8 @@ pass_bind :: proc(renderer: ^Renderer, info: Pass_Info) {
 
 @(private)
 pass_open :: proc(renderer: ^Renderer, info: Pass_Info, load: UInt, clear_color := sdl.FColor{}) {
+	info := info
+	info.bound_fast = false
 	renderer.pass_info = info
 	renderer.pass = begin_pass(renderer, renderer.command_buffer, info.texture, load, clear_color)
 	if renderer.pass == nil do return
@@ -1170,6 +1301,8 @@ gpu_pass_begin :: proc(
 	camera := CAMERA_IDENTITY,
 	own := Pass_Own{},
 	replace := false,
+	fast_quads: rawptr = nil,
+	fast_size := 0,
 ) -> bool {
 	if renderer.pipeline == nil || target.texture == 0 do return false
 
@@ -1179,6 +1312,11 @@ gpu_pass_begin :: proc(
 	if instances != nil && size > 0 {
 		vertex, offset = lease_write(renderer, &renderer.instance_lease, instances, size, 16)
 	}
+	fast_vertex: ^Mtl_Buffer
+	fast_offset := 0
+	if fast_quads != nil && fast_size > 0 {
+		fast_vertex, fast_offset = lease_write(renderer, &renderer.fast_lease, fast_quads, fast_size, 16)
+	}
 	flush_uploads(renderer)
 
 	load := UInt(2)
@@ -1187,10 +1325,12 @@ gpu_pass_begin :: proc(
 
 	target_texture := renderer.textures[target.texture]
 	info := Pass_Info {
-		texture = target_texture.texture,
-		replace = replace,
-		vertex  = vertex,
-		offset  = u32(offset),
+		texture     = target_texture.texture,
+		replace     = replace,
+		vertex      = vertex,
+		offset      = u32(offset),
+		fast_vertex = fast_vertex,
+		fast_offset = u32(fast_offset),
 		view    = {
 			f32(target_texture.w),
 			f32(target_texture.h),
@@ -1206,6 +1346,9 @@ gpu_pass_begin :: proc(
 	}
 	if own.curves.buffer != nil || own.bands.buffer != nil {
 		info.storage = {own.curves.buffer, own.bands.buffer}
+	}
+	if target == &renderer.main && renderer.main_scissor[2] > 0 {
+		info.scissor = renderer.main_scissor
 	}
 	resize(&renderer.pass_stack, 0)
 	pass_open(renderer, info, load, target.clear)
@@ -1372,6 +1515,17 @@ gpu_backdrop_copy :: proc(renderer: ^Renderer, depth: int, rect: [4]f32) {
 gpu_draw :: proc(renderer: ^Renderer, first, count: i32, textures: [^]u32, texture_count: i32) {
 	if renderer.pass == nil do return
 
+	pass := renderer.pass
+	if renderer.pass_info.bound_fast {
+		msg(
+			nil,
+			pass,
+			"setRenderPipelineState:",
+			renderer.pipeline_replace if renderer.pass_info.replace else renderer.pipeline,
+		)
+		renderer.pass_info.bound_fast = false
+	}
+
 	slots: [TEX_SLOTS]^Mtl_Texture
 	serial := renderer.serial
 	for slot_idx in 0 ..< TEX_SLOTS {
@@ -1392,9 +1546,47 @@ gpu_draw :: proc(renderer: ^Renderer, first, count: i32, textures: [^]u32, textu
 		ramp_tex = renderer.textures[ramp_h].texture
 	}
 
-	pass := renderer.pass
 	msg(nil, pass, "setFragmentTexture:atIndex:", ramp_tex, UInt(0))
 	msg(nil, pass, "setFragmentTextures:withRange:", &slots[0], Ns_Range{1, TEX_SLOTS})
+	msg(
+		nil,
+		pass,
+		"drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:",
+		UInt(4),
+		UInt(0),
+		UInt(4),
+		UInt(count),
+		UInt(first),
+	)
+}
+
+gpu_draw_fast :: proc(renderer: ^Renderer, first, count: i32, textures: [^]u32, texture_count: i32) {
+	if renderer.pass == nil || renderer.pass_info.fast_vertex == nil do return
+
+	pass := renderer.pass
+	if !renderer.pass_info.bound_fast {
+		msg(
+			nil,
+			pass,
+			"setRenderPipelineState:",
+			renderer.fast_pipeline_replace if renderer.pass_info.replace else renderer.fast_pipeline,
+		)
+		renderer.pass_info.bound_fast = true
+	}
+
+	if texture_count > 0 {
+		slots: [TEX_SLOTS]^Mtl_Texture
+		serial := renderer.serial
+		for slot_idx in 0 ..< int(texture_count) {
+			slots[slot_idx] = renderer.empty
+			h := textures[slot_idx]
+			if h != 0 && int(h) < len(renderer.textures) && renderer.textures[h].texture != nil {
+				renderer.textures[h].bound_serial = serial
+				slots[slot_idx] = renderer.textures[h].texture
+			}
+		}
+		msg(nil, pass, "setFragmentTextures:withRange:", &slots[0], Ns_Range{1, UInt(texture_count)})
+	}
 	msg(
 		nil,
 		pass,
@@ -1432,6 +1624,7 @@ gpu_copy_texture :: proc(renderer: ^Renderer, texture: u32, rect, clip: [4]f32, 
 	msg(nil, pass, "drawPrimitives:vertexStart:vertexCount:", UInt(4), UInt(0), UInt(4))
 
 	pass_set_scissor(renderer, renderer.pass_info.scissor)
+	renderer.pass_info.bound_fast = false
 	msg(
 		nil,
 		pass,
@@ -1487,6 +1680,7 @@ gpu_pass_replace :: proc(renderer: ^Renderer, replace: bool) {
 	if renderer.pass == nil do return
 
 	renderer.pass_info.replace = replace
+	renderer.pass_info.bound_fast = false
 	msg(
 		nil,
 		renderer.pass,
@@ -1516,7 +1710,7 @@ gpu_trim :: proc(renderer: ^Renderer) {
 		release(renderer.leases[lease_idx].buffer)
 		unordered_remove(&renderer.leases, lease_idx)
 	}
-	for lease in ([]^Lease{&renderer.instance_lease, &renderer.upload_lease}) {
+	for lease in ([]^Lease{&renderer.instance_lease, &renderer.fast_lease, &renderer.upload_lease}) {
 		if lease.buffer == nil || lease.serial == renderer.serial do continue
 
 		if lease.serial <= renderer.completed {
@@ -1840,7 +2034,7 @@ gpu_app_end :: proc(pool: rawptr) {
 }
 
 gpu_stream_bytes :: proc(renderer: ^Renderer) -> (instances, uploads: int) {
-	instances = renderer.instance_lease.size
+	instances = renderer.instance_lease.size + renderer.fast_lease.size
 	uploads = renderer.upload_lease.size
 	for lease in renderer.leases do uploads += lease.size
 	return

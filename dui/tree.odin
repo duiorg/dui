@@ -542,16 +542,59 @@ leave :: proc(ui: ^UI) {
 
 @(private)
 leave_box :: proc(ui: ^UI) {
+	assert(len(ui.stack) > 1, "dui: leave without enter")
 	node_idx := ui.stack[len(ui.stack) - 1]
 	if .Select_Text in ui.nodes[node_idx].bits {
 		region_end(ui)
 	}
-	leave(ui)
+	pop(&ui.stack)
+	pop(&ui.style_stack)
+	pop(&ui.scopes)
+	pop(&ui.cull_stack)
+
+	node := &ui.nodes[node_idx]
+	node.end = i32(len(ui.nodes) - 1)
+	ui.last_id = node.id
+	ui.last_node = node_idx
 }
 
 @(private)
 box_end :: #force_inline proc(ui: ^UI, box: Box, loc: runtime.Source_Code_Location, ok: bool) {
 	if ok do leave_box(ui)
+}
+
+@(private)
+box_is_hot_only_ptr :: #force_inline proc(#by_ptr box: Box) -> bool {
+	return !box.disabled &&
+		!box.select_text &&
+		box.material == .None &&
+		(box.opacity <= 0 || box.opacity >= 1) &&
+		box.span == 0 &&
+		box.row_gap == 0 &&
+		box.fill_min == 0 &&
+		len(box.columns) == 0 &&
+		len(box.label) == 0 &&
+		len(box.image) == 0 &&
+		len(box.svg) == 0 &&
+		len(box.role_name) == 0 &&
+		box.width.min == 0 &&
+		box.width.max == 0 &&
+		box.height.min == 0 &&
+		box.height.max == 0 &&
+		box.border_sides == {} &&
+		box.border_style == .Solid &&
+		box.offset == {} &&
+		box.anchor == {} &&
+		box.pivot == {} &&
+		box.gradient.count == 0 &&
+		box.shadow.color.a == 0 &&
+		box.translate == {} &&
+		box.text == {} &&
+		box.hover == {} &&
+		box.pressed == {} &&
+		box.focus == {} &&
+		box.transition == {} &&
+		box.transform == {}
 }
 
 @(require_results, deferred_in_out = box_end)
@@ -598,6 +641,73 @@ enter_box_ptr :: proc(
 	dir_override: Maybe(Dir) = nil,
 	default_grid := false,
 ) -> bool {
+	if !default_grid && box_is_hot_only_ptr(box) {
+		assert(ui.in_frame, "dui: add nodes between begin and end")
+		parent := parent_index(ui)
+
+		flags: Node_Flags
+		if box.clickable do flags += {.Clickable, .Hit}
+		if box.block_pointer do flags += {.Hit}
+		if box.focusable do flags += {.Focusable, .Hit}
+		if box.clip do flags += {.Clip}
+		if box.hidden do flags += {.Hidden_A11y}
+		if box.cursor != .Default do flags += {.Hit}
+		if ui.inert > 0 {
+			flags -= {.Hit, .Clickable, .Focusable}
+			flags += {.Hidden_A11y}
+		}
+
+		bits: Node_Bits
+		if box.wrap do bits += {.Wrap}
+		if box.clip do bits += {.Clip}
+		if box.border_above do bits += {.Border_Above}
+
+		dir := dir_override.? or_else box.dir
+		node_idx := alloc_linked_child(ui, parent)
+		node := &ui.nodes[node_idx]
+		node.id = id
+		node.kind = .Box
+		node.flags = flags
+		node.dir = dir
+		node.align = box.align
+		node.justify = box.justify
+		node.position = box.position
+		node.width_kind = box.width.kind
+		node.width_val = box.width.value
+		node.height_kind = box.height.kind
+		node.height_val = box.height.value
+		node.gap = box.gap
+		node.pad = box.padding
+		node.cursor = box.cursor
+		node.role = box.role
+		node.bits = bits
+		node.fill = box.fill
+		node.border = box.border
+		node.radius = box.radius
+		node.border_width = box.border_width
+
+		finish_linked_child(ui, parent, node_idx)
+
+		style := current_text_style(ui) if parent >= 0 else Text_Style{}
+		append(&ui.stack, node_idx)
+		append(&ui.style_stack, style)
+		append(&ui.scopes, id)
+
+		ctx := Cull_Ctx {
+			parent_idx      = node_idx,
+			parent_gap      = box.gap,
+			is_plain_column = dir == .Column && .Wrap not_in bits && box.justify != .Between,
+		}
+		if len(ui.cull_stack) > 0 {
+			outer := &ui.cull_stack[len(ui.cull_stack) - 1]
+			ctx.scroller = outer.scroller
+			ctx.scroll_offset = outer.scroll_offset
+			ctx.in_rows = outer.in_rows
+		}
+		append(&ui.cull_stack, ctx)
+		return true
+	}
+
 	if box.select_text {
 		region_begin_ptr(ui, id, box, dir_override, default_grid)
 		return true

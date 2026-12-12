@@ -555,7 +555,7 @@ capture_frame :: proc(host: ^Sdl_Host) -> (Capture, bool) {
 	if host.out == nil do return {}, false
 
 	for _ in 0 ..< CAPTURE_TRIES {
-		render(renderer, host.out.commands, host.out.clear_color)
+		render(renderer, host.out.commands, host.out.clear_color, has_gpu = host.out.has_gpu)
 		if !renderer.partial do break
 
 		gpu_end_frame(renderer, false)

@@ -1,0 +1,169 @@
+package dui_tests
+
+import dui "../dui"
+import dt "../dui/testing"
+import "core:fmt"
+import "core:testing"
+
+Memo_App :: struct {
+	version:    u64,
+	top_gap:    f32,
+	panel_w:    f32,
+	builds:     int,
+	clicks:     int,
+	show_panel: bool,
+}
+
+memo_app :: proc(ui: ^dui.UI, data: rawptr) {
+	state := (^Memo_App)(data)
+	if dui.column(ui, {padding = dui.all(12), gap = 8, width = dui.grow(), height = dui.grow()}) {
+		if state.top_gap > 0 {
+			dui.gap(ui, state.top_gap)
+		}
+		if state.show_panel {
+			box := dui.Box {
+				dir     = .Column,
+				gap     = 4,
+				padding = dui.all(8),
+				fill    = {240, 244, 250, 255},
+				width   = dui.fixed(state.panel_w) if state.panel_w > 0 else dui.fit(),
+			}
+			if dui.memo(ui, state.version, box) {
+				state.builds += 1
+				dui.text(ui, fmt.tprintf("Version %d", state.version))
+				if dui.button(ui, "Action").clicked {
+					state.clicks += 1
+				}
+			}
+		}
+	}
+}
+
+@(test)
+memo_skips_unchanged_body_and_replays :: proc(t: ^testing.T) {
+	state := Memo_App{version = 1, show_panel = true}
+	harness: dt.Harness
+	dt.start(&harness, memo_app, &state)
+	defer dt.stop(&harness)
+
+	first_builds := state.builds
+	first_cmds := len(harness.out.commands)
+	first_a11y := len(harness.out.a11y)
+	testing.expect(t, first_builds >= 1, "initial frame builds memo body")
+	testing.expect(t, first_cmds > 0, "initial frame emits commands")
+
+	// Subsequent unchanged frames must hit the memo cache and replay identical output.
+	for _ in 0 ..< 5 {
+		dt.frame(&harness)
+	}
+	testing.expect_value(t, state.builds, first_builds)
+	testing.expect_value(t, len(harness.out.commands), first_cmds)
+	testing.expect_value(t, len(harness.out.a11y), first_a11y)
+	found_btn := dt.find(&harness, .Button, "Action")
+	testing.expect(t, found_btn.id != 0, "a11y button preserved across memo hit")
+
+	// Changing the version hash invalidates and rebuilds once.
+	state.version = 2
+	dt.frame(&harness)
+	testing.expect_value(t, state.builds, first_builds + 1)
+	dt.frame(&harness)
+	testing.expect_value(t, state.builds, first_builds + 1)
+}
+
+@(test)
+memo_button_click_works_and_recovers :: proc(t: ^testing.T) {
+	state := Memo_App{version = 1, show_panel = true}
+	harness: dt.Harness
+	dt.start(&harness, memo_app, &state)
+	defer dt.stop(&harness)
+
+	dt.frame(&harness)
+	before := state.builds
+
+	dt.click_on(&harness, .Button, "Action")
+	testing.expect_value(t, state.clicks, 1)
+	testing.expect(t, state.builds > before, "pointer interaction inside memo rebuilds live")
+
+	// Move pointer away and blur so memo resumes hitting.
+	dt.click(&harness, {700, 500})
+	dt.frame(&harness)
+	settled := state.builds
+	dt.frame(&harness)
+	dt.frame(&harness)
+	testing.expect_value(t, state.builds, settled)
+}
+
+@(test)
+memo_shifts_without_rebuilding :: proc(t: ^testing.T) {
+	state := Memo_App{version = 1, show_panel = true}
+	harness: dt.Harness
+	dt.start(&harness, memo_app, &state)
+	defer dt.stop(&harness)
+
+	dt.frame(&harness)
+	btn_before := dt.find(&harness, .Button, "Action")
+	y_before := btn_before.rect.y
+	builds_before := state.builds
+
+	// Insert a 40px gap above the memoized block: it should shift by +48px (40 + 8 gap) with 0 rebuilds.
+	state.top_gap = 40
+	dt.frame(&harness)
+	testing.expect_value(t, state.builds, builds_before)
+
+	btn_after := dt.find(&harness, .Button, "Action")
+	testing.expect(t, btn_after.rect.y > y_before + 35, "memo replay shifts rects")
+}
+
+@(test)
+memo_resizes_in_same_frame :: proc(t: ^testing.T) {
+	state := Memo_App{version = 1, panel_w = 200, show_panel = true}
+	harness: dt.Harness
+	dt.start(&harness, memo_app, &state)
+	defer dt.stop(&harness)
+
+	dt.frame(&harness)
+	builds_before := state.builds
+
+	state.panel_w = 320
+	dt.frame(&harness)
+	testing.expect(t, state.builds > builds_before, "width change rebuilds memo")
+	found_wide := false
+	for cmd in harness.out.commands {
+		if cmd.kind == .Rect && cmd.rect.w == 320 {
+			found_wide = true
+			break
+		}
+	}
+	testing.expect(t, found_wide, "resized memo painted at new width in same frame")
+}
+
+@(test)
+memo_tab_focuses_inside :: proc(t: ^testing.T) {
+	state := Memo_App{version = 1, show_panel = true}
+	harness: dt.Harness
+	dt.start(&harness, memo_app, &state)
+	defer dt.stop(&harness)
+
+	dt.frame(&harness)
+	dt.key(&harness, .Tab)
+
+	btn := dt.find(&harness, .Button, "Action")
+	testing.expect_value(t, harness.ui.focus, btn.id)
+}
+
+@(test)
+memo_gc_evicts_unused_entries :: proc(t: ^testing.T) {
+	state := Memo_App{version = 1, show_panel = true}
+	harness: dt.Harness
+	dt.start(&harness, memo_app, &state)
+	defer dt.stop(&harness)
+
+	dt.frame(&harness)
+	testing.expect_value(t, len(harness.ui.memos), 1)
+
+	state.show_panel = false
+	for _ in 0 ..< dui.MEMO_MAX_AGE + 2 {
+		dt.frame(&harness)
+	}
+	testing.expect_value(t, len(harness.ui.memos), 0)
+}
