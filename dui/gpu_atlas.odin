@@ -59,7 +59,7 @@ Ascii_Glyph :: struct {
 	off_y: f32,
 	w:     f32,
 	h:     f32,
-	page:  i16, // -1 = uncached, -2 = empty/NO_CELL, >= 0 = page index
+	page:  i16, // -1 = uncached, >= 0 = page index
 	_:     i16,
 }
 

@@ -128,7 +128,8 @@ gpu_draw_text :: proc(renderer: ^Renderer, command: ^Command) {
 			clip_xform := batch.space.clip_xform
 			outer := batch.space.outer
 			fast := atlas.fast
-			last_texel: f32 = 1.0 / ATLAS_SIZE
+			texel_page: i32 = -1
+			last_texel: f32
 			last_size: f32 = 0
 			last_ratio: f32 = 0
 			last_magnify: f32 = 0
@@ -168,46 +169,8 @@ gpu_draw_text :: proc(renderer: ^Renderer, command: ^Command) {
 					x = pixel_x
 				}
 
-				if use_ab {
+				if use_ab && ab.glyphs[c_idx][bin].page >= 0 {
 					g := &ab.glyphs[c_idx][bin]
-					if g.page < 0 {
-						if g.page == -2 do continue
-						gid := tbl.glyph[c_idx]
-						key := face_bucket_key | u64(gid) << 32 | u64(bin)
-						fast_idx := (((gid << 2) | bin) ~ face_hash) & ATLAS_FAST_MASK
-						entry, ok := atlas_glyph_slow(renderer, face_idx, gid, size, key, fast_idx)
-						if ab.gen != atlas.gen {
-							ascii_bucket_reset(ab, atlas.gen)
-							last_page = -1
-						}
-						if !ok {
-							g.page = -2
-							continue
-						}
-						page_idx := i16(entry.page)
-						page := &atlas.pages[page_idx]
-						texel := 1.0 / f32(page.size)
-						g^ = Ascii_Glyph {
-							uv = {
-								f32(entry.x) * texel,
-								f32(entry.y) * texel,
-								f32(entry.x + entry.w) * texel,
-								f32(entry.y + entry.h) * texel,
-							},
-							off_x = f32(entry.offset_x),
-							off_y = f32(entry.offset_y),
-							w     = f32(entry.w),
-							h     = f32(entry.h),
-							page  = page_idx,
-						}
-						ab.pages_mask |= 1 << u16(page_idx)
-						if ab.single_page == -1 {
-							ab.single_page = page_idx
-						} else if ab.single_page != page_idx {
-							ab.single_page = -2
-						}
-					}
-
 					if i32(g.page) != last_page {
 						last_page = i32(g.page)
 						tex := atlas.pages[last_page].texture
@@ -280,14 +243,22 @@ gpu_draw_text :: proc(renderer: ^Renderer, command: ^Command) {
 				}
 				if !ok {
 					entry, ok = atlas_glyph_slow(renderer, face_idx, gid, size, key, fast_idx)
+					if use_ab && ab.gen != atlas.gen {
+						ascii_bucket_reset(ab, atlas.gen)
+						last_page = -1
+					}
 					if !ok do continue
 				}
 
 				if i32(entry.page) != last_page {
 					last_page = i32(entry.page)
 					page := &atlas.pages[last_page]
-					last_slot = batch_slot_fast(batch, page.texture) if use_fast else batch_slot(batch, page.texture)
-					last_texel = 1.0 / f32(page.size)
+					last_slot =
+						batch_slot_fast(batch, page.texture) if use_fast else batch_slot(batch, page.texture)
+				}
+				if texel_page != last_page {
+					texel_page = last_page
+					last_texel = 1.0 / f32(atlas.pages[texel_page].size)
 				}
 				if entry.size != last_size {
 					last_size = entry.size
@@ -306,6 +277,25 @@ gpu_draw_text :: proc(renderer: ^Renderer, command: ^Command) {
 					f32(entry.y) * last_texel,
 					f32(entry.x + entry.w) * last_texel,
 					f32(entry.y + entry.h) * last_texel,
+				}
+				// A partial frame can borrow a different size or subpixel bin.
+				// Draw that bitmap once, but retry the requested glyph next frame.
+				if use_ab && !renderer.partial {
+					page_idx := i16(entry.page)
+					ab.glyphs[c_idx][bin] = Ascii_Glyph {
+						uv    = uv,
+						off_x = f32(entry.offset_x),
+						off_y = f32(entry.offset_y),
+						w     = f32(entry.w),
+						h     = f32(entry.h),
+						page  = page_idx,
+					}
+					ab.pages_mask |= 1 << u16(page_idx)
+					if ab.single_page == -1 {
+						ab.single_page = page_idx
+					} else if ab.single_page != page_idx {
+						ab.single_page = -2
+					}
 				}
 				if use_fast {
 					dst := batch_alloc_fast(batch)

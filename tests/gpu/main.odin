@@ -112,6 +112,47 @@ glyphs_draw :: proc(renderer: ^dui.Renderer) {
 	expect(dark > 20, fmt.tprint("glyph ink", dark))
 }
 
+// A busy frame can borrow a smaller glyph or have no bitmap at all. Both must
+// be rasterised at the requested size when the same label is drawn again.
+glyphs_retry_after_budget :: proc(renderer: ^dui.Renderer) {
+	font := dui.font_load(renderer, INTER)
+	commands := [1]dui.Command {
+		{
+			kind = .Text,
+			text = "W",
+			font = font,
+			size = 14,
+			color = {0, 0, 0, 255},
+			rect = {2, 0, 90, 48},
+		},
+	}
+	white := dui.Color{255, 255, 255, 255}
+	dui.offscreen_render(renderer, commands[:], 96, 48, white)
+	dui.offscreen_submit(renderer)
+
+	commands[0].text = "WG"
+	commands[0].size = 32
+	dui.sched_begin(&renderer.sched, true)
+	renderer.sched.reserve = renderer.sched.period
+	dui.offscreen_render(renderer, commands[:], 96, 48, white)
+	expect(dui.sched_end(&renderer.sched), "glyph rasterisation deferred")
+	dui.offscreen_submit(renderer)
+
+	target := dui.offscreen_render(renderer, commands[:], 96, 48, white)
+	pixels, w, h, ok := dui.texture_read(renderer, target)
+	expect(ok, "read retried label")
+	if !ok do return
+
+	ink: [2]int
+	for y in 0 ..< h {
+		for x in 0 ..< w {
+			if pixel(pixels, w, x, y).r < 128 do ink[int(x >= 33)] += 1
+		}
+	}
+	expect(ink[0] > 100, fmt.tprint("W replaced its smaller fallback", ink[0]))
+	expect(ink[1] > 80, fmt.tprint("G appeared after a deferred raster", ink[1]))
+}
+
 // A draw_host callback's pass on the UI's target lands between what the UI pushed before and after.
 pass_keeps_order :: proc(renderer: ^dui.Renderer) {
 	target := dui.target_create(renderer, 32, 32)
@@ -553,6 +594,7 @@ main :: proc() {
 
 	draw_into_target(&renderer)
 	glyphs_draw(&renderer)
+	glyphs_retry_after_budget(&renderer)
 	pass_keeps_order(&renderer)
 	gpu_region_order(&renderer)
 	gpu_box_draws_without_input(&renderer)
