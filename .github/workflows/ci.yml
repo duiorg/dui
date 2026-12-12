@@ -9,6 +9,11 @@ on:
     tags: ["*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      windows_behaviours:
+        description: Run the full Windows behaviour suite
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,9 +46,12 @@ jobs:
             build/libs-cache
             deps/.cache/accesskit
           key: deps-macos-arm64-${{ steps.deps.outputs.stamp }}-${{ hashFiles('deps/accesskit.nu') }}
-      # The behaviour, e2e and a11y tests drive real windows and the Accessibility API: not here.
       - name: Test
         run: mise run test
+      - name: Check behaviours without a desktop
+        run: |
+          mise run dist
+          nu tests/check-headless.nu --headless-only
       - uses: actions/upload-artifact@v7
         with:
           name: lib-macos-arm64
@@ -83,6 +91,8 @@ jobs:
           key: deps-linux-${{ matrix.arch }}-${{ steps.deps.outputs.stamp }}-${{ hashFiles('deps/accesskit.nu') }}
       - name: Test (unit, GPU and e2e on lavapipe under Xvfb)
         run: nu tests/linux/linux.nu nu tests/linux/test.nu
+      - name: Compare headless and rendered behaviours
+        run: nu tests/linux/linux.nu nu tests/check-headless.nu
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -153,6 +163,19 @@ jobs:
         with:
           name: windows-e2e
           path: build/windows/e2e
+
+      - name: Compare headless and rendered behaviours
+        run: nu tests/check-headless.nu
+      - name: Full Windows behaviours
+        if: inputs.windows_behaviours
+        run: nu tests/windows/test.nu behaviours
+      - uses: actions/upload-artifact@v7
+        if: failure() || inputs.windows_behaviours
+        with:
+          name: windows-behaviours
+          path: |
+            build/windows/behaviours/results.json
+            build/windows/behaviours/logs
 
       # Non-blocking for now: the same tests and tests/d3d12 on Direct3D 12, with Microsoft's
       # redistributable WARP (test.nu --d3d12 fetches it).

@@ -1,10 +1,11 @@
 #!/usr/bin/env nu
-# Runs the behaviour tests in tests/behaviours/*.nu, each as its own app run driven with real SDL events.
+# Runs each behaviour with SDL events. Eligible scripts use dummy video and the normal CPU text shaper.
 # Filters match ID prefixes: `tests/behaviours.nu TK-00 FO`. Results land in build/behaviours, or
-# build/linux/behaviours on Linux, where each app run gets its own X display (linux/display.nu), or
+# build/linux/behaviours on Linux, where rendered batches get their own display (linux/display.nu), or
 # build/windows/behaviours on Windows, run on the desktop (windows/test.nu behaviours).
 
 use linux/display.nu with-display
+use script-results.nu script-complete
 
 def main [
 	...filters: string
@@ -18,6 +19,8 @@ def main [
 	--steps # list the steps the tests use that dui/sdl_script.odin lacks, by how many tests need them
 	--all-platforms # also run the Windows checks, and on macOS the Linux ones
 	--changed # only new or edited items, those whose app binary changed, and those that didn't pass last time
+	--rendered # force native windows and GPU painting, including the headless candidates
+	--headless-only # select just the scripts that can run without a display or GPU
 	--fresh # every test in its own process, as the reference for the served runs
 	--vm # in tests/mac/vm.nu's VM: items marked not_vm count apart instead of running
 ] {
@@ -42,7 +45,7 @@ def main [
 	let all = if $all_platforms { $all | reject -o later } else { $all | each {|b| platform-sections $b $keep } }
 	let picked = $all | where {|b| ($filters | is-empty) or ($filters | any {|f| $b.id | str starts-with $f }) }
 		| where {|b| $using == null or ($b.steps? | default "" | split row ";" | any { str trim | split row ":" | first | $in == $using }) }
-	if $list {
+	if $list and not $headless_only {
 		return ($picked | select id rule file)
 	}
 	if $steps {
@@ -62,6 +65,18 @@ def main [
 	let not_wayland = if $wayland { $picked | where { $in.not_wayland? != null } | each {|b| {id: $b.id, status: "not-wayland", checks: 0, fails: [], rule: $b.rule, file: $b.file} } } else { [] }
 	let picked = if $wayland { $picked | where { $in.not_wayland? == null } } else { $picked }
 	let runnable = $picked | where {|b| ($b.steps? | default "") != "" }
+	let allowed = open --raw dui/sdl_script_no_gpu.txt | split row --regex '\s+'
+	let runnable = $runnable | each {|b|
+		let eligible = can-run-headless $b $clock $allowed
+		if $headless_only and not $eligible { return null }
+		$b | insert mode (if $eligible and not $rendered { "headless" } else { "rendered" })
+	}
+	if $list { return ($runnable | select id rule file) }
+	if $headless_only and ($runnable | is-empty) {
+		print -e "No headless behaviours matched"
+		exit 1
+	}
+	let selected = $runnable | get id
 	let built = $runnable | get -o app | each { default "gallery" } | uniq | par-each --threads $threads {|app|
 		let bin = build $out $app
 		{app: $app, bin: $bin, sum: (if $bin == "" { "" } else { open --raw $bin | hash md5 })}
@@ -70,7 +85,7 @@ def main [
 		if ($built | any { $in.bin == "" }) { exit 1 }
 		return
 	}
-	let runnable = $runnable | each {|b| $b | insert key ([($b | reject file | to json -r) $clock ($built | where app == ($b.app? | default "gallery") | get sum.0)] | str join | hash md5) }
+	let runnable = $runnable | each {|b| $b | insert key ([($b | reject file | to json -r) $clock ($fresh | into string) ($built | where app == ($b.app? | default "gallery") | get sum.0)] | str join | hash md5) }
 	let last = if ($"($out)/results.json" | path exists) { open $"($out)/results.json" } else { [] }
 	let runnable = if $changed {
 		let passed = $last | where status == "pass" | each { $"($in.id) ($in.key? | default '')" }
@@ -111,7 +126,7 @@ def main [
 			let app = $job.items.0.app? | default "gallery"
 			let bin = $built | where app == $app | get bin.0
 			let run = {|| if $job.serve { run-batch $out $job.items $clock $bin } else { [(run-one $out $job.items.0 $clock $bin)] } }
-			if $os == "linux" { with-display (100 + $lane.index * 1000 + $j.index) $run } else { do $run }
+			if $os == "linux" and $job.items.0.mode == "rendered" { with-display (100 + $lane.index * 1000 + $j.index) $run } else { do $run }
 		} | flatten
 	} | flatten
 	# A bundle's tests share its OS state, like its delivered notifications, so they run in turn.
@@ -135,9 +150,10 @@ def main [
 	# Items left out by --changed keep their last result.
 	let results = if $changed {
 		let ran = $results | get id
-		let ids = $picked | get id
-		$results | append ($last | where {|r| $r.id not-in $ran and $r.id in $ids }) | sort-by id
+		$results | append ($last | where {|r| $r.id not-in $ran and $r.id in $selected }) | sort-by id
 	} else { $results }
+	let headless = $results | where mode? == headless | length
+	print $"($headless) headless, ($results | where mode? == rendered | length) rendered"
 	$results | to json | save -f $"($out)/results.json"
 	let ran = $results | where ms? != null | select id ms
 	if ($ran | is-not-empty) { $times | merge ($ran | transpose -r -d) | save -f $"($out)/times.json" }
@@ -232,7 +248,16 @@ def shows-window [b: record]: nothing -> bool {
 
 # Whether the steps may touch the clipboard: its steps, the copy and paste keys, or a Copy or Paste menu item.
 def uses-clipboard [b: record]: nothing -> bool {
-	$b.steps =~ '(?i)clip|pasteboard|\+(c|x|v|insert|delete)\b|\b(copy|cut|paste)'
+	# The paste: step injects an SDL text event directly.
+	$b.steps =~ '(?i)clip|pasteboard|\+(c|x|v|insert|delete)\b|\b(copy|cut|paste(?!:))'
+}
+
+# Only known UI steps can skip the desktop. An app can still need painting
+# (e.g. for intrinsic image sizes) even when its script never reads pixels.
+def can-run-headless [b: record, clock: string, allowed: list<string>]: nothing -> bool {
+	if ($b.clock? | default $clock) != "virtual" or (item-os $b) != null or not (servable $b) { return false }
+	if $b.rendered? == true or (uses-clipboard $b) { return false }
+	$b.steps | split row ";" | all {|step| ($step | str trim | split row ":" | first) in $allowed }
 }
 
 def missing-steps [items: list]: nothing -> table {
@@ -255,7 +280,7 @@ def build [out: string, app: string]: nothing -> string {
 	# On Linux and Windows the tests build dui from the source; the dist is the Mac's.
 	let libs = if $nu.os-info.name == macos { "build/dist" } else { "." }
 	if ($bin | path exists) {
-		let newest = ls ...(glob $"{($src),(if $libs == "." { "dui" } else { $"($libs)/dui" })}/**/*.{odin,a}") | get modified | math max
+		let newest = ls ...(glob $"{($src),(if $libs == "." { "dui" } else { $"($libs)/dui" })}/**/*.{odin,a,txt}") | get modified | math max
 		if (ls $bin | get modified.0) > $newest { return $bin }
 	}
 	let tmp = $"($out)/bin/($app).($nu.pid)($exe)"
@@ -310,9 +335,15 @@ def unbundle [bin: string] {
 	rm -rf $dir
 }
 
+def script-args [b: record, state: string, clock: string]: nothing -> list<string> {
+	let size = if ($b.size? | is-not-empty) { [$"--dui-size=($b.size)"] } else { [] }
+	let mode = if $b.mode == headless { ["--dui-no-gpu"] } else { [] }
+	[$"--dui-state=($state)" $"--dui-clock=($b.clock? | default $clock)" ...$size ...$mode]
+}
+
 def run-one [out: string, b: record, clock: string, bin: string, --served: record]: nothing -> record {
 	let log = $"($out)/logs/($b.id).log"
-	let base = {id: $b.id, rule: $b.rule, file: $b.file}
+	let base = {id: $b.id, rule: $b.rule, file: $b.file, mode: $b.mode}
 	if $bin == "" {
 		return ($base | merge {status: "fail", checks: 0, fails: [$"FAIL app ($b.app?) does not build"]})
 	}
@@ -321,12 +352,11 @@ def run-one [out: string, b: record, clock: string, bin: string, --served: recor
 		rm -rf $state
 		mkdir $state
 	}
-	let size = if ($b.size? | is-not-empty) { [$"--dui-size=($b.size)"] } else { [] }
 	let persisted = $b.steps | split row ";" | each { str trim } | where { str starts-with "expect-clip-persisted:" } | each { str substring 22.. }
 	let board = $"dui-($b.id)-(random chars -l 8)"
 	let clip = if ($persisted | is-not-empty) { [$"--dui-pasteboard=($board)"] } else { [] }
 	let started = date now
-	let res = launch $bin $b.steps [$"--dui-state=($state)" $"--dui-clock=($b.clock? | default $clock)" ...$size ...$clip] $served
+	let res = launch $bin $b.steps [...(script-args $b $state $clock) ...$clip] $served
 	let ms = if $served != null { $served.ms } else { (date now) - $started | into int | $in // 1_000_000 }
 	let after = clip-persisted $board $persisted
 	$"($res.stdout)($res.stderr)($after | each { $in + "\n" } | str join)" | save -f $log
@@ -335,6 +365,9 @@ def run-one [out: string, b: record, clock: string, bin: string, --served: recor
 	mut fails = $lines | where ($it | str starts-with "FAIL")
 	if $res.exit_code != 0 and ($fails | is-empty) {
 		$fails = [$"FAIL exit code ($res.exit_code)"]
+	}
+	if $b.mode == headless and ($fails | is-empty) and not (script-complete $lines $checks --no-gpu) {
+		$fails = ["FAIL expected a complete script with zero paints"]
 	}
 	if $checks == 0 and ($fails | is-empty) {
 		$fails = ["FAIL no checks ran"]
@@ -354,7 +387,7 @@ def batches [items: list, times: record, threads: int]: nothing -> list {
 	if ($items | is-empty) { return [] }
 	let est = {|b| $times | get -o $b.id | default 1000 }
 	let budget = ($items | each $est | math sum) / $threads / 4
-	$items | group-by { $in.app? | default "gallery" } | values | each {|group|
+	$items | group-by { $"($in.app? | default 'gallery')/($in.mode)" } | values | each {|group|
 		$group | reduce -f [] {|b, acc|
 			let ms = do $est $b
 			let last = $acc | last 1
@@ -376,8 +409,7 @@ def run-batch [out: string, items: list, clock: string, bin: string]: nothing ->
 		let state = $"($out)/state/($b.id)"
 		rm -rf $state $"($dir)/($b.id).code"
 		mkdir $state
-		let size = if ($b.size? | is-not-empty) { [$"--dui-size=($b.size)"] } else { [] }
-		[$"($dir)/($b.id)" $"--dui-state=($state)" $"--dui-clock=($b.clock? | default $clock)" ...$size $"--dui-do=($b.steps)"] | str join (char tab)
+		[$"($dir)/($b.id)" ...(script-args $b $state $clock) $"--dui-do=($b.steps)"] | str join (char tab)
 	}
 	let batch = $"($dir)/($items.0.id).batch"
 	$lines | str join (char nl) | save -f $batch

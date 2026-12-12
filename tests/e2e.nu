@@ -5,6 +5,7 @@
 # tests/windows).
 
 use linux/display.nu with-display
+use script-results.nu script-complete
 
 def main [
 	--clock: string = "virtual" # virtual: waits and animations take no real time; real: as a user sees them
@@ -155,10 +156,13 @@ def main [
 		# On Linux SDL accepts every drag itself, so the app has no say in the drop cursor.
 		if $mac { ';drag-over:file|@window;expect-drop-cursor:copy;drag-over:file|@button:Fit;expect-drop-cursor:none;drag-leave' } else { '' }))}
 		# Box.transform: clicks, typing and drags through 2D and 3D transforms.
-		{name: transforms, app: $"($bin)/transforms-test($exe)", steps: $'size:1240x3400;idle;click:@button:Pressed;expect:Pressed 1 times;
+		# Leave room for the tilted slider. Its projected centre is near 53%.
+		# Start on the thumb. On Windows a track press pages once.
+		{name: transforms, app: $"($bin)/transforms-test($exe)", steps: $'size:1240x3800;idle;click:@button:Pressed;expect:Pressed 1 times;
 		click:@textbox:Note;type:hello;expect:value="hello";click:@button:Flip card;idle;expect:Showing the back;shot:($out)/transforms-flip.png;
 		click:@button:Play Copper;expect:Playing Copper;expect:spin 34°;drag:@Front>@Front~+150;expect-not:spin 34°;
 		click:@button:Static;idle;expect:Static, by Radio Mast;key:left;key:left;expect:Copper, by Field Notes;
+		a11y:set|@slider:Volume|53;expect-num:@slider:Volume|0,100,53;
 		drag:@slider:Volume>@slider:Volume~-4;expect-num:@slider:Volume|*,*,>80;idle;shot:($out)/transforms.png'}
 		# An app's own steps and targets (dui.script_extend), and a recording with its contact sheet.
 		{name: harness-ext, app: $"($bin)/harness-ext-test($exe)", steps: $'idle;snapshot;click:@card:Blue;expect:Selected Blue;expect-hits:Blue|1;
@@ -175,11 +179,12 @@ def main [
 	mut fails = 0
 	for r in $results {
 		let log = open --raw $"($out)/($r.name).log" | decode utf-8 | lines
-		if $r.ok {
-			print $"pass ($r.name) \(($log | where ($it | str starts-with ok) | length) checks\)"
+		let checks = $log | where { $in starts-with "ok " } | length
+		if $r.ok and (script-complete $log $checks) {
+			print $"pass ($r.name) \(($checks) checks\)"
 		} else {
 			$fails += 1
-			print $"FAIL ($r.name)"
+			print $"FAIL ($r.name) \(($checks) checks, ($log | where { $in starts-with 'done:' } | str join)\)"
 			$log | where ($it | str starts-with FAIL) | first 5 | each { print $in } | ignore
 		}
 	}

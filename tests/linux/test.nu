@@ -8,7 +8,7 @@ def main [] {
 	^nu tests/e2e.nu
 }
 
-def "main behaviours" [...args: string] {
+def --wrapped "main behaviours" [...args: string] {
 	prepare
 	^nu tests/behaviours.nu ...$args
 }

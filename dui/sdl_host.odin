@@ -65,6 +65,14 @@ shape_tramp :: proc(user: rawptr, font: Font, size: f32, text: string, rtl: bool
 @(private)
 image_tramp :: proc(user: rawptr, src: string) -> Image_Info {
 	host := (^Sdl_Host)(user)
+	when DUI_TEST {
+		if script_args.no_gpu {
+			out_println("FAIL image needs a rendered run:", src)
+			host.script.fails += 1
+			host.quit = true
+			return {}
+		}
+	}
 	return gpu_image_info(&host.win.gpu, src)
 }
 
@@ -88,6 +96,12 @@ host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 	when ODIN_OS == .Linux || ODIN_OS == .Windows {
 		_ = sdl.SetHint(sdl.HINT_IME_IMPLEMENTED_UI, "composition")
 	}
+	when DUI_TEST {
+		script_parse_args()
+		if script_args.no_gpu {
+			_ = sdl.SetHintWithPriority(sdl.HINT_VIDEO_DRIVER, "dummy", .OVERRIDE)
+		}
+	}
 	if !sdl.Init({.VIDEO}) {
 		fmt.eprintln("SDL_Init:", sdl.GetError())
 		return false
@@ -101,6 +115,11 @@ host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 	}
 	when DUI_TEST {
 		script_load(&host.script)
+		if script_args.no_gpu && !script_no_gpu_ok(&host.script, config) {
+			script_free(&host.script)
+			sdl.Quit()
+			return false
+		}
 		host.use_fake = host.script.active
 		clip_scripted = host.use_fake
 		os_drag.scripted = host.script.active
@@ -175,7 +194,19 @@ host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 	host.win.hz = config.hz
 	when DUI_TEST do if script_args.hz > 0 do host.win.hz = script_args.hz
 	window_attach(&host.win, host.window, &host.ui)
-	if !window_gpu_open(&host.win, host_gpu_setup, host) do return false
+	if DUI_TEST && script_args.no_gpu {
+		// The same shaper and fonts drive layout and hit testing. With no device the
+		// window frame helpers skip rasterization, uploads and presentation.
+		r := &host.win.gpu
+		r.window = host.window
+		r.density = host.ui.density
+		r.hz = host.win.hz
+		refresh_rate(r)
+		if !text_init(r) do return false
+		host.ui.fonts = load_fonts(r, config)
+	} else if !window_gpu_open(&host.win, host_gpu_setup, host) {
+		return false
+	}
 	if shown do _ = sdl.ShowWindow(host.window)
 
 	when DUI_TRACE do trace_open(host)
@@ -345,6 +376,7 @@ host_close :: proc(host: ^Sdl_Host) {
 	delete(host.windows)
 	when DUI_TRACE do trace_close(host)
 	saved_close(host)
+	when DUI_TEST do if script_args.no_gpu do text_destroy(&host.win.gpu)
 	window_close_gpu(host)
 	when DUI_TEST do script_free(&host.script)
 	sdl.Quit()
@@ -511,6 +543,14 @@ splits_click :: proc(host: ^Sdl_Host, event: ^sdl.Event) -> bool {
 @(private)
 extra_frames :: proc(host: ^Sdl_Host) {
 	for host.want_windows > 0 {
+		when DUI_TEST {
+			if script_args.no_gpu {
+				out_println("FAIL extra windows need a rendered run")
+				host.script.fails += 1
+				host.quit = true
+				return
+			}
+		}
 		host.want_windows -= 1
 		if extra := extra_open(host); extra != nil {
 			frame(extra)

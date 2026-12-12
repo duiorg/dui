@@ -12,6 +12,7 @@ export def items [] {
 		{
 			id: "AX-001"
 			rule: "Every focusable or clickable node has a non-empty accessible name; icon-only buttons take it from an explicit label"
+			rendered: true
 			steps: (tour "audit:unnamed")
 		}
 		{
@@ -38,11 +39,13 @@ export def items [] {
 		{
 			id: "AX-006"
 			rule: "Names are the stored name, never a debug identifier like save_button"
+			rendered: true
 			steps: (tour "audit:id-names")
 		}
 		{
 			id: "AX-007"
 			rule: "A name is not duplicated in the node's value or description unnecessarily"
+			rendered: true
 			steps: (tour "audit:name-repeat")
 		}
 		{
@@ -142,6 +145,7 @@ export def items [] {
 		{
 			id: "AX-023"
 			rule: "Only roles from the platform-mappable set are emitted; an unmapped role falls back to group, never to an invalid value"
+			rendered: true
 			steps: (tour "audit:roles")
 		}
 		{
@@ -446,6 +450,7 @@ export def items [] {
 		{
 			id: "AX-071"
 			rule: "Labelled-by, described-by, controls, owns, flow-to, error-message and active-descendant relations point only to node IDs present in the same frame"
+			rendered: true
 			steps: (tour "audit:dangling")
 		}
 		{

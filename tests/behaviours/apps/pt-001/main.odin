@@ -14,6 +14,9 @@ Counts :: struct {
 }
 
 State :: struct {
+	// counts, order and row_click keep these labels across frames.
+	rows:      [30][16]u8,
+	tips:      [10][16]u8,
 	counts:    map[string]Counts,
 	order:     [dynamic]string,
 	modal:     bool,
@@ -213,7 +216,7 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 			},
 		) {
 			for i in 1 ..= 30 {
-				name := fmt.tprintf("Row %d", i)
+				name := fmt.bprintf(state.rows[i - 1][:], "Row %d", i)
 				row_cursor: dui.Cursor = .Default
 				if i % 2 == 0 {
 					row_cursor = .Pointer
@@ -359,7 +362,7 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 				probe(
 					ui,
 					state,
-					fmt.tprintf("Tip row %d", i),
+					fmt.bprintf(state.tips[i - 1][:], "Tip row %d", i),
 					{width = dui.grow(), height = dui.fixed(24)},
 					logged = false,
 				)
@@ -523,5 +526,7 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 main :: proc() {
 	state: State
+	defer delete(state.counts)
+	defer delete(state.order)
 	dui.run({title = "PT-001", size = {1800, 1000}}, app, &state)
 }

@@ -150,6 +150,7 @@ mise run demo:gallery  # run the gallery
 mise run test          # headless tests
 mise run test:linux    # the same and e2e on Linux, in Docker
 mise run e2e           # gallery driven with real events
+mise run e2e:behaviours  # runs eligible behaviours without a GPU, renders the rest
 mise run web:t3        # T3 example in the browser on port 8080
 ```
 

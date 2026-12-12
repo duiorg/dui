@@ -3,7 +3,10 @@
 One end-to-end test per item in [BEHAVIOURS.md](BEHAVIOURS.md). Each test builds an app with `-define:DUI_TEST=true` and runs it with real SDL events from `--dui-do` steps.
 
 ```
-mise run e2e:behaviours            # all
+mise run e2e:behaviours            # all, automatically choosing headless or rendered per test
+mise run e2e:behaviours --headless-only  # just the tests that can skip the display and GPU
+tests/behaviours.nu --rendered      # force native windows and GPU painting
+tests/behaviours.nu --headless-only --rendered  # same headless selection, rendered for comparison
 mise run e2e:behaviours TK-00 FO   # ID prefixes
 tests/behaviours.nu --file tk-001  # one file
 tests/behaviours.nu --steps        # steps the harness lacks
@@ -14,7 +17,17 @@ tests/behaviours.nu --fresh         # every test in its own process
 mise run e2e:behaviours:linux TK-00 # on Linux, in Docker (tests/linux)
 ```
 
-Apps build in parallel and tests run on the virtual clock (see Clock), longest first by the last run's times. A full run takes under a minute on 12 threads, about 1.5 with the apps to build. Results go to `build/behaviours/results.json`, with one log per ID in `build/behaviours/logs/`.
+Apps build in parallel and tests run on the virtual clock (see Clock), longest first by the last run's times. Results go to `build/behaviours/results.json`, with one log per ID in `build/behaviours/logs/`.
+
+## Headless and rendered tests
+
+The default run keeps every selected test. For eligible scripts the runner passes `--dui-no-gpu`, which uses SDL dummy video and the normal CPU font shaper. The app still builds frames, handles SDL events, lays out text, hit-tests and builds its accessibility tree. The runner requires the script to finish with zero paints. On Linux these batches also skip their individual X or Wayland displays.
+
+Only virtual-clock scripts with steps in [the shared list](../../dui/sdl_script_no_gpu.txt) qualify. Real clipboard shortcuts, OS-specific tests, visible windows, pixel checks and unknown steps stay rendered. The `paste:` step injects text directly. Set `rendered: true` on an item whose app needs images, an extra window or GPU callbacks. The headless host fails if it encounters these at runtime.
+
+The result for each executed item records its `mode`. Switching modes or changing `--fresh` invalidates that item's `--changed` result. Use `--headless-only --list` to see the eligible IDs. To check a change to the shared list, run the same selection with and without `--rendered` and compare the `ok` lines per ID.
+
+CI checks a sample from the gallery on all three platforms. Linux and Windows also run the sample rendered and compare assertions. To run the full suite on Windows, select **Run the full Windows behaviour suite** when starting CI manually. This uses the default mix of headless and rendered tests.
 
 ## Format
 
@@ -25,6 +38,7 @@ Each `*.nu` file here exports `items`, a list of records:
 {id: "FO-050", rule: "...", app: "focus", steps: "..."}   # examples/focus or apps/focus
 {id: "SY-010", rule: "...", size: "500x400", steps: "..."} # window size
 {id: "SY-286", rule: "...", app: "sy-214", bundle: true, steps: "..."} # run from a .app
+{id: "AX-187", rule: "...", app: "canvas", rendered: true, steps: "idle;expect:group \"Canvas\""} # custom GPU drawing
 {id: "AX-200", rule: "...", manual: "Turn on VoiceOver, ..."} # needs a person
 {id: "CO-183", rule: "...", needs: "table widget", steps: "..."} # why it can't pass yet
 {id: "TK-007", rule: "...", later: "Windows and Linux only", steps: "..."} # skipped for now

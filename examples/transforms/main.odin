@@ -3,6 +3,7 @@ package transforms
 
 import "core:fmt"
 import "core:math"
+import "core:os"
 import "core:strings"
 import "libs:dui"
 
@@ -608,5 +609,6 @@ main :: proc() {
 		tilt        = -0.45,
 	}
 	defer strings.builder_destroy(&state.note)
-	dui.run({title = "Transforms", size = {1240, 900}}, app, &state)
+	exit_code := dui.run({title = "Transforms", size = {1240, 900}}, app, &state)
+	if exit_code != 0 do os.exit(exit_code)
 }

@@ -104,6 +104,7 @@ export def items [] {
 		{
 			id: "AX-184"
 			rule: "Decorative icons next to a text label are hidden from AT; an informative image has a name"
+			rendered: true
 			steps: 'idle;click:@option:Buttons;idle;expect:button "Add";expect-not:image;click:@option:Images;idle;expect:image "Portrait, Cover"'
 		}
 		{
@@ -114,11 +115,13 @@ export def items [] {
 		{
 			id: "AX-186"
 			rule: "An informative image exposes the image role, a text alternative and a description"
+			rendered: true
 			steps: 'idle;click:@option:Images;idle;expect:image "Portrait, Cover";expect-desc:@image:Portrait, Cover|*'
 		}
 		{
 			id: "AX-187"
 			rule: "A custom-drawn canvas exposes a text summary or a child tree; an opaque canvas is flagged"
+			rendered: true
 			app: "canvas"
 			steps: 'idle;expect:group "Canvas"'
 		}

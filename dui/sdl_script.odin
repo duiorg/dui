@@ -72,11 +72,12 @@ Script_Args :: struct {
 	show:       bool,
 	hz:         f64,
 	virtual:    bool,
+	no_gpu:     bool,
 }
 
 script_args: Script_Args
 
-script_load :: proc(script: ^Script) {
+script_parse_args :: proc() {
 	for arg in os.args[1:] {
 		name, _, value := strings.partition(arg, "=")
 		switch name {
@@ -88,6 +89,8 @@ script_load :: proc(script: ^Script) {
 			script_args.pasteboard = value
 		case "--dui-state":
 			script_args.state = value
+		case "--dui-no-gpu":
+			script_args.no_gpu = true
 		case "--dui-show":
 			script_args.show = true
 		case "--dui-hz":
@@ -96,6 +99,35 @@ script_load :: proc(script: ^Script) {
 			script_args.virtual = value == "virtual"
 		}
 	}
+}
+
+// Keep this list shared with tests/behaviours.nu. A new step runs rendered until it
+// has been checked against the native run.
+script_no_gpu_ok :: proc(script: ^Script, config: Config) -> bool {
+	if !script.active ||
+	   script_args.show ||
+	   !script_args.virtual ||
+	   config.own_fonts ||
+	   config.gpu_setup != nil ||
+	   config.on_rendered != nil ||
+	   config.image_source != nil ||
+	   config.draw_host != nil {
+		out_println("FAIL --dui-no-gpu needs a hidden virtual-clock script without GPU callbacks")
+		return false
+	}
+	step_loop: for step in script.steps {
+		command, _, _ := strings.partition(step, ":")
+		allowed := #load("sdl_script_no_gpu.txt", string)
+		for name in strings.fields_iterator(&allowed) {
+			if command == name do continue step_loop
+		}
+		out_println("FAIL step needs a rendered run:", step)
+		return false
+	}
+	return true
+}
+
+script_load :: proc(script: ^Script) {
 	source := script_args.steps
 	if strings.has_prefix(source, "@") {
 		file_bytes, err := os.read_entire_file(source[1:], context.temp_allocator)
