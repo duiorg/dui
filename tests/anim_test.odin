@@ -88,8 +88,17 @@ a_app :: proc(ui: ^dui.UI, data: rawptr) {
 }
 
 a_node :: proc(harness: ^dt.Harness, label: string) -> ^dui.Node {
-	for &node in harness.ui.nodes {
-		if node.a11y.label == label do return &node
+	ui := &harness.ui
+	for &node in ui.nodes {
+		node_label: string
+		if node.a11y_idx >= 0 {
+			node_label = ui.node_a11ys[node.a11y_idx].label
+		} else if node.kind == .Text && node.text_idx >= 0 {
+			node_label = ui.node_texts[node.text_idx].text
+		} else if .Has_Label in node.bits {
+			node_label = ui.node_extras[node.extra_idx].label
+		}
+		if node_label == label do return &node
 	}
 
 	return nil
@@ -127,13 +136,13 @@ box_fill_transitions :: proc(t: ^testing.T) {
 	testing.expect(t, harness.out.wake_at > 0, "starts animating")
 
 	dt.advance(&harness, 0.1)
-	middle := a_node(&harness, "Card").look.fill
+	middle := a_node(&harness, "Card").fill
 	testing.expect(t, middle.b > 60 && middle.b < 240, "halfway between grey and blue")
 	testing.expect(t, middle.r > 60 && middle.r < 160, "red channel halfway")
 
 	state.on = false
 	dt.frame(&harness)
-	reversed := a_node(&harness, "Card").look.fill
+	reversed := a_node(&harness, "Card").fill
 	testing.expect(
 		t,
 		abs(int(reversed.b) - int(middle.b)) < 30,
@@ -141,7 +150,7 @@ box_fill_transitions :: proc(t: ^testing.T) {
 	)
 
 	dt.advance(&harness, 0.5)
-	testing.expect_value(t, a_node(&harness, "Card").look.fill, GREY)
+	testing.expect_value(t, a_node(&harness, "Card").fill, GREY)
 	testing.expect_value(t, harness.out.wake_at, 0)
 }
 
@@ -155,13 +164,13 @@ motion_off_snaps :: proc(t: ^testing.T) {
 	harness.ui.styles.motion = 0
 	state.on = true
 	dt.frame(&harness)
-	testing.expect_value(t, a_node(&harness, "Card").look.fill, BLUE)
+	testing.expect_value(t, a_node(&harness, "Card").fill, BLUE)
 
 	harness.ui.styles.motion = 1
 	harness.ui.prefers_reduced_motion = true
 	state.on = false
 	dt.frame(&harness)
-	testing.expect_value(t, a_node(&harness, "Card").look.fill, GREY)
+	testing.expect_value(t, a_node(&harness, "Card").fill, GREY)
 }
 
 @(test)

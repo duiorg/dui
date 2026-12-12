@@ -190,16 +190,9 @@ gpu_draw_host :: proc(renderer: ^Renderer, command: Command) {
 }
 
 @(private)
-stroke_style :: proc(command: Command) -> u16 {
-	style: u16
-	switch command.border_style {
-	case .Solid:
-		return 0
-	case .Dashed:
-		style = 1
-	case .Dotted:
-		style = 2
-	}
+stroke_style :: #force_inline proc(command: ^Command) -> u16 {
+	if command.border_style == .Solid do return 0
+	style: u16 = 1 if command.border_style == .Dashed else 2
 
 	sides := command.border_sides
 	width := command.border_width
@@ -240,20 +233,21 @@ render :: proc(renderer: ^Renderer, commands: []Command, clear_color: Color, siz
 	renderer.images.frame = renderer.frame
 	gpu_regions_prepare(renderer, commands)
 
-	for command in commands {
+	for &command in commands {
 		switch command.kind {
 		case .Rect:
-			rect := scale_rect(command.rect, renderer.density)
+			d := renderer.density
+			rect := Rect{command.rect.x * d, command.rect.y * d, command.rect.w * d, command.rect.h * d}
 			sides := command.border_sides
 			push_rect(
 				renderer,
 				rect,
 				command.color,
-				command.radius * renderer.density,
+				command.radius * d,
 				command.border,
-				command.border_width * renderer.density,
-				[4]f32{sides.top, sides.right, sides.bottom, sides.left} * renderer.density,
-				stroke_style(command),
+				command.border_width * d,
+				[4]f32{sides.top, sides.right, sides.bottom, sides.left} * d,
+				stroke_style(&command),
 				command.gradient,
 			)
 
@@ -277,7 +271,7 @@ render :: proc(renderer: ^Renderer, commands: []Command, clear_color: Color, siz
 			)
 
 		case .Text:
-			gpu_draw_text(renderer, command)
+			gpu_draw_text(renderer, &command)
 
 		case .Clip:
 			gpu_set_clip(renderer, command.rect)

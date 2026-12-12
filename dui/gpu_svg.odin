@@ -621,11 +621,12 @@ gpu_draw_svg :: proc(renderer: ^Renderer, command: Command) {
 		draw_rect = {math.round(rect.x), math.round(rect.y), f32(raster_w), f32(raster_h)}
 	}
 
-	texture_w := f32(ATLAS_SIZE)
-	texture_h := f32(ATLAS_SIZE)
-	if raster.page < 0 {
-		texture_w = f32(raster.w)
-		texture_h = f32(raster.h)
+	texture_w := f32(raster.w)
+	texture_h := f32(raster.h)
+	if raster.page >= 0 {
+		page_size := f32(svg_atlas(renderer, mask).pages[raster.page].size)
+		texture_w = page_size
+		texture_h = page_size
 	}
 
 	slot := batch_slot(&renderer.batch, raster.texture)

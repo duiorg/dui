@@ -138,7 +138,7 @@ push_emoji :: proc(
 	y := math.round(baseline)
 	page := &renderer.emoji.pages[entry.page]
 	slot := batch_slot(&renderer.batch, page.texture)
-	texel: f32 = 1.0 / ATLAS_SIZE
+	texel: f32 = 1.0 / f32(page.size)
 
 	emoji_instance := Instance {
 		rect   = {

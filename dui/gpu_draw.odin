@@ -89,6 +89,31 @@ push_rect :: proc(
 	fill_kind := Instance_Fill.None
 	if fill.a > 0 do fill_kind = .Solid
 
+	if !has_gradient && !(per_side && stroke_width > 0) {
+		batch := &renderer.batch
+		dst := batch_alloc(batch)
+		r := [4]f32{rect.x, rect.y, rect.w, rect.h}
+		c := renderer.clip
+		if shift := batch.space.shift; shift != {} {
+			r.xy += shift
+			if c.z < 1e8 do c.xy += shift
+		}
+		dst^ = Instance {
+			rect       = r,
+			radii      = radius,
+			clip       = c,
+			color0     = fill,
+			color1     = border,
+			params     = {QUAD_PAD, stroke_width, 0, 1},
+			meta       = {u8(Instance_Kind.Rect), u8(fill_kind), 0, u8(Stroke_Align.Inside)},
+			extra      = {0, style},
+			xform      = batch.space.xform,
+			clip_xform = batch.space.clip_xform,
+			outer      = batch.space.outer,
+		}
+		return
+	}
+
 	instance := Instance {
 		rect   = {rect.x, rect.y, rect.w, rect.h},
 		radii  = radius,

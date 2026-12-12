@@ -138,7 +138,9 @@ tr_app :: proc(ui: ^dui.UI, data: rawptr) {
 
 tr_hovered :: proc(harness: ^dt.Harness, label: string) -> bool {
 	for node in harness.ui.nodes {
-		if node.box.label == label do return dui.is_hovered(&harness.ui, node.id)
+		if .Has_Label in node.bits && harness.ui.node_extras[node.extra_idx].label == label {
+			return dui.is_hovered(&harness.ui, node.id)
+		}
 	}
 	return false
 }
@@ -285,17 +287,22 @@ transform_transitions :: proc(t: ^testing.T) {
 	defer dt.stop(&harness)
 	harness.ui.styles.motion = 1
 
-	card_node :: proc(harness: ^dt.Harness) -> ^dui.Node {
+	card_transform :: proc(harness: ^dt.Harness) -> dui.Transform {
 		for &node in harness.ui.nodes {
-			if node.box.label == "Card" do return &node
+			if .Has_Label in node.bits && harness.ui.node_extras[node.extra_idx].label == "Card" {
+				if .Has_Transform in node.bits {
+					return harness.ui.node_extras[node.extra_idx].transform
+				}
+				return {}
+			}
 		}
-		return nil
+		return {}
 	}
 
 	// Not opted in: hovering snaps to the hover look, which replaces the whole transform.
 	dt.move(&harness, {150, 150})
 	dt.frame(&harness)
-	shown := card_node(&harness).box.transform
+	shown := card_transform(&harness)
 	testing.expect(t, near2(shown.scale, {1.2, 1.2}), "hover scale")
 	testing.expect_value(t, shown.rotate_y, 0)
 	testing.expect_value(t, shown.perspective, 0)
@@ -307,12 +314,12 @@ transform_transitions :: proc(t: ^testing.T) {
 	dt.move(&harness, {150, 150})
 	dt.frame(&harness)
 	dt.advance(&harness, 0.1)
-	shown = card_node(&harness).box.transform
+	shown = card_transform(&harness)
 	testing.expect(t, shown.scale.x > 1.01 && shown.scale.x < 1.19, "scale eases")
 	testing.expect(t, shown.rotate_y > 0.01 && shown.rotate_y < 0.49, "rotate_y eases")
 	testing.expect(t, shown.perspective > 400, "perspective eases out toward none")
 
 	dt.advance(&harness, 0.5)
-	shown = card_node(&harness).box.transform
+	shown = card_transform(&harness)
 	testing.expect(t, near2(shown.scale, {1.2, 1.2}) && shown.rotate_y == 0, "settles")
 }

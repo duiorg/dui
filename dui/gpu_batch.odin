@@ -95,8 +95,8 @@ Batch :: struct {
 NO_CLIP :: [4]f32{-1e9, -1e9, 2e9, 2e9}
 
 batch_init :: proc(batch: ^Batch, allocator: mem.Allocator) {
-	batch.instances = make([dynamic]Instance, 0, 1 << 12, allocator)
-	batch.commands = make([dynamic]Draw_Command, 0, 64, allocator)
+	batch.instances = make([dynamic]Instance, 0, 256, allocator)
+	batch.commands = make([dynamic]Draw_Command, 0, 16, allocator)
 	batch.space = DEVICE_SPACE
 }
 
@@ -129,20 +129,26 @@ batch_slot :: proc(batch: ^Batch, texture: u32) -> u8 {
 	return u8(batch.current.used - 1)
 }
 
+batch_alloc :: #force_inline proc(batch: ^Batch) -> ^Instance {
+	n := len(batch.instances)
+	non_zero_resize(&batch.instances, n + 1)
+	return &batch.instances[n]
+}
+
 batch_push :: #force_inline proc(batch: ^Batch, instance: Instance) {
-	instance := instance
+	dst := batch_alloc(batch)
+	dst^ = instance
 	if shift := batch.space.shift; shift != {} {
-		instance.rect.xy += shift
-		if instance.clip.z < 1e8 do instance.clip.xy += shift
+		dst.rect.xy += shift
+		if dst.clip.z < 1e8 do dst.clip.xy += shift
 		// A shadow's uv is the box its inside leaves bare.
-		if instance.meta[0] == u8(Instance_Kind.Shadow) && instance.uv.x > -1e5 {
-			instance.uv.xy += shift
+		if dst.meta[0] == u8(Instance_Kind.Shadow) && dst.uv.x > -1e5 {
+			dst.uv.xy += shift
 		}
 	}
-	instance.xform = batch.space.xform
-	instance.clip_xform = batch.space.clip_xform
-	instance.outer = batch.space.outer
-	append(&batch.instances, instance)
+	dst.xform = batch.space.xform
+	dst.clip_xform = batch.space.clip_xform
+	dst.outer = batch.space.outer
 }
 
 batch_close :: proc(batch: ^Batch) {

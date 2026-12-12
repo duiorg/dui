@@ -125,7 +125,7 @@ menu_item_icon_sources :: proc(t: ^testing.T) {
 
 	icon, _ := kit_node(&harness, dui.sub_id(state.shape, 1))
 	shape_label, _ := kit_node(&harness, dui.sub_id(state.shape, 2))
-	testing.expect_value(t, icon.box.svg, KIT_SVG)
+	testing.expect_value(t, harness.ui.node_extras[icon.extra_idx].svg, KIT_SVG)
 	testing.expect(t, icon.x < shape_label.x, "item svg icon leads")
 
 	label, has_label := kit_node(&harness, dui.sub_id(state.rename, 2))
@@ -133,7 +133,7 @@ menu_item_icon_sources :: proc(t: ^testing.T) {
 
 	content: dui.Node
 	for node in harness.ui.nodes {
-		if node.box.svg == KIT_SVG && node.w == 12 {
+		if .Has_Svg in node.bits && harness.ui.node_extras[node.extra_idx].svg == KIT_SVG && node.w == 12 {
 			content = node
 		}
 	}
@@ -309,16 +309,17 @@ icon_button_sources_focus_and_looks :: proc(t: ^testing.T) {
 	testing.expect_value(t, state.clicks, 1)
 
 	faint := dui.rgb(0xaabbcc)
-	disabled, _ := kit_node(&harness, state.disabled)
-	testing.expect(t, disabled.style.color != faint, "default look")
+	disabled_icon, _ := kit_node(&harness, dui.sub_id(state.disabled, 1))
+	testing.expect(t, harness.ui.node_extras[disabled_icon.extra_idx].style.color != faint, "default look")
 	state.button.disabled = {
 		text    = faint,
 		opacity = 1,
 	}
 	dt.frame(&harness)
-	disabled, _ = kit_node(&harness, state.disabled)
-	testing.expect_value(t, disabled.style.color, faint)
-	testing.expect_value(t, disabled.box.opacity, 1)
+	disabled, _ := kit_node(&harness, state.disabled)
+	disabled_icon, _ = kit_node(&harness, dui.sub_id(state.disabled, 1))
+	testing.expect_value(t, harness.ui.node_extras[disabled_icon.extra_idx].style.color, faint)
+	testing.expect(t, .Has_Disabled_Look in disabled.bits && .Has_Opacity not_in disabled.bits, "full opacity disabled look")
 
 	pressed := dui.rgb(0x112233)
 	ink := dui.rgb(0x445566)
@@ -329,8 +330,9 @@ icon_button_sources_focus_and_looks :: proc(t: ^testing.T) {
 	picked := dt.find(&harness, .Button, "Picked")
 	dt.move(&harness, dt.center(picked))
 	node, _ := kit_node(&harness, state.picked)
-	testing.expect_value(t, node.look.fill, pressed)
-	testing.expect_value(t, node.style.color, ink)
+	node_icon, _ := kit_node(&harness, dui.sub_id(state.picked, 1))
+	testing.expect_value(t, node.fill, pressed)
+	testing.expect_value(t, harness.ui.node_extras[node_icon.extra_idx].style.color, ink)
 }
 
 @(test)
@@ -363,7 +365,7 @@ checkbox_indicator_and_looks :: proc(t: ^testing.T) {
 	}
 	dt.frame(&harness)
 	box, _ := kit_node(&harness, dui.sub_id(state.locked_box, 1))
-	testing.expect_value(t, box.box.fill, locked_fill)
+	testing.expect_value(t, box.fill, locked_fill)
 	faded := false
 	for command in harness.out.commands {
 		if command.kind == .Svg && command.text == KIT_TICK && command.color == locked_mark {
@@ -409,21 +411,21 @@ field_hover_look :: proc(t: ^testing.T) {
 
 	dt.move(&harness, dt.center(dt.find(&harness, .Button, "Other")))
 	node, _ := kit_node(&harness, state.id)
-	testing.expect_value(t, node.box.fill, harness.ui.styles.field.fill)
-	testing.expect_value(t, node.box.border, harness.ui.styles.field.border)
+	testing.expect_value(t, node.fill, harness.ui.styles.field.fill)
+	testing.expect_value(t, node.border, harness.ui.styles.field.border)
 
 	field := dt.find(&harness, .Text_Field, "Name")
 	dt.move(&harness, dt.center(field))
 	dt.frame(&harness)
 	node, _ = kit_node(&harness, state.id)
-	testing.expect_value(t, node.box.fill, hover_fill)
-	testing.expect_value(t, node.box.border, hover_border)
+	testing.expect_value(t, node.fill, hover_fill)
+	testing.expect_value(t, node.border, hover_border)
 
 	dt.click(&harness, dt.center(field))
 	dt.frame(&harness)
 	node, _ = kit_node(&harness, state.id)
-	testing.expect_value(t, node.box.fill, focus_fill)
-	testing.expect_value(t, node.box.border, harness.ui.styles.field.focus_border)
+	testing.expect_value(t, node.fill, focus_fill)
+	testing.expect_value(t, node.border, harness.ui.styles.field.focus_border)
 }
 
 Kit_Grid :: struct {
@@ -582,8 +584,9 @@ small_options :: proc(t: ^testing.T) {
 	state.open = true
 	dt.frame(&harness)
 	for node in harness.ui.nodes {
-		if node.a11y.role == .Dialog {
-			testing.expect(t, node.box.clip, "dialog panel clips")
+		role := harness.ui.node_a11ys[node.a11y_idx].role if node.a11y_idx >= 0 else node.role
+		if role == .Dialog {
+			testing.expect(t, .Clip in node.bits, "dialog panel clips")
 		}
 	}
 }
@@ -598,18 +601,18 @@ menu_icon_colors :: proc(t: ^testing.T) {
 	state.action = .Open
 	dt.frame(&harness)
 	icon, _ := kit_node(&harness, dui.sub_id(state.shape, 1))
-	testing.expect_value(t, icon.box.text.color, dui.Color{})
+	testing.expect_value(t, harness.ui.node_extras[icon.extra_idx].style.color, harness.ui.styles.text.color)
 
 	state.style.icon = dui.rgb(0xff0000)
 	state.style.icon_hover = dui.rgb(0x0000ff)
 	dt.frame(&harness)
 	icon, _ = kit_node(&harness, dui.sub_id(state.shape, 1))
-	testing.expect_value(t, icon.box.text.color, dui.rgb(0xff0000))
+	testing.expect_value(t, harness.ui.node_extras[icon.extra_idx].style.color, dui.rgb(0xff0000))
 
 	dt.hover_on(&harness, .Menu_Item, "Shape")
 	dt.frame(&harness)
 	icon, _ = kit_node(&harness, dui.sub_id(state.shape, 1))
-	testing.expect_value(t, icon.box.text.color, dui.rgb(0x0000ff))
+	testing.expect_value(t, harness.ui.node_extras[icon.extra_idx].style.color, dui.rgb(0x0000ff))
 }
 
 @(test)

@@ -55,15 +55,14 @@ gpu_box :: proc(
 
 	slots := make([]rawptr, 2, ui.temp)
 	slots[0], slots[1] = rawptr(prepare), data
-	ui.nodes[node_idx].draw = gpu_box_draw
-	ui.nodes[node_idx].draw_data = &slots[0]
+	node_set_draw(ui, node_idx, gpu_box_draw, &slots[0])
 	ui.last_id = id
 	ui.last_node = node_idx
 }
 
 @(private)
 gpu_box_draw :: proc(ui: ^UI, node: ^Node) {
-	slots := ([^]rawptr)(node.draw_data)
+	slots := ([^]rawptr)(ui.node_extras[node.extra_idx].draw_data)
 	gpu_command(ui, node.id, {node.x, node.y, node.w, node.h}, slots[0], slots[1])
 }
 

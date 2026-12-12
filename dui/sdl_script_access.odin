@@ -371,12 +371,15 @@ state_word :: proc(host: ^Sdl_Host, node: A11y_Node, word: string) -> (on: bool,
 	case "dimmed":
 		alpha: f32 = 1
 		for at := node_idx; at >= 0; at = ui.nodes[at].parent {
-			box := &ui.nodes[at].box
-			if .Disabled in ui.nodes[at].flags && box.disabled_look == {} {
+			n := &ui.nodes[at]
+			if .Disabled in n.flags && .Has_Disabled_Look not_in n.bits {
 				alpha *= 0.5
 			}
-			if box.opacity > 0 && box.opacity < 1 {
-				alpha *= box.opacity
+			if .Has_Opacity in n.bits {
+				opacity := ui.node_extras[n.extra_idx].opacity
+				if opacity > 0 && opacity < 1 {
+					alpha *= opacity
+				}
 			}
 		}
 		return node_idx >= 0 && alpha < 0.99, true
@@ -385,10 +388,12 @@ state_word :: proc(host: ^Sdl_Host, node: A11y_Node, word: string) -> (on: bool,
 
 		for at in node_idx ..= ui.nodes[node_idx].end {
 			sub := &ui.nodes[at]
-			if sub.draw == underline_draw do return true, true
+			if ex := node_extra(ui, sub); ex != nil && ex.draw == underline_draw do return true, true
 
-			for span in sub.spans {
-				if span.underline.a > 0 do return true, true
+			if nt := node_text(ui, sub); nt != nil {
+				for span in nt.spans {
+					if span.underline.a > 0 do return true, true
+				}
 			}
 		}
 		return false, true

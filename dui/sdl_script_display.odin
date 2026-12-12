@@ -1033,8 +1033,11 @@ node_faded :: proc(host: ^Sdl_Host, id: Id) -> bool {
 	for node_idx := ui_node_index(host, id);
 	    node_idx >= 0;
 	    node_idx = host.ui.nodes[node_idx].parent {
-		opacity := host.ui.nodes[node_idx].box.opacity
-		if opacity > 0 && opacity < 1 do alpha *= opacity
+		n := &host.ui.nodes[node_idx]
+		if .Has_Opacity in n.bits {
+			opacity := host.ui.node_extras[n.extra_idx].opacity
+			if opacity > 0 && opacity < 1 do alpha *= opacity
+		}
 	}
 
 	return alpha < 0.1
