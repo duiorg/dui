@@ -475,11 +475,11 @@ opacity_group_bounds :: proc(renderer: ^dui.Renderer) {
 			ui,
 			{
 				position = .Absolute,
-				offset   = {300, 200},
-				width    = dui.fixed(24),
-				height   = dui.fixed(24),
-				fill     = {255, 0, 0, 255},
-				opacity  = 0.5,
+				offset = {300, 200},
+				width = dui.fixed(24),
+				height = dui.fixed(24),
+				fill = {255, 0, 0, 255},
+				opacity = 0.5,
 			},
 		) {}
 		// Nested opacity 0.5 inside 0.5 at (60, 60): red over white -> ~25% red.
@@ -487,21 +487,21 @@ opacity_group_bounds :: proc(renderer: ^dui.Renderer) {
 			ui,
 			{
 				position = .Absolute,
-				offset   = {60, 60},
-				width    = dui.fixed(40),
-				height   = dui.fixed(40),
-				opacity  = 0.5,
+				offset = {60, 60},
+				width = dui.fixed(40),
+				height = dui.fixed(40),
+				opacity = 0.5,
 			},
 		) {
 			dui.leaf(
 				ui,
 				{
 					position = .Absolute,
-					offset   = {8, 8},
-					width    = dui.fixed(24),
-					height   = dui.fixed(24),
-					fill     = {0, 0, 255, 255},
-					opacity  = 0.5,
+					offset = {8, 8},
+					width = dui.fixed(24),
+					height = dui.fixed(24),
+					fill = {0, 0, 255, 255},
+					opacity = 0.5,
 				},
 			)
 		}
@@ -510,18 +510,18 @@ opacity_group_bounds :: proc(renderer: ^dui.Renderer) {
 			ui,
 			{
 				position = .Absolute,
-				offset   = {160, 60},
-				width    = dui.fixed(20),
-				height   = dui.fixed(40),
-				clip     = true,
+				offset = {160, 60},
+				width = dui.fixed(20),
+				height = dui.fixed(40),
+				clip = true,
 			},
 		) {
 			dui.leaf(
 				ui,
 				{
-					width   = dui.fixed(40),
-					height  = dui.fixed(40),
-					fill    = {0, 255, 0, 255},
+					width = dui.fixed(40),
+					height = dui.fixed(40),
+					fill = {0, 255, 0, 255},
 					opacity = 0.5,
 				},
 			)
@@ -573,7 +573,10 @@ opacity_group_bounds :: proc(renderer: ^dui.Renderer) {
 	// On unified-memory Metal, shared glyph atlas pages keep no permanent CPU shadow copy.
 	when ODIN_OS == .Darwin {
 		if renderer.unified_memory && len(renderer.atlas.pages) > 0 {
-			expect(len(renderer.atlas.pages[0].data) == 0, "unified-memory atlas has no CPU shadow")
+			expect(
+				len(renderer.atlas.pages[0].data) == 0,
+				"unified-memory atlas has no CPU shadow",
+			)
 		}
 	}
 }

@@ -52,18 +52,27 @@ transform_set :: proc(t: Transform) -> bool {
 // The matrix t makes for a box at rect, in the coordinates rect is in, and whether its back faces
 // the viewer (CSS's test: the inverse's z scale is negative).
 transform_matrix :: proc(t: Transform, rect: Rect) -> (m: Mat3, back: bool) {
-	o := Vec2 {
-		rect.x + rect.w * (0.5 + t.origin.x),
-		rect.y + rect.h * (0.5 + t.origin.y),
-	}
+	o := Vec2{rect.x + rect.w * (0.5 + t.origin.x), rect.y + rect.h * (0.5 + t.origin.y)}
 
 	local := MAT4_IDENTITY
 	if t.mat != {} {
 		local = {
-			t.mat[0], t.mat[1], 0, t.mat[2],
-			t.mat[3], t.mat[4], 0, t.mat[5],
-			0, 0, 1, 0,
-			t.mat[6], t.mat[7], 0, t.mat[8],
+			t.mat[0],
+			t.mat[1],
+			0,
+			t.mat[2],
+			t.mat[3],
+			t.mat[4],
+			0,
+			t.mat[5],
+			0,
+			0,
+			1,
+			0,
+			t.mat[6],
+			t.mat[7],
+			0,
+			t.mat[8],
 		}
 	} else {
 		if t.perspective > 0 {

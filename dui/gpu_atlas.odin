@@ -393,7 +393,9 @@ atlas_glyph_slow :: proc(
 	face := &renderer.fonts.faces[face_idx]
 	outline, has_outline := glyph_outline(face, glyph)
 	if !has_outline {
-		empty := Glyph_Entry{page = NO_CELL}
+		empty := Glyph_Entry {
+			page = NO_CELL,
+		}
 		atlas.entries[key] = empty
 		if len(atlas.fast) > 0 do atlas.fast[fast_idx] = {key, empty}
 		return {}, false
@@ -405,7 +407,9 @@ atlas_glyph_slow :: proc(
 	w := min(box.x1 - box.x0, ATLAS_SIZE)
 	h := min(box.y1 - box.y0, ATLAS_SIZE)
 	if w <= 0 || h <= 0 {
-		empty := Glyph_Entry{page = NO_CELL}
+		empty := Glyph_Entry {
+			page = NO_CELL,
+		}
 		atlas.entries[key] = empty
 		if len(atlas.fast) > 0 do atlas.fast[fast_idx] = {key, empty}
 		return {}, false

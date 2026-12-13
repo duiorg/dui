@@ -155,7 +155,12 @@ saved_parse :: proc(ui: ^UI, data: string) {
 // The state file's text; frame is the windowed frame, kept while full screen or maximized, in
 // window pixels at units per point.
 @(private)
-saved_format :: proc(ui: ^UI, frame: [4]i32, fullscreen, maximized: bool, units: f32 = 1) -> string {
+saved_format :: proc(
+	ui: ^UI,
+	frame: [4]i32,
+	fullscreen, maximized: bool,
+	units: f32 = 1,
+) -> string {
 	saved := &ui.saved
 	builder := strings.builder_make(context.temp_allocator)
 	fmt.sbprintf(&builder, "window\t%d,%d,%d,%d\n", frame[0], frame[1], frame[2], frame[3])

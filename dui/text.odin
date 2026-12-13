@@ -325,7 +325,11 @@ alloc_text_layout :: #force_inline proc(ui: ^UI, allocator: mem.Allocator) -> ^T
 @(private)
 alloc_text_layout_slow :: proc(ui: ^UI) -> ^Text_Layout {
 	SLAB :: 256
-	bytes, err := mem.alloc_bytes_non_zeroed(SLAB * size_of(Text_Layout), align_of(Text_Layout), ui.temp)
+	bytes, err := mem.alloc_bytes_non_zeroed(
+		SLAB * size_of(Text_Layout),
+		align_of(Text_Layout),
+		ui.temp,
+	)
 	if err != nil do return new(Text_Layout, ui.temp)
 	base := ([^]Text_Layout)(raw_data(bytes))
 	ui.tl_cur = base[1:]
@@ -385,9 +389,9 @@ layout_text :: proc(
 					single   = {
 						{
 							start = 0,
-							end   = len(text),
+							end = len(text),
 							shape = shaped,
-							x0    = shaped.x0,
+							x0 = shaped.x0,
 							width = shaped.trim_width,
 						},
 					},
@@ -497,7 +501,9 @@ layout_text :: proc(
 }
 
 align_text :: #force_inline proc(text_layout: ^Text_Layout, w: f32, align: Align) {
-	if (align == .Start || align == .Stretch) && len(text_layout.lines) == 1 && !text_layout.lines[0].rtl {
+	if (align == .Start || align == .Stretch) &&
+	   len(text_layout.lines) == 1 &&
+	   !text_layout.lines[0].rtl {
 		text_layout.lines[0].x = 0
 		return
 	}
@@ -557,9 +563,9 @@ build_wrap_segs :: proc(shaped: ^Shaped, para: string, allocator: mem.Allocator)
 			append(
 				&shaped.segs,
 				Wrap_Seg {
-					first     = i32(seg_start),
-					next      = i32(i),
-					start_x   = clusters[seg_start].x,
+					first = i32(seg_start),
+					next = i32(i),
+					start_x = clusters[seg_start].x,
 					vis_right = vis_right,
 				},
 			)
@@ -575,9 +581,9 @@ build_wrap_segs :: proc(shaped: ^Shaped, para: string, allocator: mem.Allocator)
 	append(
 		&shaped.segs,
 		Wrap_Seg {
-			first     = i32(seg_start),
-			next      = i32(len(clusters)),
-			start_x   = clusters[seg_start].x,
+			first = i32(seg_start),
+			next = i32(len(clusters)),
+			start_x = clusters[seg_start].x,
 			vis_right = vis_right,
 		},
 	)

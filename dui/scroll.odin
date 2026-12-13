@@ -169,7 +169,9 @@ scroll_begin :: proc(
 	node_extra_mut(ui, &ui.nodes[new_node_idx]).scroll = scroll_state.offset
 	ui.cull_stack[len(ui.cull_stack) - 1].scroll_offset = scroll_state.offset
 	if max_y := max_offset(scroll_state).y; max_y > 0 {
-		node_a11y_mut(ui, &ui.nodes[new_node_idx]).num = f64(clamp(scroll_state.offset.y / max_y, 0, 1) * 100)
+		node_a11y_mut(ui, &ui.nodes[new_node_idx]).num = f64(
+			clamp(scroll_state.offset.y / max_y, 0, 1) * 100,
+		)
 	}
 	return new_node_idx
 }
@@ -840,7 +842,12 @@ scroll_arrow_buttons :: proc(
 			},
 			arrow_flags,
 		)
-		node_set_draw(ui, arrow_node, arrow_draw, new_clone(Arrow_Draw{arrow.icon, color}, ui.temp))
+		node_set_draw(
+			ui,
+			arrow_node,
+			arrow_draw,
+			new_clone(Arrow_Draw{arrow.icon, color}, ui.temp),
+		)
 
 		held := ui.active == arrow_id && ui.pointer.down[.Left]
 		step := result.pressed && ui.pointer.pressed[.Left]

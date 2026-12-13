@@ -522,7 +522,12 @@ spin_button :: proc(
 		stepper_icon: Icon = .Minus
 		if is_inc do stepper_icon = .Plus
 
-		node_set_draw(ui, node_idx, stepper_draw, new_clone(Stepper_Draw{stepper_icon, icon_color}, ui.temp))
+		node_set_draw(
+			ui,
+			node_idx,
+			stepper_draw,
+			new_clone(Stepper_Draw{stepper_icon, icon_color}, ui.temp),
+		)
 	}
 	leave(ui)
 	field_end(ui)

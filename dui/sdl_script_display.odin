@@ -533,18 +533,16 @@ expect_layer :: proc(host: ^Sdl_Host, arg, step: string) {
 		tw, th = renderer.frame_w, renderer.frame_h
 	}
 	when ODIN_OS == .Darwin {
-		if !has_target && renderer.layer_has_drawables && renderer.frame_w > 0 && renderer.frame_h > 0 {
+		if !has_target &&
+		   renderer.layer_has_drawables &&
+		   renderer.frame_w > 0 &&
+		   renderer.frame_h > 0 {
 			has_target = true
 			tw, th = renderer.frame_w, renderer.frame_h
 		}
 	}
 	ok := has_target && tw == u32(width) && th == u32(height)
-	report(
-		host,
-		ok,
-		step,
-		fmt.tprintf("drawable %dx%d, window %dx%d px", tw, th, width, height),
-	)
+	report(host, ok, step, fmt.tprintf("drawable %dx%d, window %dx%d px", tw, th, width, height))
 }
 
 @(private = "file")

@@ -41,7 +41,10 @@ memo_app :: proc(ui: ^dui.UI, data: rawptr) {
 
 @(test)
 memo_skips_unchanged_body_and_replays :: proc(t: ^testing.T) {
-	state := Memo_App{version = 1, show_panel = true}
+	state := Memo_App {
+		version    = 1,
+		show_panel = true,
+	}
 	harness: dt.Harness
 	dt.start(&harness, memo_app, &state)
 	defer dt.stop(&harness)
@@ -72,7 +75,10 @@ memo_skips_unchanged_body_and_replays :: proc(t: ^testing.T) {
 
 @(test)
 memo_button_click_works_and_recovers :: proc(t: ^testing.T) {
-	state := Memo_App{version = 1, show_panel = true}
+	state := Memo_App {
+		version    = 1,
+		show_panel = true,
+	}
 	harness: dt.Harness
 	dt.start(&harness, memo_app, &state)
 	defer dt.stop(&harness)
@@ -95,7 +101,10 @@ memo_button_click_works_and_recovers :: proc(t: ^testing.T) {
 
 @(test)
 memo_shifts_without_rebuilding :: proc(t: ^testing.T) {
-	state := Memo_App{version = 1, show_panel = true}
+	state := Memo_App {
+		version    = 1,
+		show_panel = true,
+	}
 	harness: dt.Harness
 	dt.start(&harness, memo_app, &state)
 	defer dt.stop(&harness)
@@ -116,7 +125,11 @@ memo_shifts_without_rebuilding :: proc(t: ^testing.T) {
 
 @(test)
 memo_resizes_in_same_frame :: proc(t: ^testing.T) {
-	state := Memo_App{version = 1, panel_w = 200, show_panel = true}
+	state := Memo_App {
+		version    = 1,
+		panel_w    = 200,
+		show_panel = true,
+	}
 	harness: dt.Harness
 	dt.start(&harness, memo_app, &state)
 	defer dt.stop(&harness)
@@ -139,7 +152,10 @@ memo_resizes_in_same_frame :: proc(t: ^testing.T) {
 
 @(test)
 memo_tab_focuses_inside :: proc(t: ^testing.T) {
-	state := Memo_App{version = 1, show_panel = true}
+	state := Memo_App {
+		version    = 1,
+		show_panel = true,
+	}
 	harness: dt.Harness
 	dt.start(&harness, memo_app, &state)
 	defer dt.stop(&harness)
@@ -153,7 +169,10 @@ memo_tab_focuses_inside :: proc(t: ^testing.T) {
 
 @(test)
 memo_gc_evicts_unused_entries :: proc(t: ^testing.T) {
-	state := Memo_App{version = 1, show_panel = true}
+	state := Memo_App {
+		version    = 1,
+		show_panel = true,
+	}
 	harness: dt.Harness
 	dt.start(&harness, memo_app, &state)
 	defer dt.stop(&harness)
@@ -170,7 +189,10 @@ memo_gc_evicts_unused_entries :: proc(t: ^testing.T) {
 
 @(test)
 memo_drops_hover_when_pointer_leaves :: proc(t: ^testing.T) {
-	state := Memo_App{version = 1, show_panel = true}
+	state := Memo_App {
+		version    = 1,
+		show_panel = true,
+	}
 	harness: dt.Harness
 	dt.start(&harness, memo_app, &state)
 	defer dt.stop(&harness)

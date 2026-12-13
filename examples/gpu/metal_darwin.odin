@@ -45,7 +45,9 @@ make_pipeline :: proc(gpu: ^dui.Gpu_Region) -> Pipeline {
 	defer descriptor->release()
 	descriptor->setVertexFunction(vertex)
 	descriptor->setFragmentFunction(fragment)
-	descriptor->colorAttachments()->objectAtIndexedSubscript(0)->setPixelFormat(MTL.PixelFormat(gpu.format))
+	descriptor->colorAttachments()->objectAtIndexedSubscript(0)->setPixelFormat(
+		MTL.PixelFormat(gpu.format),
+	)
 	pipeline, _ := device->newRenderPipelineStateWithDescriptor(descriptor)
 	return pipeline
 }

@@ -80,7 +80,11 @@ gpu_draw_text :: proc(renderer: ^Renderer, command: ^Command) {
 
 	// Fast ASCII bitmap path: zero HarfBuzz, zero shaper cache, per-(face, bucket) [95][4] direct
 	// glyph table (zero hashing, precomputed UVs), and 64-byte Fast_Quad emission on Metal.
-	if !command.rtl && !face.png && !face.colr && em < VECTOR_MIN_EM && !batch_rotated(&renderer.batch) {
+	if !command.rtl &&
+	   !face.png &&
+	   !face.colr &&
+	   em < VECTOR_MIN_EM &&
+	   !batch_rotated(&renderer.batch) {
 		tbl := face_ascii(face, renderer.shaper.buffer)
 		if face_ascii_can_fast(tbl, command.text) {
 			atlas := &renderer.atlas
@@ -174,7 +178,8 @@ gpu_draw_text :: proc(renderer: ^Renderer, command: ^Command) {
 					if i32(g.page) != last_page {
 						last_page = i32(g.page)
 						tex := atlas.pages[last_page].texture
-						last_slot = batch_slot_fast(batch, tex) if use_fast else batch_slot(batch, tex)
+						last_slot =
+							batch_slot_fast(batch, tex) if use_fast else batch_slot(batch, tex)
 					}
 
 					rx, ry, rw, rh: f32
@@ -310,7 +315,12 @@ gpu_draw_text :: proc(renderer: ^Renderer, command: ^Command) {
 				} else {
 					dst := batch_alloc(batch)
 					dst^ = Instance {
-						rect       = {rx, ry, f32(entry.w) * last_ratio, f32(entry.h) * last_ratio},
+						rect       = {
+							rx,
+							ry,
+							f32(entry.w) * last_ratio,
+							f32(entry.h) * last_ratio,
+						},
 						clip       = clip_shifted,
 						uv         = uv,
 						color0     = color,

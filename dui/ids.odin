@@ -57,7 +57,10 @@ make_id :: #force_inline proc(ui: ^UI, loc: runtime.Source_Code_Location, key: u
 	scope := u64(ui.scopes[len(ui.scopes) - 1]) if len(ui.scopes) > 0 else 0
 	file_hash := u64(uintptr(raw_data(loc.file_path)) - uintptr(&id_base))
 	lc := (u64(loc.line) << 20) | u64(loc.column)
-	hash := mix(scope ~ (file_hash * 0x9e3779b97f4a7c15), (lc ~ 0x517cc1b727220a95) + key * 0x94d049bb133111eb)
+	hash := mix(
+		scope ~ (file_hash * 0x9e3779b97f4a7c15),
+		(lc ~ 0x517cc1b727220a95) + key * 0x94d049bb133111eb,
+	)
 
 	seen_count := seen_bump(ui, Id(hash))
 	if seen_count > 0 {

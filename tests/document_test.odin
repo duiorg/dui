@@ -42,7 +42,9 @@ doc_stop :: proc(harness: ^dt.Harness, state: ^Doc_App) {
 
 doc_node :: proc(harness: ^dt.Harness, text: string) -> ^dui.Node {
 	for &node in harness.ui.nodes {
-		if node.kind == .Text && node.text_idx >= 0 && harness.ui.node_texts[node.text_idx].text == text {
+		if node.kind == .Text &&
+		   node.text_idx >= 0 &&
+		   harness.ui.node_texts[node.text_idx].text == text {
 			return &node
 		}
 	}

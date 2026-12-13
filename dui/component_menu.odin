@@ -683,7 +683,8 @@ menu_item_close :: proc(ui: ^UI, item: ^Menu_Item_Open) {
 		shortcut_idx := add_node(ui, sub_id(item.id, 3), .Text, shortcut_box)
 		set_text(ui, shortcut_idx, shortcut_glyphs(ui, options.shortcut))
 		ui.nodes[shortcut_idx].bits -= {.Wrap}
-		node_a11y_mut(ui, &ui.nodes[item.node]).shortcut = node_text(ui, &ui.nodes[shortcut_idx]).text
+		node_a11y_mut(ui, &ui.nodes[item.node]).shortcut =
+			node_text(ui, &ui.nodes[shortcut_idx]).text
 	}
 
 	checked, has_check := options.checked.?

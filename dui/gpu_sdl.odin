@@ -736,12 +736,7 @@ texture_of :: proc(renderer: ^Renderer, handle: u32) -> ^sdl.GPUTexture {
 	return renderer.textures[handle].texture
 }
 
-gpu_begin_frame :: proc(
-	renderer: ^Renderer,
-	w, h: i32,
-	clear_color: sdl.FColor,
-	direct := false,
-) {
+gpu_begin_frame :: proc(renderer: ^Renderer, w, h: i32, clear_color: sdl.FColor, direct := false) {
 	_ = direct
 	ensure_cmd(renderer)
 	renderer.frame_w = u32(max(w, 1))
@@ -1053,7 +1048,12 @@ gpu_backdrop_copy :: proc(renderer: ^Renderer, depth: int, rect: [4]f32) {
 	pass_open(renderer, info, .LOAD)
 }
 
-gpu_draw_fast :: proc(renderer: ^Renderer, first, count: i32, textures: [^]u32, texture_count: i32) {
+gpu_draw_fast :: proc(
+	renderer: ^Renderer,
+	first, count: i32,
+	textures: [^]u32,
+	texture_count: i32,
+) {
 	_ = renderer
 	_ = first
 	_ = count

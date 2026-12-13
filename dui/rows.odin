@@ -725,16 +725,8 @@ rows_place :: proc(ui: ^UI, node_idx: i32) -> bool {
 		} else if child.position == .Absolute {
 			cex := node_extra(ui, child)
 			if cex != nil {
-				child.x =
-					node.x +
-					cex.anchor.x * node.w -
-					cex.pivot.x * child.w +
-					cex.offset.x
-				child.y =
-					node.y +
-					cex.anchor.y * node.h -
-					cex.pivot.y * child.h +
-					cex.offset.y
+				child.x = node.x + cex.anchor.x * node.w - cex.pivot.x * child.w + cex.offset.x
+				child.y = node.y + cex.anchor.y * node.h - cex.pivot.y * child.h + cex.offset.y
 			} else {
 				child.x = node.x
 				child.y = node.y

@@ -97,11 +97,7 @@ gc_states :: proc(ui: ^UI) {
 		if has_culled && entry.depth > 0 {
 			if !culled_built {
 				culled_built = true
-				culled_set = make(
-					map[Id]bool,
-					len(ui.cull_items) + len(ui.hidden_states),
-					ui.temp,
-				)
+				culled_set = make(map[Id]bool, len(ui.cull_items) + len(ui.hidden_states), ui.temp)
 				for hid in ui.hidden_states do culled_set[hid] = true
 				for item in ui.cull_items do culled_set[item.id] = true
 			}

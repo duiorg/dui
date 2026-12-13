@@ -495,7 +495,8 @@ table :: proc(
 	if !options.no_header do table_header(ui, stored_ctx)
 
 	body_idx := scroll_begin(ui, body_id, {width = grow(), height = grow()}, true)
-	body_scroll := ui.node_extras[ui.nodes[body_idx].extra_idx].scroll if ui.nodes[body_idx].extra_idx >= 0 else {}
+	body_scroll :=
+		ui.node_extras[ui.nodes[body_idx].extra_idx].scroll if ui.nodes[body_idx].extra_idx >= 0 else {}
 	stored_ctx.scroll_x = body_scroll.x
 	offset := body_scroll.y
 	stored_ctx.first = int(offset / style.row_height) - 2

@@ -603,7 +603,11 @@ gpu_shape :: proc(user: rawptr, font: Font, size: f32, text: string, rtl: bool, 
 				for i in 0 ..< n {
 					pen_em += tbl.advance[bytes[i] - ASCII_MIN]
 					next_x := pen_em * size
-					out.clusters[i] = {offset = i32(i), x = x, w = max(next_x - x, 0)}
+					out.clusters[i] = {
+						offset = i32(i),
+						x      = x,
+						w      = max(next_x - x, 0),
+					}
 					x = next_x
 				}
 			} else {
@@ -617,7 +621,11 @@ gpu_shape :: proc(user: rawptr, font: Font, size: f32, text: string, rtl: bool, 
 					}
 					pen_em += adv_em
 					next_x := pen_em * size
-					out.clusters[i] = {offset = i32(i), x = x, w = max(next_x - x, 0)}
+					out.clusters[i] = {
+						offset = i32(i),
+						x      = x,
+						w      = max(next_x - x, 0),
+					}
 					x = next_x
 				}
 			}

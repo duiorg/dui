@@ -157,7 +157,12 @@ node_style :: #force_inline proc(ui: ^UI, node: ^Node) -> Text_Style {
 }
 
 @(private)
-node_set_draw :: proc(ui: ^UI, node_idx: i32, draw: proc(ui: ^UI, node: ^Node), draw_data: rawptr) {
+node_set_draw :: proc(
+	ui: ^UI,
+	node_idx: i32,
+	draw: proc(ui: ^UI, node: ^Node),
+	draw_data: rawptr,
+) {
 	node := &ui.nodes[node_idx]
 	ex := node_extra_mut(ui, node)
 	ex.draw = draw
@@ -248,7 +253,11 @@ finish_linked_child :: #force_inline proc(ui: ^UI, parent: i32, new_node_idx: i3
 }
 
 @(private)
-resolve_text_style :: #force_inline proc(ui: ^UI, parent: i32, box_text: Text_Style) -> Text_Style {
+resolve_text_style :: #force_inline proc(
+	ui: ^UI,
+	parent: i32,
+	box_text: Text_Style,
+) -> Text_Style {
 	if parent < 0 do return box_text
 
 	base := current_text_style(ui)
@@ -262,7 +271,13 @@ resolve_text_style :: #force_inline proc(ui: ^UI, parent: i32, box_text: Text_St
 	return merge_style(base, text_style)
 }
 
-add_node :: #force_inline proc(ui: ^UI, id: Id, kind: Node_Kind, box: Box, extra: Node_Flags = {}) -> i32 {
+add_node :: #force_inline proc(
+	ui: ^UI,
+	id: Id,
+	kind: Node_Kind,
+	box: Box,
+	extra: Node_Flags = {},
+) -> i32 {
 	idx, style := add_node_ptr(ui, id, kind, box, extra)
 	if kind == .Box && style != current_text_style(ui) {
 		node_extra_mut(ui, &ui.nodes[idx]).style = style
@@ -402,7 +417,8 @@ add_node_ptr :: proc(
 		// Fast path: no interactive states or transition. Only allocate Node_Extra if cold fields exist.
 		if has_gradient {
 			ex := node_extra_mut(ui, node)
-			ex.gradient = disabled_look_override.gradient if (has_disabled_look && disabled_look_override.gradient.count > 0) else box.gradient
+			ex.gradient =
+				disabled_look_override.gradient if (has_disabled_look && disabled_look_override.gradient.count > 0) else box.gradient
 			node.bits += {.Has_Gradient}
 		}
 		if eff_opacity > 0 && eff_opacity < 1 {
@@ -560,7 +576,8 @@ box_end :: #force_inline proc(ui: ^UI, box: Box, loc: runtime.Source_Code_Locati
 
 @(private)
 box_is_hot_only_ptr :: #force_inline proc(#by_ptr box: Box) -> bool {
-	return !box.disabled &&
+	return(
+		!box.disabled &&
 		!box.select_text &&
 		box.material == .None &&
 		(box.opacity <= 0 || box.opacity >= 1) &&
@@ -589,7 +606,8 @@ box_is_hot_only_ptr :: #force_inline proc(#by_ptr box: Box) -> bool {
 		box.pressed == {} &&
 		box.focus == {} &&
 		box.transition == {} &&
-		box.transform == {}
+		box.transform == {} \
+	)
 }
 
 @(require_results, deferred_in_out = box_end)
@@ -846,7 +864,9 @@ text :: proc(
 	if !options.selectable do sel_register(ui, new_node_idx)
 
 	if !options.selectable && !truncated {
-		result := Result{id = id}
+		result := Result {
+			id = id,
+		}
 		if prev_at >= 0 do result.rect = ui.previous[prev_at].rect
 		return result
 	}
@@ -899,13 +919,7 @@ style_options :: proc(style: Text_Style) -> Text_Options {
 }
 
 @(private)
-add_plain_leaf :: proc(
-	ui: ^UI,
-	id: Id,
-	w, h: Size,
-	fill: Color = {},
-	role := Role.None,
-) -> i32 {
+add_plain_leaf :: proc(ui: ^UI, id: Id, w, h: Size, fill: Color = {}, role := Role.None) -> i32 {
 	assert(ui.in_frame, "dui: add nodes between begin and end")
 	parent := parent_index(ui)
 	flags: Node_Flags

@@ -1391,8 +1391,7 @@ edit_target_update :: proc(ui: ^UI) {
 	node := &ui.nodes[node_idx]
 	a11y := node_a11y(ui, node)
 	role := node_role(ui, node)
-	is_popup :=
-		(a11y != nil && .Has_Popup in a11y.states) || role == .Menu_Item || role == .Menu
+	is_popup := (a11y != nil && .Has_Popup in a11y.states) || role == .Menu_Item || role == .Menu
 	if is_popup || menu_open(ui) {
 		return
 	}
@@ -3373,10 +3372,7 @@ selectable_text :: proc(ui: ^UI, node_idx: i32, result: Result, menu: bool) {
 	}
 
 	if ok && result.focused {
-		origin := Vec2 {
-			previous.rect.x + node.pad.left,
-			previous.rect.y + node.pad.top,
-		}
+		origin := Vec2{previous.rect.x + node.pad.left, previous.rect.y + node.pad.top}
 
 		if result.right_clicked {
 			lo := min(selection.anchor, selection.head)

@@ -153,7 +153,9 @@ measure_w :: proc(ui: ^UI, node_idx: i32) {
 	}
 
 	// Fixed-width box without bounds or size transition: measure children in one loop, skip aggregation.
-	if node.width_kind == .Fixed && node.bits & {.Has_Bounds, .Has_Size_Trans} == {} && .Grid not_in node.flags {
+	if node.width_kind == .Fixed &&
+	   node.bits & {.Has_Bounds, .Has_Size_Trans} == {} &&
+	   .Grid not_in node.flags {
 		for child_idx := node.first; child_idx >= 0; child_idx = nodes[child_idx].next {
 			child := &nodes[child_idx]
 			if .Layer in child.flags do continue
@@ -666,7 +668,9 @@ distribute_w :: proc(ui: ^UI, node_idx: i32) {
 			} else {
 				for _ in 0 ..< 4 {
 					tw: f32
-					for child_idx := node.first; child_idx >= 0; child_idx = nodes[child_idx].next {
+					for child_idx := node.first;
+					    child_idx >= 0;
+					    child_idx = nodes[child_idx].next {
 						child := &nodes[child_idx]
 						if !in_flow(child) || child.width_kind != .Grow do continue
 						w_size := node_width(ui, child)
@@ -676,7 +680,9 @@ distribute_w :: proc(ui: ^UI, node_idx: i32) {
 					if tw <= 0 || remaining <= 0.01 do break
 
 					given: f32
-					for child_idx := node.first; child_idx >= 0; child_idx = nodes[child_idx].next {
+					for child_idx := node.first;
+					    child_idx >= 0;
+					    child_idx = nodes[child_idx].next {
 						child := &nodes[child_idx]
 						if !in_flow(child) || child.width_kind != .Grow do continue
 						w_size := node_width(ui, child)
@@ -705,7 +711,13 @@ distribute_w :: proc(ui: ^UI, node_idx: i32) {
 			child := &nodes[child_idx]
 			if .Layer in child.flags do continue
 			if child.position == .Absolute {
-				child.w = cross_size(node_width(ui, child), child.pref_s, child.min_s, inner, false)
+				child.w = cross_size(
+					node_width(ui, child),
+					child.pref_s,
+					child.min_s,
+					inner,
+					false,
+				)
 			} else if child.width_kind == .Fixed {
 				child.w = min(child.width_val, inner)
 			} else {
@@ -744,7 +756,13 @@ distribute_w :: proc(ui: ^UI, node_idx: i32) {
 			child := &nodes[child_idx]
 			if .Layer in child.flags do continue
 			if child.position == .Absolute {
-				child.w = cross_size(node_width(ui, child), child.pref_s, child.min_s, inner, false)
+				child.w = cross_size(
+					node_width(ui, child),
+					child.pref_s,
+					child.min_s,
+					inner,
+					false,
+				)
 			} else if child.width_kind == .Fixed {
 				child.w = child.width_val
 			} else if child.width_kind == .Grow && .Has_Bounds not_in child.bits {
@@ -887,7 +905,9 @@ measure_h :: proc(ui: ^UI, node_idx: i32) {
 	}
 
 	// Fixed-height box without bounds/transition/grid: measure children and skip aggregation.
-	if node.height_kind == .Fixed && node.bits & {.Has_Bounds, .Has_Size_Trans} == {} && .Grid not_in node.flags {
+	if node.height_kind == .Fixed &&
+	   node.bits & {.Has_Bounds, .Has_Size_Trans} == {} &&
+	   .Grid not_in node.flags {
 		for child_idx := node.first; child_idx >= 0; child_idx = nodes[child_idx].next {
 			child := &nodes[child_idx]
 			if .Layer in child.flags do continue
@@ -1245,9 +1265,21 @@ distribute_h :: proc(ui: ^UI, node_idx: i32) {
 				child.h = sz
 			}
 		} else if .Wrap in node.bits {
-			child.h = cross_size(node_height(ui, child), child.pref_s, child.min_s, child.pref_s, false)
+			child.h = cross_size(
+				node_height(ui, child),
+				child.pref_s,
+				child.min_s,
+				child.pref_s,
+				false,
+			)
 		} else {
-			child.h = cross_size(node_height(ui, child), child.pref_s, child.min_s, inner, node.align == .Stretch)
+			child.h = cross_size(
+				node_height(ui, child),
+				child.pref_s,
+				child.min_s,
+				inner,
+				node.align == .Stretch,
+			)
 		}
 		if child.first >= 0 {
 			distribute_h(ui, child_idx)
@@ -1278,13 +1310,7 @@ distribute_h :: proc(ui: ^UI, node_idx: i32) {
 				row_h = row_heights[row]
 			}
 
-			child.h = cross_size(
-				node_height(ui, child),
-				child.pref_s,
-				child.min_s,
-				row_h,
-				stretch,
-			)
+			child.h = cross_size(node_height(ui, child), child.pref_s, child.min_s, row_h, stretch)
 
 			column += span
 		}
@@ -1332,7 +1358,9 @@ distribute_h :: proc(ui: ^UI, node_idx: i32) {
 			if remaining > 0.01 && grow_count > 0 {
 				if !any_grow_max {
 					inv_weight := remaining / total_weight
-					for child_idx := node.first; child_idx >= 0; child_idx = nodes[child_idx].next {
+					for child_idx := node.first;
+					    child_idx >= 0;
+					    child_idx = nodes[child_idx].next {
 						child := &nodes[child_idx]
 						if !in_flow(child) || child.height_kind != .Grow do continue
 						child.h += grow_weight_val(child.height_val) * inv_weight
@@ -1340,7 +1368,9 @@ distribute_h :: proc(ui: ^UI, node_idx: i32) {
 				} else {
 					for _ in 0 ..< 4 {
 						tw: f32
-						for child_idx := node.first; child_idx >= 0; child_idx = nodes[child_idx].next {
+						for child_idx := node.first;
+						    child_idx >= 0;
+						    child_idx = nodes[child_idx].next {
 							child := &nodes[child_idx]
 							if !in_flow(child) || child.height_kind != .Grow do continue
 							h_size := node_height(ui, child)
@@ -1350,7 +1380,9 @@ distribute_h :: proc(ui: ^UI, node_idx: i32) {
 						if tw <= 0 || remaining <= 0.01 do break
 
 						given: f32
-						for child_idx := node.first; child_idx >= 0; child_idx = nodes[child_idx].next {
+						for child_idx := node.first;
+						    child_idx >= 0;
+						    child_idx = nodes[child_idx].next {
 							child := &nodes[child_idx]
 							if !in_flow(child) || child.height_kind != .Grow do continue
 							h_size := node_height(ui, child)
@@ -1379,7 +1411,13 @@ distribute_h :: proc(ui: ^UI, node_idx: i32) {
 			child := &nodes[child_idx]
 			if .Layer in child.flags do continue
 			if child.position == .Absolute {
-				child.h = cross_size(node_height(ui, child), child.pref_s, child.min_s, inner, false)
+				child.h = cross_size(
+					node_height(ui, child),
+					child.pref_s,
+					child.min_s,
+					inner,
+					false,
+				)
 			} else if child.height_kind == .Fixed {
 				child.h = child.height_val
 			} else {
@@ -1400,7 +1438,13 @@ distribute_h :: proc(ui: ^UI, node_idx: i32) {
 			child := &nodes[child_idx]
 			if .Layer in child.flags do continue
 			if child.position == .Absolute {
-				child.h = cross_size(node_height(ui, child), child.pref_s, child.min_s, inner, false)
+				child.h = cross_size(
+					node_height(ui, child),
+					child.pref_s,
+					child.min_s,
+					inner,
+					false,
+				)
 			} else if child.height_kind == .Fixed {
 				child.h = child.height_val
 			} else {

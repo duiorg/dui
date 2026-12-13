@@ -842,7 +842,17 @@ resolve_look_ptr :: proc(
 		if hovered do apply_look_direct(ui, node, box.hover, &tint, &gradient, &look_text, &opacity, &shadow, &translate, &transform, &has_t)
 		if focused do apply_look_direct(ui, node, box.focus, &tint, &gradient, &look_text, &opacity, &shadow, &translate, &transform, &has_t)
 		if pressed do apply_look_direct(ui, node, box.pressed, &tint, &gradient, &look_text, &opacity, &shadow, &translate, &transform, &has_t)
-		write_extra_visual(ui, node, tint, &gradient, opacity, shadow, translate, &transform, has_t)
+		write_extra_visual(
+			ui,
+			node,
+			tint,
+			&gradient,
+			opacity,
+			shadow,
+			translate,
+			&transform,
+			has_t,
+		)
 		return look_text
 	}
 
@@ -852,7 +862,17 @@ resolve_look_ptr :: proc(
 	// Resting interactive box with no explicit transition and no active motion: zero state allocation!
 	if !has_transition && existing == nil && !hovered && !pressed && !focused {
 		transform := box.transform
-		write_extra_visual(ui, node, {}, eff_gradient, eff_opacity, box.shadow, box.translate, &transform, transform != {})
+		write_extra_visual(
+			ui,
+			node,
+			{},
+			eff_gradient,
+			eff_opacity,
+			box.shadow,
+			box.translate,
+			&transform,
+			transform != {},
+		)
 		return {}
 	}
 

@@ -345,7 +345,10 @@ face_build_ascii :: proc(face: ^Face, buffer: harfbuzz.Hb_Buffer) -> ^Face_Ascii
 		harfbuzz.hb_buffer_add_utf8(buffer, &one[0], 1, 0, 1)
 		harfbuzz.hb_buffer_set_direction(buffer, harfbuzz.HB_DIRECTION_LTR)
 		harfbuzz.hb_buffer_set_script(buffer, latn)
-		harfbuzz.hb_buffer_set_flags(buffer, harfbuzz.HB_BUFFER_FLAG_BOT | harfbuzz.HB_BUFFER_FLAG_EOT)
+		harfbuzz.hb_buffer_set_flags(
+			buffer,
+			harfbuzz.HB_BUFFER_FLAG_BOT | harfbuzz.HB_BUFFER_FLAG_EOT,
+		)
 		harfbuzz.hb_shape(hb, buffer, nil, 0)
 
 		count: c.uint
@@ -360,7 +363,10 @@ face_build_ascii :: proc(face: ^Face, buffer: harfbuzz.Hb_Buffer) -> ^Face_Ascii
 		harfbuzz.hb_buffer_add_utf8(buffer, &one[0], 1, 0, 1)
 		harfbuzz.hb_buffer_set_direction(buffer, harfbuzz.HB_DIRECTION_LTR)
 		harfbuzz.hb_buffer_set_script(buffer, zyyy)
-		harfbuzz.hb_buffer_set_flags(buffer, harfbuzz.HB_BUFFER_FLAG_BOT | harfbuzz.HB_BUFFER_FLAG_EOT)
+		harfbuzz.hb_buffer_set_flags(
+			buffer,
+			harfbuzz.HB_BUFFER_FLAG_BOT | harfbuzz.HB_BUFFER_FLAG_EOT,
+		)
 		harfbuzz.hb_shape(hb, buffer, nil, 0)
 
 		count2: c.uint
@@ -407,7 +413,13 @@ face_build_ascii :: proc(face: ^Face, buffer: harfbuzz.Hb_Buffer) -> ^Face_Ascii
 		if slot_count == 0 do continue
 
 		harfbuzz.hb_buffer_clear_contents(buffer)
-		harfbuzz.hb_buffer_add_utf8(buffer, &pair_buf[0], c.int(slot_count * 5), 0, c.int(slot_count * 5))
+		harfbuzz.hb_buffer_add_utf8(
+			buffer,
+			&pair_buf[0],
+			c.int(slot_count * 5),
+			0,
+			c.int(slot_count * 5),
+		)
 		harfbuzz.hb_buffer_set_direction(buffer, harfbuzz.HB_DIRECTION_LTR)
 		harfbuzz.hb_buffer_set_script(buffer, latn)
 		harfbuzz.hb_buffer_set_flags(buffer, 0)
@@ -476,7 +488,13 @@ face_build_ascii :: proc(face: ^Face, buffer: harfbuzz.Hb_Buffer) -> ^Face_Ascii
 		if slot_count == 0 do continue
 
 		harfbuzz.hb_buffer_clear_contents(buffer)
-		harfbuzz.hb_buffer_add_utf8(buffer, &pair_buf[0], c.int(slot_count * 5), 0, c.int(slot_count * 5))
+		harfbuzz.hb_buffer_add_utf8(
+			buffer,
+			&pair_buf[0],
+			c.int(slot_count * 5),
+			0,
+			c.int(slot_count * 5),
+		)
 		harfbuzz.hb_buffer_set_direction(buffer, harfbuzz.HB_DIRECTION_LTR)
 		harfbuzz.hb_buffer_set_script(buffer, zyyy)
 		harfbuzz.hb_buffer_set_flags(buffer, 0)
@@ -524,10 +542,42 @@ face_build_ascii :: proc(face: ^Face, buffer: harfbuzz.Hb_Buffer) -> ^Face_Ascii
 	// Step 3: check 3-character contextual alternates / ligatures (e.g. SFNS "0:0", Fira "-->").
 	// If any triple deviates from the pair table, mark its middle char uncovered so HarfBuzz handles it.
 	triples := [?]string {
-		"0:0", "1:2", "9:0", "0-0", "0+0", "0*0", "0x0", "0/0", "0=0", "0.0", "0,0",
-		"A-A", "A:A", "A+A", "A/A", "a-a", "(A)", "[A]", "{A}", "(0)", "[0]", "{0}",
-		"---", "...", "===", "!==", "-->", "<--", "==>", "<==", "<=>", ":::", "///", "***",
-		"ffi", "ffl",
+		"0:0",
+		"1:2",
+		"9:0",
+		"0-0",
+		"0+0",
+		"0*0",
+		"0x0",
+		"0/0",
+		"0=0",
+		"0.0",
+		"0,0",
+		"A-A",
+		"A:A",
+		"A+A",
+		"A/A",
+		"a-a",
+		"(A)",
+		"[A]",
+		"{A}",
+		"(0)",
+		"[0]",
+		"{0}",
+		"---",
+		"...",
+		"===",
+		"!==",
+		"-->",
+		"<--",
+		"==>",
+		"<==",
+		"<=>",
+		":::",
+		"///",
+		"***",
+		"ffi",
+		"ffl",
 	}
 	triple_buf: [len(triples) * 6]u8
 	for script in ([2]u32{latn, zyyy}) {
@@ -553,7 +603,13 @@ face_build_ascii :: proc(face: ^Face, buffer: harfbuzz.Hb_Buffer) -> ^Face_Ascii
 		if slot_count == 0 do continue
 
 		harfbuzz.hb_buffer_clear_contents(buffer)
-		harfbuzz.hb_buffer_add_utf8(buffer, &triple_buf[0], c.int(slot_count * 6), 0, c.int(slot_count * 6))
+		harfbuzz.hb_buffer_add_utf8(
+			buffer,
+			&triple_buf[0],
+			c.int(slot_count * 6),
+			0,
+			c.int(slot_count * 6),
+		)
 		harfbuzz.hb_buffer_set_direction(buffer, harfbuzz.HB_DIRECTION_LTR)
 		harfbuzz.hb_buffer_set_script(buffer, script)
 		harfbuzz.hb_buffer_set_flags(buffer, 0)

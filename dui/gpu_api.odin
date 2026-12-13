@@ -438,7 +438,13 @@ pass_scissor :: proc(renderer: ^Renderer, rect: [4]f32) -> bool {
 
 // In an open pass: draws texture (premultiplied) 1:1 with its top left at `at` (device pixels,
 // whole numbers), over what is there, inside clip, times opacity. Metal only.
-pass_copy :: proc(renderer: ^Renderer, texture: Texture, at: [2]f32, clip: [4]f32, opacity: f32 = 1) {
+pass_copy :: proc(
+	renderer: ^Renderer,
+	texture: Texture,
+	at: [2]f32,
+	clip: [4]f32,
+	opacity: f32 = 1,
+) {
 	size := texture_size(renderer, texture)
 	gpu_copy_texture(renderer, texture, {at.x, at.y, f32(size.x), f32(size.y)}, clip, opacity)
 }

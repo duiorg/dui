@@ -48,18 +48,18 @@ transform_app :: proc(ui: ^dui.UI, data: rawptr) {
 	}
 }
 
-render_transform :: proc(
-	renderer: ^dui.Renderer,
-	app: ^Transform_App,
-) -> (
-	pixels: []u8,
-	w: int,
-) {
+render_transform :: proc(renderer: ^dui.Renderer, app: ^Transform_App) -> (pixels: []u8, w: int) {
 	harness: dt.Harness
 	dt.start(&harness, transform_app, app, {SIZE, SIZE})
 	defer dt.stop(&harness)
 
-	target := dui.offscreen_render(renderer, harness.out.commands, SIZE, SIZE, {255, 255, 255, 255})
+	target := dui.offscreen_render(
+		renderer,
+		harness.out.commands,
+		SIZE,
+		SIZE,
+		{255, 255, 255, 255},
+	)
 	ok: bool
 	pixels, w, _, ok = dui.texture_read(renderer, target)
 	expect(ok, "read")
@@ -86,8 +86,14 @@ transform_draws :: proc(renderer: ^dui.Renderer) {
 		}
 		pixels, w := render_transform(renderer, &app)
 		expect(pixel(pixels, w, 64, 64) == RED, "rotate: centre")
-		expect(pixel(pixels, w, 64, 30) == RED, fmt.tprint("rotate: top tip", pixel(pixels, w, 64, 30)))
-		expect(pixel(pixels, w, 36, 36) == WHITE, fmt.tprint("rotate: corner", pixel(pixels, w, 36, 36)))
+		expect(
+			pixel(pixels, w, 64, 30) == RED,
+			fmt.tprint("rotate: top tip", pixel(pixels, w, 64, 30)),
+		)
+		expect(
+			pixel(pixels, w, 36, 36) == WHITE,
+			fmt.tprint("rotate: corner", pixel(pixels, w, 36, 36)),
+		)
 	}
 	{
 		// Scaled 1.5 about the top-left corner: it grows right and down only.
@@ -112,7 +118,10 @@ transform_draws :: proc(renderer: ^dui.Renderer) {
 		right_top := corner(t, {BOX.x + BOX.w, BOX.y})
 		expect(left_top.y < BOX.y - 4, fmt.tprint("perspective: near edge taller", left_top))
 		expect(right_top.y > BOX.y + 4, fmt.tprint("perspective: far edge shorter", right_top))
-		expect(pixel(pixels, w, 64, 64) == RED, fmt.tprint("perspective: centre", pixel(pixels, w, 64, 64)))
+		expect(
+			pixel(pixels, w, 64, 64) == RED,
+			fmt.tprint("perspective: centre", pixel(pixels, w, 64, 64)),
+		)
 		near := pixel(pixels, w, int(left_top.x) + 3, int(BOX.y) - 2)
 		expect(near == RED, fmt.tprint("perspective: past the top on the near side", near))
 		far := pixel(pixels, w, int(right_top.x) - 3, int(BOX.y) + 2)
@@ -155,7 +164,7 @@ transform_draws :: proc(renderer: ^dui.Renderer) {
 		// Text turns with its box.
 		app := Transform_App {
 			transform = {rotate = 0.5},
-			text      = true,
+			text = true,
 		}
 		pixels, w := render_transform(renderer, &app)
 		dark := 0

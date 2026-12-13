@@ -45,10 +45,8 @@ cull_push :: #force_inline proc(ui: ^UI, node_idx: i32) {
 		parent_idx      = node_idx,
 		parent_gap      = node.gap,
 		is_grid         = .Grid in node.flags,
-		is_plain_column = .Grid not_in node.flags &&
-		                  node.dir == .Column &&
-		                  .Wrap not_in node.bits &&
-		                  node.justify != .Between,
+		is_plain_column = .Grid not_in
+			node.flags && node.dir == .Column && .Wrap not_in node.bits && node.justify != .Between,
 	}
 	if len(ui.cull_stack) > 0 {
 		outer := &ui.cull_stack[len(ui.cull_stack) - 1]
@@ -187,7 +185,10 @@ try_cull_fast :: proc(ui: ^UI, id: Id, position: Position, box_width: Size, span
 				}
 				spacer.height_val += ctx.parent_gap + rect.h
 				ui.node_extras[spacer.extra_idx].cull_count += 1
-				append(&ui.cull_items, Cull_Item{id = id, rect = rect, width = width, rem_idx = rem_idx})
+				append(
+					&ui.cull_items,
+					Cull_Item{id = id, rect = rect, width = width, rem_idx = rem_idx},
+				)
 				ui.last_node = spacer_idx
 				return true
 			}
@@ -239,7 +240,8 @@ add_culled_node :: proc(
 	cull_count: i32,
 	link_grid := true,
 ) -> i32 {
-	new_node_idx := alloc_linked_child(ui, parent_idx) if link_grid else alloc_child(ui, parent_idx)
+	new_node_idx :=
+		alloc_linked_child(ui, parent_idx) if link_grid else alloc_child(ui, parent_idx)
 	node := &ui.nodes[new_node_idx]
 	node.id = id
 	node.kind = .Box
@@ -401,7 +403,18 @@ split_grid_run :: proc(ui: ^UI, parent_idx: i32) {
 	for pending_idx in first_to_add ..< pending_count {
 		item_idx := first_pending_idx + pending_idx
 		item := ui.cull_items[item_idx]
-		add_culled_node(ui, parent_idx, item.id, item.width, item.rect.h, 1, cull_width, item_idx, 1, false)
+		add_culled_node(
+			ui,
+			parent_idx,
+			item.id,
+			item.width,
+			item.rect.h,
+			1,
+			cull_width,
+			item_idx,
+			1,
+			false,
+		)
 	}
 }
 

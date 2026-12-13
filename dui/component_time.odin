@@ -254,7 +254,11 @@ time_field :: proc(
 		}
 	}
 
-	node_a11y_mut(ui, &ui.nodes[frame_idx]).value = format_time(value^, ui.system.hour_cycle, ui.temp)
+	node_a11y_mut(ui, &ui.nodes[frame_idx]).value = format_time(
+		value^,
+		ui.system.hour_cycle,
+		ui.temp,
+	)
 	leave(ui)
 
 	if value^ != old_value {

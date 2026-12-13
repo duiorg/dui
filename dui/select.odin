@@ -189,10 +189,7 @@ sel_over_text :: proc(ui: ^UI, items: []i32, pos: Vec2) -> bool {
 		if nt == nil do continue
 
 		text_w := sel_text_w(node, previous.rect)
-		text_origin := Vec2 {
-			previous.rect.x + node.pad.left,
-			previous.rect.y + node.pad.top,
-		}
+		text_origin := Vec2{previous.rect.x + node.pad.left, previous.rect.y + node.pad.top}
 		local := pos - text_origin
 
 		if nt.spans != nil {

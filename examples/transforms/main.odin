@@ -123,12 +123,17 @@ playground :: proc(ui: ^dui.UI, state: ^State, dt: f32) {
 				backface_hidden = state.backface,
 			}
 			subject := dui.Box {
-				width = dui.fixed(300),
-				padding = dui.all(22),
-				gap = 12,
-				radius = 18,
-				gradient = dui.linear_gradient(135, dui.rgb(0x6366f1), dui.rgb(0xa855f7), dui.rgb(0xec4899)),
-				shadow = CARD_SHADOW,
+				width     = dui.fixed(300),
+				padding   = dui.all(22),
+				gap       = 12,
+				radius    = 18,
+				gradient  = dui.linear_gradient(
+					135,
+					dui.rgb(0x6366f1),
+					dui.rgb(0xa855f7),
+					dui.rgb(0xec4899),
+				),
+				shadow    = CARD_SHADOW,
 				transform = t,
 			}
 			if dui.column(ui, subject) {
@@ -196,7 +201,14 @@ reset :: proc(state: ^State) {
 	state.wobble = false
 }
 
-control :: proc(ui: ^dui.UI, label: string, value: ^f32, lo, hi, step: f32, unit: string, key: u64) {
+control :: proc(
+	ui: ^dui.UI,
+	label: string,
+	value: ^f32,
+	lo, hi, step: f32,
+	unit: string,
+	key: u64,
+) {
 	if dui.row(ui, {gap = 10, align = .Center, width = dui.grow(), key = key}) {
 		dui.text(ui, label, {width = dui.fixed(90), size = 13, mono = true, key = key})
 		dui.slider(
@@ -222,16 +234,16 @@ flip_card :: proc(ui: ^dui.UI, state: ^State) {
 		angle: f32 = math.PI if state.flipped else 0
 		flip := dui.Transition {
 			properties = {.Transform},
-			duration = 0.8,
-			ease = dui.EASE_IN_OUT,
+			duration   = 0.8,
+			ease       = dui.EASE_IN_OUT,
 		}
 		holder := dui.Box {
-			width = dui.fixed(360),
-			height = dui.fixed(220),
+			width     = dui.fixed(360),
+			height    = dui.fixed(220),
 			clickable = true,
-			role = .Button,
-			label = "Flip card",
-			cursor = .Pointer,
+			role      = .Button,
+			label     = "Flip card",
+			cursor    = .Pointer,
 		}
 		if dui.box(ui, holder) {
 			face :: proc(turn: f32, flip: dui.Transition) -> dui.Box {
@@ -252,18 +264,29 @@ flip_card :: proc(ui: ^dui.UI, state: ^State) {
 			front.gap = 6
 			if dui.column(ui, front) {
 				dui.text(ui, "4012  8888  8888  1881", {size = 22, mono = true, color = WHITE})
-				dui.text(ui, "ADA LOVELACE        12/29", {size = 13, mono = true, color = dui.with_alpha(WHITE, 200)})
+				dui.text(
+					ui,
+					"ADA LOVELACE        12/29",
+					{size = 13, mono = true, color = dui.with_alpha(WHITE, 200)},
+				)
 			}
 			back := face(angle - math.PI, flip)
 			back.gradient = dui.linear_gradient(120, dui.rgb(0x1e293b), dui.rgb(0x334155))
-			back.padding = {top = 28}
+			back.padding = {
+				top = 28,
+			}
 			back.gap = 18
 			if dui.column(ui, back) {
 				dui.leaf(ui, {width = dui.grow(), height = dui.fixed(42), fill = INK})
 				if dui.row(ui, {padding = {left = 24, right = 24}, gap = 12, align = .Center}) {
 					dui.leaf(
 						ui,
-						{width = dui.fixed(200), height = dui.fixed(34), fill = dui.rgb(0xe5e7eb), radius = 4},
+						{
+							width = dui.fixed(200),
+							height = dui.fixed(34),
+							fill = dui.rgb(0xe5e7eb),
+							radius = 4,
+						},
 					)
 					dui.text(ui, "CVV 737", {mono = true, color = WHITE})
 				}
@@ -279,7 +302,7 @@ flip_card :: proc(ui: ^dui.UI, state: ^State) {
 COVERS := [?]struct {
 	title, artist: string,
 	from, to:      u32,
-}{
+} {
 	{"Night Drive", "Neon Coast", 0xf43f5e, 0x7c3aed},
 	{"Low Tide", "Harbour", 0x06b6d4, 0x1e3a8a},
 	{"Copper", "Field Notes", 0xf59e0b, 0xb45309},
@@ -300,9 +323,9 @@ tilt_cards :: proc(ui: ^dui.UI, state: ^State) {
 			for i in 0 ..< 3 {
 				key := u64(i + 1)
 				holder := dui.Box {
-					width = dui.fixed(220),
+					width  = dui.fixed(220),
 					height = dui.fixed(240),
-					key = key,
+					key    = key,
 				}
 				if dui.box(ui, holder) {
 					rect := dui.rect_of(ui, ui.last_id)
@@ -310,14 +333,21 @@ tilt_cards :: proc(ui: ^dui.UI, state: ^State) {
 					t := dui.Transform{}
 					shadow := CARD_SHADOW
 					if rect.w > 0 && dui.rect_contains(rect, pointer) {
-						at := dui.Vec2{(pointer.x - rect.x) / rect.w - 0.5, (pointer.y - rect.y) / rect.h - 0.5}
+						at := dui.Vec2 {
+							(pointer.x - rect.x) / rect.w - 0.5,
+							(pointer.y - rect.y) / rect.h - 0.5,
+						}
 						t = {
 							rotate_x    = -at.y * 0.6,
 							rotate_y    = at.x * 0.6,
 							translate_z = 40,
 							perspective = 700,
 						}
-						shadow = {color = {0, 0, 0, 120}, offset = {-at.x * 30, 24 - at.y * 20}, blur = 40}
+						shadow = {
+							color  = {0, 0, 0, 120},
+							offset = {-at.x * 30, 24 - at.y * 20},
+							blur   = 40,
+						}
 					}
 					cover := COVERS[i * 2]
 					card := dui.Box {
@@ -327,14 +357,26 @@ tilt_cards :: proc(ui: ^dui.UI, state: ^State) {
 						gap = 8,
 						radius = 18,
 						justify = .End,
-						gradient = dui.linear_gradient(150, dui.rgb(cover.from), dui.rgb(cover.to)),
+						gradient = dui.linear_gradient(
+							150,
+							dui.rgb(cover.from),
+							dui.rgb(cover.to),
+						),
 						shadow = shadow,
 						transform = t,
-						transition = {properties = {.Transform, .Shadow}, duration = 0.18, ease = dui.EASE_OUT},
+						transition = {
+							properties = {.Transform, .Shadow},
+							duration = 0.18,
+							ease = dui.EASE_OUT,
+						},
 						key = key,
 					}
 					if dui.column(ui, card) {
-						dui.text(ui, cover.title, {size = 22, weight = .Bold, color = WHITE, key = key})
+						dui.text(
+							ui,
+							cover.title,
+							{size = 22, weight = .Bold, color = WHITE, key = key},
+						)
 						dui.text(ui, cover.artist, {color = dui.with_alpha(WHITE, 210), key = key})
 						play := dui.Button {
 							variant = .Secondary,
@@ -391,12 +433,24 @@ cube :: proc(ui: ^dui.UI, state: ^State, dt: f32) {
 				p := f32(900)
 				faces := [6]Face {
 					{"Front", 0x6366f1, {rotate_x = state.tilt, rotate_y = state.spin}},
-					{"Right", 0x0ea5e9, {rotate_x = state.tilt, rotate_y = state.spin + math.PI / 2}},
+					{
+						"Right",
+						0x0ea5e9,
+						{rotate_x = state.tilt, rotate_y = state.spin + math.PI / 2},
+					},
 					{"Back", 0x22c55e, {rotate_x = state.tilt, rotate_y = state.spin + math.PI}},
-					{"Left", 0xf59e0b, {rotate_x = state.tilt, rotate_y = state.spin - math.PI / 2}},
+					{
+						"Left",
+						0xf59e0b,
+						{rotate_x = state.tilt, rotate_y = state.spin - math.PI / 2},
+					},
 					// Turning a top face about y turns it in its own plane: rotate after rotate_x.
 					{"Top", 0xec4899, {rotate_x = state.tilt + math.PI / 2, rotate = -state.spin}},
-					{"Bottom", 0x64748b, {rotate_x = state.tilt - math.PI / 2, rotate = state.spin}},
+					{
+						"Bottom",
+						0x64748b,
+						{rotate_x = state.tilt - math.PI / 2, rotate = state.spin},
+					},
 				}
 				for face, i in faces {
 					t := face.t
@@ -404,20 +458,28 @@ cube :: proc(ui: ^dui.UI, state: ^State, dt: f32) {
 					t.perspective = p
 					t.backface_hidden = true
 					box := dui.Box {
-						position = .Absolute,
-						width = dui.fixed(CUBE),
-						height = dui.fixed(CUBE),
-						align = .Center,
-						justify = .Center,
-						radius = 10,
-						gradient = dui.linear_gradient(135, dui.rgb(face.color), dui.with_alpha(dui.rgb(face.color), 170)),
-						border = dui.with_alpha(WHITE, 90),
+						position     = .Absolute,
+						width        = dui.fixed(CUBE),
+						height       = dui.fixed(CUBE),
+						align        = .Center,
+						justify      = .Center,
+						radius       = 10,
+						gradient     = dui.linear_gradient(
+							135,
+							dui.rgb(face.color),
+							dui.with_alpha(dui.rgb(face.color), 170),
+						),
+						border       = dui.with_alpha(WHITE, 90),
 						border_width = 2,
-						transform = t,
-						key = u64(i + 1),
+						transform    = t,
+						key          = u64(i + 1),
 					}
 					if dui.box(ui, box) {
-						dui.text(ui, face.label, {size = 24, weight = .Bold, color = WHITE, key = u64(i + 1)})
+						dui.text(
+							ui,
+							face.label,
+							{size = 24, weight = .Bold, color = WHITE, key = u64(i + 1)},
+						)
 					}
 				}
 			}
@@ -427,7 +489,11 @@ cube :: proc(ui: ^dui.UI, state: ^State, dt: f32) {
 			if dui.button(ui, "Front on", {variant = .Outline}).clicked {
 				state.spin, state.tilt = 0, 0
 			}
-			dui.text(ui, fmt.tprintf("spin %.0f°  tilt %.0f°", state.spin / DEG, state.tilt / DEG), {color = SOFT, size = 13})
+			dui.text(
+				ui,
+				fmt.tprintf("spin %.0f°  tilt %.0f°", state.spin / DEG, state.tilt / DEG),
+				{color = SOFT, size = 13},
+			)
 		}
 	}
 }
@@ -449,7 +515,9 @@ cover_flow :: proc(ui: ^dui.UI, state: ^State) {
 			order: [len(COVERS)]int
 			for i in 0 ..< len(COVERS) do order[i] = i
 			for a in 1 ..< len(order) {
-				for b := a; b > 0 && abs(order[b] - state.cover) > abs(order[b - 1] - state.cover); b -= 1 {
+				for b := a;
+				    b > 0 && abs(order[b] - state.cover) > abs(order[b - 1] - state.cover);
+				    b -= 1 {
 					order[b], order[b - 1] = order[b - 1], order[b]
 				}
 			}
@@ -480,7 +548,11 @@ cover_flow :: proc(ui: ^dui.UI, state: ^State) {
 					shadow = CARD_SHADOW,
 					translate = {x, 0},
 					transform = t,
-					transition = {properties = {.Transform, .Translate}, duration = 0.45, ease = dui.EASE_OUT},
+					transition = {
+						properties = {.Transform, .Translate},
+						duration = 0.45,
+						ease = dui.EASE_OUT,
+					},
 					clickable = true,
 					role = .Button,
 					label = cover.title,
@@ -488,8 +560,16 @@ cover_flow :: proc(ui: ^dui.UI, state: ^State) {
 					key = u64(i + 1),
 				}
 				if dui.column(ui, box) {
-					dui.text(ui, cover.title, {size = 18, weight = .Bold, color = WHITE, key = u64(i + 1)})
-					dui.text(ui, cover.artist, {size = 13, color = dui.with_alpha(WHITE, 210), key = u64(i + 1)})
+					dui.text(
+						ui,
+						cover.title,
+						{size = 18, weight = .Bold, color = WHITE, key = u64(i + 1)},
+					)
+					dui.text(
+						ui,
+						cover.artist,
+						{size = 13, color = dui.with_alpha(WHITE, 210), key = u64(i + 1)},
+					)
 				}
 				if dui.interact(ui, ui.last_id).clicked do state.cover = i
 			}
@@ -498,7 +578,11 @@ cover_flow :: proc(ui: ^dui.UI, state: ^State) {
 	if dui.row(ui, {gap = 8}) {
 		if dui.button(ui, "Previous", {variant = .Outline}).clicked do state.cover = max(state.cover - 1, 0)
 		if dui.button(ui, "Next", {variant = .Outline}).clicked do state.cover = min(state.cover + 1, len(COVERS) - 1)
-		dui.text(ui, fmt.tprintf("%s, by %s", COVERS[state.cover].title, COVERS[state.cover].artist), {color = SOFT})
+		dui.text(
+			ui,
+			fmt.tprintf("%s, by %s", COVERS[state.cover].title, COVERS[state.cover].artist),
+			{color = SOFT},
+		)
 	}
 }
 
@@ -537,7 +621,11 @@ flat_tiles :: proc(ui: ^dui.UI) {
 				key = u64(i + 1),
 			}
 			if dui.box(ui, box) {
-				dui.text(ui, tile.label, {size = 18, weight = .Bold, color = WHITE, key = u64(i + 1)})
+				dui.text(
+					ui,
+					tile.label,
+					{size = 18, weight = .Bold, color = WHITE, key = u64(i + 1)},
+				)
 			}
 		}
 	}
@@ -587,10 +675,18 @@ nested :: proc(ui: ^dui.UI, state: ^State) {
 					}
 					if dui.column(ui, {gap = 2}) {
 						dui.text(ui, "Volume", {weight = .Bold, color = INK})
-						dui.text(ui, fmt.tprintf("%.0f%%", state.volume), {size = 13, color = SOFT})
+						dui.text(
+							ui,
+							fmt.tprintf("%.0f%%", state.volume),
+							{size = 13, color = SOFT},
+						)
 					}
 				}
-				dui.slider(ui, &state.volume, {min = 0, max = 100, step = 1, width = dui.grow(), label = "Volume"})
+				dui.slider(
+					ui,
+					&state.volume,
+					{min = 0, max = 100, step = 1, width = dui.grow(), label = "Volume"},
+				)
 			}
 		}
 	}

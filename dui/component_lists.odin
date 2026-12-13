@@ -1387,7 +1387,12 @@ TAB_CLOSE_SIZE :: 24
 
 @(private)
 tab_close_draw :: proc(ui: ^UI, node: ^Node) {
-	draw_icon(ui, .Close, rect_inset(node_rect(node), 7), (^Color)(ui.node_extras[node.extra_idx].draw_data)^)
+	draw_icon(
+		ui,
+		.Close,
+		rect_inset(node_rect(node), 7),
+		(^Color)(ui.node_extras[node.extra_idx].draw_data)^,
+	)
 }
 
 @(private)
@@ -1679,7 +1684,8 @@ tabs :: proc(
 		label_idx := add_label_text(ui, sub_id(tab_id, 1), tab_label)
 
 		if options.closed != nil && enabled {
-			node_a11y_mut(ui, &ui.nodes[tab_node_idx]).label = node_text(ui, &ui.nodes[label_idx]).text
+			node_a11y_mut(ui, &ui.nodes[tab_node_idx]).label =
+				node_text(ui, &ui.nodes[label_idx]).text
 			close_id := sub_id(tab_id, 2)
 			if interact(ui, close_id).clicked {
 				close = tab_idx

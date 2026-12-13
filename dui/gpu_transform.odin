@@ -118,11 +118,7 @@ transform_end :: proc(renderer: ^Renderer) {
 	inverse, ok := mat3_inverse(forward)
 	if !ok do return
 
-	to_texel := Mat3 {
-		frame.scale, 0, -frame.origin.x,
-		0, frame.scale, -frame.origin.y,
-		0, 0, 1,
-	}
+	to_texel := Mat3{frame.scale, 0, -frame.origin.x, 0, frame.scale, -frame.origin.y, 0, 0, 1}
 	h := mat3_mul(to_texel, inverse)
 	// The shader takes w <= 0 for behind the viewer, so in front must come out positive.
 	b := frame.bounds

@@ -30,14 +30,14 @@ Command :: struct {
 	border_style: Border_Style,
 	rtl:          bool,
 	_:            u8,
-	using _: struct #raw_union {
-		using _rect: struct {
+	using _:      struct #raw_union {
+		using _rect:  struct {
 			gradient:     ^Gradient,
 			border_sides: Pad,
 			border:       Color,
 			border_width: f32,
 		},
-		using _text: struct {
+		using _text:  struct {
 			text: string,
 			font: Font,
 			size: f32,
@@ -46,15 +46,15 @@ Command :: struct {
 			image: string,
 			uv:    Rect,
 		},
-		using _line: struct {
+		using _line:  struct {
 			a, b: Vec2,
 		},
-		using _gpu: struct {
+		using _gpu:   struct {
 			user:     rawptr,
 			callback: rawptr,
 			id:       Id,
 		},
-		using _mat: struct {
+		using _mat:   struct {
 			mat: Mat3,
 		},
 	},
@@ -485,8 +485,8 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 		append(
 			&ui.commands,
 			Command {
-				kind    = .Group_Begin,
-				rect    = gbounds,
+				kind = .Group_Begin,
+				rect = gbounds,
 				opacity = ui.node_extras[node.extra_idx].opacity,
 			},
 		)
@@ -702,7 +702,11 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 		paint_border(ui, &ui.nodes[node_idx], rect)
 	}
 
-	if node.id == ui.focus && ui.focus_visible && ui.window_focused && .Focusable in flags && .Has_Focus_Look not_in bits {
+	if node.id == ui.focus &&
+	   ui.focus_visible &&
+	   ui.window_focused &&
+	   .Focusable in flags &&
+	   .Has_Focus_Look not_in bits {
 		draws_own_focus := .Text_Input in flags || .Selectable in flags
 		if !draws_own_focus {
 			ring := ui.styles.focus_ring
@@ -786,7 +790,10 @@ paint_bounds :: proc(ui: ^UI, node_idx: i32) -> Rect {
 
 		inside := paint_bounds(ui, child_idx)
 		if .Has_Transform in child.bits {
-			local, _ := transform_matrix(ui.node_extras[child.extra_idx].transform, node_rect(child))
+			local, _ := transform_matrix(
+				ui.node_extras[child.extra_idx].transform,
+				node_rect(child),
+			)
 			if moved, ok := mat3_bounds(local, inside); ok do inside = moved
 		}
 		bounds = rect_union(bounds, inside)
@@ -978,13 +985,18 @@ hash_commands :: proc(ui: ^UI) -> u64 {
 			xy := u64(transmute(u32)command.rect.x) | (u64(transmute(u32)command.rect.y) << 32)
 			wh := u64(transmute(u32)command.rect.w) | (u64(transmute(u32)command.rect.h) << 32)
 			cb := u64(transmute(u32)command.color) | (u64(transmute(u32)command.border) << 32)
-			rb := u64(transmute(u32)command.radius) | (u64(transmute(u32)command.border_width) << 32)
+			rb :=
+				u64(transmute(u32)command.radius) | (u64(transmute(u32)command.border_width) << 32)
 			hash = mix(hash ~ 0x101, xy)
 			hash = mix(hash ~ wh, cb)
 			hash = mix(hash, rb)
 			if command.border_style != .Solid || command.border_sides != {} {
-				s1 := u64(transmute(u32)command.border_sides.left) | (u64(transmute(u32)command.border_sides.top) << 32)
-				s2 := u64(transmute(u32)command.border_sides.right) | (u64(transmute(u32)command.border_sides.bottom) << 32)
+				s1 :=
+					u64(transmute(u32)command.border_sides.left) |
+					(u64(transmute(u32)command.border_sides.top) << 32)
+				s2 :=
+					u64(transmute(u32)command.border_sides.right) |
+					(u64(transmute(u32)command.border_sides.bottom) << 32)
 				hash = mix(hash ~ u64(command.border_style), s1)
 				hash = mix(hash, s2)
 			}
@@ -992,7 +1004,10 @@ hash_commands :: proc(ui: ^UI) -> u64 {
 				g := command.gradient
 				hash = mix(hash, u64(transmute(u32)g.angle) | (u64(g.count) << 32))
 				for stop in g.stops[:g.count] {
-					hash = mix(hash, u64(transmute(u32)stop.pos) | (u64(transmute(u32)stop.color) << 32))
+					hash = mix(
+						hash,
+						u64(transmute(u32)stop.pos) | (u64(transmute(u32)stop.color) << 32),
+					)
 				}
 			}
 		case .Text:

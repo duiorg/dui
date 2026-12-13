@@ -233,7 +233,14 @@ cull_board_app :: proc(ui: ^dui.UI, data: rawptr) {
 	state := (^Cull_Board)(data)
 	if dui.scroll(
 		ui,
-		{dir = .Row, width = dui.grow(), height = dui.grow(), gap = 12, role = .Scroll_Area, label = "Board"},
+		{
+			dir = .Row,
+			width = dui.grow(),
+			height = dui.grow(),
+			gap = 12,
+			role = .Scroll_Area,
+			label = "Board",
+		},
 		horizontal = true,
 	) {
 		for list_idx in 0 ..< state.lists {
@@ -245,10 +252,20 @@ cull_board_app :: proc(ui: ^dui.UI, data: rawptr) {
 				label   = fmt.tprintf("List %02d", list_idx),
 			}
 			if dui.column(ui, box) {
-				if dui.scroll(ui, {width = dui.grow(), height = dui.fit(0, 500), gap = 8, key = u64(list_idx)}) {
+				if dui.scroll(
+					ui,
+					{width = dui.grow(), height = dui.fit(0, 500), gap = 8, key = u64(list_idx)},
+				) {
 					for card_idx in 0 ..< 4 {
-						if dui.column(ui, {key = u64(card_idx), width = dui.grow(), padding = dui.all(6)}) {
-							dui.button(ui, fmt.tprintf("Card %d-%d", list_idx, card_idx), {key = u64(card_idx)})
+						if dui.column(
+							ui,
+							{key = u64(card_idx), width = dui.grow(), padding = dui.all(6)},
+						) {
+							dui.button(
+								ui,
+								fmt.tprintf("Card %d-%d", list_idx, card_idx),
+								{key = u64(card_idx)},
+							)
 						}
 					}
 				}
@@ -274,13 +291,23 @@ cull_sideways_scroll_brings_cards_back :: proc(t: ^testing.T) {
 		dt.wheel(&harness, dt.center(area), {dx, 0})
 		dt.advance(&harness, 0.1)
 		for list_idx in 0 ..< state.lists {
-			list, shown := dui.a11y_find(harness.out.a11y, .Group, fmt.tprintf("List %02d", list_idx))
+			list, shown := dui.a11y_find(
+				harness.out.a11y,
+				.Group,
+				fmt.tprintf("List %02d", list_idx),
+			)
 			if !shown do continue
 			view := dui.rect_intersect(list.rect, area.rect)
 			if view.w <= 0 do continue
 			for card_idx in 0 ..< 4 {
 				label := fmt.tprintf("Card %d-%d", list_idx, card_idx)
-				testing.expectf(t, dt.has(&harness, .Button, label), "step %d: %s drawn", step, label)
+				testing.expectf(
+					t,
+					dt.has(&harness, .Button, label),
+					"step %d: %s drawn",
+					step,
+					label,
+				)
 			}
 		}
 	}

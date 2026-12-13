@@ -145,10 +145,7 @@ interact_keys :: proc(ui: ^UI, id: Id, keys: Press_Keys) -> Result {
 
 		no_focus := prev_flags & {.No_Tab, .No_Click_Focus} == {.No_Tab, .No_Click_Focus}
 		can_focus :=
-			has_previous &&
-			.Focusable in prev_flags &&
-			.Disabled not_in prev_flags &&
-			!no_focus
+			has_previous && .Focusable in prev_flags && .Disabled not_in prev_flags && !no_focus
 		if can_focus && ui.focus != id && !ui.a11y_press_quiet {
 			set_focus(ui, id, true)
 			result.focused = true

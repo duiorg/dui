@@ -584,7 +584,12 @@ build_node :: proc(
 
 		runs := text_runs(key, source^)
 		if len(runs) > 0 {
-			extra_children = make([dynamic]ak.Node_Id, 0, len(node_children) + len(runs), context.temp_allocator)
+			extra_children = make(
+				[dynamic]ak.Node_Id,
+				0,
+				len(node_children) + len(runs),
+				context.temp_allocator,
+			)
 			append(&extra_children, ..node_children)
 			for run in runs {
 				append(&extra_children, run.id)
@@ -751,7 +756,12 @@ build_tree :: proc(adapter: ^Adapter, full: bool) -> ^ak.Tree_Update {
 		if key == ROOT {
 			ch = mix(ch, scale_hash)
 		}
-		if !same_order && (node.labelled_by != 0 || len(node.described_by) > 0 || node.controls != 0 || node.error != 0 || node.active != 0) {
+		if !same_order &&
+		   (node.labelled_by != 0 ||
+				   len(node.described_by) > 0 ||
+				   node.controls != 0 ||
+				   node.error != 0 ||
+				   node.active != 0) {
 			ch = mix(ch, 0x7e1a710a ~ u64(n))
 		}
 		combined[node_idx] = ch

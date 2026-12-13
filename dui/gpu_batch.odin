@@ -136,10 +136,12 @@ batch_begin :: proc(batch: ^Batch) {
 }
 
 batch_can_fast :: #force_inline proc(batch: ^Batch) -> bool {
-	return batch.fast_enabled &&
+	return(
+		batch.fast_enabled &&
 		batch.space.xform == MAT2_IDENTITY &&
 		batch.space.clip_xform == MAT2_IDENTITY &&
-		batch.space.outer.z >= 1e8
+		batch.space.outer.z >= 1e8 \
+	)
 }
 
 batch_ensure_fast :: #force_inline proc(batch: ^Batch) {

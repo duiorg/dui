@@ -225,7 +225,9 @@ clip_types :: proc() -> []string {
 	defer win.CloseClipboard()
 
 	names := make([dynamic]string, context.temp_allocator)
-	for format := win.EnumClipboardFormats(0); format != 0; format = win.EnumClipboardFormats(format) {
+	for format := win.EnumClipboardFormats(0);
+	    format != 0;
+	    format = win.EnumClipboardFormats(format) {
 		append(&names, format_name(format))
 	}
 	return names[:]

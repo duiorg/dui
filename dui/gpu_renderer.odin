@@ -242,8 +242,8 @@ begin_group :: proc(renderer: ^Renderer, rect: Rect, opacity: f32) {
 		cam = {}
 	}
 	group := Group {
-		target  = {texture = texture, camera = cam},
-		rect    = {x0, y0, gw, gh},
+		target = {texture = texture, camera = cam},
+		rect = {x0, y0, gw, gh},
 		opacity = opacity,
 	}
 	append(&renderer.groups, group)
@@ -333,8 +333,12 @@ cmd_hash_and_bbox :: proc(
 		h = mix(h ~ wh, cb)
 		h = mix(h, rb)
 		if command.border_style != .Solid || command.border_sides != {} {
-			s1 := u64(transmute(u32)command.border_sides.left) | (u64(transmute(u32)command.border_sides.top) << 32)
-			s2 := u64(transmute(u32)command.border_sides.right) | (u64(transmute(u32)command.border_sides.bottom) << 32)
+			s1 :=
+				u64(transmute(u32)command.border_sides.left) |
+				(u64(transmute(u32)command.border_sides.top) << 32)
+			s2 :=
+				u64(transmute(u32)command.border_sides.right) |
+				(u64(transmute(u32)command.border_sides.bottom) << 32)
 			h = mix(h ~ u64(command.border_style), s1)
 			h = mix(h, s2)
 		}
@@ -433,14 +437,18 @@ prepare_damage :: proc(
 	has_gpu: bool,
 	w, h: u32,
 ) -> (
-	damage: [4]f32, // x, y, w, h in whole device px
-	use_partial: bool,
+	damage: [4]f32,
+	use_partial: bool,// x, y, w, h in whole device px
 	can_cache: bool,
 ) {
 	when ODIN_OS != .Darwin {
 		return {}, false, false
 	}
-	if !renderer.batch.fast_enabled || clear_color.a != 255 || has_gpu || len(renderer.gpu_regions) > 0 || len(commands) == 0 {
+	if !renderer.batch.fast_enabled ||
+	   clear_color.a != 255 ||
+	   has_gpu ||
+	   len(renderer.gpu_regions) > 0 ||
+	   len(commands) == 0 {
 		return {}, false, false
 	}
 
@@ -669,7 +677,12 @@ render :: proc(
 		switch command.kind {
 		case .Rect:
 			d := renderer.density
-			rect := Rect{command.rect.x * d, command.rect.y * d, command.rect.w * d, command.rect.h * d}
+			rect := Rect {
+				command.rect.x * d,
+				command.rect.y * d,
+				command.rect.w * d,
+				command.rect.h * d,
+			}
 			sides := command.border_sides
 			push_rect(
 				renderer,
@@ -759,7 +772,8 @@ render :: proc(
 			renderer.prev_emoji_gen = renderer.emoji.gen
 			when ODIN_OS == .Darwin {
 				if renderer.direct_frame {
-					rec_box := frame_damage_box if had_prev_diff else [4]f32{0, 0, f32(renderer.frame_w), f32(renderer.frame_h)}
+					rec_box :=
+						frame_damage_box if had_prev_diff else [4]f32{0, 0, f32(renderer.frame_w), f32(renderer.frame_h)}
 					metal_record_drawable(renderer, rec_box)
 				}
 			}

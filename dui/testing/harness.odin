@@ -349,7 +349,9 @@ drawn :: proc(harness: ^Harness, role: dui.Role, label: string) -> (dui.Rect, bo
 		}
 		for child_idx := node.first; child_idx >= 0; child_idx = nodes[child_idx].next {
 			child := nodes[child_idx]
-			if child.kind == .Text && child.text_idx >= 0 && ui.node_texts[child.text_idx].text == label {
+			if child.kind == .Text &&
+			   child.text_idx >= 0 &&
+			   ui.node_texts[child.text_idx].text == label {
 				return {node.x, node.y, node.w, node.h}, true
 			}
 		}

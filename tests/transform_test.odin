@@ -108,13 +108,13 @@ tr_app :: proc(ui: ^dui.UI, data: rawptr) {
 			if ui.last_id != 0 && dui.interact(ui, ui.last_id).clicked do app.clicks += 1
 
 			inner := dui.Box {
-				position = .Absolute,
-				offset = {40, 10},
-				width = dui.fixed(20),
-				height = dui.fixed(20),
-				fill = {0, 0, 255, 255},
-				label = "Inner",
-				role = .Button,
+				position  = .Absolute,
+				offset    = {40, 10},
+				width     = dui.fixed(20),
+				height    = dui.fixed(20),
+				fill      = {0, 0, 255, 255},
+				label     = "Inner",
+				role      = .Button,
 				clickable = true,
 				transform = app.inner,
 			}
@@ -197,9 +197,9 @@ transform_hits_through_perspective :: proc(t: ^testing.T) {
 @(test)
 transform_nested_and_clipped :: proc(t: ^testing.T) {
 	app := Tr_App {
-		card  = {scale = {2, 2}},
+		card = {scale = {2, 2}},
 		inner = {rotate = math.PI / 4},
-		clip  = true,
+		clip = true,
 	}
 	harness: dt.Harness
 	tr_start(&harness, &app)
@@ -279,7 +279,7 @@ transform_commands_and_a11y :: proc(t: ^testing.T) {
 @(test)
 transform_transitions :: proc(t: ^testing.T) {
 	app := Tr_App {
-		card  = {rotate_y = 0.5, perspective = 400},
+		card = {rotate_y = 0.5, perspective = 400},
 		hover = {scale = {1.2, 1.2}},
 	}
 	harness: dt.Harness

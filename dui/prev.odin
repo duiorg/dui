@@ -72,7 +72,11 @@ rem_group_add :: #force_inline proc(ui: ^UI, grp: Remembered_Group) -> i32 {
 rem_put :: proc(ui: ^UI, id: Id, rect: Rect, grp: Remembered_Group) -> i32 {
 	gidx := rem_group_add(ui, grp)
 	if idx, ok := ui.rem_index[id]; ok {
-		ui.rem_items[idx] = {id = id, rect = rect, group = gidx}
+		ui.rem_items[idx] = {
+			id    = id,
+			rect  = rect,
+			group = gidx,
+		}
 		return idx
 	}
 	idx := i32(len(ui.rem_items))
@@ -127,7 +131,8 @@ rem_compact :: proc(ui: ^UI) {
 remembered_get :: proc(ui: ^UI, id: Id, painted: i32) -> (Remembered, bool) {
 	if painted_whole(ui, painted) {
 		entry := ui.previous[painted]
-		return {entry.rect, entry.clip, entry.scroll_offset, entry.scroller, entry.parent_width}, true
+		return {entry.rect, entry.clip, entry.scroll_offset, entry.scroller, entry.parent_width},
+			true
 	}
 
 	idx, ok := ui.rem_index[id]

@@ -113,17 +113,36 @@ memo_clear :: proc(ui: ^UI) {
 @(private)
 hash_box_memo :: proc(box: ^Box) -> u64 {
 	h: u64 = 0x9e3779b97f4a7c15
-	h = mix(h, u64(box.dir) | (u64(box.align) << 8) | (u64(box.justify) << 16) | (u64(box.position) << 24) | (u64(box.wrap) << 32) | (u64(box.clip) << 33) | (u64(box.disabled) << 34) | (u64(box.hidden) << 35))
+	h = mix(
+		h,
+		u64(box.dir) |
+		(u64(box.align) << 8) |
+		(u64(box.justify) << 16) |
+		(u64(box.position) << 24) |
+		(u64(box.wrap) << 32) |
+		(u64(box.clip) << 33) |
+		(u64(box.disabled) << 34) |
+		(u64(box.hidden) << 35),
+	)
 	h = mix(h, u64(box.width.kind) | (u64(transmute(u32)box.width.value) << 32))
 	h = mix(h, u64(transmute(u32)box.width.min) | (u64(transmute(u32)box.width.max) << 32))
 	h = mix(h, u64(box.height.kind) | (u64(transmute(u32)box.height.value) << 32))
 	h = mix(h, u64(transmute(u32)box.height.min) | (u64(transmute(u32)box.height.max) << 32))
 	h = mix(h, u64(transmute(u32)box.padding.left) | (u64(transmute(u32)box.padding.top) << 32))
-	h = mix(h, u64(transmute(u32)box.padding.right) | (u64(transmute(u32)box.padding.bottom) << 32))
+	h = mix(
+		h,
+		u64(transmute(u32)box.padding.right) | (u64(transmute(u32)box.padding.bottom) << 32),
+	)
 	h = mix(h, u64(transmute(u32)box.gap) | (u64(transmute(u32)box.radius) << 32))
 	h = mix(h, u64(transmute(u32)box.fill) | (u64(transmute(u32)box.border) << 32))
 	h = mix(h, u64(transmute(u32)box.border_width) | (u64(transmute(u32)box.opacity) << 32))
-	h = mix(h, u64(box.role) | (u64(box.cursor) << 8) | (u64(box.material) << 16) | (u64(box.border_style) << 24))
+	h = mix(
+		h,
+		u64(box.role) |
+		(u64(box.cursor) << 8) |
+		(u64(box.material) << 16) |
+		(u64(box.border_style) << 24),
+	)
 	if len(box.label) > 0 do h = mix(h, hash_string(box.label))
 	return h
 }
@@ -151,7 +170,8 @@ memo_can_hit :: proc(ui: ^UI, cache: ^Memo_Cache, hash, box_hash: u64) -> bool {
 	if ui.drag.active || len(ui.sel_regions) > 0 || ui.locale.pseudo || ui.check_skips do return false
 
 	if cache.has_focusable {
-		if memo_has_id(cache.focus_ids[:], ui.focus) || memo_has_id(cache.focus_ids[:], ui.focus_before) {
+		if memo_has_id(cache.focus_ids[:], ui.focus) ||
+		   memo_has_id(cache.focus_ids[:], ui.focus_before) {
 			return false
 		}
 		for &ev in ui.events {
@@ -176,7 +196,13 @@ memo_can_hit :: proc(ui: ^UI, cache: ^Memo_Cache, hash, box_hash: u64) -> bool {
 }
 
 @(private)
-memo_end :: #force_inline proc(ui: ^UI, hash: u64, box: Box, loc: runtime.Source_Code_Location, ok: bool) {
+memo_end :: #force_inline proc(
+	ui: ^UI,
+	hash: u64,
+	box: Box,
+	loc: runtime.Source_Code_Location,
+	ok: bool,
+) {
 	if ok do memo_leave(ui)
 }
 
@@ -262,14 +288,14 @@ memo :: proc(ui: ^UI, hash: u64, box: Box = {}, loc := #caller_location) -> bool
 	append(
 		&ui.memo_stack,
 		Memo_Frame {
-			cache             = cache,
-			node_idx          = node_idx,
-			layers_before     = len(ui.layers),
+			cache = cache,
+			node_idx = node_idx,
+			layers_before = len(ui.layers),
 			next_frame_before = ui.next_frame,
-			wake_at_before    = ui.wake_at,
-			has_gpu_before    = ui.has_gpu_region,
+			wake_at_before = ui.wake_at,
+			has_gpu_before = ui.has_gpu_region,
 			box_motion_before = ui.box_motion_count,
-			text_style        = parent_style,
+			text_style = parent_style,
 		},
 	)
 	return true
@@ -300,7 +326,16 @@ memo_leave :: proc(ui: ^UI) {
 	clear(&cache.state_ids)
 
 	if !live {
-		LIVE_FLAGS :: Node_Flags{.Layer, .Scroll_X, .Scroll_Y, .Culled, .Rows, .Text_Input, .Selectable, .Drags}
+		LIVE_FLAGS :: Node_Flags {
+			.Layer,
+			.Scroll_X,
+			.Scroll_Y,
+			.Culled,
+			.Rows,
+			.Text_Input,
+			.Selectable,
+			.Drags,
+		}
 		LIVE_BITS :: Node_Bits {
 			.Select_Text,
 			.Has_Transform,
@@ -353,12 +388,7 @@ memo_leave :: proc(ui: ^UI) {
 }
 
 @(private)
-memo_record_paint :: proc(
-	ui: ^UI,
-	node_idx: i32,
-	rect, clip: Rect,
-	cmd_start, hit_start: int,
-) {
+memo_record_paint :: proc(ui: ^UI, node_idx: i32, rect, clip: Rect, cmd_start, hit_start: int) {
 	node := &ui.nodes[node_idx]
 	cache, ok := ui.memos[node.id]
 	if !ok || cache.has_live do return
@@ -571,14 +601,25 @@ memo_record_a11y :: proc(ui: ^UI, node_idx: i32, a11y_start: int) {
 	total_str := 0
 	for &a in src {
 		if a.live != .Default && a.live != .Off ||
-		   a.role == .Status || a.role == .Log || a.role == .Alert ||
-		   len(a.described_by) > 0 || len(a.actions) > 0 || len(a.lines) > 0 || len(a.runs) > 0 {
+		   a.role == .Status ||
+		   a.role == .Log ||
+		   a.role == .Alert ||
+		   len(a.described_by) > 0 ||
+		   len(a.actions) > 0 ||
+		   len(a.lines) > 0 ||
+		   len(a.runs) > 0 {
 			cache.has_live = true
 			cache.valid = false
 			return
 		}
-		total_str += len(a.label) + len(a.role_name) + len(a.value) + len(a.description) +
-			len(a.value_text) + len(a.placeholder) + len(a.shortcut)
+		total_str +=
+			len(a.label) +
+			len(a.role_name) +
+			len(a.value) +
+			len(a.description) +
+			len(a.value_text) +
+			len(a.placeholder) +
+			len(a.shortcut)
 	}
 
 	resize(&cache.a11y, len(src))

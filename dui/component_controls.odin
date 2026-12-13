@@ -179,7 +179,9 @@ button :: proc(ui: ^UI, label: string, options: Button = {}, loc := #caller_loca
 	   !result.hovered &&
 	   !press_shown(ui, id) &&
 	   ui.focus != id &&
-	   (ui.box_motion_count == 0 || motion_speed(ui) <= 0 || peek_state(ui, sub_id(id, 0x7a45), Box_Motion) == nil) {
+	   (ui.box_motion_count == 0 ||
+			   motion_speed(ui) <= 0 ||
+			   peek_state(ui, sub_id(id, 0x7a45), Box_Motion) == nil) {
 		assert(ui.in_frame, "dui: add nodes between begin and end")
 		parent := parent_index(ui)
 		style := button_style(ui, options)
@@ -1158,12 +1160,7 @@ slider :: proc(
 	node_set_draw(ui, slider_idx, slider_draw, slider_data)
 
 	if options.value_tip && drag.tip && rect.w > 0 {
-		slider_tip(
-			ui,
-			id,
-			slider_thumb(rect, slider_data.t, thumb, vertical),
-			slider_a11y.value,
-		)
+		slider_tip(ui, id, slider_thumb(rect, slider_data.t, thumb, vertical), slider_a11y.value)
 	}
 
 	ui.last_id = id
@@ -1442,11 +1439,7 @@ underline_draw :: proc(ui: ^UI, node: ^Node) {
 	if nt == nil || nt.layout == nil do return
 
 	style := (^Link_Style)(ui.node_extras[node.extra_idx].draw_data)
-	draw_rect(
-		ui,
-		{node.x, node.y + node.h - 2, nt.layout.width, style.underline},
-		nt.style.color,
-	)
+	draw_rect(ui, {node.x, node.y + node.h - 2, nt.layout.width, style.underline}, nt.style.color)
 }
 
 Disclosure :: struct {

@@ -133,7 +133,9 @@ menu_item_icon_sources :: proc(t: ^testing.T) {
 
 	content: dui.Node
 	for node in harness.ui.nodes {
-		if .Has_Svg in node.bits && harness.ui.node_extras[node.extra_idx].svg == KIT_SVG && node.w == 12 {
+		if .Has_Svg in node.bits &&
+		   harness.ui.node_extras[node.extra_idx].svg == KIT_SVG &&
+		   node.w == 12 {
 			content = node
 		}
 	}
@@ -310,7 +312,11 @@ icon_button_sources_focus_and_looks :: proc(t: ^testing.T) {
 
 	faint := dui.rgb(0xaabbcc)
 	disabled_icon, _ := kit_node(&harness, dui.sub_id(state.disabled, 1))
-	testing.expect(t, harness.ui.node_extras[disabled_icon.extra_idx].style.color != faint, "default look")
+	testing.expect(
+		t,
+		harness.ui.node_extras[disabled_icon.extra_idx].style.color != faint,
+		"default look",
+	)
 	state.button.disabled = {
 		text    = faint,
 		opacity = 1,
@@ -319,7 +325,11 @@ icon_button_sources_focus_and_looks :: proc(t: ^testing.T) {
 	disabled, _ := kit_node(&harness, state.disabled)
 	disabled_icon, _ = kit_node(&harness, dui.sub_id(state.disabled, 1))
 	testing.expect_value(t, harness.ui.node_extras[disabled_icon.extra_idx].style.color, faint)
-	testing.expect(t, .Has_Disabled_Look in disabled.bits && .Has_Opacity not_in disabled.bits, "full opacity disabled look")
+	testing.expect(
+		t,
+		.Has_Disabled_Look in disabled.bits && .Has_Opacity not_in disabled.bits,
+		"full opacity disabled look",
+	)
 
 	pressed := dui.rgb(0x112233)
 	ink := dui.rgb(0x445566)
@@ -601,7 +611,11 @@ menu_icon_colors :: proc(t: ^testing.T) {
 	state.action = .Open
 	dt.frame(&harness)
 	icon, _ := kit_node(&harness, dui.sub_id(state.shape, 1))
-	testing.expect_value(t, harness.ui.node_extras[icon.extra_idx].style.color, harness.ui.styles.text.color)
+	testing.expect_value(
+		t,
+		harness.ui.node_extras[icon.extra_idx].style.color,
+		harness.ui.styles.text.color,
+	)
 
 	state.style.icon = dui.rgb(0xff0000)
 	state.style.icon_hover = dui.rgb(0x0000ff)
