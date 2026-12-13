@@ -20,6 +20,9 @@ POLL_EVERY :: 0.1
 
 Scene :: enum {
 	Rows,
+	Virtual,
+	Memo,
+	Grid,
 	Cells,
 	Canvas,
 }
@@ -62,6 +65,11 @@ CASES := [?]Case {
 	{"change", .Rows, .Change, 3000, false, 0},
 	{"change", .Rows, .Change, 20000, false, 0},
 	{"scroll", .Rows, .Scroll, 20000, false, 0},
+	{"virtual change", .Virtual, .Change, 20000, false, 0},
+	{"virtual scroll", .Virtual, .Scroll, 20000, false, 0},
+	{"memo same", .Memo, .Same, 3000, true, 0},
+	{"memo change", .Memo, .Change, 3000, true, 0},
+	{"grid change", .Grid, .Change, 3000, false, 0},
 	{"move blank", .Rows, .Move_Blank, 1000, true, 0},
 	{"change", .Rows, .Change, 1000, true, 0},
 	{"move blank", .Rows, .Move_Blank, 3000, true, 0},
@@ -116,6 +124,7 @@ State :: struct {
 	probe:        dui.Texture,
 	frames:       int,
 	paints_seen:  int,
+	peak_nodes:   int,
 	frame_ms:     [dynamic]f64,
 	gpu_ms:       [dynamic]f64,
 	build_ms:     f64,
@@ -148,12 +157,30 @@ row :: proc(ui: ^dui.UI, state: ^State, row_idx: int) {
 	}
 }
 
+all_rows :: proc(ui: ^dui.UI, state: ^State, count: int) {
+	for i in 0 ..< count {
+		row(ui, state, i)
+	}
+}
+
 rows :: proc(ui: ^dui.UI, state: ^State, shown: Case) {
 	dui.field(ui, &state.query, {label = "Search", width = dui.grow()})
 	if shown.action == .Spinner do dui.spinner(ui)
+	if shown.scene == .Virtual {
+		if list, ok := dui.rows(ui, shown.count, {estimate = 40}); ok {
+			for i in dui.rows_next(ui, &list) {
+				row(ui, state, i)
+			}
+		}
+		return
+	}
 	if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {
-		for row_idx in 0 ..< shown.count {
-			row(ui, state, row_idx)
+		if shown.scene == .Memo {
+			if dui.memo(ui, u64(state.changes), {width = dui.grow()}) {
+				all_rows(ui, state, shown.count)
+			}
+		} else {
+			all_rows(ui, state, shown.count)
 		}
 	}
 }
@@ -193,9 +220,7 @@ canvas :: proc(ui: ^dui.UI, state: ^State, shown: Case) {
 	ui.repaint = true
 	if dui.row(ui, {width = dui.grow(), height = dui.grow()}) {
 		if dui.scroll(ui, {width = dui.fixed(260), height = dui.grow()}) {
-			for row_idx in 0 ..< shown.count {
-				row(ui, state, row_idx)
-			}
+			all_rows(ui, state, shown.count)
 		}
 		dui.gpu_box(ui, {width = dui.grow(), height = dui.grow()}, canvas_prepare, state)
 	}
@@ -213,8 +238,14 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 
 	if dui.column(ui, {width = dui.grow(), height = dui.grow(), padding = {0, 0, 24, 0}}) {
 		switch shown.scene {
-		case .Rows:
+		case .Rows, .Virtual, .Memo:
 			rows(ui, state, shown)
+		case .Grid:
+			if dui.grid(ui, {width = dui.grow(), fill_min = 20, gap = 2}) {
+				for i in 0 ..< shown.count {
+					dui.text(ui, state.labels[i], {nowrap = true})
+				}
+			}
 		case .Cells:
 			cells(ui, state, shown)
 		case .Canvas:
@@ -325,6 +356,7 @@ phase_start :: proc(ui: ^dui.UI, state: ^State, phase: Phase) {
 	clear(&state.gpu_ms)
 	state.build_ms, state.end_ms = 0, 0
 	state.frames_same = 0
+	state.peak_nodes = 0
 	state.paints_same, state.paints_read = 0, 0
 	state.start = totals(ui, state)
 }
@@ -345,6 +377,7 @@ poll :: proc(ui: ^dui.UI, data: rawptr) -> bool {
 		if state.polls == 1 do return true
 		field := state.field_rect
 		x, y := field.x + 30, field.y + field.h / 2
+		if shown.scene == .Memo && state.polls == 3 do push_move(x, y)
 		if shown.action == .Type || shown.action == .Caret {
 			if state.polls == 3 do push_move(x, y)
 			if state.polls == 5 do push_button(x, y, true)
@@ -417,7 +450,7 @@ finish_timed :: proc(ui: ^dui.UI, state: ^State, shown: Case, per: f64) {
 	unit := " /s" if shown.seconds > 0 else ""
 	result := Result {
 		name        = fmt.aprintf("%s %d%s%s", shown.name, shown.count, how, unit),
-		nodes       = dui.stats(ui).nodes,
+		nodes       = max(state.peak_nodes, dui.stats(ui).nodes),
 		builds      = f64(end.builds - start.builds) / per,
 		paints      = f64(end.paints - start.paints) / per,
 		same_frames = f64(state.frames_same) / f64(max(frames, 1)),
@@ -475,6 +508,7 @@ after_frame :: proc(ui: ^dui.UI, data: rawptr) {
 	state.frames += 1
 	stats := dui.stats(ui)
 	state.skipped, state.wrong_skips = stats.skipped, stats.wrong_skips
+	state.peak_nodes = max(state.peak_nodes, stats.nodes)
 	state.build_ms += stats.build_ms
 	state.end_ms += stats.end_ms
 	if ui.last_hash == state.last_hash && !ui.out.a11y_changed do state.frames_same += 1
@@ -488,7 +522,7 @@ after_frame :: proc(ui: ^dui.UI, data: rawptr) {
 
 // The report
 
-HEADER :: "case                        nodes builds  same paints  same |   cpu   p95 | build layout  list  rest render  a11y |   gpu"
+HEADER :: "case                         peak builds  same paints  same |   cpu   p95 | build layout  list  rest render  a11y |   gpu"
 
 print :: proc(result: Result) {
 	fmt.printfln(

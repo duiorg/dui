@@ -578,7 +578,63 @@ opacity_group_bounds :: proc(renderer: ^dui.Renderer) {
 	}
 }
 
+when ODIN_OS == .Darwin {
+	svg_damage :: proc() {
+		window := sdl.CreateWindow("damage", 128, 64, {.HIDDEN, .METAL})
+		expect(window != nil, "hidden window")
+		if window == nil do return
+		defer sdl.DestroyWindow(window)
+
+		ui: dui.UI
+		dui.ui_init(&ui, {})
+		defer dui.ui_destroy(&ui)
+		win := dui.Window {
+			scale = 1,
+			extra = true,
+			on_rendered = proc(win: ^dui.Window) {},
+		}
+		dui.window_attach(&win, window, &ui)
+		defer dui.window_detach(&win)
+		opened := dui.window_gpu_open(&win)
+		expect(opened, "window device")
+		if !opened do return
+
+		commands := [?]dui.Command {
+			{kind = .Rect, rect = {0, 0, 128, 64}, color = {0, 0, 255, 255}},
+			{
+				kind = .Svg,
+				rect = {4, 4, 16, 16},
+				text = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="currentColor"/></svg>`,
+				color = {255, 0, 0, 255},
+				opacity = 1,
+			},
+		}
+		out := dui.Output {
+			changed     = true,
+			clear_color = {255, 255, 255, 255},
+			commands    = commands[:],
+		}
+		dui.window_frame_begin(&win)
+		expect(dui.window_paint(&win, &out), "initial SVG")
+		expect(!dui.window_paint(&win, &out), "unchanged SVG skips paint")
+		commands[1].rect.x = 28
+		expect(dui.window_paint(&win, &out), "moved SVG")
+		commands[1].color = {0, 255, 0, 255}
+		expect(dui.window_paint(&win, &out), "tinted SVG")
+		pixels, w, _, ok := dui.texture_read(&win.gpu, win.gpu.main.texture)
+		expect(ok, "read partial redraw")
+		if !ok do return
+		expect(pixel(pixels, w, 10, 10).b > 240, "old SVG cleared")
+		expect(pixel(pixels, w, 34, 10).g > 240, "new tint visible")
+		out.has_gpu = true
+		expect(dui.window_paint(&win, &out), "forced full redraw")
+		full, _, _, read := dui.texture_read(&win.gpu, win.gpu.main.texture)
+		expect(read && string(full) == string(pixels), "partial and full pixels match")
+	}
+}
+
 main :: proc() {
+	_ = sdl.SetHint(sdl.HINT_MAC_BACKGROUND_APP, "1")
 	{
 		if !sdl.Init({.VIDEO}) {
 			fmt.eprintln("gpu test skipped:", sdl.GetError())
@@ -604,6 +660,7 @@ main :: proc() {
 		transform_draws(&renderer)
 		opacity_group_bounds(&renderer)
 		dui.offscreen_destroy(&renderer)
+		when ODIN_OS == .Darwin do svg_damage()
 	}
 	_ = sdl.SetHint(sdl.HINT_MAC_BACKGROUND_APP, "1")
 	_ = sdl.SetHint(sdl.HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0")

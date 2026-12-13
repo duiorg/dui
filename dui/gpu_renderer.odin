@@ -297,6 +297,17 @@ stroke_style :: #force_inline proc(command: ^Command) -> u16 {
 }
 
 @(private)
+damage_rect :: #force_inline proc(r: Rect, d: f32, clip: [4]f32) -> [4]f32 {
+	pad: f32 = 2.0
+	x0 := max(r.x * d - pad, clip[0])
+	y0 := max(r.y * d - pad, clip[1])
+	x1 := min((r.x + r.w) * d + pad, clip[2])
+	y1 := min((r.y + r.h) * d + pad, clip[3])
+	if x1 <= x0 || y1 <= y0 do return {}
+	return {x0, y0, x1, y1}
+}
+
+@(private)
 cmd_hash_and_bbox :: proc(
 	command: ^Command,
 	d: f32,
@@ -334,13 +345,10 @@ cmd_hash_and_bbox :: proc(
 				h = mix(h, u64(transmute(u32)stop.pos) | (u64(transmute(u32)stop.color) << 32))
 			}
 		}
-		pad: f32 = 2.0
-		x0 := max(r.x * d - pad, clip[0])
-		y0 := max(r.y * d - pad, clip[1])
-		x1 := min((r.x + r.w) * d + pad, clip[2])
-		y1 := min((r.y + r.h) * d + pad, clip[3])
-		if x1 <= x0 || y1 <= y0 do return h, {}, true
-		return h, {x0, y0, x1, y1}, true
+		return h, damage_rect(r, d, clip), true
+
+	case .Svg:
+		return hash_svg(clip_h, command), damage_rect(command.rect, d, clip), true
 
 	case .Text:
 		r := command.rect
@@ -646,96 +654,18 @@ render :: proc(
 			color0 = clear_color,
 			meta   = {u8(Fast_Kind.Rect), 0, 1, 0},
 		}
-		dmg_x0 := damage[0]
-		dmg_y0 := damage[1]
-		dmg_x1 := damage[0] + damage[2]
-		dmg_y1 := damage[1] + damage[3]
-		cur_cmds := renderer.cur_cmds[:]
-		for &command, cmd_idx in commands {
-			if command.kind == .Clip {
-				gpu_set_clip(renderer, command.rect)
-				continue
-			}
-			b := cur_cmds[cmd_idx].rect
-			if b[2] <= dmg_x0 || b[0] >= dmg_x1 || b[3] <= dmg_y0 || b[1] >= dmg_y1 {
-				continue
-			}
-			#partial switch command.kind {
-			case .Rect:
-				d := renderer.density
-				rect := Rect{command.rect.x * d, command.rect.y * d, command.rect.w * d, command.rect.h * d}
-				sides := command.border_sides
-				push_rect(
-					renderer,
-					rect,
-					command.color,
-					command.radius * d,
-					command.border,
-					command.border_width * d,
-					[4]f32{sides.top, sides.right, sides.bottom, sides.left} * d,
-					stroke_style(&command),
-					command.gradient,
-				)
-			case .Shadow:
-				rect := scale_rect(command.rect, renderer.density)
-				push_shadow(
-					renderer,
-					rect,
-					command.radius * renderer.density,
-					command.width * renderer.density,
-					command.color,
-				)
-			case .Line:
-				push_line(
-					renderer,
-					command.a * renderer.density,
-					command.b * renderer.density,
-					command.width * renderer.density,
-					command.color,
-				)
-			case .Text:
-				gpu_draw_text(renderer, &command)
-			}
-		}
-		flush(renderer)
-		renderer.main_scissor = {}
-		text_end_frame(renderer)
-		gpu_regions_end_frame(renderer)
-		images_end_frame(renderer)
-		svgs_end_frame(renderer)
-		if !renderer.partial {
-			renderer.prev_cmds, renderer.cur_cmds = renderer.cur_cmds, renderer.prev_cmds
-			renderer.prev_valid = true
-			renderer.prev_w = renderer.frame_w
-			renderer.prev_h = renderer.frame_h
-			renderer.prev_clear = clear_color
-			renderer.prev_density = density
-			renderer.prev_atlas_gen = renderer.atlas.gen
-			renderer.prev_emoji_gen = renderer.emoji.gen
-			when ODIN_OS == .Darwin {
-				if renderer.direct_frame {
-					metal_record_drawable(renderer, frame_damage_box)
-				}
-				renderer.screen_valid = !renderer.direct_frame || renderer.frame_tex != nil
-			} else {
-				renderer.screen_valid = true
-			}
-			renderer.held = false
-			renderer.held_since = 0
-			return
-		}
-		renderer.prev_valid = false
-		renderer.screen_valid = false
-		when ODIN_OS == .Darwin do metal_invalidate_drawables(renderer)
-		now := real_ms()
-		if renderer.held_since == 0 {
-			renderer.held_since = now
-		}
-		renderer.held = now - renderer.held_since <= HOLD_MAX_MS
-		return
 	}
 
-	for &command in commands {
+	for &command, i in commands {
+		if use_partial && command.kind != .Clip {
+			b := renderer.cur_cmds[i].rect
+			if b[2] <= damage[0] ||
+			   b[0] >= damage[0] + damage[2] ||
+			   b[3] <= damage[1] ||
+			   b[1] >= damage[1] + damage[3] {
+				continue
+			}
+		}
 		switch command.kind {
 		case .Rect:
 			d := renderer.density
@@ -811,6 +741,7 @@ render :: proc(
 		end_group(renderer)
 	}
 	flush(renderer)
+	renderer.main_scissor = {}
 	text_end_frame(renderer)
 	gpu_regions_end_frame(renderer)
 	images_end_frame(renderer)

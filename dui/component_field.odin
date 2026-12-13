@@ -1705,6 +1705,7 @@ Field_Draw :: struct {
 	placeholder: string,
 	focused:     bool,
 	caret:       bool,
+	caret_wake:  f64,
 	empty:       bool,
 	multiline:   bool,
 	upstream:    bool,
@@ -1927,6 +1928,7 @@ field_draw :: proc(ui: ^UI, node: ^Node) {
 		)
 	}
 
+	wake(ui, field_draw.caret_wake)
 	if field_draw.caret {
 		caret := caret_pos(text_layout, field_draw.head, field_draw.upstream, field_draw.after)
 		caret_x := origin_x + caret.x - style.caret_width / 2
@@ -3117,6 +3119,7 @@ field_core :: proc(
 	}
 
 	caret_on := false
+	caret_wake: f64
 	composing := focused && len(edit_state.compose) > 0
 	caret_visible := focused && ui.window_focused && lo == hi && !composing
 	if caret_visible {
@@ -3131,8 +3134,7 @@ field_core :: proc(
 
 			until_toggle := period - cycle
 			if cycle < blink do until_toggle = blink - cycle
-			next := ui.time + until_toggle
-			wake(ui, next + 0.001)
+			caret_wake = ui.time + until_toggle + 0.001
 		}
 	}
 
@@ -3159,6 +3161,7 @@ field_core :: proc(
 		placeholder = tclone(ui, options.placeholder),
 		focused     = shown_focus || dropping,
 		caret       = caret_on,
+		caret_wake  = caret_wake,
 		empty       = len(display) == 0,
 		multiline   = multiline,
 		upstream    = upstream,

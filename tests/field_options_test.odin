@@ -388,3 +388,37 @@ field_text_style :: proc(t: ^testing.T) {
 	plain, _, _ = text_command(&harness, "big")
 	testing.expect_value(t, plain.size, 18)
 }
+
+@(test)
+clipped_animations_sleep_until_visible :: proc(t: ^testing.T) {
+	State :: struct {
+		offset:  f32,
+		text:    strings.Builder,
+		spinner: bool,
+	}
+	app :: proc(ui: ^dui.UI, data: rawptr) {
+		state := (^State)(data)
+		if dui.column(ui, {position = .Absolute, offset = {0, state.offset}}) {
+			dui.field(ui, &state.text, {label = "Search", width = dui.fixed(180)})
+			if state.spinner do dui.spinner(ui)
+		}
+	}
+	state: State
+	defer strings.builder_destroy(&state.text)
+	harness: dt.Harness
+	dt.start(&harness, app, &state)
+	defer dt.stop(&harness)
+
+	dt.click_on(&harness, .Text_Field, "Search")
+	focused := harness.ui.focus
+	testing.expect(t, focused != 0 && harness.out.wake_at > 0)
+	state.spinner = true
+	state.offset = 1000
+	dt.frame(&harness)
+	testing.expect_value(t, harness.ui.focus, focused)
+	testing.expect_value(t, harness.out.wake_at, 0)
+	state.offset = 0
+	state.spinner = false
+	dt.frame(&harness)
+	testing.expect(t, harness.out.wake_at > harness.time)
+}

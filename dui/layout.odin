@@ -200,7 +200,7 @@ measure_w :: proc(ui: ^UI, node_idx: i32) {
 					column_prefs[column] = max(column_prefs[column], child.pref_s)
 					column_mins[column] = max(column_mins[column], child.min_s)
 				}
-				column = (column + span) % column_count
+				column += span
 			}
 
 			for column_size, column_idx in ex.columns {
@@ -438,7 +438,7 @@ grid_tracks :: proc(ui: ^UI, node: ^Node, inner: f32) -> []f32 {
 			column_prefs[column] = max(column_prefs[column], child.pref_s)
 			column_mins[column] = max(column_mins[column], child.min_s)
 		}
-		column = (column + span) % column_count
+		column += span
 	}
 
 	for column_size, column_idx in ex.columns {
@@ -625,7 +625,7 @@ distribute_w :: proc(ui: ^UI, node_idx: i32) {
 			}
 
 			child.w = width
-			column = (column + span) % column_count
+			column += span
 		}
 	} else if node.dir == .Row && .Wrap not_in node.bits {
 		// Zero-allocation in-place flex distribution along row width.
@@ -1031,25 +1031,22 @@ grid_rows :: proc(ui: ^UI, node: ^Node) -> []f32 {
 
 	column := 0
 	row_h: f32
-	started := false
 	for child_idx := node.first; child_idx >= 0; child_idx = nodes[child_idx].next {
 		child := &nodes[child_idx]
 		if !in_flow(child) do continue
 
 		span := node_span(ui, child, column_count)
-		if column + span > column_count || (started && column == 0) {
+		if column + span > column_count {
 			append(&rows, row_h)
 			row_h = 0
 			column = 0
 		}
 
-		started = true
 		row_h = max(row_h, child.pref_s)
 		column += span
-		if column >= column_count do column = 0
 	}
 
-	if started do append(&rows, row_h)
+	if column > 0 do append(&rows, row_h)
 	return rows[:]
 }
 
@@ -1265,18 +1262,16 @@ distribute_h :: proc(ui: ^UI, node_idx: i32) {
 		column_count := max(1, len(tracks))
 		column := 0
 		row := 0
-		started := false
 		stretch := node.align == .Stretch
 		for child_idx := node.first; child_idx >= 0; child_idx = nodes[child_idx].next {
 			child := &nodes[child_idx]
 			if !in_flow(child) do continue
 
 			span := node_span(ui, child, column_count)
-			if column + span > column_count || (started && column == 0) {
-				if started do row += 1
+			if column + span > column_count {
+				row += 1
 				column = 0
 			}
-			started = true
 
 			row_h := child.pref_s
 			if row < len(row_heights) {
@@ -1292,7 +1287,6 @@ distribute_h :: proc(ui: ^UI, node_idx: i32) {
 			)
 
 			column += span
-			if column >= column_count do column = 0
 		}
 	} else if node.dir == .Column {
 		scroll_y := .Scroll_Y in node.flags
@@ -1459,29 +1453,22 @@ place :: proc(ui: ^UI, node_idx: i32) {
 		row_gap := row_gap_of(ui, node)
 		column := 0
 		row := 0
+		x := content_x
 		y := content_y
-		started := false
 		for child_idx := node.first; child_idx >= 0; child_idx = nodes[child_idx].next {
 			child := &nodes[child_idx]
 			if !in_flow(child) do continue
 
 			span := node_span(ui, child, column_count)
-			if column + span > column_count || (started && column == 0) {
-				if started {
-					finished_row_h: f32 = 0
-					if row < len(row_heights) {
-						finished_row_h = row_heights[row]
-					}
-					y += finished_row_h + row_gap
-					row += 1
+			if column + span > column_count {
+				x = content_x
+				if row < len(row_heights) {
+					y += row_heights[row] + row_gap
+				} else {
+					y += row_gap
 				}
+				row += 1
 				column = 0
-			}
-			started = true
-
-			x := content_x
-			for track_idx in 0 ..< column {
-				x += tracks[track_idx] + node.gap
 			}
 
 			row_h := child.h
@@ -1492,8 +1479,12 @@ place :: proc(ui: ^UI, node_idx: i32) {
 			child.x = x
 			child.y = y + align_off(node.align, row_h, child.h)
 
+			if column + span < column_count {
+				for track_idx in column ..< column + span {
+					x += tracks[track_idx] + node.gap
+				}
+			}
 			column += span
-			if column >= column_count do column = 0
 		}
 	} else if node.dir == .Row && .Wrap in node.bits {
 		wrap_height(ui, node, inner_w, true)

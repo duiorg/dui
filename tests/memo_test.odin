@@ -167,3 +167,40 @@ memo_gc_evicts_unused_entries :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, len(harness.ui.memos), 0)
 }
+
+@(test)
+memo_drops_hover_when_pointer_leaves :: proc(t: ^testing.T) {
+	state := Memo_App{version = 1, show_panel = true}
+	harness: dt.Harness
+	dt.start(&harness, memo_app, &state)
+	defer dt.stop(&harness)
+
+	dt.move(&harness, {700, 500})
+	resting := harness.ui.last_hash
+	button := dt.find(&harness, .Button, "Action")
+	dt.move(&harness, dt.center(button))
+	testing.expect(t, harness.ui.last_hash != resting, "button shows hover")
+	dt.move(&harness, {700, 500})
+	testing.expect_value(t, harness.ui.last_hash, resting)
+}
+
+@(test)
+memo_keeps_option_positions :: proc(t: ^testing.T) {
+	app :: proc(ui: ^dui.UI, data: rawptr) {
+		if dui.memo(ui, 1) {
+			(^int)(data)^ += 1
+			dui.leaf(ui, {role = .Option, label = "First"})
+			dui.leaf(ui, {role = .Option, label = "Second"})
+		}
+	}
+	builds: int
+	harness: dt.Harness
+	dt.start(&harness, app, &builds)
+	defer dt.stop(&harness)
+	before := builds
+	dt.frame(&harness)
+	testing.expect_value(t, builds, before)
+	option := dt.find(&harness, .Option, "Second")
+	testing.expect_value(t, option.pos, 2)
+	testing.expect_value(t, option.size, 2)
+}

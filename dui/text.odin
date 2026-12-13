@@ -117,9 +117,12 @@ evict_shapes :: proc(ui: ^UI) {
 	}
 
 	if len(dead_keys) > 0 {
-		if len(ui.shape_fast) > 0 do slice.zero(ui.shape_fast)
 		for key in dead_keys {
 			entry := ui.shapes[key]
+			if len(ui.shape_fast) > 0 {
+				slot := &ui.shape_fast[key & SHAPE_FAST_MASK]
+				if slot.entry == entry do slot^ = {}
+			}
 			delete_key(&ui.shapes, key)
 			if len(ui.shape_free) < SHAPE_FREE_CAP &&
 			   cap(entry.shaped.clusters) <= 128 &&

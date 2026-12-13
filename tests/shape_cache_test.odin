@@ -5,6 +5,31 @@ import dt "../dui/testing"
 import "core:strings"
 import "core:testing"
 
+@(test)
+shape_eviction_keeps_live_slots :: proc(t: ^testing.T) {
+	ui: dui.UI
+	dui.ui_init(&ui, {})
+	defer dui.ui_destroy(&ui)
+
+	for frame in 0 ..< dui.SHAPE_MAX_AGE + 1 {
+		dui.frame_begin(&ui, {400, 300}, f64(frame))
+		if frame == 0 do _ = dui.shape(&ui, 0, 14, "old")
+		_ = dui.shape(&ui, 0, 14, "current")
+		dui.frame_end(&ui)
+	}
+
+	dui.frame_begin(&ui, {400, 300}, f64(ui.frame))
+	slots := 0
+	for slot in ui.shape_fast {
+		if slot.entry == nil do continue
+		testing.expect(t, slot.entry == ui.shapes[slot.key])
+		slots += 1
+	}
+	testing.expect_value(t, slots, 1)
+	testing.expect_value(t, len(ui.shapes), 1)
+	dui.frame_end(&ui)
+}
+
 Long_Note :: struct {
 	text: strings.Builder,
 }

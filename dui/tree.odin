@@ -203,13 +203,7 @@ node_set_height :: #force_inline proc(ui: ^UI, node: ^Node, size: Size) {
 @(private)
 alloc_child :: #force_inline proc(ui: ^UI, parent: i32) -> i32 {
 	new_node_idx := i32(len(ui.nodes))
-	if int(new_node_idx) == cap(ui.nodes) {
-		reserve(&ui.nodes, max(cap(ui.nodes) * 2, 1024))
-	}
-	non_zero_resize(&ui.nodes, int(new_node_idx) + 1)
-
-	new_node := &ui.nodes[new_node_idx]
-	new_node^ = Node {
+	new_node := Node {
 		parent    = parent,
 		first     = -1,
 		last      = -1,
@@ -219,6 +213,7 @@ alloc_child :: #force_inline proc(ui: ^UI, parent: i32) -> i32 {
 		text_idx  = -1,
 		a11y_idx  = -1,
 	}
+	append(&ui.nodes, new_node)
 
 	if parent >= 0 {
 		parent_node := &ui.nodes[parent]

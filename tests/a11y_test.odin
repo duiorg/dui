@@ -94,3 +94,26 @@ custom_role_names :: proc(t: ^testing.T) {
 	dt.click_on(&harness, "project", "Alpha")
 	testing.expect_value(t, state.opened, 1)
 }
+
+@(test)
+descriptions_follow_reordered_and_hidden_targets :: proc(t: ^testing.T) {
+	app :: proc(ui: ^dui.UI, data: rawptr) {
+		button := dui.button(ui, "Save")
+		if (^bool)(data)^ do dui.text(ui, "Inserted")
+		hint := dui.text(ui, "Visible")
+		hidden: dui.Result
+		if dui.box(ui, {hidden = true}) {
+			hidden = dui.text(ui, "Hidden")
+		}
+		dui.describe(ui, button.id, hint.id, dui.Id(0xdead), hidden.id)
+	}
+	insert := false
+	harness: dt.Harness
+	dt.start(&harness, app, &insert)
+	defer dt.stop(&harness)
+	for flag in ([3]bool{false, true, false}) {
+		insert = flag
+		dt.frame(&harness)
+		testing.expect_value(t, dt.find(&harness, .Button, "Save").description, "Visible Hidden")
+	}
+}

@@ -161,14 +161,6 @@ heights_sum_block :: proc(heights: ^Row_Heights, block: int) {
 }
 
 @(private)
-heights_set :: proc(heights: ^Row_Heights, row: int, height: f32) {
-	if row < 0 || row >= len(heights.of) || heights.of[row] == height do return
-
-	heights.of[row] = height
-	heights_sum_block(heights, row / ROWS_BLOCK)
-}
-
-@(private)
 heights_index :: proc(heights: ^Row_Heights) {
 	if !heights.stale && len(heights.prefix) == len(heights.blocks) + 1 do return
 
@@ -615,7 +607,17 @@ rows_place :: proc(ui: ^UI, node_idx: i32) -> bool {
 
 	// After a width change a row keeps its old height until it is built again, so content and
 	// the thumb hold still through a live resize.
-	for built in state.built do heights_set(heights, built.index, ui.nodes[built.node].h)
+	block := -1
+	for built in state.built {
+		row := built.index
+		height := ui.nodes[built.node].h
+		if row < 0 || row >= len(heights.of) || heights.of[row] == height do continue
+
+		if block >= 0 && block != row / ROWS_BLOCK do heights_sum_block(heights, block)
+		block = row / ROWS_BLOCK
+		heights.of[row] = height
+	}
+	if block >= 0 do heights_sum_block(heights, block)
 
 	count := state.count
 	content := f64(pad.top + pad.bottom)

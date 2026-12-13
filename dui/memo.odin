@@ -315,7 +315,9 @@ memo_leave :: proc(ui: ^UI) {
 		}
 		for idx in mf.node_idx ..= node.end {
 			n := &ui.nodes[idx]
-			if n.flags & LIVE_FLAGS != {} || n.bits & LIVE_BITS != {} {
+			interacting :=
+				n.id == ui.hot || n.id == ui.active || n.id == ui.focus || n.id == ui.right_target
+			if interacting || n.flags & LIVE_FLAGS != {} || n.bits & LIVE_BITS != {} {
 				live = true
 				break
 			}
@@ -613,7 +615,7 @@ memo_record_a11y :: proc(ui: ^UI, node_idx: i32, a11y_start: int) {
 }
 
 @(private)
-memo_replay_a11y :: proc(ui: ^UI, node_idx: i32, parent: i32) {
+memo_replay_a11y :: proc(ui: ^UI, node_idx: i32, parent: i32, wf: ^A11y_Walk_Flags) {
 	node := &ui.nodes[node_idx]
 	cache, ok := ui.memos[node.id]
 	if !ok || len(cache.a11y) == 0 do return
@@ -629,6 +631,7 @@ memo_replay_a11y :: proc(ui: ^UI, node_idx: i32, parent: i32) {
 	non_zero_resize(&ui.a11y, base + len(cache.a11y))
 	for i in 0 ..< len(cache.a11y) {
 		a := cache.a11y[i]
+		if a.role in SET_ROLES || a.place.pos > 0 do wf.has_set = true
 		rel_p := cache.a11y_parents[i]
 		a.parent = parent if rel_p < 0 else i32(base) + rel_p
 		if moved && a.rect.w > 0 && a.rect.h > 0 {

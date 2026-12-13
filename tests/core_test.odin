@@ -194,6 +194,29 @@ layout_flex_grid_text :: proc(t: ^testing.T) {
 	)
 }
 
+@(test)
+grid_spans_wrap_at_track_boundaries :: proc(t: ^testing.T) {
+	ui: dui.UI
+	dui.ui_init(&ui, {})
+	defer dui.ui_destroy(&ui)
+
+	columns := []dui.Size{dui.fixed(20), dui.fixed(30), dui.fixed(40)}
+	ids: [4]dui.Id
+	dui.frame_begin(&ui, {400, 300}, 0)
+	if dui.grid(&ui, {columns = columns, gap = 2, row_gap = 3}) {
+		for span, i in ([4]int{2, 2, 1, 1}) {
+			_ = dui.leaf(&ui, {span = span, width = dui.fixed(10), height = dui.fixed(10)})
+			ids[i] = ui.last_id
+		}
+	}
+	dui.frame_end(&ui)
+
+	testing.expect_value(t, dui.rect_of(&ui, ids[0]), dui.Rect{0, 0, 10, 10})
+	testing.expect_value(t, dui.rect_of(&ui, ids[1]), dui.Rect{0, 13, 10, 10})
+	testing.expect_value(t, dui.rect_of(&ui, ids[2]), dui.Rect{54, 13, 10, 10})
+	testing.expect_value(t, dui.rect_of(&ui, ids[3]), dui.Rect{0, 26, 10, 10})
+}
+
 Idle_App :: struct {
 	frames:    int,
 	on:        bool,

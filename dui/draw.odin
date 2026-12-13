@@ -958,6 +958,15 @@ paint_backdrop :: proc(ui: ^UI) {
 }
 
 @(private)
+hash_svg :: #force_inline proc(hash: u64, command: ^Command) -> u64 {
+	xy := u64(transmute(u32)command.rect.x) | (u64(transmute(u32)command.rect.y) << 32)
+	wh := u64(transmute(u32)command.rect.w) | (u64(transmute(u32)command.rect.h) << 32)
+	co := u64(transmute(u32)command.color) | (u64(transmute(u32)command.opacity) << 32)
+	h := mix(hash ~ 0x909, xy)
+	return mix(h ~ wh, co ~ hash_string(command.text))
+}
+
+@(private)
 hash_commands :: proc(ui: ^UI) -> u64 {
 	zone(.Hash)
 
@@ -1027,11 +1036,7 @@ hash_commands :: proc(ui: ^UI) -> u64 {
 			hash = mix(hash ~ uv2, ro ~ u64(transmute(u32)command.color))
 			hash = mix(hash, hash_string(command.image))
 		case .Svg:
-			xy := u64(transmute(u32)command.rect.x) | (u64(transmute(u32)command.rect.y) << 32)
-			wh := u64(transmute(u32)command.rect.w) | (u64(transmute(u32)command.rect.h) << 32)
-			co := u64(transmute(u32)command.color) | (u64(transmute(u32)command.opacity) << 32)
-			hash = mix(hash ~ 0x909, xy)
-			hash = mix(hash ~ wh, co ~ hash_string(command.text))
+			hash = hash_svg(hash, &command)
 		case .Host:
 			xy := u64(transmute(u32)command.rect.x) | (u64(transmute(u32)command.rect.y) << 32)
 			wh := u64(transmute(u32)command.rect.w) | (u64(transmute(u32)command.rect.h) << 32)

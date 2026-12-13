@@ -353,12 +353,11 @@ collect_label_fast :: proc(ui: ^UI, node_idx: i32) -> string {
 described_text :: proc(ui: ^UI, ids: []Id) -> string {
 	builder := strings.builder_make(ui.temp)
 	for id in ids {
-		for &node, node_idx in ui.nodes {
-			if node.id != id do continue
-
-			collect_text(ui, i32(node_idx), &builder)
-			break
+		at := prev_find(ui, id)
+		if at < 0 || int(at) >= len(ui.nodes) || ui.nodes[at].id != id {
+			at = find_node(ui, id)
 		}
+		if at >= 0 do collect_text(ui, at, &builder)
 	}
 
 	return strings.to_string(builder)
@@ -423,7 +422,7 @@ a11y_walk :: proc(
 	if .Hidden_A11y in node.flags do return
 	if wf.has_menus && !hosted && node_idx in ui.a11y_menus do return
 	if !folded && .Memo_Hit in node.bits {
-		memo_replay_a11y(ui, node_idx, parent)
+		memo_replay_a11y(ui, node_idx, parent, wf)
 		return
 	}
 	is_memo_rec := !folded && .Memo_Record in node.bits
@@ -470,10 +469,7 @@ a11y_walk :: proc(
 			clip = ui.previous[node_idx].clip
 		}
 		a11y_idx := i32(len(ui.a11y))
-		if int(a11y_idx) == cap(ui.a11y) {
-			reserve(&ui.a11y, max(cap(ui.a11y) * 2, 256))
-		}
-		resize(&ui.a11y, int(a11y_idx) + 1)
+		append(&ui.a11y, A11y_Node{})
 		a11y_node := &ui.a11y[a11y_idx]
 		if info_ptr != nil {
 			a11y_node.info = info_ptr^
