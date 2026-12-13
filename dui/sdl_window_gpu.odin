@@ -59,6 +59,10 @@ window_frame_begin :: proc(win: ^Window, busy := false, start := -1.0) {
 // the window needs it, or the last paint was left incomplete. Returns whether it painted.
 window_paint :: proc(win: ^Window, out: ^Output, commands: []Command = nil) -> bool {
 	if win.gpu_device == nil || win.headless do return false
+	if window_paused(win) {
+		if out.changed do win.painted = false
+		return false
+	}
 	if !out.changed && win.painted do return false
 
 	commands := commands
@@ -121,15 +125,21 @@ window_repaint :: proc(win: ^Window) {
 @(private)
 IDLE_TRIM_NS :: 2_000 * NS_PER_MS
 @(private)
-OCCLUDED_TRIM_NS :: 1_500 * NS_PER_MS
+OCCLUDED_TRIM_NS :: 500 * NS_PER_MS
 
 // Milliseconds until this window's GPU resources should be trimmed for idleness, or -1 if none.
 @(private)
 window_trim_wait :: proc(win: ^Window) -> i32 {
 	if win.gpu_device == nil || win.idle_trimmed || win.last_paint_ns == 0 do return -1
 
-	flags := sdl.GetWindowFlags(win.window)
-	delay := u64(OCCLUDED_TRIM_NS) if flags & {.OCCLUDED, .MINIMIZED, .HIDDEN} != {} else u64(IDLE_TRIM_NS)
+	flags: sdl.WindowFlags
+	if win.window != nil do flags = sdl.GetWindowFlags(win.window)
+	hidden :=
+		win.minimized ||
+		win.hidden ||
+		win.occluded ||
+		flags & {.OCCLUDED, .MINIMIZED, .HIDDEN} != {}
+	delay := u64(OCCLUDED_TRIM_NS) if hidden else u64(IDLE_TRIM_NS)
 	now_ns := sdl.GetTicksNS()
 	if now_ns <= win.last_paint_ns do return i32(delay / NS_PER_MS)
 	elapsed := now_ns - win.last_paint_ns

@@ -578,31 +578,181 @@ opacity_group_bounds :: proc(renderer: ^dui.Renderer) {
 	}
 }
 
+// Occluded, minimized, and hidden windows pause GPU painting and repaint on expose/restore/show,
+// while unfocused-but-visible windows and intentionally offscreen hidden windows keep painting.
+window_visibility_pauses_paint :: proc() {
+	sdl_win := sdl.CreateWindow("dui vis test", 160, 120, {.HIDDEN})
+	if sdl_win == nil do return
+	defer sdl.DestroyWindow(sdl_win)
+
+	ui: dui.UI
+	dui.ui_init(&ui, {})
+	defer dui.ui_destroy(&ui)
+
+	win: dui.Window
+	win.fixed_prefs = true
+	dui.window_attach(&win, sdl_win, &ui)
+	defer dui.window_detach(&win)
+	if !dui.window_gpu_open(&win) do return
+
+	frame_num := 0
+	build_frame :: proc(ui: ^dui.UI, n: int) -> ^dui.Output {
+		dui.frame_begin(ui, {160, 120}, f64(n) * 0.1)
+		c := u8((n * 37) % 255)
+		dui.leaf(ui, {width = dui.fixed(40), height = dui.fixed(40), fill = {c, 80, 160, 255}})
+		return dui.frame_end(ui)
+	}
+
+	// Intentionally hidden offscreen window keeps painting.
+	expect(win.offscreen, "hidden window starts offscreen")
+	expect(ui.window_visible, "offscreen window reports visible")
+	frame_num += 1
+	expect(dui.window_paint(&win, build_frame(&ui, frame_num)), "offscreen first paint")
+	frame_num += 1
+	expect(dui.window_paint(&win, build_frame(&ui, frame_num)), "offscreen subsequent paint")
+
+	// Simulate an on-screen window (detach SDL .HIDDEN flag from visibility query while keeping
+	// the hidden test window off the desktop).
+	saved_win := win.window
+	win.window = nil
+	defer win.window = saved_win
+	win.offscreen = false
+	win.hidden = false
+	win.occluded = false
+	win.minimized = false
+
+	// Unfocused but visible window keeps painting.
+	ev := sdl.Event{type = .WINDOW_FOCUS_LOST}
+	_ = dui.window_event(&win, &ev)
+	expect(!ui.window_focused && ui.window_visible, "unfocused window stays visible")
+	frame_num += 1
+	expect(dui.window_paint(&win, build_frame(&ui, frame_num)), "unfocused window still paints")
+
+	// Occluded window skips painting and marks dirty; expose repaints immediately.
+	ev = sdl.Event{type = .WINDOW_OCCLUDED}
+	_ = dui.window_event(&win, &ev)
+	expect(!ui.window_visible, "occluded window is not visible")
+	frame_num += 1
+	expect(!dui.window_paint(&win, build_frame(&ui, frame_num)), "occluded window skips paint")
+	expect(!win.painted, "skipped occluded change leaves window needing repaint")
+	ev = sdl.Event{type = .WINDOW_EXPOSED}
+	expect(.Repaint in dui.window_event(&win, &ev), "expose asks for repaint")
+	expect(ui.window_visible, "exposed window is visible again")
+	frame_num += 1
+	expect(dui.window_paint(&win, build_frame(&ui, frame_num)), "exposed window repaints")
+
+	// Minimized window skips painting; restore repaints immediately.
+	ev = sdl.Event{type = .WINDOW_MINIMIZED}
+	_ = dui.window_event(&win, &ev)
+	expect(!ui.window_visible, "minimized window is not visible")
+	frame_num += 1
+	expect(!dui.window_paint(&win, build_frame(&ui, frame_num)), "minimized window skips paint")
+	ev = sdl.Event{type = .WINDOW_RESTORED}
+	expect(.Repaint in dui.window_event(&win, &ev), "restore asks for repaint")
+	expect(ui.window_visible, "restored window is visible again")
+	frame_num += 1
+	expect(dui.window_paint(&win, build_frame(&ui, frame_num)), "restored window repaints")
+
+	// Hidden window skips painting; show repaints immediately.
+	ev = sdl.Event{type = .WINDOW_HIDDEN}
+	_ = dui.window_event(&win, &ev)
+	expect(!ui.window_visible, "hidden window is not visible")
+	frame_num += 1
+	expect(!dui.window_paint(&win, build_frame(&ui, frame_num)), "hidden window skips paint")
+	ev = sdl.Event{type = .WINDOW_SHOWN}
+	expect(.Repaint in dui.window_event(&win, &ev), "show asks for repaint")
+	expect(ui.window_visible, "shown window is visible again")
+	frame_num += 1
+	expect(dui.window_paint(&win, build_frame(&ui, frame_num)), "shown window repaints")
+}
+
+// A wake_from_thread event when Config.poll returns false skips building and painting a frame.
+wake_poll_skips_when_false :: proc() {
+	Poll_State :: struct {
+		polls:          int,
+		builds:         int,
+		builds_at_mark: int,
+		builds_after:   int,
+		value:          int,
+	}
+	state: Poll_State
+	_ = sdl.SetHint(sdl.HINT_MAC_BACKGROUND_APP, "1")
+	config := dui.Config {
+		title = "dui wake poll test",
+		size = {160, 120},
+		hidden = true,
+		quit_on_close = true,
+		poll_every = 0.01,
+		poll = proc(ui: ^dui.UI, data: rawptr) -> bool {
+			s := (^Poll_State)(data)
+			s.polls += 1
+			switch s.polls {
+			case 1:
+				// Let initial SDL window-creation events drain.
+				return false
+			case 2:
+				s.builds_at_mark = s.builds
+				dui.wake_from_thread(ui)
+				return false
+			case 3, 4, 5:
+				// Repeated bare wakes with poll == false must not trigger any UI build.
+				dui.wake_from_thread(ui)
+				return false
+			case 6:
+				s.builds_after = s.builds
+				s.value = 42
+				return true
+			case:
+				ev := sdl.Event{type = .QUIT}
+				_ = sdl.PushEvent(&ev)
+				return false
+			}
+		},
+	}
+	app :: proc(ui: ^dui.UI, s: ^Poll_State) {
+		s.builds += 1
+		dui.leaf(ui, {width = dui.fixed(40), height = dui.fixed(40), fill = {u8(s.value), 80, 160, 255}})
+	}
+	_ = dui.run(config, app, &state)
+	expect(
+		state.builds_after == state.builds_at_mark,
+		fmt.tprintf("bare wakes with poll==false ran %d extra builds", state.builds_after - state.builds_at_mark),
+	)
+	expect(
+		state.builds == state.builds_after + 1,
+		fmt.tprintf("poll==true ran %d builds, want 1", state.builds - state.builds_after),
+	)
+}
+
 main :: proc() {
-	if !sdl.Init({.VIDEO}) {
-		fmt.eprintln("gpu test skipped:", sdl.GetError())
-		return
-	}
-	defer sdl.Quit()
+	{
+		if !sdl.Init({.VIDEO}) {
+			fmt.eprintln("gpu test skipped:", sdl.GetError())
+			return
+		}
+		defer sdl.Quit()
 
-	renderer: dui.Renderer
-	if !dui.offscreen_init(&renderer) {
-		fmt.eprintln("gpu test skipped: no GPU device")
+		renderer: dui.Renderer
+		if !dui.offscreen_init(&renderer) {
+			fmt.eprintln("gpu test skipped: no GPU device")
+			dui.offscreen_destroy(&renderer)
+			return
+		}
+
+		draw_into_target(&renderer)
+		glyphs_draw(&renderer)
+		glyphs_retry_after_budget(&renderer)
+		pass_keeps_order(&renderer)
+		gpu_region_order(&renderer)
+		gpu_box_draws_without_input(&renderer)
+		read_later(&renderer)
+		renderer_images(&renderer)
+		transform_draws(&renderer)
+		opacity_group_bounds(&renderer)
 		dui.offscreen_destroy(&renderer)
-		return
+		window_visibility_pauses_paint()
 	}
-
-	draw_into_target(&renderer)
-	glyphs_draw(&renderer)
-	glyphs_retry_after_budget(&renderer)
-	pass_keeps_order(&renderer)
-	gpu_region_order(&renderer)
-	gpu_box_draws_without_input(&renderer)
-	read_later(&renderer)
-	renderer_images(&renderer)
-	transform_draws(&renderer)
-	opacity_group_bounds(&renderer)
-	dui.offscreen_destroy(&renderer)
+	wake_poll_skips_when_false()
 
 	if failures > 0 do os.exit(1)
 	fmt.println("gpu api: all checks passed")

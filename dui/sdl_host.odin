@@ -208,7 +208,14 @@ host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 	} else if !window_gpu_open(&host.win, host_gpu_setup, host) {
 		return false
 	}
-	if shown do _ = sdl.ShowWindow(host.window)
+	when DUI_TEST do host.win.ignore_occlusion = host.script.active && !host.script.activates
+	if shown {
+		_ = sdl.ShowWindow(host.window)
+		host.win.offscreen = false
+		host.win.hidden = false
+		host.win.occluded = false
+		window_sync_visible(&host.win)
+	}
 
 	when DUI_TRACE do trace_open(host)
 	return true
@@ -448,7 +455,14 @@ extra_open :: proc(host: ^Sdl_Host) -> ^Sdl_Host {
 		free(extra)
 		return nil
 	}
-	if shown do _ = sdl.ShowWindow(extra.window)
+	when DUI_TEST do extra.win.ignore_occlusion = host.win.ignore_occlusion
+	if shown {
+		_ = sdl.ShowWindow(extra.window)
+		extra.win.offscreen = false
+		extra.win.hidden = false
+		extra.win.occluded = false
+		window_sync_visible(&extra.win)
+	}
 	append(&host.windows, extra)
 	return extra
 }
@@ -568,8 +582,34 @@ extra_frames :: proc(host: ^Sdl_Host) {
 			extra_close(extra)
 			continue
 		}
+		if window_paused(&extra.win) && !host_paused_input(extra) {
+			_ = window_trim_if_idle(&extra.win)
+			continue
+		}
 		frame(extra)
 	}
+}
+
+// Even while occluded/minimized, run a CPU frame (without GPU paint) when real input
+// arrived (e.g. an a11y press, close/quit prompt, file drop, or closed file panel).
+@(private)
+host_paused_input :: proc(h: ^Sdl_Host) -> bool {
+	return(
+		has_input(&h.ui) ||
+		h.ui.shell.close_requested ||
+		h.ui.shell.quit_requested ||
+		h.ui.shell.panel_done ||
+		len(h.ui.shell.incoming) > 0
+	)
+}
+
+@(private)
+any_window_active :: proc(host: ^Sdl_Host) -> bool {
+	if !window_paused(&host.win) do return true
+	for extra in host.windows {
+		if !window_paused(&extra.win) do return true
+	}
+	return false
 }
 
 // How long the loop may sleep before some window needs a frame; -1 waits for an event.
@@ -577,6 +617,7 @@ extra_frames :: proc(host: ^Sdl_Host) {
 extra_timeout :: proc(host: ^Sdl_Host, timeout: i32) -> i32 {
 	timeout := timeout
 	for extra in host.windows {
+		if window_paused(&extra.win) do continue
 		if extra.out == nil || extra.out.rerun || extra.want_windows > 0 {
 			return 0
 		}
@@ -603,6 +644,10 @@ extra_timeout :: proc(host: ^Sdl_Host, timeout: i32) -> i32 {
 @(private)
 extra_all_quiet :: proc(host: ^Sdl_Host) -> bool {
 	for extra in host.windows {
+		if window_paused(&extra.win) {
+			if host_paused_input(extra) do return false
+			continue
+		}
 		if extra.out == nil || extra.out.rerun || extra.more_frames || extra.out.next_frame {
 			return false
 		}
@@ -750,7 +795,7 @@ frame :: proc(host: ^Sdl_Host) {
 		host.stats.paints += 1
 		host.paints += 1
 		host.paint_at = now(host)
-	} else if !host.more_frames && !out.next_frame {
+	} else if window_paused(&host.win) || (!host.more_frames && !out.next_frame) {
 		allow_trim := true
 		when DUI_TEST {
 			if host.script.record.on || host.script.pending_shot != "" {

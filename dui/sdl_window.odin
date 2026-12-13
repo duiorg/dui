@@ -56,9 +56,17 @@ Window :: struct {
 	last_paint_ns:   u64,
 	idle_trimmed:    bool,
 	// No display is attached (a closed lid, a headless Mac): nothing is painted.
-	headless:        bool,
+	headless:         bool,
+	// Opened hidden (Config.hidden or a hidden test script): keeps painting offscreen.
+	offscreen:        bool,
+	// Visibility tracked from SDL window events/flags so occluded/minimized/hidden windows pause.
+	occluded:         bool,
+	minimized:        bool,
+	hidden:           bool,
+	// Non-activated test script windows open behind desktop windows and ignore .OCCLUDED.
+	ignore_occlusion: bool,
 	// Scripts simulate the last display going away.
-	detached:        bool,
+	detached:         bool,
 	// Runs between rendering and presenting, e.g. to take a screenshot.
 	on_rendered:     proc(win: ^Window),
 }
@@ -110,7 +118,42 @@ window_attach :: proc(win: ^Window, window: ^sdl.Window, ui: ^UI) {
 	ui.app_menu.native_toolbar = NATIVE_TOOLBAR
 	window_platform_attach(win)
 	ui.density = window_density(win)
+	flags := sdl.GetWindowFlags(window)
+	win.offscreen = .HIDDEN in flags
+	win.minimized = .MINIMIZED in flags
+	win.hidden = .HIDDEN in flags
+	win.occluded = .OCCLUDED in flags
+	window_sync_visible(win)
 	a11y_attach(win)
+}
+
+@(private)
+window_sync_visible :: proc(win: ^Window) -> (became_visible: bool) {
+	if win.ui == nil do return false
+	was := win.ui.window_visible
+	visible := !win.minimized && !win.hidden && !win.occluded
+	if win.offscreen {
+		visible = true
+	} else if win.ignore_occlusion {
+		visible = !win.minimized && !win.hidden
+	}
+	input_window_visible(win.ui, visible)
+	return !was && visible
+}
+
+// True when the window cannot be seen and has already painted once, so frames, polls,
+// animations and GPU paints pause until it becomes visible again.
+@(private)
+window_paused :: proc(win: ^Window) -> bool {
+	if win.offscreen || win.last_paint_ns == 0 do return false
+	if win.minimized || win.hidden do return true
+	if !win.ignore_occlusion && win.occluded do return true
+	if win.window != nil {
+		flags := sdl.GetWindowFlags(win.window)
+		if flags & {.MINIMIZED, .HIDDEN} != {} do return true
+		if !win.ignore_occlusion && .OCCLUDED in flags do return true
+	}
+	return false
 }
 
 // scale stands in for the real display scale when script mode simulates one.
@@ -325,7 +368,51 @@ window_input :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 		window_titlebar_restyle(win)
 		return {.Repaint}
 
-	case .WINDOW_EXPOSED:
+	case .WINDOW_OCCLUDED:
+		win.occluded = true
+		window_sync_visible(win)
+
+	case .WINDOW_MINIMIZED:
+		win.minimized = true
+		window_sync_visible(win)
+
+	case .WINDOW_HIDDEN:
+		win.hidden = true
+		window_sync_visible(win)
+
+	case .WINDOW_SHOWN:
+		win.offscreen = false
+		win.hidden = false
+		if win.window != nil && .OCCLUDED not_in sdl.GetWindowFlags(win.window) {
+			win.occluded = false
+		}
+		window_sync_visible(win)
+		return {.Repaint}
+
+	case .WINDOW_MAXIMIZED:
+		was_minimized := win.minimized
+		win.minimized = false
+		if win.window != nil && .OCCLUDED not_in sdl.GetWindowFlags(win.window) {
+			win.occluded = false
+		}
+		if window_sync_visible(win) || was_minimized {
+			return {.Repaint}
+		}
+
+	// Windows doesn't always expose a restored window.
+	case .WINDOW_EXPOSED, .WINDOW_RESTORED:
+		if event.type == .WINDOW_RESTORED {
+			win.minimized = false
+			if win.window != nil && .OCCLUDED not_in sdl.GetWindowFlags(win.window) {
+				win.occluded = false
+			}
+		} else {
+			win.occluded = false
+			if win.window != nil && .MINIMIZED not_in sdl.GetWindowFlags(win.window) {
+				win.minimized = false
+			}
+		}
+		window_sync_visible(win)
 		return {.Repaint}
 
 	case .WINDOW_DISPLAY_CHANGED, .DISPLAY_ADDED, .DISPLAY_REMOVED:
@@ -469,6 +556,8 @@ window_close :: proc(win: ^Window) -> Window_Changes {
 	if win.quit_on_close do return {.Quit}
 
 	_ = sdl.HideWindow(win.window)
+	win.hidden = true
+	window_sync_visible(win)
 	input_window_focus(win.ui, false)
 	return {}
 }
