@@ -124,7 +124,8 @@ export def items [] {
 			not_wayland: "a Wayland client can't place its windows (window:move)"
 			rule: "Cascading new windows offsets from the key window and wraps back; a new window does not open exactly on top of another unless restored"
 			app: "sy-108"
-			steps: 'window:move|300,300;idle;window:new;idle;expect-windows:2;expect-window-pos:>=301,>=301'
+			# Low enough coordinates that the second window fits a small screen instead of wrapping.
+			steps: 'window:move|50,50;idle;window:new;idle;expect-windows:2;expect-window-pos:>=51,>=51'
 			needs: "dui runs one window; window:new is a proposed step"
 		}
 		{

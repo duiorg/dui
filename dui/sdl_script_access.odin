@@ -1317,6 +1317,13 @@ check_ax_rule :: proc(host: ^Sdl_Host, step, rule: string) {
 
 			if !visible(node) || (node.rect.w >= 24 && node.rect.h >= 24) do continue
 
+			// A scroll bar's arrows are the system's size; the wheel, keys and track do the same.
+			node_idx := ui_index(ui, node.id)
+			if node_idx >= 0 {
+				parent_idx := ui.nodes[node_idx].parent
+				if parent_idx >= 0 && scrollbar_part(ui.nodes[parent_idx].id, node.id) do continue
+			}
+
 			center := Vec2{node.rect.x + node.rect.w / 2, node.rect.y + node.rect.h / 2}
 			area := Rect{center.x - 12, center.y - 12, 24, 24}
 			for other in nodes {
