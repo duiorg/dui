@@ -64,12 +64,12 @@ jobs:
       matrix:
         include:
           - arch: amd64
-            runner: blacksmith-2vcpu-ubuntu-2404
+            runner: ubuntu-24.04
           - arch: arm64
-            runner: blacksmith-2vcpu-ubuntu-2404-arm
+            runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v7
       - uses: hustcer/setup-nu@v3
         with:
           version: ${{ env.NU_VERSION }}
@@ -108,7 +108,7 @@ jobs:
           if-no-files-found: error
 
   windows:
-    runs-on: blacksmith-4vcpu-windows-2025
+    runs-on: windows-2025
     env:
       LIBS_CACHE: ${{ github.workspace }}\build\libs-cache
     steps:
@@ -215,7 +215,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-    runs-on: blacksmith-4vcpu-windows-2025
+    runs-on: windows-2025
     env:
       LIBS_CACHE: ${{ github.workspace }}\build\libs-cache
     steps:
@@ -239,7 +239,7 @@ jobs:
             deps/.cache/windows/accesskit
           key: deps-windows-amd64-${{ steps.deps.outputs.stamp }}-${{ hashFiles('deps/accesskit.nu') }}
       - name: Behaviours
-        run: nu tests/windows/test.nu behaviours --threads 3 --shard ${{ matrix.shard }}/4
+        run: nu tests/windows/test.nu behaviours --threads 2 --shard ${{ matrix.shard }}/4
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
@@ -250,11 +250,11 @@ jobs:
 
   zip:
     needs: [macos, linux, windows]
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - uses: useblacksmith/checkout@v1
+      - uses: actions/checkout@v7
       - uses: hustcer/setup-nu@v3
         with:
           version: ${{ env.NU_VERSION }}
