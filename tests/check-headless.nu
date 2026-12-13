@@ -4,7 +4,7 @@ use std/assert
 use windows/lavapipe.nu use-lavapipe
 use script-results.nu script-complete
 
-def main [--headless-only] {
+def main [--headless-only, --reuse-e2e] {
 	cd ($env.FILE_PWD | path join ..)
 	let os = $nu.os-info.name
 	if $os == windows { use-lavapipe }
@@ -20,17 +20,26 @@ def main [--headless-only] {
 
 	# Accessibility, scroll, selection, platform-specific rename, drag, tab and composition.
 	let ids = [AX-002 AX-069 AX-102 AX-104 CO-101 CO-133 FO-001 SY-236]
-	# Build once so the first mode doesn't pay for compiling the gallery in the comparison.
+	# E2E builds the same gallery with the same flags. Keep the timestamp so the
+	# runner can still rebuild it if the sources have changed.
+	if $reuse_e2e {
+		let exe = if $os == windows { ".exe" } else { "" }
+		let bin = $out | path dirname
+		mkdir $"($out)/bin"
+		cp --preserve [mode timestamps] $"($bin)/gallery-test($exe)" $"($out)/bin/gallery($exe)"
+	}
 	let build_start = date now
 	^nu tests/behaviours.nu --headless-only --build-only ...$ids
-	print $"Gallery build took ((date now) - $build_start)"
+	print $"Gallery preparation took ((date now) - $build_start)"
+	# Eight simultaneous software renderers can exhaust the per-script time
+	# limit on two-core runners. Give both modes the same single worker.
 	let fast_start = date now
-	^nu tests/behaviours.nu --headless-only ...$ids
+	^nu tests/behaviours.nu --threads 1 --headless-only ...$ids
 	print $"Headless behaviours took ((date now) - $fast_start)"
 	let fast = assertions $out $ids headless
 	if $headless_only { return }
 	let rendered_start = date now
-	^nu tests/behaviours.nu --headless-only --rendered ...$ids
+	^nu tests/behaviours.nu --threads 1 --headless-only --rendered ...$ids
 	print $"Rendered behaviours took ((date now) - $rendered_start)"
 	assert equal $fast (assertions $out $ids rendered)
 }

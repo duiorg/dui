@@ -92,7 +92,7 @@ jobs:
       - name: Test (unit, GPU and e2e on lavapipe under Xvfb)
         run: nu tests/linux/linux.nu nu tests/linux/test.nu
       - name: Compare headless and rendered behaviours
-        run: nu tests/linux/linux.nu nu tests/check-headless.nu
+        run: nu tests/linux/linux.nu nu tests/check-headless.nu --reuse-e2e
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -165,10 +165,10 @@ jobs:
           path: build/windows/e2e
 
       - name: Compare headless and rendered behaviours
-        run: nu tests/check-headless.nu
+        run: nu tests/check-headless.nu --reuse-e2e
       - name: Full Windows behaviours
         if: inputs.windows_behaviours
-        run: nu tests/windows/test.nu behaviours
+        run: nu tests/windows/test.nu behaviours --threads 2
       - uses: actions/upload-artifact@v7
         if: failure() || inputs.windows_behaviours
         with:

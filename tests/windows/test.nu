@@ -11,6 +11,9 @@ use warp.nu use-warp
 def main [--d3d12] {
 	if $d3d12 { use-warp }
 	prepare $d3d12
+	# The standalone shader probe uses vendor:sdl3. It needs the DLL beside
+	# build/windows/d3d12.exe even when the inbox WARP probe ran in build/.
+	if $d3d12 { cp (^odin root | str trim | path join vendor sdl3 SDL3.dll) build/windows/ }
 	let tests = $env.PWD | path join build windows tests.exe
 	# On Arm, Windows translates a new x64 binary while it first runs, slowly enough to fail the
 	# timing tests (a decoder deadline, the scheduler's floor); so there that run only warms it up.
