@@ -429,6 +429,7 @@ bbox_union :: #force_inline proc(dst: ^[4]f32, src: [4]f32) {
 	dst[3] = max(dst[3], src[3])
 }
 
+// damage is x, y, w, h in whole device px.
 @(private)
 prepare_damage :: proc(
 	renderer: ^Renderer,
@@ -438,7 +439,7 @@ prepare_damage :: proc(
 	w, h: u32,
 ) -> (
 	damage: [4]f32,
-	use_partial: bool,// x, y, w, h in whole device px
+	use_partial: bool,
 	can_cache: bool,
 ) {
 	when ODIN_OS != .Darwin {

@@ -205,4 +205,4 @@ run = 'mkdir build api; odin run scripts/api -vet -out:build/api -- dui | save -
 [tasks.format]
 description = "Format the Odin sources"
 shell = "nu -c"
-run = "git ls-files '*.odin' ':!dui/libs' | lines | par-each {|f| odinfmt -w $f o> /dev/null } | ignore"
+run = "odinfmt -w ."
