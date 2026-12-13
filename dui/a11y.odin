@@ -603,7 +603,8 @@ a11y_walk :: proc(
 @(private)
 a11y_node_hash :: #force_inline proc(n: ^A11y_Node) -> u64 {
 	// Hot fields present on every node (id, parent, role, states, clickable, rect, label).
-	pr := u64(u32(n.parent)) | (u64(n.role) << 32) | (u64(n.clickable) << 40) | (u64(n.search) << 41)
+	pr :=
+		u64(u32(n.parent)) | (u64(n.role) << 32) | (u64(n.clickable) << 40) | (u64(n.search) << 41)
 	h := mix(u64(n.id), pr ~ (u64(transmute(u32)n.states) << 32))
 	r1 := u64(transmute(u32)n.rect.x) | (u64(transmute(u32)n.rect.y) << 32)
 	r2 := u64(transmute(u32)n.rect.w) | (u64(transmute(u32)n.rect.h) << 32)
@@ -621,8 +622,16 @@ a11y_node_hash :: #force_inline proc(n: ^A11y_Node) -> u64 {
 	if len(n.shortcut) > 0 do h = mix(h ~ 0x66, hash_string(n.shortcut))
 
 	// Cold relations & enum flags.
-	if len(n.described_by) > 0 || n.labelled_by != 0 || n.controls != 0 || n.error != 0 || n.active != 0 {
-		rel := u64(len(n.described_by)) ~ (u64(n.labelled_by) << 1) ~ (u64(n.controls) << 2) ~ (u64(n.error) << 3)
+	if len(n.described_by) > 0 ||
+	   n.labelled_by != 0 ||
+	   n.controls != 0 ||
+	   n.error != 0 ||
+	   n.active != 0 {
+		rel :=
+			u64(len(n.described_by)) ~
+			(u64(n.labelled_by) << 1) ~
+			(u64(n.controls) << 2) ~
+			(u64(n.error) << 3)
 		h = mix(h ~ 0x77, rel)
 		if n.active != 0 do h = mix(h ~ 0x78, u64(n.active))
 		for target in n.described_by do h = mix(h, u64(target))
@@ -679,10 +688,18 @@ a11y_node_hash :: #force_inline proc(n: ^A11y_Node) -> u64 {
 	   place.row_span != 0 ||
 	   place.col_span != 0 ||
 	   place.sort != .None {
-		p1 := u64(u16(place.level)) | (u64(u16(place.pos)) << 16) | (u64(u16(place.set_size)) << 32) | (u64(place.sort) << 48)
+		p1 :=
+			u64(u16(place.level)) |
+			(u64(u16(place.pos)) << 16) |
+			(u64(u16(place.set_size)) << 32) |
+			(u64(place.sort) << 48)
 		p2 := u64(u32(place.row)) | (u64(u32(place.col)) << 32)
 		p3 := u64(u32(place.rows)) | (u64(u32(place.cols)) << 32)
-		p4 := u64(u16(n.pos)) | (u64(u16(n.size)) << 16) | (u64(u16(place.row_span)) << 32) | (u64(u16(place.col_span)) << 48)
+		p4 :=
+			u64(u16(n.pos)) |
+			(u64(u16(n.size)) << 16) |
+			(u64(u16(place.row_span)) << 32) |
+			(u64(u16(place.col_span)) << 48)
 		h = mix(h ~ p1, p2)
 		h = mix(h ~ p3, p4)
 	}
