@@ -165,27 +165,24 @@ run_host :: proc(config: Config, app: App_Proc, data: rawptr) -> int {
 		defer script_discount(host, loop_start, waited)
 		frame_pool()
 		timeout: i32 = -1
-		main_paused := window_paused(&host.win)
-		if !main_paused {
-			if host.out.rerun {
-				timeout = 0
-			} else if host.more_frames || host.out.next_frame {
-				timeout = window_frame_wait(&host.win)
-			}
-
-			if host.out.wake_at > 0 {
-				wake_ms := i32((host.out.wake_at - now(host)) * 1000) + 1
-				wake_timeout := max(wake_ms, 0)
-				if timeout < 0 {
-					timeout = wake_timeout
-				} else {
-					timeout = min(timeout, wake_timeout)
-				}
-			}
+		if host.out.rerun {
+			timeout = 0
+		} else if host.more_frames || host.out.next_frame {
+			timeout = window_frame_wait(&host.win)
 		}
-		if host.config.poll != nil && host.config.poll_every > 0 && any_window_active(host) {
+		if host.config.poll != nil && host.config.poll_every > 0 {
 			poll_ms := i32(host.config.poll_every * 1000)
 			timeout = poll_ms if timeout < 0 else min(timeout, poll_ms)
+		}
+
+		if host.out.wake_at > 0 {
+			wake_ms := i32((host.out.wake_at - now(host)) * 1000) + 1
+			wake_timeout := max(wake_ms, 0)
+			if timeout < 0 {
+				timeout = wake_timeout
+			} else {
+				timeout = min(timeout, wake_timeout)
+			}
 		}
 
 		when DUI_TEST {
@@ -237,10 +234,8 @@ run_host :: proc(config: Config, app: App_Proc, data: rawptr) -> int {
 		}
 		when DUI_TRACE do trace_work_start(host)
 		only_moves := got_event
-		only_wakes := got_event
 		if got_event {
 			only_moves = event.type == .MOUSE_MOTION
-			only_wakes = u32(event.type) == host.win.wake_event && event.user.code == 0
 			dispatch(host, &event)
 			for sdl.PollEvent(&event) {
 				if splits_click(host, &event) {
@@ -249,40 +244,15 @@ run_host :: proc(config: Config, app: App_Proc, data: rawptr) -> int {
 					break
 				}
 				only_moves &&= event.type == .MOUSE_MOTION
-				only_wakes &&= u32(event.type) == host.win.wake_event && event.user.code == 0
 				dispatch(host, &event)
 			}
 		}
 
 		if host.quit do break
 
-		main_paused = window_paused(&host.win)
-		active := any_window_active(host)
-		polled := active && host.config.poll != nil && host.config.poll(&host.ui, host.data)
-		due := !main_paused && host.out.wake_at > 0 && now(host) >= host.out.wake_at
-		decoder := host.win.gpu.images.decoder
-		images_ready := !main_paused && decoder != nil && decoder.started && decode_done_count(decoder) > 0
-		event_needs_frame := got_event
-		if only_wakes &&
-		   host.config.poll != nil &&
-		   !polled &&
-		   !host_paused_input(host) &&
-		   !images_ready &&
-		   !host.ui.dirty &&
-		   !host.ui.repaint {
-			event_needs_frame = false
-		}
-		if main_paused {
-			event_needs_frame = host_paused_input(host)
-		}
-		quiet :=
-			!event_needs_frame &&
-			(main_paused ||
-				(!host.out.rerun &&
-					!host.more_frames &&
-					!host.out.next_frame &&
-					!due &&
-					!images_ready))
+		polled := host.config.poll != nil && host.config.poll(&host.ui, host.data)
+		due := host.out.wake_at > 0 && now(host) >= host.out.wake_at
+		quiet := !got_event && !host.out.rerun && !host.more_frames && !host.out.next_frame && !due
 		when DUI_TEST {
 			if host.script.active &&
 			   !(host.script.ended && host.script.at >= len(host.script.steps)) {
@@ -301,7 +271,7 @@ run_host :: proc(config: Config, app: App_Proc, data: rawptr) -> int {
 
 		one_window := len(host.windows) == 0 && host.want_windows == 0
 		settled := !polled && !due && !host.more_frames && one_window
-		if !main_paused && only_moves && settled && pointer_move_unseen(&host.ui) {
+		if only_moves && settled && pointer_move_unseen(&host.ui) {
 			host.stats.skipped += 1
 			check := host.ui.check_skips
 			when DUI_TEST do check ||= host.script.active
@@ -314,15 +284,7 @@ run_host :: proc(config: Config, app: App_Proc, data: rawptr) -> int {
 			host.check_skip = true
 		}
 
-		run_main := !main_paused || host_paused_input(host)
-		when DUI_TEST {
-			if host.script.active do run_main = true
-		}
-		if run_main {
-			frame(host)
-		} else {
-			_ = window_trim_if_idle(&host.win)
-		}
+		frame(host)
 		extra_frames(host)
 		when DUI_TRACE do trace_work_end(host)
 		when DUI_TEST {

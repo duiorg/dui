@@ -600,7 +600,6 @@ UI :: struct {
 	keyboard_mode:          bool,
 	focus_by_key:           bool,
 	window_focused:         bool,
-	window_visible:         bool,
 	focus_order:            [dynamic]Focus_Entry,
 	focus_before:           Id,
 	focus_ancestors_for:    Id,
@@ -790,7 +789,6 @@ ui_init :: proc(ui: ^UI, host: Host, allocator := context.allocator) {
 	ui.styles = default_styles()
 	ui.system = default_system_settings()
 	ui.window_focused = true
-	ui.window_visible = true
 	ui.density = 1
 	ui.locale, _ = locale("en-US")
 	arena_init(&ui.arena)

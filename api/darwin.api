@@ -3921,7 +3921,6 @@ dui.UI.wheel_passed_by: dui.Id
 dui.UI.wheel_passed_precise: bool
 dui.UI.wheel_target: dui.Id
 dui.UI.window_focused: bool
-dui.UI.window_visible: bool
 dui.UNDO_BYTES :: const untyped integer
 dui.UNDO_LIMIT :: const untyped integer
 dui.UNDO_MERGE_TIME :: const untyped float
@@ -4017,18 +4016,13 @@ dui.Window.gpu_setup: dui.Gpu_Setup
 dui.Window.gpu_user: rawptr
 dui.Window.headless: bool
 dui.Window.hid_pointer: bool
-dui.Window.hidden: bool
 dui.Window.hit_test: bool
 dui.Window.hz: f64
 dui.Window.idle_trimmed: bool
-dui.Window.ignore_occlusion: bool
 dui.Window.ime_rect: dui.Rect
 dui.Window.last_paint_ns: u64
 dui.Window.maximize: bool
-dui.Window.minimized: bool
 dui.Window.native_cursors: [dui.Cursor]rawptr
-dui.Window.occluded: bool
-dui.Window.offscreen: bool
 dui.Window.on_rendered: proc(win: ^dui.Window)
 dui.Window.out: ^dui.Output
 dui.Window.painted: bool
@@ -4310,7 +4304,6 @@ dui.input_text :: proc(ui: ^dui.UI, text: string)
 dui.input_touch :: proc(ui: ^dui.UI, phase: dui.Touch_Phase, pos: [2]f32, time: f64)
 dui.input_wheel :: proc(ui: ^dui.UI, delta: [2]f32, pos: [2]f32, precise: bool = false)
 dui.input_window_focus :: proc(ui: ^dui.UI, focused: bool)
-dui.input_window_visible :: proc(ui: ^dui.UI, visible: bool)
 dui.input_zoom :: proc(ui: ^dui.UI, scale: f32, pos: [2]f32)
 dui.interact :: proc(ui: ^dui.UI, id: dui.Id) -> dui.Result
 dui.interact_keys :: proc(ui: ^dui.UI, id: dui.Id, keys: dui.Press_Keys) -> dui.Result
