@@ -1,6 +1,7 @@
 package dui_tests
 
 import dui "../dui"
+import sdl "../dui/libs/sdl3"
 import dt "../dui/testing"
 import "core:mem"
 import "core:testing"
@@ -158,4 +159,39 @@ clipboard_images_round_trip :: proc(t: ^testing.T) {
 	testing.expect_value(t, mime, "image/png")
 	testing.expect_value(t, clip.count, 1)
 	harness.ui.host.user = &harness
+}
+
+@(test)
+window_visibility_events_and_focus :: proc(t: ^testing.T) {
+	harness: dt.Harness
+	dt.start(&harness, wp_empty_app)
+	defer dt.stop(&harness)
+
+	testing.expect(t, harness.ui.window_visible)
+
+	// Losing focus leaves a visible window visible.
+	dui.input_window_focus(&harness.ui, false)
+	testing.expect(t, !harness.ui.window_focused)
+	testing.expect(t, harness.ui.window_visible)
+
+	win := new(dui.Window)
+	defer free(win)
+	win.ui = &harness.ui
+
+	pairs := [?][2]sdl.EventType {
+		{.WINDOW_OCCLUDED, .WINDOW_EXPOSED},
+		{.WINDOW_MINIMIZED, .WINDOW_RESTORED},
+		{.WINDOW_MINIMIZED, .WINDOW_MAXIMIZED},
+		{.WINDOW_HIDDEN, .WINDOW_SHOWN},
+	}
+	for pair in pairs {
+		ev: sdl.Event
+		ev.type = pair[0]
+		testing.expect_value(t, dui.window_event(win, &ev), dui.Window_Changes{})
+		testing.expect(t, !harness.ui.window_visible)
+
+		ev.type = pair[1]
+		testing.expect(t, .Repaint in dui.window_event(win, &ev))
+		testing.expect(t, harness.ui.window_visible)
+	}
 }

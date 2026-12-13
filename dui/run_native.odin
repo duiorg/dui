@@ -46,16 +46,17 @@ Config :: struct {
 	// Asked before each frame: true while the app animates or follows the pointer, so background
 	// work (rasters, uploads) gets less of the frame.
 	busy:             proc(ui: ^UI, data: rawptr) -> bool,
-	// Asked each time the loop wakes: true when the app has something new to show, e.g. from a
-	// thread or a file it watches. A wake with no event, rerun, animation or wake_at due skips
-	// the frame when it says no.
+	// Called on wake while any window is active. Return true for new app data.
+	// A wake_from_thread alone runs no frame when poll returns false.
+	// Hidden, minimized and occluded windows pause after their first paint, except
+	// for offscreen and on_rendered runs. Input can still run a UI pass.
 	poll:             proc(ui: ^UI, data: rawptr) -> bool,
-	// With poll, the loop wakes at least this often, in seconds.
+	// With poll, wake at least this often in seconds while any window is active.
 	poll_every:       f64,
 	// Sees each event before dui does. A pointer move the UI cannot see runs no frame, so set
 	// ui.repaint here when a move changes what the app shows.
 	on_event:         proc(ui: ^UI, event: ^sdl.Event, data: rawptr),
-	// After a frame is drawn, before it is shown: e.g. to read it back (texture_read_later).
+	// Called before presentation for readback. Keeps rendering even when covered.
 	on_rendered:      proc(ui: ^UI, renderer: ^Renderer, data: rawptr),
 	// After each frame is painted and shown: the app's work between frames, e.g. taking in what
 	// the paint asked for. next_frame and wake there count as the frame's.
@@ -165,24 +166,30 @@ run_host :: proc(config: Config, app: App_Proc, data: rawptr) -> int {
 		defer script_discount(host, loop_start, waited)
 		frame_pool()
 		timeout: i32 = -1
-		if host.out.rerun {
-			timeout = 0
-		} else if host.more_frames || host.out.next_frame {
-			timeout = window_frame_wait(&host.win)
+		main_paused := window_paused(&host.win)
+		if main_paused {
+			// A frame takes only a bounded number of queued input events.
+			if len(host.ui.pending) > 0 do timeout = 0
+		} else {
+			if host.out.rerun {
+				timeout = 0
+			} else if host.more_frames || host.out.next_frame {
+				timeout = window_frame_wait(&host.win)
+			}
+
+			if host.out.wake_at > 0 {
+				wake_ms := i32((host.out.wake_at - now(host)) * 1000) + 1
+				wake_timeout := max(wake_ms, 0)
+				if timeout < 0 {
+					timeout = wake_timeout
+				} else {
+					timeout = min(timeout, wake_timeout)
+				}
+			}
 		}
-		if host.config.poll != nil && host.config.poll_every > 0 {
+		if host.config.poll != nil && host.config.poll_every > 0 && any_window_active(host) {
 			poll_ms := i32(host.config.poll_every * 1000)
 			timeout = poll_ms if timeout < 0 else min(timeout, poll_ms)
-		}
-
-		if host.out.wake_at > 0 {
-			wake_ms := i32((host.out.wake_at - now(host)) * 1000) + 1
-			wake_timeout := max(wake_ms, 0)
-			if timeout < 0 {
-				timeout = wake_timeout
-			} else {
-				timeout = min(timeout, wake_timeout)
-			}
 		}
 
 		when DUI_TEST {
@@ -234,8 +241,11 @@ run_host :: proc(config: Config, app: App_Proc, data: rawptr) -> int {
 		}
 		when DUI_TRACE do trace_work_start(host)
 		only_moves := got_event
+		only_app_wakes := got_event
 		if got_event {
 			only_moves = event.type == .MOUSE_MOTION
+			only_app_wakes =
+				u32(event.type) == host.win.wake_event && event.user.code == APP_WAKE_CODE
 			dispatch(host, &event)
 			for sdl.PollEvent(&event) {
 				if splits_click(host, &event) {
@@ -244,15 +254,24 @@ run_host :: proc(config: Config, app: App_Proc, data: rawptr) -> int {
 					break
 				}
 				only_moves &&= event.type == .MOUSE_MOTION
+				only_app_wakes &&=
+					u32(event.type) == host.win.wake_event && event.user.code == APP_WAKE_CODE
 				dispatch(host, &event)
 			}
 		}
 
 		if host.quit do break
 
-		polled := host.config.poll != nil && host.config.poll(&host.ui, host.data)
-		due := host.out.wake_at > 0 && now(host) >= host.out.wake_at
-		quiet := !got_event && !host.out.rerun && !host.more_frames && !host.out.next_frame && !due
+		main_paused = window_paused(&host.win)
+		active := any_window_active(host)
+		polled := active && host.config.poll != nil && host.config.poll(&host.ui, host.data)
+		due := !main_paused && host.out.wake_at > 0 && now(host) >= host.out.wake_at
+		pending := host_pending_input(host)
+		event_needs_frame := active && got_event && !(only_app_wakes && host.config.poll != nil)
+		scheduled :=
+			!main_paused &&
+			(host.out.rerun || host.more_frames || host.out.next_frame || due || host.ui.repaint)
+		quiet := !event_needs_frame && !pending && !scheduled
 		when DUI_TEST {
 			if host.script.active &&
 			   !(host.script.ended && host.script.at >= len(host.script.steps)) {
@@ -271,7 +290,7 @@ run_host :: proc(config: Config, app: App_Proc, data: rawptr) -> int {
 
 		one_window := len(host.windows) == 0 && host.want_windows == 0
 		settled := !polled && !due && !host.more_frames && one_window
-		if only_moves && settled && pointer_move_unseen(&host.ui) {
+		if !main_paused && only_moves && settled && pointer_move_unseen(&host.ui) {
 			host.stats.skipped += 1
 			check := host.ui.check_skips
 			when DUI_TEST do check ||= host.script.active
@@ -284,7 +303,15 @@ run_host :: proc(config: Config, app: App_Proc, data: rawptr) -> int {
 			host.check_skip = true
 		}
 
-		frame(host)
+		run_main := !main_paused || pending
+		when DUI_TEST {
+			if host.script.active do run_main = true
+		}
+		if run_main {
+			frame(host)
+		} else {
+			_ = window_trim_if_idle(&host.win)
+		}
 		extra_frames(host)
 		when DUI_TRACE do trace_work_end(host)
 		when DUI_TEST {

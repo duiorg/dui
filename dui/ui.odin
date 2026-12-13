@@ -600,6 +600,8 @@ UI :: struct {
 	keyboard_mode:          bool,
 	focus_by_key:           bool,
 	window_focused:         bool,
+	// Read-only. False while hidden, minimized or occluded. Offscreen runs count as visible.
+	window_visible:         bool,
 	focus_order:            [dynamic]Focus_Entry,
 	focus_before:           Id,
 	focus_ancestors_for:    Id,
@@ -789,6 +791,7 @@ ui_init :: proc(ui: ^UI, host: Host, allocator := context.allocator) {
 	ui.styles = default_styles()
 	ui.system = default_system_settings()
 	ui.window_focused = true
+	ui.window_visible = true
 	ui.density = 1
 	ui.locale, _ = locale("en-US")
 	arena_init(&ui.arena)
@@ -968,6 +971,7 @@ next_frame :: proc(ui: ^UI) {
 	ui.next_frame = true
 }
 
+// Requests a frame at the given UI time. Paused native windows wait until visible again.
 wake :: proc(ui: ^UI, at: f64) {
 	if at <= ui.time do return
 

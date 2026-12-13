@@ -97,6 +97,7 @@ Gpu_Backend :: struct {
 	pass_stack:       [dynamic]Pass_Info,
 	fence:            ^sdl.GPUFence,
 	readback_fence:   ^sdl.GPUFence,
+	reset_swapchain:  bool,
 	// An offscreen renderer's window (offscreen_show).
 	shown:            ^sdl.Window,
 }

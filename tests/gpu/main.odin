@@ -579,30 +579,38 @@ opacity_group_bounds :: proc(renderer: ^dui.Renderer) {
 }
 
 main :: proc() {
-	if !sdl.Init({.VIDEO}) {
-		fmt.eprintln("gpu test skipped:", sdl.GetError())
-		return
-	}
-	defer sdl.Quit()
+	{
+		if !sdl.Init({.VIDEO}) {
+			fmt.eprintln("gpu test skipped:", sdl.GetError())
+			return
+		}
+		defer sdl.Quit()
 
-	renderer: dui.Renderer
-	if !dui.offscreen_init(&renderer) {
-		fmt.eprintln("gpu test skipped: no GPU device")
+		renderer: dui.Renderer
+		if !dui.offscreen_init(&renderer) {
+			fmt.eprintln("gpu test skipped: no GPU device")
+			dui.offscreen_destroy(&renderer)
+			return
+		}
+
+		draw_into_target(&renderer)
+		glyphs_draw(&renderer)
+		glyphs_retry_after_budget(&renderer)
+		pass_keeps_order(&renderer)
+		gpu_region_order(&renderer)
+		gpu_box_draws_without_input(&renderer)
+		read_later(&renderer)
+		renderer_images(&renderer)
+		transform_draws(&renderer)
+		opacity_group_bounds(&renderer)
 		dui.offscreen_destroy(&renderer)
-		return
 	}
-
-	draw_into_target(&renderer)
-	glyphs_draw(&renderer)
-	glyphs_retry_after_budget(&renderer)
-	pass_keeps_order(&renderer)
-	gpu_region_order(&renderer)
-	gpu_box_draws_without_input(&renderer)
-	read_later(&renderer)
-	renderer_images(&renderer)
-	transform_draws(&renderer)
-	opacity_group_bounds(&renderer)
-	dui.offscreen_destroy(&renderer)
+	_ = sdl.SetHint(sdl.HINT_MAC_BACKGROUND_APP, "1")
+	_ = sdl.SetHint(sdl.HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0")
+	wake_poll_skips_when_false()
+	visibility_loop()
+	visibility_loop(readback = true)
+	extra_window_wakes()
 
 	if failures > 0 do os.exit(1)
 	fmt.println("gpu api: all checks passed")

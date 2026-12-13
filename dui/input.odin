@@ -273,6 +273,10 @@ input_window_focus :: proc(ui: ^UI, focused: bool) {
 	}
 }
 
+input_window_visible :: proc(ui: ^UI, visible: bool) {
+	ui.window_visible = visible
+}
+
 input_menu_result :: proc(ui: ^UI, item: Id) {
 	if item != 0 {
 		ui.native_pick = {ui.native_request.menu, item}

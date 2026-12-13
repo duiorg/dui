@@ -886,7 +886,7 @@ initial_tree_factory :: proc "c" (data: rawptr) -> ^ak.Tree_Update {
 	when DUI_TEST do a11y_described += 1
 	when ODIN_OS == .Darwin {
 		if !a11y_extend() {
-			adapter.win.a11y_dirty = true
+			sync.atomic_store(&adapter.win.a11y_dirty, true)
 			window_wake(adapter.win)
 		}
 	}
@@ -900,7 +900,7 @@ tree_factory :: proc "c" (data: rawptr) -> ^ak.Tree_Update {
 	when DUI_TEST do a11y_described += 1
 	when ODIN_OS == .Darwin {
 		if !a11y_extend() {
-			adapter.win.a11y_dirty = true
+			sync.atomic_store(&adapter.win.a11y_dirty, true)
 			window_wake(adapter.win)
 		}
 	}
@@ -917,7 +917,7 @@ on_action :: proc "c" (request: ^ak.Action_Request, data: rawptr) {
 		sync.mutex_lock(&adapter.lock)
 		append(&adapter.pending, request)
 		sync.mutex_unlock(&adapter.lock)
-		adapter.win.a11y_dirty = true
+		sync.atomic_store(&adapter.win.a11y_dirty, true)
 		window_wake(adapter.win)
 	}
 }
@@ -929,7 +929,7 @@ on_activate :: proc "c" (data: rawptr) -> ^ak.Tree_Update {
 	adapter := (^Adapter)(data)
 	context = adapter.ctx
 	adapter.pushed = false
-	adapter.win.a11y_dirty = true
+	sync.atomic_store(&adapter.win.a11y_dirty, true)
 	window_wake(adapter.win)
 	return nil
 }
