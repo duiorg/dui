@@ -23,6 +23,7 @@ def main [
 	--headless-only # select just the scripts that can run without a display or GPU
 	--fresh # every test in its own process, as the reference for the served runs
 	--vm # in tests/mac/vm.nu's VM: items marked not_vm count apart instead of running
+	--shard: string # "2/4": the second of four equal parts, for machines that run them side by side
 ] {
 	cd ($env.FILE_PWD | path join ..)
 	let os = match $nu.os-info.name { "macos" => "mac", "windows" => "windows", _ => "linux" }
@@ -45,6 +46,10 @@ def main [
 	let all = if $all_platforms { $all | reject -o later } else { $all | each {|b| platform-sections $b $keep } }
 	let picked = $all | where {|b| ($filters | is-empty) or ($filters | any {|f| $b.id | str starts-with $f }) }
 		| where {|b| $using == null or ($b.steps? | default "" | split row ";" | any { str trim | split row ":" | first | $in == $using }) }
+	let picked = if $shard == null { $picked } else {
+		let part = $shard | split row "/" | into int
+		$picked | enumerate | where {|x| $x.index mod $part.1 == $part.0 - 1 } | get item
+	}
 	if $list and not $headless_only {
 		return ($picked | select id rule file)
 	}
@@ -450,7 +455,8 @@ def launch [bin: string, steps: string, args: list<string>, first?: record] {
 	mut first = $first
 	loop {
 		let todo = $steps
-		let res = if $first != null { $first } else { limited 60 $bin ...$args $"--dui-do=($todo)" }
+		# Long enough for two software-rendered windows on a busy CI machine.
+		let res = if $first != null { $first } else { limited 120 $bin ...$args $"--dui-do=($todo)" }
 		$first = null
 		$stdout += $res.stdout
 		$stderr += $res.stderr

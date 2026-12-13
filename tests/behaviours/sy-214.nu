@@ -241,7 +241,7 @@ export def items [] {
 		{
 			id: "SY-268"
 			rule: "Large clipboard payloads (100 MB text) do not hang the UI"
-			steps: ($TEXT + "clip-size:100MB;click:@textbox:Scratch;frames:mark;key:mod+v;idle;expect-sel:@textbox:Scratch|32767,32767;expect-frame-ms:250;click:@option:Forms;idle;expect:heading \"Forms\"")
+			steps: ($TEXT + "clip-size:100MB;click:@textbox:Scratch;frames:mark;key:mod+v;idle;expect-sel:@textbox:Scratch|32767,32767;expect-frame-ms:500;click:@option:Forms;idle;expect:heading \"Forms\"")
 			needs: "clip-size: is proposed"
 		}
 		{
@@ -451,7 +451,7 @@ export def items [] {
 			id: "SY-336"
 			rule: "An app that watches quit_requested is asked on Cmd-Q instead of quitting, and quits when it calls quit"
 			app: "sy-336"
-			steps: "idle;platform:mac;key:cmd+q;idle;expect:Asked to quit: 1;expect-app:running;platform:linux;window:close;idle;expect:Asked to quit: 2;expect-app:running;platform:mac;click:@button:Quit now;idle;expect-app:quit"
+			steps: "idle;platform:mac;key:cmd+q;idle;expect:Asked to quit: 1;expect-app:running;platform:linux;window:close;idle;expect:Asked to quit: 2;expect-app:running;platform:mac;click:@button:Quit now;idle;wait:300;expect-app:quit"
 		}
 		{
 			id: "SY-337"

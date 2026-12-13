@@ -24,7 +24,7 @@ env:
 
 jobs:
   macos:
-    runs-on: blacksmith-6vcpu-macos-15
+    runs-on: macos-15
     env:
       LIBS_CACHE: ${{ github.workspace }}/build/libs-cache
     steps:
@@ -108,7 +108,7 @@ jobs:
           if-no-files-found: error
 
   windows:
-    runs-on: blacksmith-2vcpu-windows-2025
+    runs-on: blacksmith-4vcpu-windows-2025
     env:
       LIBS_CACHE: ${{ github.workspace }}\build\libs-cache
     steps:
@@ -166,11 +166,8 @@ jobs:
 
       - name: Compare headless and rendered behaviours
         run: nu tests/check-headless.nu --reuse-e2e
-      - name: Full Windows behaviours
-        if: inputs.windows_behaviours
-        run: nu tests/windows/test.nu behaviours --threads 2
       - uses: actions/upload-artifact@v7
-        if: failure() || inputs.windows_behaviours
+        if: failure()
         with:
           name: windows-behaviours
           path: |
@@ -209,6 +206,47 @@ jobs:
           name: lib-windows-amd64
           path: dui/libdui_windows_amd64.lib
           if-no-files-found: error
+
+  # The full suite, on request. Its real-window tests take turns on the clipboard, so it runs as
+  # four machines' worth of parts.
+  windows-behaviours:
+    if: inputs.windows_behaviours
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: blacksmith-4vcpu-windows-2025
+    env:
+      LIBS_CACHE: ${{ github.workspace }}\build\libs-cache
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: C:\tools
+          key: tools-windows-${{ hashFiles('tests/windows/setup.nu', 'tests/windows/bootstrap.ps1', 'mise.toml', 'deps/resvg_ffi/rust-toolchain.toml') }}
+      - name: Install the toolchain
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows\bootstrap.ps1
+      - name: Deps hash
+        id: deps
+        shell: nu {0}
+        run: |
+          $"stamp=(^nu deps/build.nu stamp | str trim)\n" | save -a $env.GITHUB_OUTPUT
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/libs-cache
+            deps/.cache/windows/accesskit
+          key: deps-windows-amd64-${{ steps.deps.outputs.stamp }}-${{ hashFiles('deps/accesskit.nu') }}
+      - name: Behaviours
+        run: nu tests/windows/test.nu behaviours --threads 3 --shard ${{ matrix.shard }}/4
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: windows-behaviours-${{ matrix.shard }}
+          path: |
+            build/windows/behaviours/results.json
+            build/windows/behaviours/logs
 
   zip:
     needs: [macos, linux, windows]
