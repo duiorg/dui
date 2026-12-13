@@ -24,7 +24,7 @@ env:
 
 jobs:
   macos:
-    runs-on: macos-15
+    runs-on: blacksmith-6vcpu-macos-15
     env:
       LIBS_CACHE: ${{ github.workspace }}/build/libs-cache
     steps:
@@ -64,12 +64,12 @@ jobs:
       matrix:
         include:
           - arch: amd64
-            runner: ubuntu-24.04
+            runner: blacksmith-2vcpu-ubuntu-2404
           - arch: arm64
-            runner: ubuntu-24.04-arm
+            runner: blacksmith-2vcpu-ubuntu-2404-arm
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: useblacksmith/checkout@v1
       - uses: hustcer/setup-nu@v3
         with:
           version: ${{ env.NU_VERSION }}
@@ -108,7 +108,7 @@ jobs:
           if-no-files-found: error
 
   windows:
-    runs-on: windows-2025
+    runs-on: blacksmith-2vcpu-windows-2025
     env:
       LIBS_CACHE: ${{ github.workspace }}\build\libs-cache
     steps:
@@ -212,11 +212,11 @@ jobs:
 
   zip:
     needs: [macos, linux, windows]
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-2vcpu-ubuntu-2404
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: useblacksmith/checkout@v1
       - uses: hustcer/setup-nu@v3
         with:
           version: ${{ env.NU_VERSION }}
