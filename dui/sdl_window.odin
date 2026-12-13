@@ -325,8 +325,7 @@ window_input :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 		window_titlebar_restyle(win)
 		return {.Repaint}
 
-	// Windows doesn't always expose a restored window.
-	case .WINDOW_EXPOSED, .WINDOW_RESTORED:
+	case .WINDOW_EXPOSED:
 		return {.Repaint}
 
 	case .WINDOW_DISPLAY_CHANGED, .DISPLAY_ADDED, .DISPLAY_REMOVED:

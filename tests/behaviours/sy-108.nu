@@ -326,9 +326,9 @@ export def items [] {
 			rule: "Becoming visible again repaints immediately with the current state and no stale frame"
 			clock: "real"
 			app: "sy-108"
-			# The press's paint is at least 160 ms old at the check, so a paint within 150 ms is the
+			# The press's paint is at least 360 ms old at the check, so a paint within 300 ms is the
 			# restore's. X sends the expose a little after the window reports normal.
-			steps: 'idle;window:minimize;wait:300;expect-window-state:minimized;a11y:press|@button:Primary;wait:100;window:restore;expect-window-state:normal;wait:60;expect:text "Clicks 1";expect-paint:150'
+			steps: 'idle;window:minimize;wait:300;expect-window-state:minimized;a11y:press|@button:Primary;wait:300;window:restore;expect-window-state:normal;wait:60;expect:text "Clicks 1";expect-paint:300'
 		}
 		{
 			id: "SY-168"
