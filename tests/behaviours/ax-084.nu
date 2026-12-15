@@ -442,7 +442,7 @@ export def items [] {
 			id: "AX-159"
 			only: "mac"
 			rule: "A live region nested in another live region is read as part of the outer one, not twice"
-			steps: ($FORMS + 'ax-watch:AXAnnouncementRequested;at:on;click:@button:Save draft;idle;expect:status "Saving";expect:alert "Save failed";expect-ax-count:AXAnnouncementRequested/Save failed|1;expect-ax-count:AXAnnouncementRequested/Saving|0')
+			steps: ($FORMS + 'ax-watch:AXAnnouncementRequested;at:on;a11y:press|@button:Save draft;idle;expect:status "Saving";expect:alert "Save failed";expect-ax-count:AXAnnouncementRequested/Save failed|1;expect-ax-count:AXAnnouncementRequested/Saving|0')
 		}
 		{
 			id: "AX-160"
