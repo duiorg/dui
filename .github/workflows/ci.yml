@@ -288,9 +288,10 @@ jobs:
           TAG: ${{ github.ref_name }}
         shell: nu {0}
         run: |
-          let zip = glob build/dui*.zip | first
+          # The zip, and each library alone for apps that keep dui's source in their own repo.
+          let files = [...(glob build/dui*.zip) ...(glob dui/libdui_*.{a,lib})]
           if (^gh release view $env.TAG | complete).exit_code == 0 {
-            ^gh release upload $env.TAG $zip --clobber
+            ^gh release upload $env.TAG ...$files --clobber
           } else {
-            ^gh release create $env.TAG $zip --verify-tag --title $env.TAG --generate-notes
+            ^gh release create $env.TAG ...$files --verify-tag --title $env.TAG --generate-notes
           }

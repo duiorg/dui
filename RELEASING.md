@@ -9,7 +9,7 @@ git tag v1.2.0
 git push origin v1.2.0
 ```
 
-CI (`.github/workflows/ci.yml`) builds and tests each platform, merges their libraries into the zip (`scripts/dist.nu --all`), builds `examples/todo` against it on Linux (`scripts/check-zip.nu`) and attaches it to the tag's GitHub Release, creating the release if there isn't one. Every CI run also keeps its zip as the `dui-zip` artifact: `gh run download <run> -n dui-zip`.
+CI (`.github/workflows/ci.yml`) builds and tests each platform, merges their libraries into the zip (`scripts/dist.nu --all`), builds `examples/todo` against it on Linux (`scripts/check-zip.nu`) and attaches it, and each platform's `libdui_*` library alone, to the tag's GitHub Release, creating the release if there isn't one. Every CI run also keeps its zip as the `dui-zip` artifact: `gh run download <run> -n dui-zip`.
 
 ## Build one on this Mac
 
