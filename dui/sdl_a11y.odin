@@ -894,12 +894,7 @@ initial_tree_factory :: proc "c" (data: rawptr) -> ^ak.Tree_Update {
 	adapter := (^Adapter)(data)
 	context = adapter.ctx
 	when DUI_TEST do a11y_described += 1
-	when ODIN_OS == .Darwin {
-		if !a11y_extend() {
-			sync.atomic_store(&adapter.win.a11y_dirty, true)
-			window_wake(adapter.win)
-		}
-	}
+	when ODIN_OS == .Darwin do a11y_extend()
 	return build_tree(adapter, true)
 }
 
@@ -908,12 +903,7 @@ tree_factory :: proc "c" (data: rawptr) -> ^ak.Tree_Update {
 	adapter := (^Adapter)(data)
 	context = adapter.ctx
 	when DUI_TEST do a11y_described += 1
-	when ODIN_OS == .Darwin {
-		if !a11y_extend() {
-			sync.atomic_store(&adapter.win.a11y_dirty, true)
-			window_wake(adapter.win)
-		}
-	}
+	when ODIN_OS == .Darwin do a11y_extend()
 	return build_tree(adapter, !adapter.pushed)
 }
 
