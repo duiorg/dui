@@ -487,7 +487,7 @@ export def items [] {
 			only: "mac"
 			rule: "A custom Help menu item opens the documentation or links without leaving the app unresponsive"
 			app: "sy-108-menu"
-			steps: 'menu:Help|Documentation;wait:500;click:@textbox:Name;type:ok;expect:textbox "Name" value="ok" focused'
+			steps: 'expect-menu-item:Help|sy-108-menu Help|count=0;menu:Help|Documentation;wait:500;click:@textbox:Name;type:ok;expect:textbox "Name" value="ok" focused'
 			needs: "dui has no native menu bar, so the app cannot add a Help item; menu:Title|Item is a proposed step"
 		}
 		{
