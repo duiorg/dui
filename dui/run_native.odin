@@ -230,13 +230,13 @@ run_host :: proc(config: Config, app: App_Proc, data: rawptr) -> int {
 					if !got_event do script_skip(host, skip)
 				} else {
 					wait_start := sdl.GetTicksNS()
-					got_event = sdl.WaitEventTimeout(&event, timeout)
+					got_event = host_wait_event(host, &event, timeout)
 					waited = sdl.GetTicksNS() - wait_start
 					// Waking late is load too.
 					if timeout >= 0 do waited = min(waited, u64(timeout) * NS_PER_MS)
 				}
 			} else {
-				got_event = sdl.WaitEventTimeout(&event, timeout)
+				got_event = host_wait_event(host, &event, timeout)
 			}
 		}
 		when DUI_TRACE do trace_work_start(host)
@@ -323,4 +323,15 @@ run_host :: proc(config: Config, app: App_Proc, data: rawptr) -> int {
 	if host.script.fails > 0 do return 1
 
 	return 0
+}
+
+// SDL_WaitEvent, letting live_resize_watch draw frames while it waits.
+@(private)
+host_wait_event :: proc(host: ^Sdl_Host, event: ^sdl.Event, timeout: i32) -> bool {
+	host.wait_context = context
+	host.waiting = true
+	got_event := sdl.WaitEventTimeout(event, timeout)
+	host.waiting = false
+	host.live_resize = false
+	return got_event
 }

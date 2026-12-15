@@ -175,6 +175,7 @@ Gpu_Backend :: struct {
 	frame_tex:             ^Mtl_Texture,
 	layer_has_drawables:   bool,
 	layer_trimmed:         bool,
+	layer_transaction:     bool,
 	drawable_slots:        [MAX_DRAWABLE_SLOTS]Drawable_Slot,
 	drawable_slot_count:   int,
 	damage_history:        [MAX_DAMAGE_HISTORY]Damage_Record,
@@ -562,6 +563,14 @@ layer_setup :: proc(renderer: ^Renderer) {
 	CGColorSpaceRelease(srgb)
 }
 
+@(private = "file")
+layer_transaction_set :: proc(renderer: ^Renderer, on: bool) {
+	if renderer.layer == nil || renderer.layer_transaction == on do return
+
+	msg(nil, renderer.layer, "setPresentsWithTransaction:", NS.BOOL(on))
+	renderer.layer_transaction = on
+}
+
 gpu_device_destroy :: proc(renderer: ^Renderer) {
 	if renderer.device == nil do return
 
@@ -666,9 +675,17 @@ commit :: proc(renderer: ^Renderer, drawable: Obj = nil) -> ^Mtl_Command_Buffer 
 	if command_buffer == nil do return nil
 
 	renderer.command_buffer = nil
+	// During a live resize the drawable is shown in the Core Animation transaction that resizes
+	// the window, so the content moves with the window's edge instead of lagging and shaking.
+	in_transaction := drawable != nil && renderer.live_resize
+	layer_transaction_set(renderer, in_transaction)
 	pool := objc_autoreleasePoolPush()
-	if drawable != nil do msg(nil, command_buffer, "presentDrawable:", drawable)
+	if drawable != nil && !in_transaction do msg(nil, command_buffer, "presentDrawable:", drawable)
 	msg(nil, command_buffer, "commit")
+	if in_transaction {
+		msg(nil, command_buffer, "waitUntilScheduled")
+		msg(nil, drawable, "present")
+	}
 	objc_autoreleasePoolPop(pool)
 
 	append(&renderer.in_flight, In_Flight{command_buffer, renderer.serial})

@@ -2,6 +2,7 @@
 #+private
 package dui
 
+import "base:runtime"
 import "core:fmt"
 import "core:os"
 import "core:strings"
@@ -42,6 +43,13 @@ Sdl_Host :: struct {
 	windows:          [dynamic]^Sdl_Host,
 	main:             ^Sdl_Host,
 	want_windows:     int,
+	// Set while the loop waits for events, the only time live_resize_watch may run a frame, with
+	// the context the loop runs in.
+	waiting:          bool,
+	wait_context:     runtime.Context,
+	// A live resize is under way: set by its first step, cleared when the wait returns.
+	live_resize:      bool,
+	live_size:        [2]i32,
 }
 
 DEFAULT_WINDOW_SIZE :: [2]i32{1100, 760}
@@ -222,6 +230,7 @@ host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 		window_sync_visible(&host.win)
 	}
 
+	_ = sdl.AddEventWatch(live_resize_watch, host)
 	when DUI_TRACE do trace_open(host)
 	return true
 }
@@ -383,6 +392,7 @@ first_font :: proc(paths: []cstring) -> cstring {
 }
 
 host_close :: proc(host: ^Sdl_Host) {
+	sdl.RemoveEventWatch(live_resize_watch, host)
 	for extra in host.windows {
 		extra_close(extra)
 	}
@@ -835,4 +845,55 @@ frame :: proc(host: ^Sdl_Host) {
 
 wake_frame :: proc(host: ^Sdl_Host) {
 	window_wake(&host.win)
+}
+
+// While a window is resized, macOS and Windows run their own event loop and SDL_WaitEvent doesn't
+// return until the drag ends. SDL sends WINDOW_EXPOSED with data1 = 1 to event watches at 60 Hz
+// meanwhile, so frames are drawn from here: on each resize as it happens, which keeps the content
+// in step with the window's edge, and on the timer for animations. Linux and the web never send it.
+@(private)
+live_resize_watch :: proc "c" (user: rawptr, event: ^sdl.Event) -> bool {
+	host := (^Sdl_Host)(user)
+	if !host.waiting || host.quit do return true
+
+	live_step := false
+	#partial switch event.type {
+	case .WINDOW_EXPOSED:
+		live_step = event.window.data1 == 1
+		if live_step do host.live_resize = true
+	case .WINDOW_RESIZED, .WINDOW_PIXEL_SIZE_CHANGED:
+		live_step = host.live_resize
+	}
+	if !live_step do return true
+
+	context = host.wait_context
+	host.waiting = false
+	defer host.waiting = true
+	target := host
+	for extra in host.windows {
+		if sdl.GetWindowID(extra.window) == event.window.windowID do target = extra
+	}
+	live_resize_frame(target)
+	return true
+}
+
+// Runs at 60 Hz during the drag: draws when the size changed or something animates.
+@(private)
+live_resize_frame :: proc(host: ^Sdl_Host) {
+	pixel_size: [2]i32
+	_ = sdl.GetWindowSizeInPixels(host.window, &pixel_size.x, &pixel_size.y)
+	resized := pixel_size != host.live_size
+	animating := host.more_frames || (host.out != nil && host.out.next_frame)
+	if !resized && !animating do return
+
+	host.live_size = pixel_size
+	runtime.DEFAULT_TEMP_ALLOCATOR_TEMP_GUARD()
+
+	if resized {
+		window_titlebar_measure(&host.win)
+		window_repaint(&host.win)
+	}
+	host.win.gpu.live_resize = true
+	frame(host)
+	host.win.gpu.live_resize = false
 }

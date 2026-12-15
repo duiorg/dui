@@ -16,6 +16,8 @@ Renderer :: struct {
 	// The GPU API's side: SDL_GPU (gpu_sdl.odin) or Metal on macOS (gpu_metal.odin).
 	using backend:  Gpu_Backend,
 	window:         ^sdl.Window,
+	// The window is being resized: Metal shows each frame together with the window's new size.
+	live_resize:    bool,
 	textures:       [dynamic]Gpu_Texture,
 	texture_gens:   [dynamic]u32,
 	free_handles:   [dynamic]u32,
