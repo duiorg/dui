@@ -586,12 +586,15 @@ stress_seed :: proc(seed: u64, counts: ^Stress_Counts, verbose := false) -> bool
 	worn.emoji.keep_pages = rng_pick(&rng, []int{1, 1, 2})
 	worn.atlas.first_size = rng_pick(&rng, []i32{32, 64, 128, 512})
 	worn.emoji.first_size = rng_pick(&rng, []i32{128, 256, 512})
-	// Some never get more pages: the text that finds no room draws from curves.
-	// Pages the CPU can't write to directly, as on the other platforms.
+	// Pages the CPU can't write to directly, as on the other platforms. Every platform rolls it, so
+	// a seed means the same screens everywhere.
 	staged := rng_chance(&rng, 50)
 	when ODIN_OS == .Darwin {
 		if staged do worn.unified_memory = false
+	} else {
+		_ = staged
 	}
+	// Some never get more pages: the text that finds no room draws from curves.
 	overflows := rng_chance(&rng, 40)
 	if overflows {
 		worn.atlas.max_pages = worn.atlas.keep_pages
