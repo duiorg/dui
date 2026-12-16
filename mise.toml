@@ -152,9 +152,18 @@ description = "Unit, GPU and e2e tests on Windows, on the desktop of the UTM VM 
 run = "tests/windows/vm.nu"
 
 [tasks.e2e]
-description = "Gallery driven with real SDL events, shots in build/e2e"
+description = "Gallery driven with real SDL events, shots in build/e2e compared with the approved ones in tests/shots"
 depends = ["dist"]
 run = "tests/e2e.nu"
+
+[tasks."e2e:approve"]
+description = "Approve the last e2e run's shots as the ones to match (tests/shots): all, or some: mise run e2e:approve buttons forms"
+usage = 'arg "[names]" var=#true'
+shell = "nu -c"
+run = """
+let names = $env.usage_names? | default '' | split row ' ' | where $it != ''
+^nu tests/shots.nu ...$names
+"""
 
 [tasks."e2e:behaviours"]
 description = "One gallery run per behaviour from the behaviours list: mise run e2e:behaviours TK-001"

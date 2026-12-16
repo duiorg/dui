@@ -11,6 +11,8 @@ MAX_ZOOM :: 8
 WHEEL_ZOOM :: 0.008
 BUTTON_ZOOM :: 1.25
 CARD_RADIUS :: 10
+CARD_BORDER :: 1
+RING_WIDTH :: 2
 TITLE_SIZE :: 14
 BODY_SIZE :: 12
 
@@ -187,12 +189,27 @@ draw_canvas :: proc(ui: ^dui.UI, rect: dui.Rect, app_state: ^State) {
 			radius,
 			{color = SHADOW, offset = {0, 2 * zoom}, blur = 12 * zoom},
 		)
-		dui.draw_rect(ui, box, POPOVER_BG, radius, BORDER, 1)
-		dui.draw_rect(ui, {box.x, box.y, 6 * zoom, box.h}, card.color, radius)
+		dui.draw_rect(ui, box, POPOVER_BG, radius, BORDER, CARD_BORDER)
+
+		// The strip is in the card as in a box with overflow: hidden, inside its border.
+		inside := dui.Rect {
+			box.x + CARD_BORDER,
+			box.y + CARD_BORDER,
+			box.w - CARD_BORDER * 2,
+			box.h - CARD_BORDER * 2,
+		}
+		dui.draw_clip_begin(ui, inside, radius - CARD_BORDER)
+		dui.draw_rect(ui, {inside.x, inside.y, 6 * zoom, inside.h}, card.color)
+		dui.draw_clip_end(ui)
 
 		if card_idx == app_state.selected {
-			outline := dui.Rect{box.x - 3, box.y - 3, box.w + 6, box.h + 6}
-			dui.draw_rect(ui, outline, {}, radius + 3, RING, 2)
+			outline := dui.Rect {
+				box.x - RING_WIDTH,
+				box.y - RING_WIDTH,
+				box.w + RING_WIDTH * 2,
+				box.h + RING_WIDTH * 2,
+			}
+			dui.draw_rect(ui, outline, {}, radius + RING_WIDTH, RING, RING_WIDTH)
 		}
 
 		if TITLE_SIZE * zoom < 4 do continue

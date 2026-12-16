@@ -1597,6 +1597,7 @@ tabs :: proc(
 	list_box := surface_layer_box(style.list, {}, .Tab_List, options.label)
 	list_box.dir = .Row
 	list_box.gap = style.list_gap
+	list_box.align = .Center
 	enter_node(ui, list_id, list_box)
 	roving_begin(ui, list_id)
 

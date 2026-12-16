@@ -65,7 +65,7 @@ export def items [] {
 		{
 			id: "SY-008"
 			rule: "Changing the accent at runtime updates every accent-coloured widget within one frame"
-			steps: ($FORMS + "click:" + $SWITCH + ";display:accent=pink;expect-hue:" + $SWITCH + "|pink;display:accent=blue;expect-hue:" + $SWITCH + "|blue")
+			steps: ($FORMS + "click:" + $SWITCH + ";idle;display:accent=pink;expect-hue:" + $SWITCH + "|pink;display:accent=blue;expect-hue:" + $SWITCH + "|blue")
 		}
 		{
 			id: "SY-009"

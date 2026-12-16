@@ -1,5 +1,6 @@
 package dui
 
+import "core:fmt"
 import "core:slice"
 
 Command_Kind :: enum u8 {
@@ -56,6 +57,10 @@ Command :: struct {
 		},
 		using _mat:   struct {
 			mat: Mat3,
+		},
+		// Top left, top right, bottom right, bottom left.
+		using _clip:  struct {
+			clip_radii: [4]f32,
 		},
 	},
 }
@@ -195,14 +200,51 @@ draw_host :: proc(ui: ^UI, rect: Rect, user: rawptr) {
 	append(&ui.commands, Command{kind = .Host, rect = rect, user = user})
 }
 
+// Clips what is drawn after it to rect with rounded corners, within the clip already there, until
+// the matching draw_clip_end: a canvas's save, clip(roundRect) and restore.
+draw_clip_begin :: proc(ui: ^UI, rect: Rect, radius: f32 = 0) {
+	append(&ui.draw_clips, Saved_Clip{ui.paint_clip, ui.paint_clip_radii})
+
+	corner_radius := min(radius, rect.w / 2, rect.h / 2)
+	ui.paint_clip, ui.paint_clip_radii = clip_within(ui, rect, corner_radius, ui.paint_clip)
+	set_clip(ui, ui.paint_clip, true, ui.paint_clip_radii)
+}
+
+// Puts back the clip from before the matching draw_clip_begin.
+draw_clip_end :: proc(ui: ^UI) {
+	assert(len(ui.draw_clips) > 0, "dui: draw_clip_end without draw_clip_begin")
+
+	saved := pop(&ui.draw_clips)
+	ui.paint_clip = saved.rect
+	ui.paint_clip_radii = saved.radii
+	restore_clip(ui, saved.rect)
+}
+
 @(private)
-set_clip :: proc(ui: ^UI, rect: Rect, on: bool) {
+Saved_Clip :: struct {
+	rect:  Rect,
+	radii: [4]f32,
+}
+
+// After an app's draw: closes the clips it left open, so they don't cut what paints after it.
+@(private)
+draw_clips_close :: proc(ui: ^UI) {
+	open_count := len(ui.draw_clips)
+	for len(ui.draw_clips) > 0 {
+		draw_clip_end(ui)
+	}
+	fmt.assertf(open_count == 0, "dui: %d draw_clip_begin(s) without draw_clip_end", open_count)
+}
+
+@(private)
+set_clip :: proc(ui: ^UI, rect: Rect, on: bool, radii: [4]f32 = {}) {
 	command := Command {
 		kind = .Clip,
-		rect = rect,
+		rect = {0, 0, -1, -1},
 	}
-	if !on {
-		command.rect = {0, 0, -1, -1}
+	if on {
+		command.rect = rect
+		command.clip_radii = radii
 	}
 
 	command_count := len(ui.commands)
@@ -211,6 +253,73 @@ set_clip :: proc(ui: ^UI, rect: Rect, on: bool) {
 		return
 	}
 	append(&ui.commands, command)
+}
+
+// Back to clip, the one around the box that set its own.
+@(private)
+restore_clip :: proc(ui: ^UI, clip: Rect) {
+	on := clip != ui.full_clip || ui.paint_clip_radii != {}
+	set_clip(ui, clip, on, ui.paint_clip_radii)
+}
+
+// What clip's rounded corners leave of inner's, a rect within it.
+@(private)
+clip_radii_inside :: proc(clip: Rect, radii: [4]f32, inner: Rect) -> [4]f32 {
+	if radii == {} do return {}
+
+	left := inner.x - clip.x
+	top := inner.y - clip.y
+	right := clip.x + clip.w - inner.x - inner.w
+	bottom := clip.y + clip.h - inner.y - inner.h
+	return {
+		max(radii[0] - max(left, top), 0),
+		max(radii[1] - max(right, top), 0),
+		max(radii[2] - max(right, bottom), 0),
+		max(radii[3] - max(left, bottom), 0),
+	}
+}
+
+// How far the border covers the boxes in it on each side.
+@(private)
+node_border :: proc(ui: ^UI, node: ^Node) -> Pad {
+	if node.border.a == 0 || .Border_Above in node.bits do return {}
+
+	if .Has_Border_Sides in node.bits {
+		sides := ui.node_extras[node.extra_idx].border_sides
+		if sides != {} do return sides
+	}
+	return all(node.border_width)
+}
+
+// What a clipping box shows of the boxes in it, within clip: the inside of its border, corners
+// included, as CSS overflow does.
+@(private)
+node_clip :: proc(ui: ^UI, node: ^Node, clip: Rect) -> (Rect, [4]f32) {
+	rect := node_rect(node)
+	border := node_border(ui, node)
+	inside := Rect {
+		rect.x + border.left,
+		rect.y + border.top,
+		max(rect.w - border.left - border.right, 0),
+		max(rect.h - border.top - border.bottom, 0),
+	}
+	radius := min(node.radius, rect.w / 2, rect.h / 2)
+	inside_radii := clip_radii_inside(rect, radius, inside)
+	return clip_within(ui, inside, inside_radii, clip)
+}
+
+// What a rounded rect shows within clip, the clip paint is in: their overlap, with the corners of
+// both.
+@(private)
+clip_within :: proc(ui: ^UI, rect: Rect, radii: [4]f32, clip: Rect) -> (Rect, [4]f32) {
+	shown := rect_intersect(rect, clip)
+	own := clip_radii_inside(rect, radii, shown)
+	around := clip_radii_inside(clip, ui.paint_clip_radii, shown)
+	shown_radii: [4]f32
+	for corner in 0 ..< 4 {
+		shown_radii[corner] = max(own[corner], around[corner])
+	}
+	return shown, shown_radii
 }
 
 text_origin :: #force_inline proc(text_layout: ^Text_Layout, line: Line, x, y: f32) -> Vec2 {
@@ -430,6 +539,7 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 	memo_hit_start := len(ui.hits) if is_memo_rec else 0
 	special := bits & SPECIAL_PAINT_BITS != {}
 
+	around_radii := ui.paint_clip_radii
 	transformed := false
 	saved_world: Mat3
 	saved_frame: i32
@@ -458,6 +568,7 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 			Command{kind = .Transform_Begin, mat = local, rect = paint_bounds(ui, node_idx)},
 		)
 		clip = UNCLIPPED
+		ui.paint_clip_radii = {}
 		transformed = true
 	}
 
@@ -650,9 +761,10 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 	clipped := .Clip in flags
 	if node.first >= 0 {
 		child_clip := clip
+		clip_radii := ui.paint_clip_radii
 		if clipped {
-			child_clip = visible_rect
-			set_clip(ui, child_clip, true)
+			child_clip, ui.paint_clip_radii = node_clip(ui, node, clip)
+			set_clip(ui, child_clip, true, ui.paint_clip_radii)
 		}
 
 		scroll_changed := .Scroll_Y in flags
@@ -695,7 +807,8 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 			ui.paint_scroll = saved_scroll
 		}
 		if clipped {
-			set_clip(ui, clip, clip != ui.full_clip)
+			ui.paint_clip_radii = clip_radii
+			restore_clip(ui, clip)
 		}
 	}
 
@@ -739,7 +852,7 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 			)
 			append(&ui.drag_saved, ..ui.commands[ui.drag_command_start:ui.drag_command_end])
 			resize(&ui.commands, ui.drag_command_start)
-			set_clip(ui, clip, clip != ui.full_clip)
+			restore_clip(ui, clip)
 		}
 	}
 	if alpha_changed {
@@ -748,6 +861,7 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 	if is_memo_rec {
 		memo_record_paint(ui, node_idx, rect, clip, memo_cmd_start, memo_hit_start)
 	}
+	ui.paint_clip_radii = around_radii
 }
 
 // clip, in the current transform's frame, as upright bounds on screen within the frames around it.
@@ -900,6 +1014,8 @@ paint_all :: proc(ui: ^UI) {
 	ui.paint_world = MAT3_IDENTITY
 	ui.paint_scroller = 0
 	ui.paint_scroll = {}
+	ui.paint_clip_radii = {}
+	clear(&ui.draw_clips)
 	rem_compact(ui)
 	ui.full_clip = {0, 0, ui.size.x, ui.size.y}
 	ui.drag_command_start = -1
@@ -1033,6 +1149,12 @@ hash_commands :: proc(ui: ^UI) -> u64 {
 			wh := u64(transmute(u32)command.rect.w) | (u64(transmute(u32)command.rect.h) << 32)
 			hash = mix(hash ~ 0x303, xy)
 			hash = mix(hash, wh)
+			if command.clip_radii != {} {
+				radii := command.clip_radii
+				top := u64(transmute(u32)radii[0]) | (u64(transmute(u32)radii[1]) << 32)
+				bottom := u64(transmute(u32)radii[2]) | (u64(transmute(u32)radii[3]) << 32)
+				hash = mix(hash ~ top, bottom)
+			}
 		case .Line:
 			aa := u64(transmute(u32)command.a.x) | (u64(transmute(u32)command.a.y) << 32)
 			bb := u64(transmute(u32)command.b.x) | (u64(transmute(u32)command.b.y) << 32)

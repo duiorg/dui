@@ -13,6 +13,7 @@ Draw_Frame :: struct {
 	// What the frame changed, to put back.
 	space:   Space,
 	clip:    [4]f32,
+	radii:   [4]f32,
 	world:   Mat3,
 	density: f32,
 	// A warp's matrix and what it covers before it, in the commands' px.
@@ -37,12 +38,14 @@ transform_begin :: proc(renderer: ^Renderer, command: Command) {
 	frame := Draw_Frame {
 		space   = renderer.batch.space,
 		clip    = renderer.clip,
+		radii   = renderer.clip_radii,
 		world   = renderer.world,
 		density = renderer.density,
 		local   = command.mat,
 		bounds  = command.rect,
 		outer   = device_clip(renderer),
 	}
+	renderer.clip_radii = {}
 	world := mat3_mul(renderer.world, command.mat)
 	if mat3_affine(world) {
 		d := renderer.density
@@ -109,6 +112,7 @@ transform_end :: proc(renderer: ^Renderer) {
 	}
 	renderer.batch.space = frame.space
 	renderer.clip = frame.clip
+	renderer.clip_radii = frame.radii
 	renderer.world = frame.world
 	renderer.density = frame.density
 	if !frame.warp do return

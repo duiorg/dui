@@ -583,6 +583,10 @@ UI :: struct {
 	paint_frame:            i32,
 	paint_world:            Mat3,
 	paint_clip:             Rect,
+	// The corners of the clip paint_node is in.
+	paint_clip_radii:       [4]f32,
+	// The clips draw_clip_begin replaced, to put back.
+	draw_clips:             [dynamic]Saved_Clip,
 	states:                 map[Id]State_Entry,
 	box_motion_count:       i32,
 	shapes:                 map[u64]^Shape_Entry,
@@ -840,6 +844,7 @@ ui_init :: proc(ui: ^UI, host: Host, allocator := context.allocator) {
 	ui.hits = make([dynamic]Hit, 0, 256, allocator)
 	ui.prev_hits = make([dynamic]Hit, 0, 256, allocator)
 	ui.frames = make([dynamic]Hit_Frame, 0, 8, allocator)
+	ui.draw_clips = make([dynamic]Saved_Clip, 0, 4, allocator)
 	ui.prev_frames = make([dynamic]Hit_Frame, 0, 8, allocator)
 	ui.states = make(map[Id]State_Entry, 64, allocator)
 	ui.shapes = make(map[u64]^Shape_Entry, 256, allocator)
@@ -916,6 +921,7 @@ ui_destroy :: proc(ui: ^UI) {
 	delete(ui.hits)
 	delete(ui.prev_hits)
 	delete(ui.frames)
+	delete(ui.draw_clips)
 	delete(ui.prev_frames)
 	delete(ui.states)
 	delete(ui.shapes)

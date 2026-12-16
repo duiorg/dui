@@ -119,9 +119,10 @@ flush :: proc(renderer: ^Renderer) {
 }
 
 @(private)
-gpu_set_clip :: proc(renderer: ^Renderer, rect: Rect) {
+gpu_set_clip :: proc(renderer: ^Renderer, rect: Rect, radii: [4]f32) {
 	if rect.w < 0 {
 		renderer.clip = NO_CLIP
+		renderer.clip_radii = {}
 		return
 	}
 
@@ -131,6 +132,7 @@ gpu_set_clip :: proc(renderer: ^Renderer, rect: Rect) {
 	x1 := math.ceil((rect.x + rect.w) * density)
 	y1 := math.ceil((rect.y + rect.h) * density)
 	renderer.clip = {x0, y0, max(0, x1 - x0), max(0, y1 - y0)}
+	renderer.clip_radii = radii * density
 }
 
 @(private)
@@ -270,6 +272,7 @@ gpu_draw_host :: proc(renderer: ^Renderer, command: Command) {
 	if renderer.draw_host == nil do return
 
 	flush(renderer)
+	clip_radii := renderer.clip_radii
 	pool := gpu_app_begin()
 	renderer.draw_host(
 		renderer,
@@ -278,6 +281,7 @@ gpu_draw_host :: proc(renderer: ^Renderer, command: Command) {
 		command.user,
 	)
 	gpu_app_end(pool)
+	renderer.clip_radii = clip_radii
 }
 
 @(private)
@@ -312,6 +316,7 @@ cmd_hash_and_bbox :: proc(
 	command: ^Command,
 	d: f32,
 	clip: [4]f32,
+	clip_radii: [4]f32,
 	frame_w: f32,
 ) -> (
 	hash: u64,
@@ -322,6 +327,12 @@ cmd_hash_and_bbox :: proc(
 		u64(transmute(u32)clip[0]) | (u64(transmute(u32)clip[1]) << 32),
 		u64(transmute(u32)clip[2]) | (u64(transmute(u32)clip[3]) << 32),
 	)
+	if clip_radii != {} {
+		clip_h = mix(
+			clip_h ~ (u64(transmute(u32)clip_radii[0]) | (u64(transmute(u32)clip_radii[1]) << 32)),
+			u64(transmute(u32)clip_radii[2]) | (u64(transmute(u32)clip_radii[3]) << 32),
+		)
+	}
 	#partial switch command.kind {
 	case .Rect:
 		r := command.rect
@@ -464,12 +475,15 @@ prepare_damage :: proc(
 	cur := renderer.cur_cmds[:]
 
 	active_clip := [4]f32{0, 0, fw, fh}
+	active_radii: [4]f32
 	for i in 0 ..< n {
 		cmd := &commands[i]
 		if cmd.kind == .Clip {
 			if cmd.rect.w < 0 {
 				active_clip = {0, 0, fw, fh}
+				active_radii = {}
 			} else {
+				active_radii = cmd.clip_radii
 				x0 := max(math.floor(cmd.rect.x * d), 0)
 				y0 := max(math.floor(cmd.rect.y * d), 0)
 				x1 := min(math.ceil((cmd.rect.x + cmd.rect.w) * d), fw)
@@ -477,7 +491,7 @@ prepare_damage :: proc(
 				active_clip = {x0, y0, max(x0, x1), max(y0, y1)}
 			}
 		}
-		h_cmd, bbox, ok := cmd_hash_and_bbox(cmd, d, active_clip, fw)
+		h_cmd, bbox, ok := cmd_hash_and_bbox(cmd, d, active_clip, active_radii, fw)
 		if !ok {
 			return {}, false, false
 		}
@@ -621,6 +635,7 @@ render :: proc(
 	renderer.main_scissor = {}
 	batch_begin(&renderer.batch)
 	renderer.clip = NO_CLIP
+	renderer.clip_radii = {}
 	clear(&renderer.frames)
 	renderer.world = mat3_scale(density, density)
 	renderer.partial = false
@@ -720,7 +735,7 @@ render :: proc(
 			gpu_draw_text(renderer, &command)
 
 		case .Clip:
-			gpu_set_clip(renderer, command.rect)
+			gpu_set_clip(renderer, command.rect, command.clip_radii)
 
 		case .Image:
 			gpu_draw_image(renderer, command)
@@ -852,9 +867,32 @@ renderer_idle_trim :: proc(renderer: ^Renderer) {
 	gpu_trim_idle(renderer)
 }
 
-screenshot :: proc(renderer: ^Renderer, path: string) -> bool {
+// Puts backdrop behind straight RGBA pixels. The alpha stays.
+@(private)
+pixels_backdrop :: proc(pixels: []u8, backdrop: [3]u8) {
+	for pixel_at := 0; pixel_at + 3 < len(pixels); pixel_at += 4 {
+		alpha := u32(pixels[pixel_at + 3])
+		if alpha == 255 do continue
+
+		for channel in 0 ..< 3 {
+			front := u32(pixels[pixel_at + channel]) * alpha
+			behind := u32(backdrop[channel]) * (255 - alpha)
+			pixels[pixel_at + channel] = u8((front + behind + 127) / 255)
+		}
+	}
+}
+
+// With a backdrop the shot is opaque, as a see-through window looks over that colour.
+screenshot :: proc(renderer: ^Renderer, path: string, backdrop: Maybe([3]u8) = nil) -> bool {
 	pixels, width, height, ok := gpu_capture(renderer)
 	if !ok do return false
+
+	if behind, see_through := backdrop.?; see_through {
+		pixels_backdrop(pixels, behind)
+		for pixel_at := 3; pixel_at < len(pixels); pixel_at += 4 {
+			pixels[pixel_at] = 255
+		}
+	}
 
 	surface := sdl.CreateSurfaceFrom(
 		i32(width),

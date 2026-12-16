@@ -2,14 +2,17 @@
 # Drives the gallery through the macOS Accessibility API (what VoiceOver uses).
 # Needs the terminal to have Accessibility permission. Opens a window briefly.
 
+use apps/build.nu build-apps
+
 def main [] {
 	cd ($env.FILE_PWD | path join ..)
 	mkdir build
-	^odin build examples/gallery -out:build/gallery -o:speed $env.DUI
+	let apps = build-apps
+	if $apps == "" { exit 1 }
 	^swiftc -O tests/ax/axprobe.swift -o build/axprobe e> /dev/null
-	let job = job spawn { ^./build/gallery o+e> build/a11y-gallery.log }
+	let job = job spawn { ^$apps --app=gallery o+e> build/a11y-gallery.log }
 	sleep 1.5sec
-	let pid = ps | where ppid == $nu.pid and name == gallery | get pid.0
+	let pid = ps | where ppid == $nu.pid and name == test-apps | get pid.0
 	try {
 		^./build/axprobe $pid ...[
 			'expect=AXButton "Primary"'

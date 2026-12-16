@@ -42,6 +42,7 @@ A container closes when its `if` ends, so `if !dui.column(ui, {}) { return }` cl
   - `region_gpu(ui, prepare, &state)` in a region's draw fills it with your own GPU work: before dui draws the frame, `prepare(gpu, &state)` gets dui's GPU device (Metal on macOS, SDL_GPU elsewhere), the frame's command buffer and a texture the region's size in pixels (swapchain format, premultiplied alpha) to record your own passes into. dui draws it in paint order, clipped like the region. The texture is kept while its size stays, so draw when `gpu.fresh` is set or your content changed; return true to be called again next frame. Recreate your pipelines when `gpu.generation` changes: dui recreated a lost device. See `examples/gpu`; `offscreen_render` paints commands the same way without a window.
   - `gpu_box(ui, box, prepare, &state)` is the same without a region: it draws but takes no pointer input, e.g. under a custom title bar.
   - `draw_host(ui, rect, user)` in a draw calls `Config.draw_host` there in paint order. `draw_target(renderer)` gives it the device, command buffer and texture to record passes into, and the device `generation`.
+  - `draw_clip_begin(ui, rect, radius)` in a draw clips what is drawn up to `draw_clip_end(ui)` to that rounded rect, within the clip already there, like a canvas's save, clip and restore. They nest.
   - Images in your own renderer: `Image_Cache` decodes on worker threads and uploads with your `upload`/`release` procs. Set `cache.frame` and call `image_cache_ask`/`image_cache_draw` each frame, then `image_cache_poll` (or `decode_take_one` and `image_cache_arrive` for your own budget), `image_cache_end_frame`, and `image_cache_sweep` or `image_cache_forget` to evict when you choose. `image_decode`, `image_decode_file` and `Decoder` work alone too.
   - `texture_read_later(renderer, texture, done)` reads a texture without waiting on the GPU: `done` gets the pixels a frame later.
   - `Config.hz` (or `--dui-hz=N` in test builds) sets the frame rate instead of the display's. `frame_timing(renderer)` gives the frame's budget, start, GPU wait and time left; for your own work use the renderer's scheduler (`sched_kind`, `sched_room`, `sched_unit_begin`/`end`).
@@ -150,9 +151,12 @@ mise run demo:gallery  # run the gallery
 mise run test          # headless tests
 mise run vopr          # simulated users on 18 apps, new seeds until stopped (tests/vopr)
 mise run test:linux    # the same and e2e on Linux, in Docker
-mise run e2e           # gallery driven with real events
+mise run e2e           # gallery driven with real events; its shots must match tests/shots/<os>
+mise run e2e:approve   # approve the last e2e run's shots: all, or by name (buttons forms)
 mise run e2e:behaviours  # runs eligible behaviours without a GPU, renders the rest
 mise run web:t3        # T3 example in the browser on port 8080
 ```
+
+A shot that differs from its approved image fails e2e with the count of pixels, and its old, new and diff images go to `build/e2e/differ`. Only macOS has approved shots so far; on CI's Mac they are reported, not failed.
 
 Build with `-define:DUI_TEST=true` to script the SDL host, then run e.g. `app --dui-do='click:@Save;expect:text "Saved";shot:out.png'`; steps are in `dui/sdl_script.odin`. Add `--dui-clock=virtual` to skip the waits instead of sleeping them, as the test runners do. Build with `-define:DUI_TRACE=true` to write per-frame timings to `trace.tsv`.

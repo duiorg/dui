@@ -145,22 +145,23 @@ push_emoji :: proc(
 	texel: f32 = 1.0 / f32(page.size)
 
 	emoji_instance := Instance {
-		rect   = {
+		rect       = {
 			x + f32(entry.offset_x) * ratio,
 			y + f32(entry.offset_y) * ratio,
 			f32(entry.w) * ratio,
 			f32(entry.h) * ratio,
 		},
-		clip   = renderer.clip,
-		uv     = {
+		clip       = renderer.clip,
+		clip_radii = renderer.clip_radii,
+		uv         = {
 			f32(entry.x) * texel,
 			f32(entry.y) * texel,
 			f32(entry.x + entry.w) * texel,
 			f32(entry.y + entry.h) * texel,
 		},
-		color0 = color,
-		params = {0, 0, 0, 1},
-		meta   = {u8(Instance_Kind.Color_Cell), 0, slot, 0},
+		color0     = color,
+		params     = {0, 0, 0, 1},
+		meta       = {u8(Instance_Kind.Color_Cell), 0, slot, 0},
 	}
 	batch_push(&renderer.batch, emoji_instance)
 }

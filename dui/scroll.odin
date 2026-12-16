@@ -1340,8 +1340,9 @@ scroll_anchor :: proc(ui: ^UI, node: ^Node, scroll_state: ^Scroll_State) {
 @(private)
 unobscured :: proc(ui: ^UI, scroller_idx: i32) -> (top, bottom: f32) {
 	scroller := &ui.nodes[scroller_idx]
-	top = scroller.y
-	bottom = scroller.y + scroller.h
+	border := node_border(ui, scroller)
+	top = scroller.y + border.top
+	bottom = scroller.y + scroller.h - border.bottom
 	if scroller.parent < 0 do return top, bottom
 
 	view := node_rect(scroller)
@@ -1512,8 +1513,9 @@ after_layout :: proc(ui: ^UI) {
 		if .Scroll_X in parent.flags {
 			scroll_state := scroll_state(ui, parent.id)
 			if scroll_state != nil {
-				left := parent.x
-				right := parent.x + parent.w
+				border := node_border(ui, parent)
+				left := parent.x + border.left
+				right := parent.x + parent.w - border.right
 				x := rect.x
 				if ui.rtl do x = left + right - rect.x - rect.w
 
@@ -1523,7 +1525,7 @@ after_layout :: proc(ui: ^UI) {
 				} else if x + rect.w > right {
 					delta = x + rect.w - right
 				}
-				if rect.w > parent.w {
+				if rect.w > right - left {
 					delta = x - left
 				}
 

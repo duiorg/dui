@@ -644,17 +644,18 @@ gpu_draw_svg :: proc(renderer: ^Renderer, command: Command) {
 
 	slot := batch_slot(&renderer.batch, raster.texture)
 	instance := Instance {
-		rect   = {draw_rect.x, draw_rect.y, draw_rect.w, draw_rect.h},
-		clip   = clip,
-		uv     = {
+		rect       = {draw_rect.x, draw_rect.y, draw_rect.w, draw_rect.h},
+		clip       = clip,
+		clip_radii = renderer.clip_radii,
+		uv         = {
 			f32(raster.x) / texture_w,
 			f32(raster.y) / texture_h,
 			f32(raster.x + raster.w) / texture_w,
 			f32(raster.y + raster.h) / texture_h,
 		},
-		color0 = {255, 255, 255, 255},
-		params = {0, 0, 0, command.opacity},
-		meta   = {u8(Instance_Kind.Color_Cell), 0, slot, 0},
+		color0     = {255, 255, 255, 255},
+		params     = {0, 0, 0, command.opacity},
+		meta       = {u8(Instance_Kind.Color_Cell), 0, slot, 0},
 	}
 	if mask {
 		instance.color0 = command.color

@@ -434,7 +434,7 @@ forms_card :: proc(ui: ^dui.UI, state: ^State) {
 			)
 		}
 
-		if dui.row(ui, {gap = 8}) {
+		if dui.row(ui, {gap = 8, align = .Center}) {
 			if dui.button(ui, "Submit", {variant = .Primary, default = true, disabled = !state.agree}).clicked {
 				state.status = fmt.aprintf("Submitted %s", strings.to_string(state.name))
 				dui.announce(ui, state.status)
@@ -1069,7 +1069,7 @@ page_text :: proc(ui: ^dui.UI, state: ^State) {
 			"Monospace: let x = compute(42) // fixed width",
 			{mono = true, selectable = true},
 		)
-		if dui.row(ui, {gap = 8}) {
+		if dui.row(ui, {gap = 8, align = .Center}) {
 			dui.text(ui, "Price:")
 			if dui.box(ui, {role = .Deletion}) {
 				dui.muted(ui, "59 euros")
@@ -1776,7 +1776,10 @@ page_todo :: proc(ui: ^dui.UI, state: ^State) {
 			dui.muted(ui, fmt.tprintf("%d of %d left", left, len(state.todos)))
 		}
 
-		if dui.box(ui, {role = .Timer, label = "Focus timer", dir = .Row, gap = 6}) {
+		if dui.box(
+			ui,
+			{role = .Timer, label = "Focus timer", dir = .Row, gap = 6, align = .Center},
+		) {
 			dui.muted(ui, "Focus timer")
 			dui.text(ui, "25:00", {mono = true})
 		}

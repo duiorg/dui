@@ -1844,7 +1844,7 @@ field_draw :: proc(ui: ^UI, node: ^Node) {
 	}
 	saved_clip := ui.paint_clip
 	clip := rect_intersect(saved_clip, bounds)
-	set_clip(ui, clip, true)
+	set_clip(ui, clip, true, clip_radii_inside(saved_clip, ui.paint_clip_radii, clip))
 
 	origin_x, origin_y, align_w := field_origin(node, field_draw)
 
@@ -1971,7 +1971,7 @@ field_draw :: proc(ui: ^UI, node: ^Node) {
 		}
 	}
 
-	set_clip(ui, saved_clip, saved_clip != ui.full_clip)
+	restore_clip(ui, saved_clip)
 }
 
 @(private)

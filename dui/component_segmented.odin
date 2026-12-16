@@ -90,7 +90,8 @@ segments :: proc(
 		}
 
 		outline := style.segment_border
-		if outline.a > 0 || ui.system.forced_colors {
+		outlined := outline.a > 0 && (checked || ui.system.more_contrast)
+		if outlined || ui.system.forced_colors {
 			box.border = style.text.color
 			if outline.a > 0 do box.border = outline
 			box.border_width = 1

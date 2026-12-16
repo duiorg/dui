@@ -102,7 +102,14 @@ gpu_draw_text :: proc(renderer: ^Renderer, command: ^Command) {
 			if has_shift && clip_shifted.z < 1e8 do clip_shifted.xy += shift
 			clip_min_x := clip.x - em * 1.5
 
-			use_fast := batch_can_fast(batch)
+			clip_radii := renderer.clip_radii
+			if command.rect.w > 0 {
+				run := scale_rect(command.rect, density)
+				reach := em * 1.5
+				near := [4]f32{run.x - reach, run.y - reach, run.w + reach * 2, run.h + reach * 2}
+				clip_radii = clip_radii_near(renderer, near)
+			}
+			use_fast := clip_radii == {} && batch_can_fast(batch)
 			use_ab := !renderer.zooming
 			ab: ^Ascii_Bucket
 			last_page: i32 = -1
@@ -214,6 +221,7 @@ gpu_draw_text :: proc(renderer: ^Renderer, command: ^Command) {
 						dst^ = Instance {
 							rect       = {rx, ry, rw, rh},
 							clip       = clip_shifted,
+							clip_radii = clip_radii,
 							uv         = g.uv,
 							color0     = color,
 							params     = {0, 0, magnify, 1},
@@ -381,18 +389,19 @@ push_glyph :: proc(
 			y := math.round(baseline)
 			bbox := program.bbox
 			color_instance := Instance {
-				rect   = {
+				rect       = {
 					x + bbox[0] * em,
 					y - bbox[3] * em,
 					(bbox[2] - bbox[0]) * em,
 					(bbox[3] - bbox[1]) * em,
 				},
-				clip   = renderer.clip,
-				uv     = {bbox[0], bbox[3], bbox[2], bbox[1]},
-				color0 = color,
-				params = {1, 0, 0, 1},
-				meta   = {u8(Instance_Kind.Color), 0, 0, 0},
-				extra  = {u16(program.base), u16(program.base >> 16)},
+				clip       = renderer.clip,
+				clip_radii = renderer.clip_radii,
+				uv         = {bbox[0], bbox[3], bbox[2], bbox[1]},
+				color0     = color,
+				params     = {1, 0, 0, 1},
+				meta       = {u8(Instance_Kind.Color), 0, 0, 0},
+				extra      = {u16(program.base), u16(program.base >> 16)},
 			}
 			batch_push(&renderer.batch, color_instance)
 			return
@@ -409,18 +418,19 @@ push_glyph :: proc(
 		if em <= SUBPIXEL_MAX do y = math.round(baseline)
 
 		vector_instance := Instance {
-			rect   = {
+			rect       = {
 				pen_x + bbox[0] * em,
 				y - bbox[3] * em,
 				(bbox[2] - bbox[0]) * em,
 				(bbox[3] - bbox[1]) * em,
 			},
-			clip   = renderer.clip,
-			uv     = {bbox[0], bbox[3], bbox[2], bbox[1]},
-			color0 = color,
-			params = {1, 0, 0, 1},
-			meta   = {u8(Instance_Kind.Vector), 0, 0, 0},
-			extra  = {u16(vector.base), u16(vector.base >> 16)},
+			clip       = renderer.clip,
+			clip_radii = renderer.clip_radii,
+			uv         = {bbox[0], bbox[3], bbox[2], bbox[1]},
+			color0     = color,
+			params     = {1, 0, 0, 1},
+			meta       = {u8(Instance_Kind.Vector), 0, 0, 0},
+			extra      = {u16(vector.base), u16(vector.base >> 16)},
 		}
 		batch_push(&renderer.batch, vector_instance)
 		return
@@ -454,22 +464,23 @@ push_glyph :: proc(
 	if ratio > 1.05 do magnify = ratio
 
 	glyph_instance := Instance {
-		rect   = {
+		rect       = {
 			x + f32(entry.offset_x) * ratio,
 			y + f32(entry.offset_y) * ratio,
 			f32(entry.w) * ratio,
 			f32(entry.h) * ratio,
 		},
-		clip   = renderer.clip,
-		uv     = {
+		clip       = renderer.clip,
+		clip_radii = renderer.clip_radii,
+		uv         = {
 			f32(entry.x) * texel,
 			f32(entry.y) * texel,
 			f32(entry.x + entry.w) * texel,
 			f32(entry.y + entry.h) * texel,
 		},
-		color0 = color,
-		params = {0, 0, magnify, 1},
-		meta   = {u8(Instance_Kind.Glyph), 0, slot, 0},
+		color0     = color,
+		params     = {0, 0, magnify, 1},
+		meta       = {u8(Instance_Kind.Glyph), 0, slot, 0},
 	}
 	batch_push(&renderer.batch, glyph_instance)
 }

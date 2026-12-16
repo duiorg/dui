@@ -40,6 +40,7 @@ Memo_Cache :: struct {
 	pref_h, min_h: f32,
 	x, y, w, h:    f32,
 	clip:          Rect,
+	clip_radii:    [4]f32,
 	// None of it was outside the clip when recorded, so it can show again anywhere.
 	whole:         bool,
 	// How far what is in it sticks out of its box: left, top, right, bottom.
@@ -449,6 +450,14 @@ rect_inside :: proc(rect, clip: Rect) -> bool {
 	)
 }
 
+// Clear of the clip's edges and of its rounded corners.
+@(private)
+rect_uncut :: proc(ui: ^UI, rect, clip: Rect) -> bool {
+	if !rect_inside(rect, clip) do return false
+
+	return clip_radii_inside(clip, ui.paint_clip_radii, rect) == {}
+}
+
 @(private)
 memo_record_paint :: proc(ui: ^UI, node_idx: i32, rect, clip: Rect, cmd_start, hit_start: int) {
 	node := &ui.nodes[node_idx]
@@ -484,12 +493,13 @@ memo_record_paint :: proc(ui: ^UI, node_idx: i32, rect, clip: Rect, cmd_start, h
 
 	cache.x, cache.y, cache.w, cache.h = rect.x, rect.y, rect.w, rect.h
 	cache.clip = clip
+	cache.clip_radii = ui.paint_clip_radii
 	cache.scroll_offset = ui.paint_scroll
-	cache.whole = rect_inside(rect, clip)
+	cache.whole = rect_uncut(ui, rect, clip)
 	cache.sticks_out = {}
 	for prev in ui.current[node_idx + 1:node.end + 1] {
 		if !cache.whole do break
-		cache.whole = rect_inside(prev.rect, clip)
+		cache.whole = rect_uncut(ui, prev.rect, clip)
 		out := &cache.sticks_out
 		out[0] = max(out[0], rect.x - prev.rect.x)
 		out[1] = max(out[1], rect.y - prev.rect.y)
@@ -574,7 +584,8 @@ memo_replay_paint :: proc(ui: ^UI, node_idx: i32, rect, clip: Rect, parent: Id) 
 		abs(clip.x - cache.clip.x) <= 0.01 &&
 		abs(clip.y - cache.clip.y) <= 0.01 &&
 		abs(clip.w - cache.clip.w) <= 0.01 &&
-		abs(clip.h - cache.clip.h) <= 0.01
+		abs(clip.h - cache.clip.h) <= 0.01 &&
+		ui.paint_clip_radii == cache.clip_radii
 	cut_then := moved && !cache.whole
 	out := cache.sticks_out
 	all := Rect {
@@ -583,7 +594,7 @@ memo_replay_paint :: proc(ui: ^UI, node_idx: i32, rect, clip: Rect, parent: Id) 
 		rect.w + out[0] + out[2],
 		rect.h + out[1] + out[3],
 	}
-	cut_now := !same_clip && (!cache.whole || !rect_inside(all, clip))
+	cut_now := !same_clip && (!cache.whole || !rect_uncut(ui, all, clip))
 	if cut_then || cut_now {
 		cache.valid = false
 		ui.dirty = true
@@ -641,8 +652,13 @@ memo_replay_paint :: proc(ui: ^UI, node_idx: i32, rect, clip: Rect, parent: Id) 
 				c := cache.commands[i]
 				#partial switch c.kind {
 				case .Clip:
-					if c.rect.w < 0 || c.rect == cache.clip {
-						c.rect = clip if clip != ui.full_clip else Rect{0, 0, -1, -1}
+					outside := c.rect == cache.clip && c.clip_radii == cache.clip_radii
+					if c.rect.w < 0 || outside {
+						c.rect = clip
+						c.clip_radii = ui.paint_clip_radii
+						if clip == ui.full_clip && c.clip_radii == {} {
+							c.rect = {0, 0, -1, -1}
+						}
 					} else {
 						c.rect.x += dx
 						c.rect.y += dy

@@ -1,6 +1,6 @@
 # Behaviour tests
 
-One end-to-end test per item in [BEHAVIOURS.md](BEHAVIOURS.md). Each test builds an app with `-define:DUI_TEST=true` and runs it with real SDL events from `--dui-do` steps.
+One end-to-end test per item in [BEHAVIOURS.md](BEHAVIOURS.md). Every app is in one program, [tests/apps](../apps/main.odin), built with `-define:DUI_TEST=true`; `--app=NAME` picks one. Each test runs its app with real SDL events from `--dui-do` steps.
 
 ```
 mise run e2e:behaviours            # all, automatically choosing headless or rendered per test
@@ -17,7 +17,7 @@ tests/behaviours.nu --fresh         # every test in its own process
 mise run e2e:behaviours:linux TK-00 # on Linux, in Docker (tests/linux)
 ```
 
-Apps build in parallel and tests run on the virtual clock (see Clock), longest first by the last run's times. Results go to `build/behaviours/results.json`, with one log per ID in `build/behaviours/logs/`.
+Tests run on the virtual clock (see Clock), longest first by the last run's times. Results go to `build/behaviours/results.json`, with one log per ID in `build/behaviours/logs/`.
 
 ## Headless and rendered tests
 
@@ -48,7 +48,7 @@ Each `*.nu` file here exports `items`, a list of records:
 {id: "SY-122", rule: "...", not_wayland: "why", steps: "..."} # can't pass under Wayland (linux.nu --wayland)
 ```
 
-`app` defaults to `gallery`. It can name an example in `examples/`, or a test app in `apps/<name>/main.odin`. Tests for widgets dui doesn't have target the role and label a real one would expose, so they fail with `not found`.
+`app` defaults to `gallery`. It can name an example in `examples/`, or a test app in `apps/<name>/main.odin`. Add a new one to [tests/apps/main.odin](../apps/main.odin). Tests for widgets dui doesn't have target the role and label a real one would expose, so they fail with `not found`.
 
 Tests marked `later` are skipped and counted apart. Steps from a `platform:windows` or `platform:linux` step up to the next `platform:` step run only on that OS (on macOS, `platform:linux` ones are dropped; on Linux, they run and a `later` test with them is enabled); `--all-platforms` runs everything. Steps before any `platform:` step use the native rules, so they must hold on every OS: use `mod`, `word`, `top`, `line-start` and the like. `platform:` switches dui's rules, not the OS, so a `platform:mac` section also runs on Linux. Steps from `platform:!windows` (or `!mac`, `!linux`) up to the next `platform:` step run on every OS but that one, under the rules in force; that OS's own section says what it does instead.
 

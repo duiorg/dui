@@ -163,7 +163,7 @@ run_host :: proc(config: Config, app: App_Proc, data: rawptr) -> int {
 	for !host.quit {
 		loop_start := sdl.GetTicksNS()
 		waited: u64
-		defer script_discount(host, loop_start, waited)
+		defer script_loop_end(host, loop_start, waited)
 		frame_pool()
 		timeout: i32 = -1
 		main_paused := window_paused(&host.win)

@@ -575,7 +575,7 @@ cover_flow :: proc(ui: ^dui.UI, state: ^State) {
 			}
 		}
 	}
-	if dui.row(ui, {gap = 8}) {
+	if dui.row(ui, {gap = 8, align = .Center}) {
 		if dui.button(ui, "Previous", {variant = .Outline}).clicked do state.cover = max(state.cover - 1, 0)
 		if dui.button(ui, "Next", {variant = .Outline}).clicked do state.cover = min(state.cover + 1, len(COVERS) - 1)
 		dui.text(

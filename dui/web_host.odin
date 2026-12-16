@@ -48,7 +48,7 @@ foreign web {
 	web_shadow :: proc(x, y, w, h, radius, blur: f32, color: u32) ---
 	web_line :: proc(ax, ay, bx, by, width: f32, color: u32) ---
 	web_text :: proc(font: i32, size, x, y: f32, color: u32, text: rawptr, text_len: int, rtl: bool) ---
-	web_clip :: proc(x, y, w, h: f32) ---
+	web_clip :: proc(x, y, w, h, top_left, top_right, bottom_right, bottom_left: f32) ---
 	web_group_begin :: proc(opacity: f32) ---
 	web_group_end :: proc() ---
 	web_end :: proc() ---
@@ -214,7 +214,8 @@ render :: proc(out: ^Output) {
 			)
 		case .Clip:
 			rect := command.rect
-			web_clip(rect.x, rect.y, rect.w, rect.h)
+			radii := command.clip_radii
+			web_clip(rect.x, rect.y, rect.w, rect.h, radii[0], radii[1], radii[2], radii[3])
 		case .Group_Begin:
 			web_group_begin(command.opacity)
 		case .Group_End:

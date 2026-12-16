@@ -6,6 +6,7 @@
 
 use linux/display.nu with-display
 use script-results.nu script-complete
+use apps/build.nu build-apps
 
 def main [
 	...filters: string
@@ -14,11 +15,11 @@ def main [
 	--clock: string = "virtual" # virtual: waits and animations take no real time; real: as a user sees them. An item's clock wins
 	--verbose # print passes too
 	--list # print the items without running them
-	--build-only # build the apps the picked items need, then stop (tests/mac/vm.nu runs them in a VM)
+	--build-only # build the apps, then stop (tests/mac/vm.nu runs them in a VM)
 	--using: string # only tests that use this step, e.g. press
 	--steps # list the steps the tests use that dui/sdl_script.odin lacks, by how many tests need them
 	--all-platforms # also run the Windows checks, and on macOS the Linux ones
-	--changed # only new or edited items, those whose app binary changed, and those that didn't pass last time
+	--changed # only new or edited items, those whose app or dui changed, and those that didn't pass last time
 	--rendered # force native windows and GPU painting, including the headless candidates
 	--headless-only # select just the scripts that can run without a display or GPU
 	--fresh # every test in its own process, as the reference for the served runs
@@ -82,15 +83,12 @@ def main [
 		exit 1
 	}
 	let selected = $runnable | get id
-	let built = $runnable | get -o app | each { default "gallery" } | uniq | par-each --threads $threads {|app|
-		let bin = build $out $app
-		{app: $app, bin: $bin, sum: (if $bin == "" { "" } else { open --raw $bin | hash md5 })}
-	}
-	if $build_only {
-		if ($built | any { $in.bin == "" }) { exit 1 }
-		return
-	}
-	let runnable = $runnable | each {|b| $b | insert key ([($b | reject file | to json -r) $clock ($fresh | into string) ($built | where app == ($b.app? | default "gallery") | get sum.0)] | str join | hash md5) }
+	let bin = build-apps
+	if $bin == "" { exit 1 }
+	if $build_only { return }
+	let dui_sum = sources-sum (if $os == "mac" { "build/dist/dui" } else { "dui" })
+	let apps = $runnable | each { app-of $in } | uniq | each {|app| {app: $app, bin: (named $out $app $bin), sum: (sources-sum (app-dir $app))} }
+	let runnable = $runnable | each {|b| $b | insert key ([($b | reject file | to json -r) $clock ($fresh | into string) $dui_sum ($apps | where app == (app-of $b) | get sum.0)] | str join | hash md5) }
 	let last = if ($"($out)/results.json" | path exists) { open $"($out)/results.json" } else { [] }
 	let runnable = if $changed {
 		let passed = $last | where status == "pass" | each { $"($in.id) ($in.key? | default '')" }
@@ -99,8 +97,8 @@ def main [
 	# Longest first, by the last run's times, so a slow one doesn't start last.
 	let times = if ($"($out)/times.json" | path exists) { open $"($out)/times.json" } else { {} }
 	let runnable = $runnable | sort-by -r {|b| $times | get -o $b.id | default 1000 }
-	let bundled = $runnable | where { $in.bundle? == true } | get -o app | each { default "gallery" } | uniq
-		| each {|app| {app: $app, bin: (bundle $out $app ($built | where app == $app | get bin.0))} }
+	let bundled = $runnable | where { $in.bundle? == true } | each { app-of $in } | uniq
+		| each {|app| {app: $app, bin: (bundle $out $app $bin)} }
 
 	# Tests that show the window share the OS's front app, focus and Spaces: one in full screen moves
 	# the desktop to its own Space, where others' minimise and restore get lost. So they run one at a
@@ -128,24 +126,21 @@ def main [
 	let results = $lanes | enumerate | par-each --threads ($lanes | length) {|lane|
 		$lane.item.jobs | enumerate | par-each --threads $lane.item.threads {|j|
 			let job = $j.item
-			let app = $job.items.0.app? | default "gallery"
-			let bin = $built | where app == $app | get bin.0
+			let bin = $apps | where app == (app-of $job.items.0) | get bin.0
 			let run = {|| if $job.serve { run-batch $out $job.items $clock $bin } else { [(run-one $out $job.items.0 $clock $bin)] } }
 			if $os == "linux" and $job.items.0.mode == "rendered" { with-display (100 + $lane.index * 1000 + $j.index) $run } else { do $run }
 		} | flatten
 	} | flatten
 	# A bundle's tests share its OS state, like its delivered notifications, so they run in turn.
 	let results = $results | append ($runnable | where { $in.bundle? == true } | each {|b|
-		let app = $b.app? | default "gallery"
-		run-one $out $b $clock ($bundled | where app == $app | get bin.0)
+		run-one $out $b $clock ($bundled | where app == (app-of $b) | get bin.0)
 	})
 	# A failure gets one more run at the end with nothing beside it, and a pass there counts as flaky:
 	# a busy machine still sometimes beats AppKit or a real-clock limit.
 	let results = $results | each {|r|
 		if $r.status != "fail" { return $r }
 		let b = $runnable | where id == $r.id | first
-		let app = $b.app? | default "gallery"
-		let bin = if $b.bundle? == true { $bundled | where app == $app | get bin.0 } else { $built | where app == $app | get bin.0 }
+		let bin = if $b.bundle? == true { $bundled | where app == (app-of $b) | get bin.0 } else { $apps | where app == (app-of $b) | get bin.0 }
 		let again = run-one $out $b $clock $bin
 		if $again.status == "pass" { $again | merge {flaky: $r.fails} | merge ($r | select -o served served_fails) } else { $again }
 	}
@@ -277,25 +272,24 @@ def missing-steps [items: list]: nothing -> table {
 	| sort-by tests --reverse
 }
 
-# Builds examples/<app> or tests/behaviours/apps/<app>; returns the binary, or "" if it doesn't build.
-def build [out: string, app: string]: nothing -> string {
-	let src = if ($"examples/($app)" | path exists) { $"examples/($app)" } else { $"tests/behaviours/apps/($app)" }
-	let exe = if $nu.os-info.name == windows { ".exe" } else { "" }
-	let bin = $"($out)/bin/($app)($exe)"
-	# On Linux and Windows the tests build dui from the source; the dist is the Mac's.
-	let libs = if $nu.os-info.name == macos { "build/dist" } else { "." }
-	if ($bin | path exists) {
-		let newest = ls ...(glob $"{($src),(if $libs == "." { "dui" } else { $"($libs)/dui" })}/**/*.{odin,a,txt}") | get modified | math max
-		if (ls $bin | get modified.0) > $newest { return $bin }
-	}
-	let tmp = $"($out)/bin/($app).($nu.pid)($exe)"
-	let res = ^odin build $src $"-out:($tmp)" -o:speed -use-separate-modules -define:DUI_TEST=true ...($env.DUI? | default $"-collection:libs=($libs)" | split row " ") | complete
-	if $res.exit_code != 0 {
-		print $"build of ($app) failed:\n($res.stderr)"
-		return ""
-	}
-	mv -f $tmp $bin
-	$bin
+def app-of [b: record]: nothing -> string {
+	$b.app? | default "gallery"
+}
+
+# The program under the app's name, which macOS shows in menus and panels and processes are counted by.
+def named [out: string, app: string, bin: string]: nothing -> string {
+	if $nu.os-info.name == windows { return $bin }
+	let link = $"($out)/bin/($app)"
+	^ln -f $bin $link
+	$link
+}
+
+def app-dir [app: string]: nothing -> string {
+	if ($"examples/($app)" | path exists) { $"examples/($app)" } else { $"tests/behaviours/apps/($app)" }
+}
+
+def sources-sum [dir: string]: nothing -> string {
+	glob $"($dir)/**/*.{odin,a,lib,txt,json}" | sort | each { open --raw $in | hash md5 } | str join | hash md5
 }
 
 const LSREGISTER = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
@@ -303,8 +297,7 @@ const LSREGISTER = "/System/Library/Frameworks/CoreServices.framework/Frameworks
 # Wraps the app in a signed .app with the app folder's Info.plist and registers it with Launch
 # Services, for tests that need a real bundle (notifications, document types). Returns its binary.
 def bundle [out: string, app: string, bin: string]: nothing -> string {
-	if $bin == "" { return "" }
-	let src = if ($"examples/($app)" | path exists) { $"examples/($app)" } else { $"tests/behaviours/apps/($app)" }
+	let src = app-dir $app
 	let dir = $"($out)/apps/($app).app" | path expand
 	rm -rf $dir
 	mkdir $"($dir)/Contents/MacOS"
@@ -343,14 +336,14 @@ def unbundle [bin: string] {
 def script-args [b: record, state: string, clock: string]: nothing -> list<string> {
 	let size = if ($b.size? | is-not-empty) { [$"--dui-size=($b.size)"] } else { [] }
 	let mode = if $b.mode == headless { ["--dui-no-gpu"] } else { [] }
-	[$"--dui-state=($state)" $"--dui-clock=($b.clock? | default $clock)" ...$size ...$mode]
+	[$"--app=(app-of $b)" $"--dui-state=($state)" $"--dui-clock=($b.clock? | default $clock)" ...$size ...$mode]
 }
 
 def run-one [out: string, b: record, clock: string, bin: string, --served: record]: nothing -> record {
 	let log = $"($out)/logs/($b.id).log"
 	let base = {id: $b.id, rule: $b.rule, file: $b.file, mode: $b.mode}
 	if $bin == "" {
-		return ($base | merge {status: "fail", checks: 0, fails: [$"FAIL app ($b.app?) does not build"]})
+		return ($base | merge {status: "fail", checks: 0, fails: ["FAIL the app's bundle couldn't be signed"]})
 	}
 	let state = $"($out)/state/($b.id)"
 	if $served == null {
@@ -392,7 +385,7 @@ def batches [items: list, times: record, threads: int]: nothing -> list {
 	if ($items | is-empty) { return [] }
 	let est = {|b| $times | get -o $b.id | default 1000 }
 	let budget = ($items | each $est | math sum) / $threads / 4
-	$items | group-by { $"($in.app? | default 'gallery')/($in.mode)" } | values | each {|group|
+	$items | group-by { $"(app-of $in)/($in.mode)" } | values | each {|group|
 		$group | reduce -f [] {|b, acc|
 			let ms = do $est $b
 			let last = $acc | last 1
@@ -408,7 +401,6 @@ def batches [items: list, times: record, threads: int]: nothing -> list {
 # Runs the tests in one process with --dui-serve. A test that fails there, or isn't reached because
 # one before it crashed or hung, runs again alone, and that result counts.
 def run-batch [out: string, items: list, clock: string, bin: string]: nothing -> list {
-	if $bin == "" { return ($items | each {|b| run-one $out $b $clock $bin }) }
 	let dir = $"($out)/serve"
 	let lines = $items | each {|b|
 		let state = $"($out)/state/($b.id)"
@@ -418,7 +410,7 @@ def run-batch [out: string, items: list, clock: string, bin: string]: nothing ->
 	}
 	let batch = $"($dir)/($items.0.id).batch"
 	$lines | str join (char nl) | save -f $batch
-	limited (($items | length) * 60 + 60) $bin $"--dui-serve=($batch)" | ignore
+	limited (($items | length) * 60 + 60) $bin $"--app=(app-of $items.0)" $"--dui-serve=($batch)" | ignore
 	$items | each {|b|
 		let base = $"($dir)/($b.id)"
 		if not ($"($base).code" | path exists) {

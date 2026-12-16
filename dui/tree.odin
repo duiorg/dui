@@ -1002,6 +1002,7 @@ custom_trampoline :: proc(ui: ^UI, node: ^Node) {
 	data_slot := (^rawptr)(uintptr(ex.draw_data) + size_of(Draw_Proc))
 	data := data_slot^
 	draw^(ui, {node.x, node.y, node.w, node.h}, data)
+	draw_clips_close(ui)
 }
 
 custom :: proc {

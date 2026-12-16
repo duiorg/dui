@@ -503,7 +503,7 @@ dui.Command.opacity: f32
 dui.Command.radius: f32
 dui.Command.rect: dui.Rect
 dui.Command.rtl: bool
-dui.Command.using _: struct #raw_union {using _rect: struct {gradient: ^dui.Gradient, border_sides: dui.Pad, border: [4]u8, border_width: f32}, using _text: struct {text: string, font: dui.Font, size: f32}, using _image: struct {image: string, uv: dui.Rect}, using _line: struct {a: [2]f32, b: [2]f32}, using _gpu: struct {user: rawptr, callback: rawptr, id: dui.Id}, using _mat: struct {mat: [9]f32}}
+dui.Command.using _: struct #raw_union {using _rect: struct {gradient: ^dui.Gradient, border_sides: dui.Pad, border: [4]u8, border_width: f32}, using _text: struct {text: string, font: dui.Font, size: f32}, using _image: struct {image: string, uv: dui.Rect}, using _line: struct {a: [2]f32, b: [2]f32}, using _gpu: struct {user: rawptr, callback: rawptr, id: dui.Id}, using _mat: struct {mat: [9]f32}, using _clip: struct {clip_radii: [4]f32}}
 dui.Command.width: f32
 dui.Command_Kind :: enum u8
 dui.Command_Kind.Clip = 3
@@ -787,6 +787,7 @@ dui.Draw_Frame.density: f32
 dui.Draw_Frame.local: [9]f32
 dui.Draw_Frame.origin: [2]f32
 dui.Draw_Frame.outer: [4]f32
+dui.Draw_Frame.radii: [4]f32
 dui.Draw_Frame.scale: f32
 dui.Draw_Frame.space: dui.Space
 dui.Draw_Frame.texel: [4]f32
@@ -1633,6 +1634,7 @@ dui.Memo_Cache.a11y_strings: [dynamic]u8
 dui.Memo_Cache.box_hash: u64
 dui.Memo_Cache.child_prevs: [dynamic]dui.Prev
 dui.Memo_Cache.clip: dui.Rect
+dui.Memo_Cache.clip_radii: [4]f32
 dui.Memo_Cache.cmd_strings: [dynamic]u8
 dui.Memo_Cache.commands: [dynamic]dui.Command
 dui.Memo_Cache.density: f32
@@ -2296,6 +2298,7 @@ dui.Renderer :: struct
 dui.Renderer.atlas: dui.Atlas
 dui.Renderer.batch: dui.Batch
 dui.Renderer.clip: [4]f32
+dui.Renderer.clip_radii: [4]f32
 dui.Renderer.cur_cmds: [dynamic]dui.Prev_Cmd
 dui.Renderer.density: f32
 dui.Renderer.draw_host: dui.Draw_Host
@@ -2647,6 +2650,9 @@ dui.Saved.rows: map[dui.Id]dui.Saved_Row
 dui.Saved.scrolls: map[dui.Id][2]f32
 dui.Saved.texts: map[string]string
 dui.Saved.units: f32
+dui.Saved_Clip :: struct
+dui.Saved_Clip.radii: [4]f32
+dui.Saved_Clip.rect: dui.Rect
 dui.Saved_Row :: struct
 dui.Saved_Row.inset: f64
 dui.Saved_Row.row: int
@@ -3760,6 +3766,7 @@ dui.UI.drag_over: bool
 dui.UI.drag_over_cursor: dui.Cursor
 dui.UI.drag_over_pos: [2]f32
 dui.UI.drag_saved: [dynamic]dui.Command
+dui.UI.draw_clips: [dynamic]dui.Saved_Clip
 dui.UI.drawing_region: dui.Id
 dui.UI.drawing_region_rect: dui.Rect
 dui.UI.edit_caps: bit_set[dui.Edit_Command]
@@ -3854,6 +3861,7 @@ dui.UI.orphan_visible: bool
 dui.UI.out: dui.Output
 dui.UI.paint_alpha: f32
 dui.UI.paint_clip: dui.Rect
+dui.UI.paint_clip_radii: [4]f32
 dui.UI.paint_frame: i32
 dui.UI.paint_scroll: [2]f32
 dui.UI.paint_scroller: dui.Id
@@ -4161,6 +4169,7 @@ dui.checkbox :: proc(ui: ^dui.UI, label: string, value: ^bool, options: dui.Chec
 dui.class_at :: proc(text: string, offset: int, dots: bool = true) -> dui.Char_Class
 dui.class_of :: proc(r: rune) -> dui.Char_Class
 dui.clean_text :: proc(text: string, allocator: Allocator = context.temp_allocator) -> string
+dui.clip_radii_near :: proc(renderer: ^dui.Renderer, rect: [4]f32) -> [4]f32
 dui.clipboard_changed :: proc(ui: ^dui.UI) -> (string, bool)
 dui.clipboard_files :: proc(ui: ^dui.UI) -> []string
 dui.clipboard_image :: proc(ui: ^dui.UI) -> ([]u8, string)
@@ -4228,6 +4237,8 @@ dui.drag_source :: proc(ui: ^dui.UI, payload: $T, threshold: f32 = 4) -> bool
 dui.dragging :: proc(ui: ^dui.UI, $T: typeid) -> ($T, bool)
 dui.draw_batch :: proc(renderer: ^dui.Renderer, batch: ^dui.Batch, target: u32 = 0, camera: dui.Camera = CAMERA_NONE, clear: Maybe($T=[4]u8) = nil, own: dui.Pass_Own = Pass_Own{}, replace: bool = false)
 dui.draw_buffer :: proc(renderer: ^dui.Renderer, buffer: ^dui.Gpu_Buffer, camera: dui.Camera = CAMERA_NONE, commands: []dui.Draw_Command = nil)
+dui.draw_clip_begin :: proc(ui: ^dui.UI, rect: dui.Rect, radius: f32 = 0)
+dui.draw_clip_end :: proc(ui: ^dui.UI)
 dui.draw_commands :: proc(renderer: ^dui.Renderer, commands: []dui.Draw_Command)
 dui.draw_host :: proc(ui: ^dui.UI, rect: dui.Rect, user: rawptr)
 dui.draw_icon :: proc(ui: ^dui.UI, icon: dui.Icon, rect: dui.Rect, color: [4]u8)

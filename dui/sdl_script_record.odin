@@ -51,6 +51,7 @@ script_clone :: proc(script: ^Script, step: string) -> string {
 script_now :: proc(host: ^Sdl_Host, real: f64) -> f64 {
 	record := &host.script.record
 	if record.on do return record.clock
+	if script_args.virtual && host.script.active do return host.script.clock
 	return real + record.shift
 }
 
@@ -223,6 +224,7 @@ record_stop :: proc(script: ^Script) {
 	if !record.on do return
 
 	record.on = false
+	script.clock = record.clock
 	record.shift = record.clock - f64(sdl.GetTicksNS()) / NS_PER_SECOND
 	if record.ffmpeg != nil {
 		posix.pclose((^posix.FILE)(record.ffmpeg))
@@ -270,7 +272,9 @@ record_tail :: proc(host: ^Sdl_Host) -> bool {
 script_rendered :: proc(host: ^Sdl_Host) {
 	script := &host.script
 	if script.pending_shot != "" && !host.win.gpu.held {
-		if screenshot(&host.win.gpu, script.pending_shot) {
+		backdrop: Maybe([3]u8)
+		if color, see_through := window_backdrop(host.window); see_through do backdrop = color
+		if screenshot(&host.win.gpu, script.pending_shot, backdrop) {
 			out_println("shot", script.pending_shot)
 		} else {
 			out_println("FAIL shot", script.pending_shot, sdl.GetError())

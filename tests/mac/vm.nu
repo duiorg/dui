@@ -133,7 +133,7 @@ def copy-in [vm: string, out: string] {
 	let guest_nu = do -i { ^tart exec $vm $"($HOME)/bin/nu" --version } | complete | get stdout | str trim
 	if $guest_nu != (version | get version) { install-nu $vm }
 	^tart exec $vm mkdir -p $"($HOME)/dui/build/behaviours"
-	let files = git ls-files | lines | append "build/behaviours/bin"
+	let files = git ls-files | lines | append "build/test-apps"
 	$files | str join "\n" | with-env {COPYFILE_DISABLE: 1} { ^tar -cf - -T - } | ^tart exec -i $vm tar -xf - -C $"($HOME)/dui"
 	let last = ["results.json" "times.json"] | where { $"($out)/($in)" | path exists }
 	if ($last | is-not-empty) {

@@ -22,12 +22,17 @@ region_trampoline :: proc(ui: ^UI, node: ^Node) {
 	data := slots[1]
 	rect := Rect{node.x, node.y, node.w, node.h}
 	clip := ui.paint_clip
+	around_radii := ui.paint_clip_radii
 
-	set_clip(ui, rect_intersect(clip, rect), true)
+	ui.paint_clip, ui.paint_clip_radii = node_clip(ui, node, clip)
+	set_clip(ui, ui.paint_clip, true, ui.paint_clip_radii)
 	ui.drawing_region, ui.drawing_region_rect = node.id, rect
 	if draw != nil do draw(ui, rect, data)
+	draw_clips_close(ui)
 	ui.drawing_region = 0
-	set_clip(ui, clip, clip != ui.full_clip)
+	ui.paint_clip = clip
+	ui.paint_clip_radii = around_radii
+	restore_clip(ui, clip)
 }
 
 region :: proc {

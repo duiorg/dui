@@ -37,6 +37,9 @@ Script :: struct {
 	activates:     bool,
 	insert_at:     int,
 	real_until:    u64,
+	// The virtual clock's time, and when it last skipped, in SDL ticks.
+	clock:         f64,
+	skipped_at:    u64,
 	// Before this (SDL ticks) the virtual clock doesn't skip: a step waits on the OS.
 	hold_until:    u64,
 	record:        Record,
@@ -54,6 +57,7 @@ IDLE_SECONDS :: 3
 IDLE_DRAWING_SECONDS :: 20
 RESIZE_SETTLE_SECONDS :: 0.1
 SWEEP_HZ :: 120
+VIRTUAL_FRAME_MS :: i32(16)
 SCROLLBAR_INSET :: 6
 
 // Builds with -define:DUI_TEST=true compile in the harness; it runs when the app is started
@@ -250,8 +254,10 @@ script_timeout :: proc(host: ^Sdl_Host) -> i32 {
 	current := now(host)
 
 	if len(script.queue) > 0 {
-		until_next := i32((script.queue[0].at - current) * 1000)
-		return clamp(until_next, 0, 50)
+		if script.queue[0].at <= current do return 0
+
+		until_next := i32((script.queue[0].at - current) * 1000) + 1
+		return min(until_next, 50)
 	}
 	if script.ended && script.at >= len(script.steps) do return -1
 	if script.real_until > 0 do return 10
@@ -278,35 +284,54 @@ script_skip_ms :: proc(host: ^Sdl_Host, timeout: i32) -> i32 {
 	script := &host.script
 	if !script_args.virtual || !script.active do return 0
 	if script.ended && script.at >= len(script.steps) do return 0
-	if script.record.on || script.real_until > 0 || sdl.GetTicksNS() < script.hold_until do return 0
-	if host.out.rerun || host.more_frames || host.win.gpu.held || len(host.windows) > 0 do return 0
-	if momentum_running() || script_hooks_busy(host) do return 0
-	if timeout != 0 do return max(timeout, 0)
+	if sdl.GetTicksNS() < script.hold_until || script_waits_outside(host) do return 0
+	if host.out.rerun || host.more_frames || host.win.gpu.held do return 0
+	if !host.out.next_frame do return max(timeout, 0)
 
-	// An animation's next frame comes a display frame later on the app's clock.
-	if !host.out.next_frame do return 0
-	skip := i32(host.win.gpu.sched.period)
-	if skip <= 0 do skip = 16
+	// An animation's next frame comes a 60 Hz frame later on the app's clock, on any display.
+	skip := VIRTUAL_FRAME_MS
 	if script_wait := script_timeout(host); script_wait >= 0 do skip = min(skip, script_wait)
 	if host.out.wake_at > 0 do skip = min(skip, i32((host.out.wake_at - now(host)) * 1000) + 1)
 	return max(skip, 0)
 }
 
-// A busy machine stretches the app's frames and wakes it late. On the virtual clock a loop's work
-// past STALL_ALLOWANCE doesn't count, so time limits such as the scroll latch don't lapse under load.
+// Waiting on another process, a thread or a recording, which take real time.
+@(private = "file")
+script_waits_outside :: proc(host: ^Sdl_Host) -> bool {
+	script := &host.script
+	if script.record.on || script.real_until > 0 do return true
+	if len(host.windows) > 0 do return true
+
+	return momentum_running() || script_hooks_busy(host)
+}
+
+// The most of one loop's work that counts on the virtual clock while waiting on something outside
+// the app: a busy machine stretches frames, and time limits such as the scroll latch mustn't lapse.
 STALL_ALLOWANCE :: 0.05
 
-script_discount :: proc(host: ^Sdl_Host, start, waited: u64) {
+// Seconds without a skip after which real time counts too, as for a GPU region that always draws.
+STUCK_SECONDS :: 0.5
+
+// The virtual clock stands still during a loop, and what a loop really took counts only while the
+// script waits on something outside the app, so every run of a script sees the same times.
+script_loop_end :: proc(host: ^Sdl_Host, start, waited: u64) {
 	when !DUI_TEST do return
 	script := &host.script
 	if !script_args.virtual || !script.active || script.record.on do return
 
-	busy := f64(sdl.GetTicksNS() - start - waited) / NS_PER_SECOND
-	if busy > STALL_ALLOWANCE do script.record.shift -= busy - STALL_ALLOWANCE
+	ticks := sdl.GetTicksNS()
+	// The clock skips what a step holds for the OS once the hold is over.
+	if script.skipped_at == 0 || ticks < script.hold_until do script.skipped_at = ticks
+	stuck := f64(ticks - script.skipped_at) / NS_PER_SECOND > STUCK_SECONDS
+	if !stuck && !script_waits_outside(host) do return
+
+	busy := f64(ticks - start - waited) / NS_PER_SECOND
+	script.clock += f64(waited) / NS_PER_SECOND + min(busy, STALL_ALLOWANCE)
 }
 
 script_skip :: proc(host: ^Sdl_Host, ms: i32) {
-	host.script.record.shift += f64(ms) / 1000
+	host.script.clock += f64(ms) / 1000
+	host.script.skipped_at = sdl.GetTicksNS()
 }
 
 // Waits before the next step for the OS or another process to catch up, in real time.
