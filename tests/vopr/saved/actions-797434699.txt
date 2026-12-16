@@ -1,0 +1,3 @@
+# actions seed=797434699 platform=Linux size=360,200 motion=0
+Press role=Text_Field label="Name" at=49,75 burst=1
+Move at=19,155

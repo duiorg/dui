@@ -1,0 +1,4 @@
+# virtual_list seed=797435284 platform=Windows size=420,400 motion=0
+Click role=Button label="Open 1" at=17,47
+App value=591936
+Click at=281,235

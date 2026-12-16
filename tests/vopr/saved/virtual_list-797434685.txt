@@ -1,0 +1,13 @@
+# virtual_list seed=797434685 platform=Linux size=420,400 motion=0
+App value=1020185
+App value=95195
+App value=691003 burst=1
+App value=872409
+Resize by=293,216 burst=1
+App value=685082 burst=1
+App value=864321 burst=1
+App value=571465 burst=1
+Press role=Button label="Open 5" at=62,25 burst=1
+App value=745089
+App value=421057 burst=1
+App value=957847 burst=1

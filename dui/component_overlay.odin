@@ -239,7 +239,7 @@ dismiss_outside :: proc(ui: ^UI) {
 }
 
 // Closes popovers and menus when the window deactivates, and keeps them exclusive: any open
-// one that isn't an ancestor of the newest closes.
+// one that isn't an ancestor of the newest closes. A dialog closes the menus it opens over.
 @(private)
 light_dismiss :: proc(ui: ^UI) {
 	if ui.deactivated {
@@ -255,9 +255,24 @@ light_dismiss :: proc(ui: ^UI) {
 		return
 	}
 
+	// Assistive technology pressing something else closes a menu, as a pointer does.
+	if ui.a11y_press != 0 {
+		in_menu := false
+		for layer in ui.open_layers {
+			if layer.menu && is_inside(ui, ui.a11y_press, layer.id) do in_menu = true
+		}
+		for layer in ui.open_layers {
+			if in_menu || !layer.menu || !layer.dismissable || layer.modal do continue
+			if is_inside(ui, ui.a11y_press, layer.anchor) do continue
+
+			append(&ui.dismissed, layer.id)
+			ui.dirty = true
+		}
+	}
+
 	newest: Layer_Prev
 	for layer in ui.open_layers {
-		if layer.dismissable && !layer.modal && layer.opened > newest.opened {
+		if (layer.modal || layer.dismissable) && layer.opened > newest.opened {
 			newest = layer
 		}
 	}
@@ -266,6 +281,8 @@ light_dismiss :: proc(ui: ^UI) {
 	for layer in ui.open_layers {
 		if !layer.dismissable || layer.modal || layer.id == newest.id do continue
 		if is_inside(ui, newest.id, layer.id) do continue
+		// A popover may hold the state of the dialog it opened, so it stays.
+		if newest.modal && !layer.menu do continue
 
 		append(&ui.dismissed, layer.id)
 		ui.dirty = true
@@ -573,6 +590,7 @@ Tooltip_State :: struct {
 	target:      Id,
 	since:       f64,
 	claimed:     bool,
+	first_shown: f64,
 	last_shown:  f64,
 	// Targets whose tip stays hidden until pointer and focus leave; a press in one can also
 	// open a menu whose item tips hide, so it holds a few.
@@ -619,6 +637,9 @@ over_tooltip :: proc(ui: ^UI, target: Id) -> bool {
 	   !ui.pointer.inside {
 		return false
 	}
+
+	// One from an earlier build of this frame, whose target has moved away since, was never seen.
+	if tooltip_state.first_shown == ui.time do return false
 
 	tip_rect := prev_get(ui, tooltip_state.layer).rect
 	target_rect := prev_get(ui, target).rect
@@ -728,13 +749,15 @@ tooltip_begin :: proc(
 			}
 		}
 	}
-	if ui.wheel_target != 0 && is_inside(ui, target, ui.wheel_target) {
+	target_rect := prev_get(ui, target).rect
+	inside := pointer_in(ui, target_rect)
+	// Only the one in use: only a few can be held back at once, and a list may have many.
+	in_use := inside || hovered || keyboard || tooltip_state.target == target
+	if in_use && ui.wheel_target != 0 && is_inside(ui, target, ui.wheel_target) {
 		tip_suppress(ui, target)
 	}
 
 	// A menu, popover or dialog the target opens hides its tip until pointer and focus leave.
-	target_rect := prev_get(ui, target).rect
-	inside := pointer_in(ui, target_rect)
 	if tooltip_covered(ui, target) &&
 	   (inside || ui.focus == target || tooltip_state.target == target) {
 		tip_suppress(ui, target)
@@ -777,11 +800,11 @@ tooltip_begin :: proc(
 		in_grace :=
 			options.delay <= 0 && (showing || ui.time - tooltip_state.last_shown < style.grace)
 		if keyboard || in_grace {
-			tooltip_state.since = ui.time - delay
+			tooltip_state.since = -delay
 		}
 	}
 
-	if ui.time - tooltip_state.since < delay {
+	if ui.time < tooltip_state.since + delay {
 		wake(ui, tooltip_state.since + delay)
 		return false
 	}
@@ -792,6 +815,7 @@ tooltip_begin :: proc(
 		return false
 	}
 
+	if tooltip_state.layer != id do tooltip_state.first_shown = ui.time
 	tooltip_state.last_shown = ui.time
 	tooltip_state.layer = id
 	tooltip_state.by_pointer = hovered
@@ -925,14 +949,14 @@ hover_card :: proc(ui: ^UI, options: Hover_Card = {}, loc := #caller_location) -
 		card.left = 0
 	} else if card.engaged {
 		if card.left == 0 do card.left = ui.time
-		if !card.open || ui.time - card.left >= close_delay {
+		if !card.open || ui.time >= card.left + close_delay {
 			card^ = {}
 			ui.dirty = true
 		}
 	}
 
 	if card.engaged && !card.open && !card.escaped {
-		if ui.time - card.since >= open_delay {
+		if ui.time >= card.since + open_delay {
 			card.open = true
 			ui.dirty = true
 		} else {

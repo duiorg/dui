@@ -1,0 +1,7 @@
+# text_area seed=797468321 platform=Linux size=360,300 motion=0
+App value=213079
+Key key=A mods=Ctrl
+Key key=Delete
+App value=826697
+App value=482544
+Key key=Z mods=Ctrl

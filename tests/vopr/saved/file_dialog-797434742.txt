@@ -1,0 +1,197 @@
+# file_dialog seed=797434742 platform=Mac size=420,360 motion=0
+Cancel
+Click role=Button label="Save as" at=71,80
+App value=632182
+Blur
+Activate
+Cancel
+App value=470132
+Blur
+Click at=207,268
+Wheel at=278,107 by=0,169 value=1
+Blur
+App value=116263
+Activate
+App value=508680
+App value=45198
+App value=860417
+Click role=Button label="Open files" at=42,42
+Wheel at=295,342 by=0,237
+Resize by=336,389
+App value=485095
+Wait ms=73
+Click at=60,229
+Key key=Down
+Click role=Button label="Open files" at=20,32
+Click role=Button label="/tmp/a very long name that does not fit on any line of the window, however wide it gets.txt" at=84,48
+Key key=End
+Key key=Enter
+App value=875553
+Click role=Button label="Choose folder" at=63,61
+Cancel
+Key key=Space
+Click at=164,369
+App value=214761
+Click role=Button label="Save as" at=73,21
+Key key=Tab mods=Shift
+Key key=End
+App value=1020184
+Click role=Button label="Save as" at=58,35
+Click role=Button label="Open files" at=23,29
+App value=1028196
+Blur
+Key key=Enter
+Activate
+App value=964059
+Key key=Left
+Click role=Button label="Save as" at=74,55
+Key key=Tab
+Wait ms=460
+Wheel role=Button label="Open files" at=29,84 by=0,-206 value=1
+Click role=Button label="Choose folder" at=21,18
+App value=917451
+A11y_Press role=Button label="Choose folder" at=70,42
+Wait ms=66
+Click at=284,60
+Click at=71,301
+Wait ms=2351
+Resize by=481,434
+Press at=186,132
+Move role=Button label="Save as" at=58,40
+Move role=Button label="Choose folder" at=37,60
+Click role=Button label="Save as" at=39,22
+Wait ms=1877
+Move at=77,299
+Move at=323,61
+Move at=173,66
+Move at=225,122
+Move role=Button label="Open files" at=52,74
+Move role=Button label="Save as" at=25,57
+Press at=366,30
+Move role=Button label="Open files" at=55,36
+Release
+App value=429493
+Press role=Button label="Choose folder" at=72,37
+Move role=Button label="Save as" at=65,35
+Move role=Button label="Save as" at=70,38
+Click at=240,62
+Move role=Button label="Save as" at=30,55
+Move at=436,44
+Move at=470,62
+Move at=33,322
+Move role=Button label="Save as" at=24,36
+Move role=Button label="Choose folder" at=56,67
+Release
+App value=48953
+Click at=170,200
+Wait ms=2537
+Wheel role=Button label="Choose folder" at=33,56 by=0,237
+Wheel at=276,323 by=0,72
+Click at=84,187
+Blur
+Activate
+App value=956373
+Key key=Escape
+App value=586341
+Key key=Up
+Key key=Escape
+App value=56692
+Click at=442,253
+Wait ms=3757
+App value=142597
+Key key=Space
+Wheel role=Button label="Save as" at=33,16 by=0,-81 value=1
+Click role=Button label="Choose folder" at=35,20
+Key key=Escape
+App value=487005
+Key key=Home
+Click at=417,303
+App value=233107
+Click at=165,349
+Move role=Button label="Choose folder" at=40,61
+Click at=133,91
+Wait ms=1189
+App value=484660
+Wait ms=2740
+App value=792570
+App value=412160
+Press at=10,203
+Move role=Button label="Choose folder" at=59,82
+App value=742521
+Move role=Button label="Save as" at=68,75
+Release role=Button label="Choose folder" at=59,32
+App value=609616
+Press role=Button label="Save as" at=74,31
+Release at=58,185
+App value=529239
+Key key=Home
+Click at=339,32
+A11y_Press role=Button label="Open files" at=18,52
+App value=988159
+Press role=Button label="Choose folder" at=45,49
+App value=1007467
+Move at=176,70
+Click role=Button label="Save as" at=23,68
+Move role=Button label="Choose folder" at=54,56
+Release
+App value=804132
+Key key=End
+Move at=112,288
+App value=408295
+Press at=432,50
+Move at=245,143
+Move role=Button label="Save as" at=54,65
+Move at=99,349
+Release
+Wheel at=130,257 by=0,372 value=1
+Key key=Space
+App value=647284
+App value=937962
+Wait ms=3091
+Click role=Button label="Open files" at=31,47
+App value=176182
+Wait ms=3552
+Cancel
+Press at=175,410
+Release at=415,237
+Key key=Backspace
+Click role=Button label="/tmp/ñandú 漢字.txt" at=36,74
+App value=76567
+Click role=Button label="/tmp/two words.txt" at=45,68
+Click role=Button label="/tmp/שלום.txt" at=36,76
+App value=12598
+App value=935118
+A11y_Press role=Button label="Choose folder" at=37,18
+App value=70907
+Blur
+Activate
+Key key=Home
+Wait ms=35
+Wait ms=3334
+App value=814021
+Click at=121,141
+App value=249164
+App value=279495
+App value=286811
+App value=345991
+App value=6132
+App value=155104
+Click at=14,24
+Click role=Button label="Open files" at=53,34
+App value=58638
+Click at=67,61
+App value=599306
+Click role=Button label="Open files" at=77,67
+Key key=Escape
+Cancel
+App value=396653
+App value=228833
+Click at=272,23
+Press at=254,300
+Click role=Button label="C:\\Users\\me\\a.txt" at=21,37
+Press role=Button label="Open files" at=20,20
+Move role=Button label="Open files" at=36,26
+Move role=Button label="/tmp/👩\u200d👩\u200d👧.txt" at=73,54
+Move role=Button label="/tmp/שלום.txt" at=48,55
+Release
+Click at=125,172

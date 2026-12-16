@@ -1,0 +1,5 @@
+# runtime_tree seed=797434809 platform=Mac size=500,420 motion=0
+App value=237851
+App value=1031288
+App value=584850 burst=1
+Resize by=268,297 burst=1

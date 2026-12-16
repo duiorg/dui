@@ -1,0 +1,23 @@
+# chat seed=797435205 platform=Windows size=900,640 motion=0
+Wait ms=66
+Click role=Button label="New thread" nth=1 at=29,38
+Click role=Button label="Glyph atlas for HiDPI text" at=31,73
+Wait ms=113
+Type text="msg 10 "
+Blur burst=1
+Click role=Button label="New thread" at=26,60 burst=1
+Move role=Button label="Glyph atlas for HiDPI text" at=80,53
+Click role=Button label="Fix composer losing focus on thread switch" at=52,59
+Key key=Enter
+Click role=Button label="Stop" at=64,82
+Wait ms=46
+Wait ms=59
+Click role=Button label="acme-api" at=46,63
+Wheel role=Button label="fast-t3code" at=81,43 by=0,143
+Wait ms=2379
+Move role=Button label="New thread in fast-t3code" at=16,31 burst=1
+Wait ms=46
+Click role=Button label="Add keyboard shortcuts for thread navigation" at=66,39
+Blur
+Resize by=815,376
+Resize by=1200,337

@@ -59,7 +59,7 @@ segments :: proc(
 		segment_ids[idx] = segment_id
 		disabled := options.disabled || idx in options.off
 		result := interact(ui, segment_id)
-		released_here := pressed_here && ui.pointer.released[.Left] && pointer_over(ui, segment_id)
+		released_here := pressed_here && let_go(ui, .Left) && pointer_over(ui, segment_id)
 		if !disabled && (released_here || (result.clicked && !pressed_here)) {
 			picked = idx
 		}

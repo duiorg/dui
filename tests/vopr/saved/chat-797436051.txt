@@ -1,0 +1,41 @@
+# chat seed=797436051 platform=Mac size=900,640 motion=0
+Click role=Button label="Glyph atlas for HiDPI text" at=36,46
+Type text="msg 28 "
+Key key=N mods=Cmd
+Key key=Enter
+Click role=Button label="Add keyboard shortcuts for thread navigation" at=71,50
+Key key=B mods=Cmd
+Click role=Button label="Claude Opus 5.5" at=17,79
+Key key=B mods=Cmd
+Click role=Button label="fast-t3code" at=65,31
+Click role=Button label="t3code" at=37,53
+Click role=Button label="fast-t3code" at=81,71
+Click role=Button label="fast-t3code" at=25,61
+Click role=Button label="acme-api" at=44,40
+Key key=N mods=Cmd
+Click role=Button label="Investigate websocket reconnect flakiness" at=53,33
+Click role=Button label="t3code" at=34,38
+Click role=Button label="msg 28" at=50,78
+Click role=Button label="msg 28" at=64,36
+Click role=Button label="New thread" at=46,27
+Click role=Button label="acme-api" at=74,72 burst=1
+Click role=Button label="fast-t3code" at=50,36 burst=1
+Click role=Button label="t3code" at=80,70
+Click role=Button label="t3code" at=53,20
+Click role=Button label="acme-api" at=76,69
+A11y_Press role=Button label="fast-t3code" at=36,43
+Click role=Button label="acme-api" at=37,58
+Click role=Button label="fast-t3code" at=41,23
+Click role=Button label="t3code" at=45,25
+Click role=Button label="Add keyboard shortcuts for thread navigation" at=52,52
+Key key=N mods=Cmd
+Key key=N mods=Cmd
+Click role=Button label="New thread" at=57,71
+Click role=Button label="t3code" at=57,31
+Key key=B mods=Cmd
+Resize by=906,288
+Key key=B mods=Cmd
+Wheel role=Scroll_Bar label="" at=42,16 by=0,-284 value=1
+Click role=Button label="fast-t3code" at=32,67
+Click role=Button label="t3code" at=40,27
+Click role=Button label="t3code" at=67,37

@@ -1,0 +1,9 @@
+# virtual_list seed=797434700 platform=Mac size=420,400 motion=0
+Resize by=533,559
+App value=898161
+App value=948041
+App value=904993
+App value=330377
+App value=384489
+App value=316457
+A11y_Press role=Button label="Open 6" at=38,28

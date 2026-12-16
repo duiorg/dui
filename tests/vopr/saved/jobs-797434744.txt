@@ -1,0 +1,2 @@
+# jobs seed=797434744 platform=Windows size=440,360 motion=0
+Resize by=477,279 burst=1

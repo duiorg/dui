@@ -1,0 +1,3 @@
+# retained_counters seed=797434733 platform=Mac size=460,380 motion=0
+Click role=Button label="New card" at=47,56 burst=1
+App value=727297 burst=1

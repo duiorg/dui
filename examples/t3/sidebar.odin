@@ -106,7 +106,7 @@ draw_thread_row :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 	if dui.row(
 		ui,
 		{
-			key = u64(uintptr(thread)),
+			key = thread.id,
 			width = dui.grow(),
 			height = dui.fixed(28),
 			align = .Center,
@@ -390,7 +390,10 @@ draw_sidebar :: proc(ui: ^dui.UI, state: ^State) {
 					state.resizing = true
 					state.resize_grab = x - state.sidebar_w
 				}
-				state.sidebar_w = clamp(x - state.resize_grab, SIDEBAR_MIN, SIDEBAR_MAX)
+				resized_w := clamp(x - state.resize_grab, SIDEBAR_MIN, SIDEBAR_MAX)
+				// What is above is built already, so the frame starts over.
+				if resized_w != state.sidebar_w do ui.dirty = true
+				state.sidebar_w = resized_w
 			} else {
 				state.resizing = false
 			}

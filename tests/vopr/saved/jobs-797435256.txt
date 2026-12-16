@@ -1,0 +1,3 @@
+# jobs seed=797435256 platform=Mac size=440,360 motion=0
+App value=764496 burst=1
+App value=733905

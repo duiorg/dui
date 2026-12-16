@@ -157,7 +157,7 @@ transition_properties :: proc(transition: Transition) -> Transition_Properties {
 }
 
 motion_speed :: proc(ui: ^UI) -> f32 {
-	if ui.prefers_reduced_motion || ui.look_snap do return 0
+	if ui.prefers_reduced_motion do return 0
 
 	return max(ui.styles.motion, 0)
 }
@@ -388,6 +388,17 @@ tween_color :: proc(
 		match_hidden_rgb(values[:], previous.to[:])
 	}
 
+	if ui.look_snap {
+		tween_state, _ := get_state(ui, id, Tween_State)
+		snap_values(
+			&tween_state.motion,
+			tween_state.from[:],
+			tween_state.to[:],
+			tween_state.shown[:],
+			values[:],
+		)
+		return target
+	}
 	shown := tween_slice(ui, id, values[:], timing)
 
 	return values_color(shown)
@@ -934,7 +945,9 @@ resolve_look_ptr :: proc(
 		shown := visual_group(&box_motion.shown, property)
 		motion := &box_motion.motions[property]
 
-		if fresh || property not_in properties {
+		// The window's other palette comes at once, whatever else is moving goes on.
+		new_palette := ui.look_snap && (property == .Colors || property == .Shadow)
+		if fresh || new_palette || property not_in properties {
 			snap_values(motion, from, to, shown, target_values)
 			continue
 		}

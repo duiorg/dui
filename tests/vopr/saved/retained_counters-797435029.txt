@@ -1,0 +1,4 @@
+# retained_counters seed=797435029 platform=Mac size=460,380 motion=0
+App value=501537
+App value=343777
+Wait ms=72

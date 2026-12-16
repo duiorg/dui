@@ -39,7 +39,7 @@ glyph :: proc(
 	data := new(Glyph_Draw, ui.temp)
 	data^ = {kind, color}
 	if kind == .Spinner || kind == .Pulse {
-		ui.dirty = true
+		dui.next_frame(ui)
 	}
 	dui.custom(
 		ui,

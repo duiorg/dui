@@ -1,0 +1,2 @@
+# jobs seed=797434776 platform=Linux size=440,360 motion=0
+A11y_Press role=Button label="Start 4" at=45,52

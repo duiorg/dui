@@ -1,0 +1,59 @@
+# openui_stream seed=797434864 platform=Windows size=400,340 motion=0
+App value=305245 burst=1
+App value=773103
+App value=200125 burst=1
+A11y_Press role=Checkbox label="Pick a size 0-2" at=80,35
+Press role=Button label="Ask again" at=42,62 burst=1
+Release
+Wheel role=Button label="Ask again" at=38,34 by=0,197
+App value=468407
+Compose text="日本" burst=1
+Key key=Up burst=1
+App value=947384
+App value=579699
+App value=650606
+App value=991086 burst=1
+A11y_Press role=Checkbox label="for 👨\u200d👩\u200d👧 1-2" at=38,68
+App value=88584
+App value=946217
+App value=922617 burst=1
+A11y_Press role=Button label="Ask again" at=36,67
+Click role=Button label="Ask again" at=42,41
+App value=791404
+Click role=Button label="Ask again" at=41,64
+App value=415243
+App value=98307 burst=1
+App value=1002368
+App value=471952 burst=1
+Key key=Escape burst=1
+Key key=Escape
+App value=530900 burst=1
+App value=469651 burst=1
+Press role=Button label="café 5-2" at=69,77
+Move role=Checkbox label="Pick a size 5-1" at=73,36
+App value=897290
+App value=1953
+App value=808155
+App value=796804 burst=1
+Wheel role=Button label="Ask again" at=65,38 by=0,93
+Move role=Button label="Ask again" at=70,81
+App value=792609
+Move role=Button label="Pick a size 6-8" at=30,42
+Move role=Button label="Ask again" at=78,35
+App value=1047160
+Move role=Button label="Ask again" at=79,19
+App value=446558 burst=1
+App value=864545
+Click role=Text_Field label="café 7-1" at=84,83
+App value=548702
+Click role=Text_Field label="café 7-1" at=32,76
+App value=151384
+Resize by=483,382 burst=1
+App value=229149 burst=1
+App value=580523 burst=1
+App value=684972 burst=1
+App value=875038
+Cancel
+App value=62242
+App value=156929
+Resize by=384,256 burst=1

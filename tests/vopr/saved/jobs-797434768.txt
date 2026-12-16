@@ -1,0 +1,7 @@
+# jobs seed=797434768 platform=Mac size=440,360 motion=0
+Click role=Button label="Start 6" at=35,65
+Move role=Button label="Remove 3" at=72,34
+App value=822576
+Press role=Button label="Remove 6" at=54,42
+Release
+Move role=Button label="Remove 2" at=58,17

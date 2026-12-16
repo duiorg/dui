@@ -857,7 +857,10 @@ text :: proc(
 	// Truncated text shows its full content as a tip.
 	prev_at := prev_find(ui, id, true)
 	truncated := options.ellipsis && prev_at >= 0 && .Truncated in ui.previous[prev_at].flags
-	if truncated do node.flags += {.Hit}
+	if truncated {
+		node.flags += {.Hit}
+		append(&ui.cut_texts, id)
+	}
 
 	ui.last_id = id
 	ui.last_node = new_node_idx
@@ -1069,13 +1072,16 @@ rect_of :: proc(ui: ^UI, id: Id) -> Rect {
 	return {}
 }
 
+// How wide the content of the box being built is, as last laid out. If that changes, the frame is
+// built again.
 width :: proc(ui: ^UI) -> f32 {
 	node := current_node(ui)
 	if node == nil do return ui.size.x
 
+	content_width := ui.size.x
 	if previous, ok := prev_get(ui, node.id); ok {
-		return previous.rect.w - node.pad.left - node.pad.right
+		content_width = previous.rect.w - node.pad.left - node.pad.right
 	}
-
-	return ui.size.x
+	append(&ui.width_reads, Width_Read{node.id, content_width + node.pad.left + node.pad.right})
+	return content_width
 }

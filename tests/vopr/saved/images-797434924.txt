@@ -1,0 +1,4 @@
+# images seed=797434924 platform=Linux size=460,360 motion=0
+Wheel role=Button label="Before" at=56,83 by=0,246 value=1
+Resize by=482,332 burst=1
+Move role=Button label="Before" at=67,82

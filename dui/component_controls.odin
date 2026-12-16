@@ -629,7 +629,7 @@ toggle_switch :: proc(
 			drag.t = clamp(start + dx / travel, 0, 1)
 			ui.dirty = true
 		}
-		if drag.moved && ui.pointer.released[.Left] {
+		if drag.moved && let_go(ui, .Left) {
 			result.clicked = false
 			if (drag.t >= 0.5) != value^ {
 				value^ = !value^

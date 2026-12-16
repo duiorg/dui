@@ -1,7 +1,6 @@
 package t3
 
 import "core:encoding/json"
-import "core:math/rand"
 import "core:strings"
 import "core:time"
 import "core:unicode/utf8"
@@ -31,6 +30,7 @@ Work_Entry :: struct {
 }
 
 Message :: struct {
+	id:       u64,
 	kind:     Msg_Kind,
 	text:     [dynamic]u8,
 	work:     [dynamic]Work_Entry,
@@ -62,18 +62,18 @@ Diff_File :: struct {
 }
 
 Sim :: struct {
-	active:       bool,
-	started:      f64,
-	script:       int,
-	next:         f64,
-	step:         int,
-	work:         ^Message,
-	reply:        ^Message,
-	stream_start: f64,
-	pos:          int,
+	active:  bool,
+	started: f64,
+	script:  int,
+	next:    f64,
+	step:    int,
+	work:    ^Message,
+	reply:   ^Message,
+	pos:     int,
 }
 
 Thread :: struct {
+	id:       u64,
 	title:    string,
 	status:   Status,
 	updated:  f64,
@@ -128,12 +128,20 @@ Seed_Project :: struct {
 THREADS_JSON :: #load("assets/threads.json")
 SCRIPTS_JSON :: #load("assets/scripts.json")
 
-wall_now :: proc() -> f64 {
+wall_now := proc() -> f64 {
 	return f64(time.time_to_unix_nano(time.now())) / 1e9
 }
 
-make_thread :: proc(project: ^Project, title: string, status: Status, ago: f64) -> ^Thread {
+make_thread :: proc(
+	state: ^State,
+	project: ^Project,
+	title: string,
+	status: Status,
+	ago: f64,
+) -> ^Thread {
 	thread := new(Thread)
+	state.last_thread += 1
+	thread.id = state.last_thread
 	thread.title = strings.clone(title)
 	thread.status = status
 	thread.updated = wall_now() - ago
@@ -144,6 +152,7 @@ make_thread :: proc(project: ^Project, title: string, status: Status, ago: f64) 
 
 add_msg :: proc(thread: ^Thread, kind: Msg_Kind, text: string) -> ^Message {
 	message := new(Message)
+	message.id = u64(len(thread.messages)) + 1
 	message.kind = kind
 	append(&message.text, text)
 	append(&thread.messages, message)
@@ -176,7 +185,13 @@ data_init :: proc(state: ^State) {
 		append(&state.projects, project)
 
 		for seed_thread in seed_project.threads {
-			thread := make_thread(project, seed_thread.title, seed_thread.status, seed_thread.ago)
+			thread := make_thread(
+				state,
+				project,
+				seed_thread.title,
+				seed_thread.status,
+				seed_thread.ago,
+			)
 			append(&project.threads, thread)
 
 			for seed_message in seed_thread.messages {
@@ -203,7 +218,7 @@ data_init :: proc(state: ^State) {
 }
 
 new_thread :: proc(state: ^State, project: ^Project) {
-	thread := make_thread(project, "New thread", .Idle, 0)
+	thread := make_thread(state, project, "New thread", .Idle, 0)
 	inject_at(&project.threads, 0, thread)
 	project.expanded = true
 	state.selected = thread
@@ -272,40 +287,40 @@ stop_sim :: proc(thread: ^Thread, now: f64) {
 	thread.status = .Idle
 }
 
+// Steps the agent up to now, however many frames that took, and says when to come back.
 update_sim :: proc(state: ^State, thread: ^Thread, now: f64) -> (wake_at: f64) {
 	sim := &thread.sim
 	if !sim.active do return 0
-	if now < sim.next do return sim.next
 
 	script := &state.scripts[sim.script]
-	if sim.step < len(script.work) {
+	for sim.step < len(script.work) {
+		if now < sim.next do return sim.next
+
 		if sim.work == nil {
 			sim.work = add_msg(thread, .Work, "")
 			sim.work.live = true
 			sim.work.expanded = true
-			sim.work.started = now
+			sim.work.started = sim.next
 		}
 		append(&sim.work.work, script.work[sim.step])
 		sim.step += 1
-		sim.next = now + rand.float64_range(0.45, 1.25)
+		sim.next += work_time(thread, sim.step)
 		thread.updated = wall_now()
-		return sim.next
 	}
+	if now < sim.next do return sim.next
 
 	if sim.reply == nil {
 		if sim.work != nil {
 			sim.work.live = false
-			sim.work.duration = now - sim.work.started
+			sim.work.duration = sim.next - sim.work.started
 			sim.work.expanded = false
 		}
 		sim.reply = add_msg(thread, .Assistant, "")
-		sim.stream_start = now
 		sim.pos = 0
-		return now
 	}
 
 	reply := script.reply
-	target := min(len(reply), int((now - sim.stream_start) * 420))
+	target := min(len(reply), int((now - sim.next) * 420))
 	for target < len(reply) && !utf8.rune_start(reply[target]) {
 		target += 1
 	}
@@ -324,6 +339,12 @@ update_sim :: proc(state: ^State, thread: ^Thread, now: f64) -> (wake_at: f64) {
 		return 0
 	}
 	return now
+}
+
+// From 0.45 to 1.25 seconds, as if at random.
+work_time :: proc(thread: ^Thread, step: int) -> f64 {
+	seed := u32(thread.id) * 7919 + u32(len(thread.messages)) * 104729 + u32(step) * 1299709
+	return 0.45 + 0.8 * f64(seed % 1009) / 1009
 }
 
 hunk_num :: proc(hunk_line: string, sign: u8) -> int {

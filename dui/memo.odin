@@ -13,6 +13,9 @@ Memo_Frame :: struct {
 	wake_at_before:    f64,
 	has_gpu_before:    bool,
 	box_motion_before: i32,
+	stops_before:      int,
+	states_before:     int,
+	hidden_before:     int,
 	text_style:        Text_Style,
 }
 
@@ -37,6 +40,11 @@ Memo_Cache :: struct {
 	pref_h, min_h: f32,
 	x, y, w, h:    f32,
 	clip:          Rect,
+	// None of it was outside the clip when recorded, so it can show again anywhere.
+	whole:         bool,
+	// How far what is in it sticks out of its box: left, top, right, bottom.
+	sticks_out:    [4]f32,
+	scroll_offset: Vec2,
 	// Subtree flags.
 	has_hit:       bool,
 	has_focusable: bool,
@@ -51,7 +59,9 @@ Memo_Cache :: struct {
 	a11y_parents:  [dynamic]i32,
 	a11y_strings:  [dynamic]u8,
 	state_ids:     [dynamic]Id,
+	hidden_states: [dynamic]Id,
 	focus_ids:     [dynamic]Id,
+	focus_stops:   [dynamic]Focus_Entry,
 }
 
 @(private)
@@ -65,7 +75,9 @@ memo_free :: proc(ui: ^UI, cache: ^Memo_Cache) {
 	delete(cache.a11y_parents)
 	delete(cache.a11y_strings)
 	delete(cache.state_ids)
+	delete(cache.hidden_states)
 	delete(cache.focus_ids)
+	delete(cache.focus_stops)
 	free(cache, ui.allocator)
 }
 
@@ -167,8 +179,19 @@ memo_can_hit :: proc(ui: ^UI, cache: ^Memo_Cache, hash, box_hash: u64) -> bool {
 	if cache.inert != (ui.inert > 0) do return false
 	if cache.forced_colors != ui.system.forced_colors do return false
 	if cache.see_through != ui.see_through do return false
+	if ui.reveal != 0 && cache.has_focusable do return false
+	if !cache.whole && len(ui.cull_stack) > 0 {
+		// What was cut off at the view's edge may come into it.
+		if ui.cull_stack[len(ui.cull_stack) - 1].scroll_offset != cache.scroll_offset do return false
+	}
 	if ui.drag.active || len(ui.sel_regions) > 0 || ui.locale.pseudo || ui.check_skips do return false
 
+	if cache.has_focusable || cache.has_hit {
+		// Assistive technology may be acting on a control inside, which must run to take it.
+		for &ev in ui.events {
+			if ev.kind == .A11y do return false
+		}
+	}
 	if cache.has_focusable {
 		if memo_has_id(cache.focus_ids[:], ui.focus) ||
 		   memo_has_id(cache.focus_ids[:], ui.focus_before) {
@@ -190,8 +213,16 @@ memo_can_hit :: proc(ui: ^UI, cache: ^Memo_Cache, hash, box_hash: u64) -> bool {
 		pad_rect := Rect{cache.x - 2, cache.y - 2, cache.w + 4, cache.h + 4}
 		if pointer_in(ui, pad_rect) do return false
 		if ui.pointer.wheel != {} do return false
+		// A tip stays hidden until its control sees the pointer leave.
+		for target in ui.tooltip.suppressed {
+			if is_inside(ui, target, cache.id) do return false
+		}
 	}
 
+	// What it held was freed while it was away, so it starts anew.
+	for id in cache.state_ids {
+		if id not_in ui.states do return false
+	}
 	return true
 }
 
@@ -240,12 +271,21 @@ memo :: proc(ui: ^UI, hash: u64, box: Box = {}, loc := #caller_location) -> bool
 		node_idx, _ := add_node_ptr(ui, id, .Box, b)
 		node := &ui.nodes[node_idx]
 		node.bits += {.Memo_Hit}
+		// The controls inside, whose hover the body would have asked for.
+		for hit_id in cache.focus_ids do watch_hover(ui, hit_id)
+		// And where focus can go: the nearest one takes it when the focused control goes away.
+		for stop in cache.focus_stops {
+			entry := stop
+			entry.node = node_idx
+			append(&ui.focus_order, entry)
+		}
 		cache.last_frame = ui.frame
 		for sid in cache.state_ids {
 			if entry, exists := &ui.states[sid]; exists {
 				entry.frame = ui.frame
 			}
 		}
+		append(&ui.hidden_states, ..cache.hidden_states[:])
 		ui.last_id = id
 		ui.last_node = node_idx
 		return false
@@ -263,7 +303,9 @@ memo :: proc(ui: ^UI, hash: u64, box: Box = {}, loc := #caller_location) -> bool
 		cache.a11y_parents = make([dynamic]i32, 0, 8, ui.allocator)
 		cache.a11y_strings = make([dynamic]u8, 0, 64, ui.allocator)
 		cache.state_ids = make([dynamic]Id, 0, 8, ui.allocator)
+		cache.hidden_states = make([dynamic]Id, 0, 0, ui.allocator)
 		cache.focus_ids = make([dynamic]Id, 0, 8, ui.allocator)
+		cache.focus_stops = make([dynamic]Focus_Entry, 0, 0, ui.allocator)
 		if ui.memos == nil {
 			ui.memos = make(map[Id]^Memo_Cache, 8, ui.allocator)
 		}
@@ -295,6 +337,9 @@ memo :: proc(ui: ^UI, hash: u64, box: Box = {}, loc := #caller_location) -> bool
 			wake_at_before = ui.wake_at,
 			has_gpu_before = ui.has_gpu_region,
 			box_motion_before = ui.box_motion_count,
+			stops_before = len(ui.focus_order),
+			states_before = len(ui.memo_states),
+			hidden_before = len(ui.hidden_states),
 			text_style = parent_style,
 		},
 	)
@@ -312,8 +357,11 @@ memo_leave :: proc(ui: ^UI) {
 	cache := mf.cache
 	node := &ui.nodes[mf.node_idx]
 
+	// Built lit up by a control in it that may be gone by now, and won't be when it's built again.
+	lit := is_inside(ui, ui.hot, cache.id) || is_inside(ui, ui.active, cache.id)
 	live :=
 		cache.has_live ||
+		lit ||
 		len(ui.layers) != mf.layers_before ||
 		(ui.next_frame && !mf.next_frame_before) ||
 		ui.wake_at != mf.wake_at_before ||
@@ -324,6 +372,8 @@ memo_leave :: proc(ui: ^UI) {
 	has_focusable := false
 	clear(&cache.focus_ids)
 	clear(&cache.state_ids)
+	clear(&cache.hidden_states)
+	clear(&cache.focus_stops)
 
 	if !live {
 		LIVE_FLAGS :: Node_Flags {
@@ -366,12 +416,14 @@ memo_leave :: proc(ui: ^UI) {
 					append(&cache.focus_ids, n.id)
 				}
 			}
-			if n.id in ui.states {
-				append(&cache.state_ids, n.id)
-			}
 		}
 	}
 
+	if !live {
+		append(&cache.focus_stops, ..ui.focus_order[mf.stops_before:])
+		append(&cache.state_ids, ..ui.memo_states[mf.states_before:])
+		append(&cache.hidden_states, ..ui.hidden_states[mf.hidden_before:])
+	}
 	cache.has_live = live
 	cache.has_hit = has_hit
 	cache.has_focusable = has_focusable
@@ -385,6 +437,16 @@ memo_leave :: proc(ui: ^UI) {
 	if live {
 		node.bits -= {.Memo_Record}
 	}
+}
+
+@(private)
+rect_inside :: proc(rect, clip: Rect) -> bool {
+	return(
+		rect.x >= clip.x &&
+		rect.y >= clip.y &&
+		rect.x + rect.w <= clip.x + clip.w &&
+		rect.y + rect.h <= clip.y + clip.h \
+	)
 }
 
 @(private)
@@ -411,8 +473,29 @@ memo_record_paint :: proc(ui: ^UI, node_idx: i32, rect, clip: Rect, cmd_start, h
 		}
 	}
 
+	// Text that only now got cut off, or no longer is, gains or loses its tip in the next build.
+	for &inner in ui.nodes[node_idx + 1:node.end + 1] {
+		if inner.kind != .Text || (.Truncated in inner.flags) == (.Hit in inner.flags) do continue
+
+		cache.has_live = true
+		cache.valid = false
+		return
+	}
+
 	cache.x, cache.y, cache.w, cache.h = rect.x, rect.y, rect.w, rect.h
 	cache.clip = clip
+	cache.scroll_offset = ui.paint_scroll
+	cache.whole = rect_inside(rect, clip)
+	cache.sticks_out = {}
+	for prev in ui.current[node_idx + 1:node.end + 1] {
+		if !cache.whole do break
+		cache.whole = rect_inside(prev.rect, clip)
+		out := &cache.sticks_out
+		out[0] = max(out[0], rect.x - prev.rect.x)
+		out[1] = max(out[1], rect.y - prev.rect.y)
+		out[2] = max(out[2], prev.rect.x + prev.rect.w - rect.x - rect.w)
+		out[3] = max(out[3], prev.rect.y + prev.rect.h - rect.y - rect.h)
+	}
 	cache.painted_frame = ui.frame
 
 	// Copy commands, owning all text strings and gradients in cache buffers.
@@ -455,6 +538,24 @@ memo_record_paint :: proc(ui: ^UI, node_idx: i32, rect, clip: Rect, cmd_start, h
 @(private)
 memo_replay_paint :: proc(ui: ^UI, node_idx: i32, rect, clip: Rect, parent: Id) -> bool {
 	node := &ui.nodes[node_idx]
+
+	// Write wrapper's own Prev entry.
+	parent_width := node.w
+	if node.parent >= 0 do parent_width = ui.nodes[node.parent].w
+	ui.current[node_idx] = Prev {
+		id            = node.id,
+		parent        = parent,
+		scroller      = ui.paint_scroller,
+		rect          = rect,
+		clip          = clip,
+		scroll_offset = ui.paint_scroll,
+		parent_width  = parent_width,
+		flags         = node.flags,
+		frame         = ui.paint_frame,
+		cursor        = node.cursor,
+		snapped       = node.snapped,
+	}
+
 	cache, ok := ui.memos[node.id]
 	if !ok || !cache.valid || cache.has_live {
 		ui.dirty = true
@@ -474,38 +575,19 @@ memo_replay_paint :: proc(ui: ^UI, node_idx: i32, rect, clip: Rect, parent: Id) 
 		abs(clip.y - cache.clip.y) <= 0.01 &&
 		abs(clip.w - cache.clip.w) <= 0.01 &&
 		abs(clip.h - cache.clip.h) <= 0.01
-	if !same_clip {
-		inside_now :=
-			rect.x >= clip.x &&
-			rect.y >= clip.y &&
-			rect.x + rect.w <= clip.x + clip.w &&
-			rect.y + rect.h <= clip.y + clip.h
-		inside_old :=
-			cache.x >= cache.clip.x &&
-			cache.y >= cache.clip.y &&
-			cache.x + cache.w <= cache.clip.x + cache.clip.w &&
-			cache.y + cache.h <= cache.clip.y + cache.clip.h
-		if !inside_now || !inside_old {
-			cache.valid = false
-			ui.dirty = true
-			return false
-		}
+	cut_then := moved && !cache.whole
+	out := cache.sticks_out
+	all := Rect {
+		rect.x - out[0],
+		rect.y - out[1],
+		rect.w + out[0] + out[2],
+		rect.h + out[1] + out[3],
 	}
-
-	// Write wrapper's own Prev entry.
-	parent_width := node.w
-	if node.parent >= 0 do parent_width = ui.nodes[node.parent].w
-	ui.current[node_idx] = Prev {
-		id            = node.id,
-		parent        = parent,
-		scroller      = ui.paint_scroller,
-		rect          = rect,
-		clip          = clip,
-		scroll_offset = ui.paint_scroll,
-		parent_width  = parent_width,
-		flags         = node.flags,
-		frame         = ui.paint_frame,
-		cursor        = node.cursor,
+	cut_now := !same_clip && (!cache.whole || !rect_inside(all, clip))
+	if cut_then || cut_now {
+		cache.valid = false
+		ui.dirty = true
+		return false
 	}
 
 	// Replay child Prev entries.
@@ -664,6 +746,10 @@ memo_replay_a11y :: proc(ui: ^UI, node_idx: i32, parent: i32, wf: ^A11y_Walk_Fla
 	dx := node.x - cache.x
 	dy := node.y - cache.y
 	moved := abs(dx) > 0.001 || abs(dy) > 0.001
+	clip := ui.full_clip
+	if int(node_idx) < len(ui.previous) && ui.previous[node_idx].id == node.id {
+		clip = ui.previous[node_idx].clip
+	}
 
 	base := len(ui.a11y)
 	if base + len(cache.a11y) > cap(ui.a11y) {
@@ -678,6 +764,11 @@ memo_replay_a11y :: proc(ui: ^UI, node_idx: i32, parent: i32, wf: ^A11y_Walk_Fla
 		if moved && a.rect.w > 0 && a.rect.h > 0 {
 			a.rect.x += dx
 			a.rect.y += dy
+			a.rect = rect_intersect(a.rect, clip)
+			if a.rect.w <= 0 || a.rect.h <= 0 {
+				a.rect.w = 0
+				a.rect.h = 0
+			}
 		}
 		ui.a11y[base + i] = a
 	}

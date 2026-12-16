@@ -1,0 +1,2 @@
+# jobs_main_thread seed=797434764 platform=Linux size=400,340 motion=0
+Resize by=271,366

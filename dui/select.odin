@@ -1,5 +1,6 @@
 package dui
 
+import "core:slice"
 import "core:strings"
 
 Sel_Frame :: struct {
@@ -35,6 +36,10 @@ Region_Sel :: struct {
 	has_goal:    bool,
 	primary_a:   Sel_Pt,
 	primary_b:   Sel_Pt,
+	// Where in the text the pointer holding it was last found.
+	held_at:     Sel_Pt,
+	// When dragging past an edge last scrolled.
+	auto_time:   f64,
 }
 
 REGION_TAG :: 0x5e1ec
@@ -239,7 +244,7 @@ sel_word :: proc(ui: ^UI, items: []i32, point: Sel_Pt, mode: int) -> (Sel_Pt, Se
 }
 
 @(private)
-sel_autoscroll :: proc(ui: ^UI) -> bool {
+sel_autoscroll :: proc(ui: ^UI, region: ^Region_Sel) {
 	for stack_idx := len(ui.stack) - 1; stack_idx >= 0; stack_idx -= 1 {
 		node_idx := ui.stack[stack_idx]
 		node := &ui.nodes[node_idx]
@@ -247,9 +252,7 @@ sel_autoscroll :: proc(ui: ^UI) -> bool {
 
 		previous, ok := prev_get(ui, node.id)
 		scroll := scroll_state(ui, node.id)
-		if !ok || scroll == nil {
-			return false
-		}
+		if !ok || scroll == nil do return
 
 		pointer_y := pointer_pos(ui).y
 		overshoot: f32
@@ -259,20 +262,25 @@ sel_autoscroll :: proc(ui: ^UI) -> bool {
 		if pointer_y > previous.rect.y + previous.rect.h {
 			overshoot = pointer_y - previous.rect.y - previous.rect.h
 		}
-		if overshoot == 0 do return false
+		if overshoot == 0 do return
 
 		max_scroll := max_offset(scroll)
 		step := clamp(overshoot, -AUTOSCROLL_MAX_STEP, AUTOSCROLL_MAX_STEP) * AUTOSCROLL_SPEED
 		new_offset := clamp(scroll.offset.y + step, 0, max_scroll.y)
-		if new_offset == scroll.offset.y do return false
+		if new_offset == scroll.offset.y do return
 
+		// At its own pace, not once a build: each would scroll on and select more.
+		if ui.time < region.auto_time + AUTOSCROLL_WAKE {
+			wake(ui, region.auto_time + AUTOSCROLL_WAKE)
+			return
+		}
+		region.auto_time = ui.time
 		scroll.offset.y = new_offset
 		scroll.last_active = ui.time
+		ui.dirty = true
 		wake(ui, ui.time + AUTOSCROLL_WAKE)
-		return true
+		return
 	}
-
-	return false
 }
 
 @(private)
@@ -342,23 +350,24 @@ region_end :: proc(ui: ^UI) {
 			}
 		}
 	} else if ui.active == id && ui.pointer.down[.Left] && region.mode != 0 {
-		scrolled := sel_autoscroll(ui)
-		if pointer_moved(ui) || scrolled {
-			if point, ok := sel_hit(ui, items, pointer_pos(ui)); ok {
-				if region.mode == SEL_MODE_CHAR {
-					region.head = point
+		sel_autoscroll(ui, region)
+		// In every build, as the wheel may move the text under a pointer that is still.
+		if point, ok := sel_hit(ui, items, pointer_pos(ui)); ok {
+			region.held_at = point
+			before := [2]Sel_Pt{region.anchor, region.head}
+			if region.mode == SEL_MODE_CHAR {
+				region.head = point
+			} else {
+				word_start, word_end := sel_word(ui, items, point, region.mode)
+				if sel_before(ui, items, word_start, region.drag_a) {
+					region.anchor = region.drag_b
+					region.head = word_start
 				} else {
-					word_start, word_end := sel_word(ui, items, point, region.mode)
-					if sel_before(ui, items, word_start, region.drag_a) {
-						region.anchor = region.drag_b
-						region.head = word_start
-					} else {
-						region.anchor = region.drag_a
-						region.head = word_end
-					}
+					region.anchor = region.drag_a
+					region.head = word_end
 				}
-				ui.dirty = true
 			}
+			if before != {region.anchor, region.head} do ui.dirty = true
 		}
 	}
 
@@ -367,8 +376,11 @@ region_end :: proc(ui: ^UI) {
 	region_node_ptr := &ui.nodes[region_node]
 	if region_node_ptr.cursor == .Default {
 		selecting := ui.active == id && region.mode != 0
-		if (selecting || result.hovered) && sel_over_text(ui, items, pointer_pos(ui)) {
-			region_node_ptr.cursor = .Text
+		// Whether the pointer is over text waits for where this build puts it.
+		if (selecting || result.hovered) && ui.cursor_region == 0 {
+			ui.cursor_region = id
+			ui.cursor_items = slice.clone(items, ui.temp)
+			ui.cursor_held = selecting && !ui.pointer.pressed[.Left]
 		}
 	}
 

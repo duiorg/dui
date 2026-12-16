@@ -1,5 +1,5 @@
 # Runs in the Windows VM's desktop session (tests/windows/vm.nu starts it through desktop.nu):
-# builds the deps and the SPIR-V shaders, then runs the unit, GPU and e2e tests, each even if one
+# builds the deps and the SPIR-V shaders, then runs the unit, vopr, GPU and e2e tests, each even if one
 # before failed. They draw with Vulkan on lavapipe (lavapipe.nu), or with --d3d12 with Direct3D 12
 # on WARP 1.0.23 (warp.nu, x64 machines only), which also runs tests/d3d12.
 #   nu tests/windows/test.nu behaviours [filters]   tests/behaviours.nu, in build/windows/behaviours
@@ -30,6 +30,7 @@ def main [--d3d12] {
 	let steps = [
 		[name cmd];
 		[unit $unit]
+		[vopr [odin run tests/vopr -collection:libs=. -vet -o:minimal -out:build/windows/vopr.exe]]
 		[gpu $gpu]
 		[e2e [$nu.current-exe tests/e2e.nu]]
 	] | append (if $d3d12 { [{name: d3d12, cmd: [odin run tests/d3d12 -vet -out:build/windows/d3d12.exe]}] } else { [] })

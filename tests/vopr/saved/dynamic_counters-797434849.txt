@@ -1,0 +1,14 @@
+# dynamic_counters seed=797434849 platform=Linux size=460,380 motion=0
+App value=642634
+Key_Down key=Space
+Wait ms=159
+Wait ms=102
+App value=688421
+Key_Up key=Space
+Key_Down key=Space
+App value=1025598
+Wait ms=125
+App value=263600
+App value=616015
+App value=1046391
+Wait ms=71

@@ -1,0 +1,149 @@
+# runtime_tree seed=797504096 platform=Mac size=500,420 motion=0
+App value=948523
+App value=50835
+App value=632088
+App value=787650
+App value=234164 burst=1
+App value=472385
+App value=106420
+App value=480136
+App value=140810
+App value=75960
+App value=810253
+App value=787677
+App value=1041816
+App value=96579
+App value=699291
+App value=641723
+App value=841098
+App value=186369
+App value=275089
+App value=169951
+App value=21355
+App value=365427
+App value=991269
+App value=615932
+App value=771995
+App value=413449
+App value=278279
+App value=821057
+App value=703849
+App value=612096
+App value=734720
+App value=988470
+App value=726482
+App value=641495
+App value=318532
+App value=982142
+App value=312703
+App value=264926
+App value=35966
+App value=869561
+App value=736864
+App value=54087
+App value=579468
+App value=383775
+App value=660726
+App value=679945
+Resize by=211,241
+App value=24426
+App value=1042026
+App value=939018
+App value=320566
+App value=522203
+App value=515804
+App value=803394
+App value=829072 burst=1
+App value=452582
+App value=950431
+App value=244832
+App value=327626
+Wheel role=Button label="Leaf 38" at=75,60 by=0,-211
+App value=774911
+App value=107059
+App value=532253
+App value=431490
+App value=398234
+Press role=Button label="Leaf 36" at=34,68
+App value=410156 burst=1
+App value=250007
+Release
+App value=615487
+Wheel role=Button label="Leaf 62" at=46,72 by=-105,0 value=1
+App value=62181
+App value=732366
+App value=241249
+App value=30253
+Press role=Button label="Leaf 37" at=75,66
+App value=87928
+App value=272467
+Wheel role=Button label="Leaf 69" at=36,62 by=0,324 value=1
+App value=803559
+Key key=Backspace burst=1
+App value=117403
+App value=185824
+App value=323047
+App value=344490
+App value=468099 burst=1
+App value=385811
+App value=587357
+App value=538916
+App value=251842
+App value=654904
+App value=931563
+App value=994304
+App value=719599
+App value=238776
+Resize by=265,270
+App value=878465
+App value=433481
+App value=48592
+App value=445206
+App value=1036960
+App value=71142
+App value=71120
+App value=687743
+App value=940763
+App value=693414
+App value=36522
+App value=236106
+App value=228074
+App value=116792
+App value=346415
+App value=459914
+App value=932335
+App value=1018493
+App value=793976
+App value=521349
+App value=486751
+App value=339513
+App value=914129
+App value=835426
+Wheel role=Button label="Leaf 87" at=33,33 by=0,-217 value=1
+App value=791033
+App value=529723
+App value=924024
+App value=401279
+App value=313003
+App value=434641 burst=1
+App value=267768
+App value=588160
+Wheel role=Button label="Leaf 95" at=25,19 by=0,-272
+App value=475021
+App value=1009888
+App value=961991
+App value=951715
+App value=117769
+App value=1031081
+Wheel role=Button label="Leaf 62" at=57,73 by=0,-232 value=1
+App value=985055
+App value=620244
+App value=91320
+App value=90154
+App value=885888
+App value=64016
+App value=297147
+App value=420375
+Key key=Home
+App value=287090
+App value=632975

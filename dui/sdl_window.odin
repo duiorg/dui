@@ -209,7 +209,7 @@ window_input :: proc(win: ^Window, event: ^sdl.Event) -> Window_Changes {
 	if u32(event.type) == win.wake_event {
 		if event.user.code == PANEL_CLOSED_CODE {
 			closed := (^Panel_Closed)(event.user.data1)
-			shell_panel_closed(ui, closed.paths, closed.error)
+			input_file_panel(ui, closed.paths, closed.error)
 			panel_closed_free(closed)
 		}
 		if event.user.code == QUIT_CODE do return {.Wake, .Quit}

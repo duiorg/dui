@@ -1,0 +1,3 @@
+# chat seed=797434877 platform=Mac size=900,640 motion=0
+Press at=110,101 burst=1
+Move role=Button label="Local" at=38,79

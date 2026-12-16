@@ -38,6 +38,7 @@ MODELS := [?]string{"Claude Opus 5.5", "Claude Sonnet 5.5", "Claude Haiku 5.5", 
 State :: struct {
 	projects:       [dynamic]^Project,
 	selected:       ^Thread,
+	last_thread:    u64,
 	scripts:        []Script,
 	script_next:    int,
 	sidebar_w:      f32,
@@ -174,7 +175,7 @@ update_sims :: proc(ui: ^dui.UI, state: ^State) {
 		for thread in project.threads {
 			wake_at := update_sim(state, thread, ui.time)
 			if wake_at > 0 && wake_at <= ui.time {
-				ui.dirty = true
+				dui.next_frame(ui)
 			} else if wake_at > 0 {
 				dui.wake(ui, wake_at)
 			}

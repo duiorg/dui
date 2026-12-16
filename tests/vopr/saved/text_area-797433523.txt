@@ -1,0 +1,9 @@
+# text_area seed=797433523 platform=Mac size=360,300 motion=0
+Type text=" " burst=1
+Key key=Up mods=Alt burst=1
+Type text=" " burst=1
+Key key=Left mods=Shift burst=1
+Key key=Delete burst=1
+Key key=Right mods=Shift burst=1
+Key key=Z mods=Cmd burst=1
+Key key=Left mods=Shift burst=1

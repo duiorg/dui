@@ -1,0 +1,9 @@
+# scroll_axes seed=797485305 platform=Mac size=420,360 motion=0
+Resize by=388,205
+Wheel at=171,127 by=257,-164 value=1
+Wheel at=317,46 by=85,-159 value=1
+Resize by=431,199
+Press role=Button label="148" at=76,57
+A11y_Press role=Button label="99" at=35,39
+App value=25499
+Wheel at=15,137 by=175,0 value=1

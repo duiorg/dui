@@ -144,6 +144,9 @@ dui.Align.Center = 1
 dui.Align.End = 2
 dui.Align.Start = 0
 dui.Align.Stretch = 3
+dui.Ancestors :: struct
+dui.Ancestors.ids: [dynamic]dui.Id
+dui.Ancestors.of: dui.Id
 dui.Anchor :: struct
 dui.Anchor.align: dui.Align
 dui.Anchor.cross: f32
@@ -714,6 +717,7 @@ dui.Doomed.serial: u64
 dui.Drag :: struct
 dui.Drag.active: bool
 dui.Drag.bounds: dui.Rect
+dui.Drag.bounds_of: dui.Id
 dui.Drag.cancelled: bool
 dui.Drag.custom: bool
 dui.Drag.dropped: bool
@@ -852,6 +856,7 @@ dui.Edit_Kind.Other = 3
 dui.Edit_State :: struct
 dui.Edit_State.after: bool
 dui.Edit_State.anchor: int
+dui.Edit_State.auto_time: f64
 dui.Edit_State.bar_grab: f32
 dui.Edit_State.blink: f64
 dui.Edit_State.blink_sel: [2]int
@@ -1117,6 +1122,7 @@ dui.Gpu_Backend.in_flight: [dynamic]dui.In_Flight
 dui.Gpu_Backend.instance_lease: dui.Lease
 dui.Gpu_Backend.layer: ^Object
 dui.Gpu_Backend.layer_has_drawables: bool
+dui.Gpu_Backend.layer_transaction: bool
 dui.Gpu_Backend.layer_trimmed: bool
 dui.Gpu_Backend.leases: [dynamic]dui.Lease
 dui.Gpu_Backend.metal_view: MetalView
@@ -1631,6 +1637,7 @@ dui.Memo_Cache.cmd_strings: [dynamic]u8
 dui.Memo_Cache.commands: [dynamic]dui.Command
 dui.Memo_Cache.density: f32
 dui.Memo_Cache.focus_ids: [dynamic]dui.Id
+dui.Memo_Cache.focus_stops: [dynamic]dui.Focus_Entry
 dui.Memo_Cache.forced_colors: bool
 dui.Memo_Cache.gradients: [dynamic]dui.Gradient
 dui.Memo_Cache.h: f32
@@ -1638,6 +1645,7 @@ dui.Memo_Cache.has_focusable: bool
 dui.Memo_Cache.has_hit: bool
 dui.Memo_Cache.has_live: bool
 dui.Memo_Cache.hash: u64
+dui.Memo_Cache.hidden_states: [dynamic]dui.Id
 dui.Memo_Cache.hits: [dynamic]dui.Hit
 dui.Memo_Cache.id: dui.Id
 dui.Memo_Cache.inert: bool
@@ -1648,21 +1656,27 @@ dui.Memo_Cache.painted_frame: u64
 dui.Memo_Cache.pref_h: f32
 dui.Memo_Cache.pref_w: f32
 dui.Memo_Cache.rtl: bool
+dui.Memo_Cache.scroll_offset: [2]f32
 dui.Memo_Cache.see_through: bool
 dui.Memo_Cache.state_ids: [dynamic]dui.Id
+dui.Memo_Cache.sticks_out: [4]f32
 dui.Memo_Cache.text_scale: f32
 dui.Memo_Cache.text_style: dui.Text_Style
 dui.Memo_Cache.valid: bool
 dui.Memo_Cache.w: f32
+dui.Memo_Cache.whole: bool
 dui.Memo_Cache.x: f32
 dui.Memo_Cache.y: f32
 dui.Memo_Frame :: struct
 dui.Memo_Frame.box_motion_before: i32
 dui.Memo_Frame.cache: ^dui.Memo_Cache
 dui.Memo_Frame.has_gpu_before: bool
+dui.Memo_Frame.hidden_before: int
 dui.Memo_Frame.layers_before: int
 dui.Memo_Frame.next_frame_before: bool
 dui.Memo_Frame.node_idx: i32
+dui.Memo_Frame.states_before: int
+dui.Memo_Frame.stops_before: int
 dui.Memo_Frame.text_style: dui.Text_Style
 dui.Memo_Frame.wake_at_before: f64
 dui.Menu :: struct
@@ -1847,7 +1861,6 @@ dui.Native_Toolbar_Item.disabled: bool
 dui.Native_Toolbar_Item.index: int
 dui.Native_Toolbar_Item.label: string
 dui.Node :: struct
-dui.Node._pad0: u16
 dui.Node.a11y_idx: i32
 dui.Node.align: dui.Align
 dui.Node.bits: bit_set[dui.Node_Bit; u32]
@@ -1876,6 +1889,7 @@ dui.Node.position: dui.Position
 dui.Node.pref_s: f32
 dui.Node.radius: f32
 dui.Node.role: dui.Role
+dui.Node.snapped: i16
 dui.Node.text_align: dui.Align
 dui.Node.text_idx: i32
 dui.Node.w: f32
@@ -2163,6 +2177,7 @@ dui.Prev.parent_width: f32
 dui.Prev.rect: dui.Rect
 dui.Prev.scroll_offset: [2]f32
 dui.Prev.scroller: dui.Id
+dui.Prev.snapped: i16
 dui.Prev_Cmd :: struct
 dui.Prev_Cmd.hash: u64
 dui.Prev_Cmd.rect: [4]f32
@@ -2304,6 +2319,7 @@ dui.Renderer.image_source: dui.Image_Source
 dui.Renderer.images: dui.Image_Cache
 dui.Renderer.layer_stack: [dynamic]dui.Open_Layer
 dui.Renderer.layers: [16]u32
+dui.Renderer.live_resize: bool
 dui.Renderer.lost: bool
 dui.Renderer.main: dui.Target
 dui.Renderer.main_scissor: [4]f32
@@ -2709,6 +2725,7 @@ dui.Scroll_State.contain: bool
 dui.Scroll_State.content: [2]f32
 dui.Scroll_State.drag: bool
 dui.Scroll_State.drag_axis: int
+dui.Scroll_State.dragged_to: Maybe($T=f32)
 dui.Scroll_State.follow: bool
 dui.Scroll_State.grab: f32
 dui.Scroll_State.gutter: dui.Scrollbar_Gutter
@@ -2725,6 +2742,7 @@ dui.Scroll_State.programmatic: bool
 dui.Scroll_State.self_focus: bool
 dui.Scroll_State.smooth: Maybe($T=f32)
 dui.Scroll_State.step_t: f64
+dui.Scroll_State.takes_space: bool
 dui.Scroll_State.vel: [2]f32
 dui.Scroll_State.view: [2]f32
 dui.Scroll_State.wheel_frame: u64
@@ -3527,6 +3545,7 @@ dui.Tooltip_State :: struct
 dui.Tooltip_State.by_pointer: bool
 dui.Tooltip_State.claimed: bool
 dui.Tooltip_State.escaped: u64
+dui.Tooltip_State.first_shown: f64
 dui.Tooltip_State.kept_until: f64
 dui.Tooltip_State.last_shown: f64
 dui.Tooltip_State.layer: dui.Id
@@ -3674,6 +3693,7 @@ dui.Tween_State.to: [4]f32
 dui.UI :: struct
 dui.UI.a11y: [dynamic]dui.A11y_Node
 dui.UI.a11y_cancel: dui.Id
+dui.UI.a11y_clicked: dui.Id
 dui.UI.a11y_custom: string
 dui.UI.a11y_custom_id: dui.Id
 dui.UI.a11y_expand: bool
@@ -3695,6 +3715,8 @@ dui.UI.a11y_value: string
 dui.UI.a11y_value_id: dui.Id
 dui.UI.accordion: ^dui.Accordion_Open
 dui.UI.active: dui.Id
+dui.UI.active_ancestors: dui.Ancestors
+dui.UI.active_built: bool
 dui.UI.active_button: dui.Mouse_Button
 dui.UI.allocator: Allocator
 dui.UI.announce: [dynamic]dui.Announcement
@@ -3719,6 +3741,10 @@ dui.UI.cull_items: [dynamic]dui.Cull_Item
 dui.UI.cull_stack: [dynamic]dui.Cull_Ctx
 dui.UI.current: [dynamic]dui.Prev
 dui.UI.cursor: dui.Cursor
+dui.UI.cursor_held: bool
+dui.UI.cursor_items: []i32
+dui.UI.cursor_region: dui.Id
+dui.UI.cut_texts: [dynamic]dui.Id
 dui.UI.deactivated: bool
 dui.UI.default_button: bool
 dui.UI.density: f32
@@ -3741,8 +3767,7 @@ dui.UI.edit_queued: Maybe($T=Edit_Command)
 dui.UI.edit_target: dui.Id
 dui.UI.events: [dynamic]dui.Event
 dui.UI.focus: dui.Id
-dui.UI.focus_ancestors: [dynamic]dui.Id
-dui.UI.focus_ancestors_for: dui.Id
+dui.UI.focus_ancestors: dui.Ancestors
 dui.UI.focus_before: dui.Id
 dui.UI.focus_by_key: bool
 dui.UI.focus_dropped: dui.Id
@@ -3770,6 +3795,7 @@ dui.UI.hot: dui.Id
 dui.UI.ime: dui.Ime
 dui.UI.in_frame: bool
 dui.UI.inert: int
+dui.UI.key_clicked: dui.Id
 dui.UI.key_press: dui.Id
 dui.UI.key_scroll: dui.Id
 dui.UI.key_scroll_page: bool
@@ -3801,6 +3827,7 @@ dui.UI.look_snap: bool
 dui.UI.main_scroll: dui.Id
 dui.UI.main_scroll_area: f32
 dui.UI.memo_stack: [dynamic]dui.Memo_Frame
+dui.UI.memo_states: [dynamic]dui.Id
 dui.UI.memos: map[dui.Id]^dui.Memo_Cache
 dui.UI.menu_item: ^dui.Menu_Item_Open
 dui.UI.menu_mode: bool
@@ -3920,6 +3947,8 @@ dui.UI.wheel_passed: [2]f32
 dui.UI.wheel_passed_by: dui.Id
 dui.UI.wheel_passed_precise: bool
 dui.UI.wheel_target: dui.Id
+dui.UI.width_reads: [dynamic]dui.Width_Read
+dui.UI.widths_stale: bool
 dui.UI.window_focused: bool
 dui.UI.window_visible: bool
 dui.UNDO_BYTES :: const untyped integer
@@ -3998,6 +4027,9 @@ dui.Weight.Bold = 3
 dui.Weight.Inherit = 0
 dui.Weight.Medium = 2
 dui.Weight.Regular = 1
+dui.Width_Read :: struct
+dui.Width_Read.id: dui.Id
+dui.Width_Read.width: f32
 dui.Window :: struct
 dui.Window.a11y: rawptr
 dui.Window.a11y_dirty: bool
@@ -4296,6 +4328,7 @@ dui.input_compose :: proc(ui: ^dui.UI, text: string, cursor: int, selected: int 
 dui.input_drag_over :: proc(ui: ^dui.UI, over: bool, pos: [2]f32)
 dui.input_drop_files :: proc(ui: ^dui.UI, paths: []string, pos: [2]f32)
 dui.input_drop_text :: proc(ui: ^dui.UI, text: string, pos: [2]f32)
+dui.input_file_panel :: proc(ui: ^dui.UI, paths: []string, error: string = "")
 dui.input_key :: proc(ui: ^dui.UI, key: dui.Key, mods: bit_set[dui.Mod; u8], down: bool = true, repeat: bool = false, code: dui.Key = Key.None, location: dui.Key_Location = Key_Location.Standard, shifted: dui.Key = Key.None)
 dui.input_menu_result :: proc(ui: ^dui.UI, item: dui.Id)
 dui.input_open_files :: proc(ui: ^dui.UI, paths: []string)

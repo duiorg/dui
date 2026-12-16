@@ -1,0 +1,7 @@
+# virtual_list seed=797434908 platform=Windows size=420,400 motion=0
+Press role=Button label="Scroll down" at=16,40
+Move role=Scroll_Bar label="" at=72,51
+Click role=Button label="Scroll up" at=41,27
+Move role=Scroll_Bar label="" at=26,25
+Move at=393,248
+Move role=Button label="Scroll down" at=62,61

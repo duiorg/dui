@@ -91,6 +91,12 @@ long_press :: proc(ui: ^UI, id: Id = 0) -> bool {
 	return true
 }
 
+// The user let go of button, rather than the system taking the pointer away.
+@(private)
+let_go :: proc(ui: ^UI, button: Mouse_Button) -> bool {
+	return ui.pointer.released[button] && !ui.pointer.cancelled
+}
+
 interact :: proc(ui: ^UI, id: Id) -> Result {
 	return interact_keys(ui, id, .Enter_Space)
 }
@@ -139,9 +145,15 @@ interact_keys :: proc(ui: ^UI, id: Id, keys: Press_Keys) -> Result {
 	result.focused = ui.focus == id
 	result.focus_visible = result.focused && ui.focus_visible && ui.window_focused
 
+	if ui.a11y_clicked == id && id != 0 do result.clicked = true
+	if ui.key_clicked == id && id != 0 {
+		result.clicked = true
+		result.by_key = true
+	}
 	if ui.a11y_press == id && id != 0 {
 		result.clicked = true
 		ui.a11y_press = 0
+		ui.a11y_clicked = id
 
 		no_focus := prev_flags & {.No_Tab, .No_Click_Focus} == {.No_Tab, .No_Click_Focus}
 		can_focus :=
@@ -158,6 +170,7 @@ interact_keys :: proc(ui: ^UI, id: Id, keys: Press_Keys) -> Result {
 		takes_keys := prev_flags & {.Text_Input, .Selectable, .Disabled, .Region} != {}
 		if is_button && !takes_keys {
 			button_keys(ui, id, keys, &result)
+			if result.by_key do ui.key_clicked = id
 		}
 	}
 
@@ -243,14 +256,27 @@ compute_chain :: proc(ui: ^UI) {
 				continue
 			}
 
-			grow := Vec2{max(0, MIN_TARGET - hit.rect.w) / 2, max(0, MIN_TARGET - hit.rect.h) / 2}
-			reach := Rect {
-				hit.rect.x - grow.x,
-				hit.rect.y - grow.y,
-				hit.rect.w + grow.x * 2,
-				hit.rect.h + grow.y * 2,
+			local := hit_local(ui, hit, at) or_continue
+			around := Rect {
+				hit.rect.x - MIN_TARGET,
+				hit.rect.y - MIN_TARGET,
+				hit.rect.w + MIN_TARGET * 2,
+				hit.rect.h + MIN_TARGET * 2,
 			}
-			if local, ok := hit_local(ui, hit, at); ok && rect_contains(reach, local) {
+			if !rect_contains(around, local) do continue
+
+			// What scrolling cut short is no small target, and takes nothing past the cut.
+			previous := prev_get(ui, hit.id) or_continue
+			rect := previous.rect
+			grow := Vec2{max(0, MIN_TARGET - rect.w) / 2, max(0, MIN_TARGET - rect.h) / 2}
+			reach := Rect {
+				rect.x - grow.x,
+				rect.y - grow.y,
+				rect.w + grow.x * 2,
+				rect.h + grow.y * 2,
+			}
+			reach = rect_intersect(reach, previous.clip)
+			if rect_contains(reach, local) {
 				exact = hit_idx
 				break
 			}
@@ -361,7 +387,7 @@ process_pointer :: proc(ui: ^UI) {
 		dismiss_outside(ui)
 	}
 	// Menus also close when the window deactivates or the pointer scrolls outside them.
-	if !ui.window_focused || (pointer.wheel != {} && !inside_any_open_layer(ui)) {
+	if !ui.window_focused || (pointer.wheel != {} && !inside_open_menu(ui)) {
 		for layer in ui.open_layers {
 			if layer.menu && layer.dismissable {
 				append(&ui.dismissed, layer.id)
@@ -397,7 +423,7 @@ process_pointer :: proc(ui: ^UI) {
 		// A scroll area focusable only for keyboard reach takes no focus from a click.
 		area := scroll_state(ui, focus_target)
 		if area != nil && area.self_focus do focus_target = 0
-		if ui.menu_mode && len(ui.dismissed) > 0 && !inside_any_open_layer(ui) {
+		if ui.menu_mode && len(ui.dismissed) > 0 && !inside_open_menu(ui) {
 			click_target = 0
 			focus_target = 0
 		}
@@ -440,9 +466,9 @@ process_pointer :: proc(ui: ^UI) {
 }
 
 @(private)
-inside_any_open_layer :: proc(ui: ^UI) -> bool {
+inside_open_menu :: proc(ui: ^UI) -> bool {
 	for layer in ui.open_layers {
-		if pointer_over(ui, layer.id) do return true
+		if layer.menu && pointer_over(ui, layer.id) do return true
 	}
 	return false
 }

@@ -1,0 +1,43 @@
+# retained_counters seed=797434717 platform=Linux size=460,380 motion=0
+App value=422304
+Click role=Button label="Remove 3" at=48,69
+App value=177556
+App value=983907
+App value=553221
+App value=990452
+App value=226766
+App value=271298
+App value=88084
+App value=131009
+App value=18725
+App value=18674
+App value=654177
+Key_Down key=Space
+App value=1047944
+App value=729685
+Key_Up key=Space
+App value=750222
+Click role=Button label="Remove 15" at=71,42
+App value=728266
+App value=595668
+App value=815260
+App value=115892
+Key_Down key=Space
+App value=910756
+App value=260065
+App value=668273
+App value=972296
+Key_Up key=Space
+Key_Down key=Space
+App value=977597
+App value=1027978
+Key_Up key=Space
+Key_Down key=Space
+App value=501161
+App value=729932
+App value=290755
+App value=827701
+App value=197156
+Key_Up key=Space
+Click role=Button label="Count 30" at=24,66
+Press role=Button label="New card" at=82,16

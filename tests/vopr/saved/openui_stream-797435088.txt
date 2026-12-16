@@ -1,0 +1,54 @@
+# openui_stream seed=797435088 platform=Linux size=400,340 motion=0
+App value=358168
+App value=289397
+App value=846558
+App value=600294
+Click role=Text_Field label="for 👨\u200d👩\u200d👧 0-1" at=62,46
+App value=886872
+App value=537137
+App value=223528
+Resize by=360,427
+Press role=Button label="Ask again" at=37,25
+App value=52732
+Move at=26,407
+Move role=Button label="Ask again" at=48,45
+Move role=Button label="Ask again" at=39,36
+App value=425586
+Release role=Button label="Pick a size 1-0" at=35,68
+Click role=Button label="Pick a size 1-0" at=69,30
+App value=601600
+Type text="日本"
+App value=840872
+App value=123115
+App value=878417
+Press role=Button label="Ask again" at=80,60
+App value=190557
+Type text="Z"
+App value=1036950
+App value=101055
+Click at=335,305
+Move role=Text_Field label="for 👨\u200d👩\u200d👧 3-2" at=65,21
+Move role=Button label="and then some more of it 3-3" at=38,28
+App value=250894
+App value=951108
+Release role=Button label="Ask again" at=18,27
+A11y_Press role=Button label="Ask again" at=24,69
+Click role=Button label="Ask again" at=18,80
+Press role=Button label="Ask again" at=48,54
+Release
+App value=1025092
+App value=892073
+App value=940462
+App value=32411
+App value=49689
+App value=119396
+Click role=Button label="Ask again" at=49,39
+Press role=Button label="Ask again" at=16,75
+Release
+App value=954016
+Click role=Button label="Ask again" at=72,74
+App value=116793
+App value=149395
+App value=947685
+App value=818346
+A11y_Press role=Button label="café 12-3" at=23,25

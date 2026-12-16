@@ -1,0 +1,10 @@
+# text_area seed=797434708 platform=Windows size=360,300 motion=0
+App value=909389
+Key key=Enter
+Key key=Enter
+Key key=Enter
+Key key=Enter
+Key key=Enter
+Key key=A mods=Ctrl
+Compose text="e\u0301"
+Compose

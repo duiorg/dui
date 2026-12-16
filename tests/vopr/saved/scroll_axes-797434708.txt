@@ -1,0 +1,4 @@
+# scroll_axes seed=797434708 platform=Windows size=420,360 motion=0
+Move role=Button label="96" at=34,65
+Resize by=225,222
+Resize by=510,229

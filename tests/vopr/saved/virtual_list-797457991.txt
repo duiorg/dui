@@ -1,0 +1,9 @@
+# virtual_list seed=797457991 platform=Linux size=420,400 motion=0
+App value=316649
+App value=1032601
+App value=81907
+App value=432040
+Resize by=323,313
+App value=439379
+App value=373085
+Resize by=323,207

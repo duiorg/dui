@@ -1,0 +1,17 @@
+# openui_stream seed=797434760 platform=Windows size=400,340 motion=0
+App value=676709
+Resize by=240,140
+Blur
+Wheel at=123,24 by=0,-318
+App value=624068
+Activate
+Wheel at=73,28 by=0,164
+Click role=Button label="café 0-0" at=40,32
+App value=1019868 burst=1
+App value=988287
+Press role=Button label="café 0-0" at=29,78 burst=1
+Release at=147,22
+Wheel role=Button label="café 0-0" at=50,30 by=0,35 value=1
+Compose text="👨\u200d👩\u200d👧" burst=1
+App value=411625
+App value=87793

@@ -1,0 +1,9 @@
+# text_area seed=797492020 platform=Mac size=360,300 motion=0
+Key key=Enter
+Type text="🇪🇸"
+Key key=Z mods=Cmd
+Key key=Left mods=Shift
+Key key=Enter
+Key key=Z mods=Cmd
+Key key=Z mods=Shift+Cmd
+Key key=Z mods=Cmd

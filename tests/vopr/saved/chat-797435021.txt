@@ -1,0 +1,3 @@
+# chat seed=797435021 platform=Mac size=900,640 motion=0
+Click role=Button label="fast-t3code" at=72,67
+Key key=Enter

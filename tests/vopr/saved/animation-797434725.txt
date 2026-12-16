@@ -1,0 +1,3 @@
+# animation seed=797434725 platform=Windows size=460,300 motion=1
+Click role=Button label="Panel" at=18,54
+Blur

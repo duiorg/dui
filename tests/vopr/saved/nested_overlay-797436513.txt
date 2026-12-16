@@ -1,0 +1,4 @@
+# nested_overlay seed=797436513 platform=Linux size=520,420 motion=0
+Click role=Button label="Open dialog" at=82,18
+Resize by=696,206
+Click at=249,193

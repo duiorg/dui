@@ -1,0 +1,4 @@
+# images seed=797435426 platform=Windows size=460,360 motion=0
+Click role=Button label="After" at=77,82
+Resize by=452,160
+Key key=Tab

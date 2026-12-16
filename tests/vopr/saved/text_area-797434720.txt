@@ -1,0 +1,5 @@
+# text_area seed=797434720 platform=Mac size=360,300 motion=0
+Type text="two words"
+Type text="two words"
+Type text="\u0301"
+Resize by=202,397

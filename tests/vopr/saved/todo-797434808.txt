@@ -1,0 +1,39 @@
+# todo seed=797434808 platform=Windows size=480,400 motion=0
+Click role=Text_Field label="New todo" at=40,35
+Type text="Z" burst=1
+Key key=Enter burst=1
+Type text="a"
+Key key=Enter
+Type text="Z" burst=1
+Key key=Enter
+Type text="é" burst=1
+Key key=Enter
+Type text="milk" burst=1
+Key key=Enter
+Type text="Z" burst=1
+Key key=Enter
+Type text="é" burst=1
+Key key=Enter
+Type text="b" burst=1
+Key key=Enter
+Type text="👨\u200d👩\u200d👧"
+Key key=Enter
+Type text="call mum"
+Key key=Enter
+Type text="👨\u200d👩\u200d👧"
+Key key=Enter
+Resize by=279,354 burst=1
+Type text="b" burst=1
+Key key=Enter
+Type text="שלום"
+Key key=Tab burst=1
+Key key=Space
+Click role=Text_Field label="New todo" at=52,74
+Type text="milk"
+Key key=Enter
+Type text="b" burst=1
+Key key=Enter
+Type text="call mum" burst=1
+Type text="call mum" burst=1
+Type text="e\u0301"
+Resize by=365,282 burst=1

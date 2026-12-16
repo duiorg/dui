@@ -1,0 +1,6 @@
+# todo seed=797434680 platform=Mac size=480,400 motion=0
+Click role=Text_Field label="New todo" at=47,18
+Type text="a" burst=1
+A11y_Press role=Button label="Add" at=54,26
+Press role=Text_Field label="New todo" at=56,84 burst=1
+Move role=Button label="Delete" at=62,61

@@ -1,0 +1,9 @@
+# file_dialog seed=797434748 platform=Windows size=420,360 motion=0
+Click role=Button label="Open files" at=19,60
+App value=825099
+Key key=Space
+App value=883679
+App value=925776
+Click role=Scroll_Bar label="" at=75,48
+A11y_Press role=Button label="/tmp/two words.txt" at=62,22
+Click role=Button label="/tmp/שלום.txt" at=35,42

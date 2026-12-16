@@ -1,0 +1,106 @@
+# dynamic_counters seed=797436505 platform=Linux size=460,380 motion=0
+App value=543082
+App value=550236
+Wait ms=33
+Key_Up key=Space
+Click role=Button label="Remove 6" at=73,30 burst=1
+Click role=Button label="Remove 2" at=65,67
+Key_Down key=Space
+App value=39949
+App value=281452
+Wait ms=216
+Click role=Button label="Remove 13" at=44,49 burst=1
+Click role=Button label="Count 10" at=66,32
+Click role=Button label="Count 9" at=82,53 burst=1
+Click role=Button label="Remove 10" at=63,81 burst=1
+Resize by=261,214 burst=1
+Cancel burst=1
+Key_Down key=Space
+Wait ms=117
+App value=684988
+Wait ms=250
+Wait ms=184
+App value=436290
+Key_Up key=Space
+Press role=Button label="New card" at=84,58 burst=1
+Move role=Button label="Count 11" at=38,64
+App value=457240
+Release
+Press role=Button label="Remove 14" at=21,52
+Move role=Button label="Remove 15" at=81,61
+Move role=Button label="Count 15" at=36,70
+App value=382550
+App value=284770
+Move role=Button label="New card" at=69,58
+Release
+Click role=Button label="Count 14" at=55,61
+Click role=Button label="Remove 14" at=84,21 burst=1
+Cancel
+Blur burst=1
+Wait ms=2527 burst=1
+Click role=Button label="Remove 15" at=34,59 burst=1
+Key_Down key=Space
+App value=738569
+App value=726425
+Key_Up key=Space
+Click role=Button label="Count 16" at=30,60 burst=1
+Key_Down key=Space
+Key_Up key=Space
+Resize by=602,472 burst=1
+Click role=Button label="Remove 16" at=60,73
+Key_Down key=Space
+App value=743444
+App value=451401
+Key_Up key=Space
+Key_Down key=Space
+Key_Up key=Space
+Key_Down key=Space
+Key_Up key=Space
+Blur burst=1
+Blur burst=1
+Activate
+Key_Down key=Space
+App value=526918
+Key_Up key=Space
+Key_Down key=Space
+Wait ms=289
+App value=405412
+App value=856914
+Wait ms=215
+App value=508051
+App value=131132
+Wait ms=70
+App value=848921
+Key_Up key=Space
+Click role=Button label="Remove 22" at=65,49 burst=1
+Wait ms=2396 burst=1
+Move role=Button label="Remove 23" at=69,24
+Click role=Button label="New card" at=39,53 burst=1
+App value=420778 burst=1
+Press role=Button label="Count 23" at=80,30 burst=1
+Wait ms=8
+Move role=Button label="Remove 23" at=48,73
+App value=523153
+App value=815865
+Cancel burst=1
+Key_Down key=Space
+Wait ms=213
+Wait ms=202
+Wait ms=15
+Wait ms=258
+Key_Up key=Space
+Press role=Button label="Remove 23" at=20,42 burst=1
+App value=396959
+App value=185413
+Move role=Button label="Count 24" at=79,29
+App value=832246
+App value=961893
+Release
+Key_Down key=Space
+App value=566649
+Wait ms=11
+Wait ms=137
+Key_Up key=Space
+Key_Down key=Space
+App value=286359
+Key_Up key=Space

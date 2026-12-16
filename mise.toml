@@ -74,13 +74,31 @@ run = 'mkdir build; odin build examples/gallery -vet -o:speed -out:build/gallery
 
 [tasks.test]
 description = "Headless tests of the whole library, and a check that the Metal and D3D12 shaders are current"
-depends = ["test:unit", "test:gpu", "test:shader", "test:video"]
+depends = ["test:unit", "test:vopr", "test:gpu", "test:shader", "test:video"]
 
 [tasks."test:unit"]
 hide = true
 depends = ["deps"]
 shell = "nu -c"
 run = "mkdir build; odin test tests -vet -out:build/tests"
+
+[tasks."test:vopr"]
+description = "Simulated use of 18 apps: a fixed set of seeds and the saved scenarios (tests/vopr)"
+depends = ["deps"]
+shell = "nu -c"
+run = "mkdir build/vopr; odin run tests/vopr -collection:libs=. -vet -o:minimal -out:build/vopr/vopr"
+
+[tasks.vopr]
+description = "New seeds until stopped: mise run vopr; or for 60 seconds of one app: mise run vopr soak 60 chat; or a saved scenario: mise run vopr FILE"
+depends = ["deps"]
+usage = 'arg "[args]" var=#true'
+shell = "nu -c"
+run = """
+mkdir build/vopr
+odin build tests/vopr -collection:libs=. -vet -o:speed -out:build/vopr/vopr
+let args = $env.usage_args? | default '' | split row ' ' | where $it != ''
+^build/vopr/vopr ...(if ($args | is-empty) { [soak] } else { $args })
+"""
 
 [tasks."test:gpu"]
 hide = true

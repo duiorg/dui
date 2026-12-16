@@ -148,6 +148,7 @@ Needs macOS, [mise](https://mise.jdx.dev), cmake and Rust. Linux runs in Docker 
 mise run dist          # build the library, fill build/dist and zip dui with the libraries dui/ has
 mise run demo:gallery  # run the gallery
 mise run test          # headless tests
+mise run vopr          # simulated users on 18 apps, new seeds until stopped (tests/vopr)
 mise run test:linux    # the same and e2e on Linux, in Docker
 mise run e2e           # gallery driven with real events
 mise run e2e:behaviours  # runs eligible behaviours without a GPU, renders the rest

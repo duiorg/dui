@@ -115,12 +115,14 @@ scroll_keys_modes :: proc(t: ^testing.T) {
 
 	state.keys = .Focus
 	harness.time += 1
+	dt.frame(&harness)
 	dt.click(&harness, dt.center(area))
 	dt.key(&harness, .Down)
 	testing.expect_value(t, sk_offset(&harness), 0)
 
 	state.keys = .Page
 	harness.time += 1
+	dt.frame(&harness)
 	dt.click_on(&harness, .Group, "Canvas")
 	dt.move(&harness, dt.center(area))
 	dt.key(&harness, .Down)

@@ -1,0 +1,2 @@
+# images seed=797434729 platform=Mac size=460,360 motion=0
+Resize by=341,146

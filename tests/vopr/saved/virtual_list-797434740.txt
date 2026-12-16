@@ -1,0 +1,2 @@
+# virtual_list seed=797434740 platform=Mac size=420,400 motion=0
+App value=644185 burst=1

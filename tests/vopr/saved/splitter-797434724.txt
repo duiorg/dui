@@ -1,0 +1,12 @@
+# splitter seed=797434724 platform=Windows size=600,400 motion=0
+Wait ms=1000
+Press role=Separator label="Side bar" at=45,75
+Move at=77,117
+Move at=376,187
+Release
+Resize by=398,260
+Move role=Separator label="Log" at=40,83
+Click role=Separator label="Log" at=23,76
+Resize by=275,461
+Resize by=827,282
+Click role=Separator label="Side bar" at=39,64

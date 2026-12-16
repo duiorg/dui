@@ -1,0 +1,29 @@
+# openui_stream seed=797436264 platform=Windows size=400,340 motion=0
+App value=924779
+App value=255116
+Click role=Button label="Ask again" at=47,38
+Press at=0,219
+Move at=311,241
+App value=388852
+App value=145850
+App value=572864
+Press at=392,282
+Move at=312,210
+Move role=Button label="Ask again" at=71,82
+App value=804225
+App value=78312
+A11y_Press role=Button label="Ask again" at=72,27
+App value=385728
+Key key=Home
+App value=89201
+App value=635011
+Release
+App value=537097
+App value=104685
+App value=856732
+Press role=Button label="Ask again" at=24,42 burst=1
+Release
+App value=704450
+App value=1037145
+Press role=Text_Field label="café 7-1" at=84,39
+Release at=383,316

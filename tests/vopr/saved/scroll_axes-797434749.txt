@@ -1,0 +1,4 @@
+# scroll_axes seed=797434749 platform=Mac size=420,360 motion=0
+Wait ms=1600
+Resize by=461,272 burst=1
+Wait ms=74 burst=1

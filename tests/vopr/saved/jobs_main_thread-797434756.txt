@@ -1,0 +1,3 @@
+# jobs_main_thread seed=797434756 platform=Linux size=400,340 motion=0
+Press role=Text_Field label="Search" at=75,35 burst=1
+Resize by=220,259 burst=1

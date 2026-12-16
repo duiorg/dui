@@ -230,7 +230,8 @@ Node :: struct {
 	a11y_idx:      i32,
 	cursor:        Cursor,
 	role:          Role,
-	_pad0:         u16,
+	// What rounding to whole pixels took from its height, in 1/SNAP_UNIT.
+	snapped:       i16,
 }
 
 #assert(size_of(Node) == 128)
@@ -299,6 +300,7 @@ Prev :: struct {
 	flags:         Node_Flags,
 	frame:         i32,
 	cursor:        Cursor,
+	snapped:       i16,
 }
 
 Remembered :: struct {
@@ -501,10 +503,17 @@ Drag :: struct {
 	custom:    bool,
 	lock:      [2]bool,
 	bounds:    Rect,
+	bounds_of: Id,
 	painted:   Rect,
 	pending:   Drag_Pending,
 	spring:    Id,
 	spring_at: f64,
+}
+
+@(private)
+Width_Read :: struct {
+	id:    Id,
+	width: f32,
 }
 
 Drag_Miss :: struct {
@@ -592,6 +601,8 @@ UI :: struct {
 	watch:                  Pointer_Watch,
 	active:                 Id,
 	active_button:          Mouse_Button,
+	// Whether the last build had the pressed element: hover follows it and its ancestors.
+	active_built:           bool,
 	right_target:           Id,
 	right_click:            Id,
 	wheel_target:           Id,
@@ -604,8 +615,8 @@ UI :: struct {
 	window_visible:         bool,
 	focus_order:            [dynamic]Focus_Entry,
 	focus_before:           Id,
-	focus_ancestors_for:    Id,
-	focus_ancestors:        [dynamic]Id,
+	focus_ancestors:        Ancestors,
+	active_ancestors:       Ancestors,
 	dismissed:              [dynamic]Id,
 	open_layers:            [dynamic]Layer_Prev,
 	commands:               [dynamic]Command,
@@ -627,6 +638,19 @@ UI :: struct {
 	a11y_modal:             i32,
 	a11y_menus:             map[i32]i32,
 	a11y_press:             Id,
+	// Clicked in this build by assistive technology or a key, so that every interact call on it says
+	// so, as they do for a pointer click.
+	a11y_clicked:           Id,
+	key_clicked:            Id,
+	// Widths the app laid out by, which a later build takes back if they changed.
+	width_reads:            [dynamic]Width_Read,
+	// Text that was cut off in the last frame or is in this one, and so has a tip or needs one.
+	cut_texts:              [dynamic]Id,
+	widths_stale:           bool,
+	// The selectable text under the pointer, and the nodes that hold it.
+	cursor_region:          Id,
+	cursor_items:           []i32,
+	cursor_held:            bool,
 	a11y_press_quiet:       bool,
 	a11y_step:              int,
 	a11y_step_id:           Id,
@@ -717,6 +741,8 @@ UI :: struct {
 	native_request:         Native_Menu,
 	native_pick:            [2]Id,
 	hidden_states:          [dynamic]Id,
+	// The state asked for inside the memoized parts being recorded.
+	memo_states:            [dynamic]Id,
 	cull_stack:             [dynamic]Cull_Ctx,
 	uncull:                 map[Id]bool,
 	recull:                 bool,
@@ -828,7 +854,8 @@ ui_init :: proc(ui: ^UI, host: Host, allocator := context.allocator) {
 	ui.watch.rects = make([dynamic]Watched_Rect, 0, 16, allocator)
 	ui.watch.old_chain = make([dynamic]Id, 0, 32, allocator)
 	ui.focus_order = make([dynamic]Focus_Entry, 0, 64, allocator)
-	ui.focus_ancestors = make([dynamic]Id, 0, 16, allocator)
+	ui.focus_ancestors.ids = make([dynamic]Id, 0, 16, allocator)
+	ui.active_ancestors.ids = make([dynamic]Id, 0, 16, allocator)
 	ui.live_seen = make(map[Id]u64, 8, allocator)
 	ui.live_rows = make(map[u64]Id, 8, allocator)
 	ui.dismissed = make([dynamic]Id, 0, 8, allocator)
@@ -845,6 +872,9 @@ ui_init :: proc(ui: ^UI, host: Host, allocator := context.allocator) {
 	ui.trees = make([dynamic]Tree_Ctx, 0, 4, allocator)
 	ui.tables = make([dynamic]Table_Ctx, 0, 4, allocator)
 	ui.hidden_states = make([dynamic]Id, 0, 8, allocator)
+	ui.memo_states = make([dynamic]Id, 0, 0, allocator)
+	ui.width_reads = make([dynamic]Width_Read, 0, 0, allocator)
+	ui.cut_texts = make([dynamic]Id, 0, 0, allocator)
 	ui.cull_stack = make([dynamic]Cull_Ctx, 0, 64, allocator)
 	ui.uncull = make(map[Id]bool, 64, allocator)
 	ui.cull_items = make([dynamic]Cull_Item, 0, 1024, allocator)
@@ -902,7 +932,8 @@ ui_destroy :: proc(ui: ^UI) {
 	delete(ui.watch.rects)
 	delete(ui.watch.old_chain)
 	delete(ui.focus_order)
-	delete(ui.focus_ancestors)
+	delete(ui.focus_ancestors.ids)
+	delete(ui.active_ancestors.ids)
 	delete(ui.live_seen)
 	delete(ui.live_rows)
 	delete(ui.dismissed)
@@ -917,6 +948,9 @@ ui_destroy :: proc(ui: ^UI) {
 	delete(ui.kill_ring)
 	delete(ui.menus)
 	delete(ui.hidden_states)
+	delete(ui.memo_states)
+	delete(ui.width_reads)
+	delete(ui.cut_texts)
 	delete(ui.cull_stack)
 	delete(ui.uncull)
 	delete(ui.cull_items)
@@ -973,9 +1007,12 @@ next_frame :: proc(ui: ^UI) {
 
 // Requests a frame at the given UI time. Paused native windows wait until visible again.
 wake :: proc(ui: ^UI, at: f64) {
-	if at <= ui.time do return
+	// A moment late, so an app that checks time - start against its delay finds it over, whichever
+	// way that rounds.
+	wake_at := at + 1e-6
+	if wake_at <= ui.time do return
 
-	if ui.wake_at == 0 || at < ui.wake_at {
-		ui.wake_at = at
+	if ui.wake_at == 0 || wake_at < ui.wake_at {
+		ui.wake_at = wake_at
 	}
 }

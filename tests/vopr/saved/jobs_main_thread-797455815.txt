@@ -1,0 +1,27 @@
+# jobs_main_thread seed=797455815 platform=Linux size=400,340 motion=0
+Click role=Text_Field label="Search" at=55,16
+Type text="call mum" burst=1
+Wait ms=82
+Wait ms=92
+Key key=Tab burst=1
+Wheel role=Button label="fig 1" at=29,55 by=0,-212
+Move at=237,136 burst=1
+Key key=Down burst=1
+Type text="2"
+Key key=Up burst=1
+Press role=Button label="call mum 75" at=26,29 burst=1
+Cancel burst=1
+Blur
+Activate
+Key key=Tab burst=1
+Type text="שלום"
+Key key=Backspace burst=1
+Wheel role=Scroll_Bar label="" at=51,60 by=0,304 value=1
+A11y_Press role=Button label="call mum 3" at=40,27
+Type text=" "
+Key key=Space burst=1
+Key key=Backspace burst=1
+Press role=Button label="call mum 21" at=70,59 burst=1
+Release
+Wheel role=Text_Field label="Search" at=54,21 by=0,191
+Key key=Space burst=1

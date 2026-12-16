@@ -264,7 +264,7 @@ draw_diff_panel :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 			if dui.scroll(
 				ui,
 				{
-					key = u64(uintptr(shown_diff)),
+					key = thread.id << 16 + u64(thread.diff_sel) + 1,
 					width = dui.grow(),
 					height = dui.grow(),
 					padding = {0, 8, 0, 8},

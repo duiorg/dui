@@ -1,0 +1,14 @@
+# runtime_tree seed=797435089 platform=Mac size=500,420 motion=0
+App value=685730
+Wheel role=Button label="Leaf 1" at=66,40 by=-111,0 value=1
+App value=178123 burst=1
+App value=830491 burst=1
+App value=679914 burst=1
+App value=694451
+App value=197510 burst=1
+Wait ms=379
+Wait ms=66 burst=1
+App value=159002
+Move role=Button label="Leaf 7" at=41,73 burst=1
+Resize by=511,216
+Wait ms=434 burst=1

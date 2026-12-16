@@ -1,0 +1,26 @@
+# jobs seed=797493576 platform=Windows size=440,360 motion=0
+Click role=Button label="Remove 3" at=21,50
+App value=432657
+Click role=Button label="Remove 7" at=25,76
+App value=629697
+Click role=Button label="Remove 8" at=39,79
+App value=54609
+App value=540481
+App value=521889
+Click role=Button label="Start all" at=55,25
+Click role=Button label="Remove 11" at=20,25
+App value=1030721 burst=1
+Click at=377,127
+App value=706305
+Click role=Button label="Remove 12" at=47,65
+A11y_Press role=Button label="Remove 13" at=47,48
+App value=82136 burst=1
+App value=171500
+App value=386033
+Press role=Button label="Start all" at=42,76
+Release
+App value=408248
+Resize by=337,486
+Click at=209,118
+App value=425889
+Click role=Button label="Remove 15" at=38,61 burst=1

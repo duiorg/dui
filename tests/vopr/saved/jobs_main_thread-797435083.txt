@@ -1,0 +1,4 @@
+# jobs_main_thread seed=797435083 platform=Mac size=400,340 motion=0
+Click role=Text_Field label="Search" at=39,55
+Key key=Tab
+A11y_Press role=Button label="日本 4" at=17,57

@@ -1,0 +1,5 @@
+# retained_counters seed=797437197 platform=Mac size=460,380 motion=0
+App value=151937
+Press role=Button label="Remove 5" at=19,74
+Release
+Move role=Button label="Remove 3" at=43,25

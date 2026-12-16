@@ -1,0 +1,10 @@
+# retained_counters seed=797434925 platform=Windows size=460,380 motion=0
+App value=663433
+App value=604700
+Press at=146,232 burst=1
+App value=1028465
+App value=680220
+Move role=Button label="Count 3" at=45,81
+App value=370570
+Key_Down key=Space
+Key_Up key=Space

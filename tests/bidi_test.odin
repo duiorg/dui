@@ -486,3 +486,25 @@ rich_text_reorders_frags :: proc(t: ^testing.T) {
 	testing.expect(t, rtl.lines[0].rtl)
 	testing.expect_value(t, rtl.frags[0].level, 1)
 }
+
+// Deleting, cutting and pasting take what a selection covers, and all of it after a select all.
+@(test)
+bidi_edits_follow_the_selection :: proc(t: ^testing.T) {
+	state: Ed_App
+	harness: dt.Harness
+	ed_start(&harness, &state)
+	defer ed_stop(&harness, &state)
+
+	dt.click_on(&harness, .Text_Area, "Area")
+	dt.type(&harness, "שלוםWord")
+	dt.key(&harness, .A, {.Cmd})
+	dt.key(&harness, .X, {.Cmd})
+	testing.expect_value(t, strings.to_string(state.area), "")
+	testing.expect_value(t, string(harness.clip[:]), "שלוםWord")
+
+	dt.type(&harness, "two wordsשלום")
+	dt.key(&harness, .Left, {.Cmd, .Shift})
+	dt.key(&harness, .C, {.Cmd})
+	dt.key(&harness, .V, {.Cmd})
+	testing.expect_value(t, strings.to_string(state.area), "two wordsשלום")
+}

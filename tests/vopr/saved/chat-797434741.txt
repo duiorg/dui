@@ -1,0 +1,3 @@
+# chat seed=797434741 platform=Linux size=900,640 motion=0
+Press role=Button label="Hide sidebar" at=71,68 burst=1
+Key key=Space burst=1

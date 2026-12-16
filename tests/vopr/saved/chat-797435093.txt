@@ -1,0 +1,4 @@
+# chat seed=797435093 platform=Linux size=900,640 motion=0
+Type text="日本"
+Key key=Enter
+Resize by=845,291

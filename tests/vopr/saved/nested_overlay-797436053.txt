@@ -1,0 +1,13 @@
+# nested_overlay seed=797436053 platform=Mac size=520,420 motion=0
+A11y_Press role=Button label="Actions" at=66,53
+Click role=Menu_Item label="More" at=58,77
+Blur
+Activate
+Key key=Escape
+Key key=Space
+Key key=Enter
+Key key=Escape
+Key key=Escape
+Wait ms=48
+Key key=Up
+Key key=Escape

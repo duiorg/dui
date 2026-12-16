@@ -1,0 +1,8 @@
+# virtual_list seed=797434861 platform=Mac size=420,400 motion=0
+App value=348060
+App value=448096
+Resize by=586,367
+Wheel role=Button label="Open 3" at=58,46 by=0,-9
+App value=1007074
+Click at=492,256
+Wheel role=Scroll_Bar label="" at=18,82 by=0,-118 value=1

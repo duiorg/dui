@@ -1,0 +1,8 @@
+# jobs seed=797439997 platform=Mac size=440,360 motion=0
+Click role=Button label="Start all" at=64,22
+App value=404960
+App value=730781
+App value=829569
+Resize by=259,217
+Click at=136,166
+App value=823713

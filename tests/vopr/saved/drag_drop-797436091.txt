@@ -1,0 +1,5 @@
+# drag_drop seed=797436091 platform=Linux size=600,320 motion=0
+Press role=Group label="Item 10" at=24,60
+Move role=Group label="Left" at=74,38
+Key key=Escape
+App value=1024190 burst=1

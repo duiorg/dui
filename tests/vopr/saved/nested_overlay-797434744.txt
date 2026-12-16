@@ -1,0 +1,5 @@
+# nested_overlay seed=797434744 platform=Windows size=520,420 motion=0
+A11y_Press role=Button label="Actions" at=70,27
+Click role=Menu_Item label="More" at=18,35
+Click role=Menu_Item label="More" at=77,78
+Key key=Escape burst=1

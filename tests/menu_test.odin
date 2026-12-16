@@ -145,6 +145,7 @@ submenu_keyboard_and_hover :: proc(t: ^testing.T) {
 	testing.expect(t, !dt.has(&harness, .Menu_Item, "Email"), "submenu closed")
 
 	dt.hover_on(&harness, .Menu_Item, "Share")
+	dt.advance(&harness, 0.25)
 	testing.expect(t, dt.has(&harness, .Menu_Item, "Email"), "hover opens submenu")
 
 	email := dt.find(&harness, .Menu_Item, "Email")

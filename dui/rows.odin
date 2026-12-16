@@ -749,6 +749,7 @@ rows_place :: proc(ui: ^UI, node_idx: i32) -> bool {
 	nex.content_w = node.w
 	nex.content_h = f32(content)
 	if scroll_state != nil {
+		old := scroll_state^
 		scroll_state.content = {node.w, f32(content)}
 		scroll_state.view = {node.w, node.h}
 		// Rounded down, and short of the end unless there: a step toward the end then still moves.
@@ -764,6 +765,7 @@ rows_place :: proc(ui: ^UI, node_idx: i32) -> bool {
 		scroll_state.moved, scroll_state.jumped = 0, false
 		clamp_pending(scroll_state)
 		state.wrote = scroll_state.offset.y
+		if bars_stale(ui, node, &old, scroll_state) do ui.dirty = true
 	}
 	nex.scroll = {0, f32(state.pos)}
 	node.bits += {.Has_Scroll}

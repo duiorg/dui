@@ -1,0 +1,3 @@
+# text_area seed=797434689 platform=Windows size=360,300 motion=0
+Press role=Text_Area label="Notes" at=78,29
+Move at=131,252

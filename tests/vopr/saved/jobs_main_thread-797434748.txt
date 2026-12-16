@@ -1,0 +1,5 @@
+# jobs_main_thread seed=797434748 platform=Windows size=400,340 motion=0
+Click role=Text_Field label="Search" at=56,64
+Type text="2"
+Type text="b"
+Wait ms=375

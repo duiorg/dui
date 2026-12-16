@@ -1,0 +1,58 @@
+# virtual_list seed=797460905 platform=Mac size=420,400 motion=0
+Click role=Button label="Bottom" at=22,72 burst=1
+App value=172792 burst=1
+Wheel role=Button label="Open 500" at=66,71 by=0,-160
+App value=794627
+Wait ms=117 burst=1
+App value=106253
+Wheel role=Button label="Open 284" at=62,56 by=0,-152
+App value=509164 burst=1
+Press role=Scroll_Bar label="" at=29,45 burst=1
+Release
+Press role=Scroll_Bar label="" at=75,44
+Release
+App value=56398 burst=1
+Press role=Scroll_Bar label="" at=81,42 burst=1
+Wheel role=Button label="Open 54" at=38,18 by=0,-393
+Release
+Resize by=497,359
+App value=923461 burst=1
+Press role=Scroll_Bar label="" at=57,49
+Release
+Wheel role=Scroll_Bar label="" at=17,16 by=0,131
+App value=423145 burst=1
+Wheel role=Button label="Open 422" at=84,27 by=0,203
+App value=258397 burst=1
+Resize by=383,465 burst=1
+Wheel role=Button label="Open 235" at=55,60 by=0,-353
+Wheel role=Button label="Open 237" at=64,63 by=0,-124 value=1
+Wheel role=Scroll_Bar label="" at=20,83 by=0,148
+Wheel role=Scroll_Bar label="" at=57,35 by=0,325 value=1
+Press role=Button label="Open 232" at=59,28
+Resize by=498,206
+Release role=Button label="Open 234" at=41,47
+App value=533645 burst=1
+App value=562591
+App value=577239 burst=1
+Key key=Down
+Resize by=363,278 burst=1
+App value=654457
+App value=104125
+Wheel role=Button label="Open 464" at=26,74 by=0,-352 value=1
+Wheel role=Scroll_Bar label="" at=33,66 by=0,-184
+Click role=Button label="Top" at=34,81 burst=1
+A11y_Press role=Button label="Open 3" at=36,32
+App value=669729
+Resize by=397,261 burst=1
+Wheel role=Scroll_Bar label="" at=27,60 by=0,260
+App value=712158 burst=1
+A11y_Press role=Button label="Open 489" at=19,60
+Wheel role=Button label="Bottom" at=82,21 by=0,-298 value=1
+Wheel role=Button label="Open 493" at=40,39 by=0,-165
+App value=170438 burst=1
+Press role=Scroll_Bar label="" at=23,40
+Move role=Scroll_Bar label="" at=33,73
+Release at=319,2
+App value=722589 burst=1
+Wheel role=Button label="Open 286" at=59,52 by=0,-114
+Press role=Button label="Open 288" at=63,48 burst=1

@@ -1,0 +1,4 @@
+# images seed=797434753 platform=Mac size=460,360 motion=0
+Click role=Button label="Before" at=28,26
+Resize by=494,282
+Wait ms=26

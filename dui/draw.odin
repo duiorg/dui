@@ -522,6 +522,7 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 		flags         = flags,
 		frame         = ui.paint_frame,
 		cursor        = node.cursor,
+		snapped       = node.snapped,
 	}
 	if .Culled in flags {
 		remember_culled_run(ui, node, rect, clip, parent_width)
@@ -834,7 +835,7 @@ layer_parent :: proc(ui: ^UI, node_idx: i32) -> Id {
 remember_culled_run :: proc(ui: ^UI, node: ^Node, rect: Rect, clip: Rect, parent_width: f32) {
 	ex := &ui.node_extras[node.extra_idx]
 	run := ui.cull_items[ex.cull_first:][:ex.cull_count]
-	parent_resized := abs(parent_width - ex.cull_width) > 0.5
+	parent_resized := cull_resized(ui, parent_width, ex.cull_width)
 	if parent_resized {
 		for item in run {
 			rem_delete_idx(ui, item.rem_idx, item.id)
@@ -846,8 +847,10 @@ remember_culled_run :: proc(ui: ^UI, node: ^Node, rect: Rect, clip: Rect, parent
 	if !run_moved do return
 
 	gap: f32 = 0
+	align := Align.Start
 	if node.parent >= 0 {
 		gap = ui.nodes[node.parent].gap
+		align = ui.nodes[node.parent].align
 	}
 
 	grp := Remembered_Group {
@@ -860,7 +863,16 @@ remember_culled_run :: proc(ui: ^UI, node: ^Node, rect: Rect, clip: Rect, parent
 
 	item_y := rect.y
 	for item in run {
-		item_rect := run_item_rect(ex.grid_run > 0, rect, run[0], item, &item_y, gap)
+		item_rect := run_item_rect(
+			ex.grid_run > 0,
+			rect,
+			run[0],
+			item,
+			&item_y,
+			gap,
+			align,
+			ui.rtl,
+		)
 		if item.rem_idx >= 0 &&
 		   int(item.rem_idx) < len(ui.rem_items) &&
 		   ui.rem_items[item.rem_idx].id == item.id {

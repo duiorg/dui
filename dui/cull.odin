@@ -1,24 +1,31 @@
 package dui
 
+// What a control is inside of, as last built, kept for a frame: every box out of view asks.
 @(private)
-focus_within :: proc(ui: ^UI, id: Id) -> bool {
-	if ui.focus == 0 || id == 0 do return false
-	if ui.focus == id do return true
+Ancestors :: struct {
+	of:  Id,
+	ids: [dynamic]Id,
+}
 
-	if ui.focus_ancestors_for != ui.focus {
-		clear(&ui.focus_ancestors)
-		ui.focus_ancestors_for = ui.focus
-		ancestor_id := ui.focus
+@(private)
+holds :: proc(ui: ^UI, id: Id, target: Id, ancestors: ^Ancestors) -> bool {
+	if target == 0 || id == 0 do return false
+	if target == id do return true
+
+	if ancestors.of != target {
+		clear(&ancestors.ids)
+		ancestors.of = target
+		ancestor_id := target
 		for _ in 0 ..< 256 {
 			if ancestor_id == 0 do break
-			append(&ui.focus_ancestors, ancestor_id)
+			append(&ancestors.ids, ancestor_id)
 			at := prev_find(ui, ancestor_id)
 			if at < 0 do break
 			ancestor_id = ui.previous[at].parent
 		}
 	}
-	for anc in ui.focus_ancestors {
-		if anc == id do return true
+	for ancestor_id in ancestors.ids {
+		if ancestor_id == id do return true
 	}
 	return false
 }
@@ -105,6 +112,8 @@ try_cull_fast :: proc(ui: ^UI, id: Id, position: Position, box_width: Size, span
 			if .Layer in entry.flags do return false
 			if .Culled not_in entry.flags {
 				orig_rect = entry.rect
+				// Its real height, so that a run of them adds up to what they take when built.
+				orig_rect.h += f32(entry.snapped) / SNAP_UNIT
 				grp = {entry.clip, entry.scroll_offset, entry.scroller, entry.parent_width}
 				from_painted = true
 				found = true
@@ -134,7 +143,7 @@ try_cull_fast :: proc(ui: ^UI, id: Id, position: Position, box_width: Size, span
 		}
 	}
 
-	if abs(ctx.parent_width - grp.parent_width) > 0.5 do return false
+	if cull_resized(ui, ctx.parent_width, grp.parent_width) do return false
 
 	rect = orig_rect
 	if grp.scroller == ctx.scroller {
@@ -148,7 +157,9 @@ try_cull_fast :: proc(ui: ^UI, id: Id, position: Position, box_width: Size, span
 	near_x := rect.x + rect.w >= clip.x - margin && rect.x <= clip.x + clip.w + margin
 	if near_y && near_x do return false
 
-	if ui.focus != 0 && focus_within(ui, id) do return false
+	// The control with focus and the one held down stay built, as in rows.
+	if holds(ui, id, ui.focus, &ui.focus_ancestors) do return false
+	if holds(ui, id, ui.active, &ui.active_ancestors) do return false
 	if len(ui.sel_pins) > 0 {
 		for pin in ui.sel_pins {
 			if within(ui, pin, id) do return false
@@ -439,6 +450,15 @@ advance_grid_column :: proc(ui: ^UI, parent_idx: i32, child_idx: i32) {
 	parent_ex.grid_column = (parent_ex.grid_column + span) % column_count
 }
 
+// A parent that fits what is in it may come out a pixel wider with an item built than with it
+// skipped, as both round. Past the first build that is no resize, or the two would take turns forever.
+@(private)
+cull_resized :: proc(ui: ^UI, width, before: f32) -> bool {
+	slack: f32 = 0.5
+	if ui.reruns > 0 do slack = 1.01
+	return abs(width - before) > slack
+}
+
 @(private)
 check_culled :: proc(ui: ^UI) {
 	zone(.Cull_Check)
@@ -461,12 +481,14 @@ check_culled :: proc(ui: ^UI) {
 
 		parent_width := node.w
 		gap: f32 = 0
+		align := Align.Start
 		if node.parent >= 0 {
 			parent_width = ui.nodes[node.parent].w
 			gap = ui.nodes[node.parent].gap
+			align = ui.nodes[node.parent].align
 		}
 
-		parent_resized := abs(parent_width - ex.cull_width) > 0.5
+		parent_resized := cull_resized(ui, parent_width, ex.cull_width)
 		if parent_resized {
 			for item in run {
 				ui.uncull[item.id] = true
@@ -482,7 +504,16 @@ check_culled :: proc(ui: ^UI) {
 
 		item_y := rect.y
 		for item in run {
-			item_rect := run_item_rect(ex.grid_run > 0, rect, run[0], item, &item_y, gap)
+			item_rect := run_item_rect(
+				ex.grid_run > 0,
+				rect,
+				run[0],
+				item,
+				&item_y,
+				gap,
+				align,
+				ui.rtl,
+			)
 			item_visible := rect_intersect(item_rect, clip)
 			if item_visible.w > 0 && item_visible.h > 0 {
 				ui.uncull[item.id] = true
@@ -501,17 +532,32 @@ run_item_rect :: proc(
 	item: Cull_Item,
 	item_y: ^f32,
 	gap: f32,
+	align: Align,
+	rtl: bool,
 ) -> Rect {
-	// An outer scroll can move the run sideways as well as down.
-	dx := spacer_rect.x - first.rect.x
 	if is_grid_run {
 		item_rect := item.rect
-		item_rect.x += dx
+		// An outer scroll can move the run sideways as well as down.
+		item_rect.x += spacer_rect.x - first.rect.x
 		item_rect.y += spacer_rect.y - first.rect.y
 		return item_rect
 	}
 
-	item_rect := Rect{item.rect.x + dx, item_y^, item.rect.w, item.rect.h}
+	// Where the column puts it now: each was last seen at its own time, maybe with the column elsewhere.
+	spare := spacer_rect.w - item.rect.w
+	align := align
+	if rtl && align == .Start {
+		align = .End
+	} else if rtl && align == .End {
+		align = .Start
+	}
+	item_rect := Rect{spacer_rect.x, item_y^, item.rect.w, item.rect.h}
+	#partial switch align {
+	case .Center:
+		item_rect.x += spare / 2
+	case .End:
+		item_rect.x += spare
+	}
 	item_y^ += item.rect.h + gap
 	return item_rect
 }

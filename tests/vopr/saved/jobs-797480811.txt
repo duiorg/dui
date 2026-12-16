@@ -1,0 +1,12 @@
+# jobs seed=797480811 platform=Windows size=440,360 motion=0
+Resize by=295,160 burst=1
+App value=900037 burst=1
+Click at=192,72 burst=1
+App value=168579 burst=1
+A11y_Press role=Button label="Stop all" at=82,26
+Click role=Button label="Start all" at=27,33 burst=1
+App value=476940 burst=1
+Release
+Click at=232,132 burst=1
+App value=286349 burst=1
+Move at=117,73 burst=1

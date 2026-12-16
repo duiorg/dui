@@ -863,7 +863,7 @@ select :: proc(
 		append(&ui.lists, list)
 		roving_begin(ui, layer_id)
 
-		released := select_state.by_pointer && ui.pointer.released[.Left]
+		released := select_state.by_pointer && let_go(ui, .Left)
 		release_pick := -1
 		autofocus := value^
 		if !has_value && select_state.from_end {
@@ -1690,7 +1690,7 @@ tabs :: proc(
 			if interact(ui, close_id).clicked {
 				close = tab_idx
 			}
-			if ui.pointer.released[.Middle] && result.hovered {
+			if let_go(ui, .Middle) && result.hovered {
 				close = tab_idx
 			}
 			if result.focused do ui.closes_tab = true

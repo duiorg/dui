@@ -1,0 +1,24 @@
+# runtime_tree seed=797434729 platform=Mac size=500,420 motion=0
+App value=897224
+App value=705452
+App value=627996
+App value=831932
+App value=304824
+App value=837083
+App value=364208
+App value=652529
+App value=671774
+App value=346684
+App value=975567
+App value=374976
+App value=670961
+App value=337306
+App value=797742
+Resize by=463,423
+App value=318801
+App value=871713
+App value=891215
+App value=884618
+App value=818418
+App value=839353
+App value=953922

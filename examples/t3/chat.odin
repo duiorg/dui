@@ -403,7 +403,7 @@ draw_timeline :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 	if dui.scroll(
 		ui,
 		{
-			key = u64(uintptr(thread)),
+			key = thread.id,
 			width = dui.grow(),
 			height = dui.grow(),
 			align = .Center,
@@ -417,7 +417,7 @@ draw_timeline :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 		if dui.column(ui, {width = dui.grow(max = COL_MAX), gap = 20, select_text = true}) {
 			column_width := dui.width(ui)
 			for message in thread.messages {
-				dui.scope(ui, dui.Id(uintptr(message)))
+				dui.scope(ui, dui.Id(message.id))
 				draw_message(ui, message, column_width)
 			}
 

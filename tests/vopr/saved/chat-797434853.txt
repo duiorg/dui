@@ -1,0 +1,10 @@
+# chat seed=797434853 platform=Mac size=900,640 motion=0
+Click role=Button label="Refactor provider session lifecycle" at=47,24
+Type text="msg 5 "
+Key key=Enter
+Wait ms=98
+Wheel role=Button label="fast-t3code" at=78,54 by=0,-190
+Wait ms=58
+Type text="msg 14 "
+Move role=Button label="Add project" at=72,33
+Click role=Button label="Stop" at=59,46

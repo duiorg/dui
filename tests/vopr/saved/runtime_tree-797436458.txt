@@ -1,0 +1,20 @@
+# runtime_tree seed=797436458 platform=Mac size=500,420 motion=0
+App value=977584
+App value=461769
+App value=628416
+App value=1027639
+App value=498528
+App value=183747
+App value=767883
+App value=388066
+App value=64818
+App value=437370
+App value=627640
+App value=876562
+App value=897237
+App value=642091
+App value=451933
+App value=927569
+Click role=Button label="Leaf 11" at=53,59
+App value=849001
+App value=400175

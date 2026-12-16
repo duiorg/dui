@@ -1,0 +1,2 @@
+# scroll_axes seed=797434717 platform=Linux size=420,360 motion=0
+Resize by=236,308

@@ -1,0 +1,16 @@
+# nested_overlay seed=797434736 platform=Mac size=520,420 motion=0
+Resize by=365,551
+Move role=Button label="Actions" at=63,64
+Resize by=652,429 burst=1
+Resize by=512,556
+Wait ms=94
+Wait ms=112
+Blur
+Wait ms=36
+Resize by=495,213
+A11y_Press role=Button label="Open dialog" at=38,79
+Activate
+Wait ms=9
+Move at=18,132
+Move role=Button label="Inside" at=70,74
+Resize by=519,218

@@ -1,0 +1,12 @@
+# chat seed=797438837 platform=Windows size=900,640 motion=0
+Wait ms=3141
+Click role=Button label="acme-api" at=27,30
+Wait ms=685
+Resize by=839,852
+Click role=Button label="t3code" at=32,44
+Click role=Button label="acme-api" at=48,57
+Click role=Button label="Port sidebar to raylib" at=64,47
+Type text="msg 89 "
+Wait ms=1350
+Type text="e\u0301"
+A11y_Press role=Button label="Send" at=84,40

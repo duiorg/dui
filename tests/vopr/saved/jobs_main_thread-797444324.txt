@@ -1,0 +1,11 @@
+# jobs_main_thread seed=797444324 platform=Mac size=400,340 motion=0
+Click role=Text_Field label="Search" at=39,60
+Compose text="1"
+Blur
+Activate
+Type text="2"
+Type text="1"
+Click role=Text_Field label="Search" at=18,38
+Type text="日本"
+Click role=Text_Field label="Search" at=29,34
+Resize by=249,169

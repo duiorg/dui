@@ -1,0 +1,4 @@
+# nested_overlay seed=797434777 platform=Linux size=520,420 motion=0
+A11y_Press role=Button label="Actions" at=42,61
+A11y_Press role=Button label="Open dialog" at=80,79
+Key key=Escape

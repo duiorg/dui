@@ -1,0 +1,2 @@
+# chat seed=797434757 platform=Mac size=900,640 motion=0
+A11y_Press role=Button label="Port sidebar to raylib" at=73,68

@@ -1,0 +1,9 @@
+# openui_stream seed=797434752 platform=Mac size=400,340 motion=0
+App value=428588
+Click role=Button label="Ask again" at=75,44
+App value=1019938
+App value=770460
+App value=137139
+App value=658414
+App value=373073
+Click role=Button label="Ask again" at=41,32

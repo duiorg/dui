@@ -1,0 +1,23 @@
+# retained_counters seed=797484309 platform=Mac size=460,380 motion=0
+App value=426106
+App value=443386 burst=1
+App value=558602
+App value=118769
+App value=989920
+App value=279762 burst=1
+App value=182584 burst=1
+App value=576536 burst=1
+App value=1040466
+Resize by=587,163 burst=1
+App value=528419
+App value=639962 burst=1
+Press at=32,78 burst=1
+App value=427931
+App value=600885
+App value=582713
+App value=920256
+App value=84120
+App value=222399
+App value=732800
+App value=384311
+App value=525936

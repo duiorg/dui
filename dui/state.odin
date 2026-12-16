@@ -11,9 +11,10 @@ State_Entry :: struct {
 
 @(private)
 state_path :: proc(ui: ^UI, entry: ^State_Entry) {
+	// The nearest boxes: what scrolls out of view may sit at any depth.
 	entry.depth = min(len(ui.stack), len(entry.path))
-	for depth_idx in 0 ..< entry.depth {
-		node_idx := ui.stack[depth_idx]
+	nearest := ui.stack[len(ui.stack) - entry.depth:]
+	for node_idx, depth_idx in nearest {
 		entry.path[depth_idx] = ui.nodes[node_idx].id
 	}
 }
@@ -27,6 +28,7 @@ get_state :: proc(
 	state: ^T,
 	fresh: bool,
 ) {
+	if len(ui.memo_stack) > 0 do append(&ui.memo_states, id)
 	if entry, ok := &ui.states[id]; ok {
 		if entry.type == T {
 			entry.frame = ui.frame
@@ -52,6 +54,7 @@ get_state :: proc(
 
 @(private)
 keep_state :: proc(ui: ^UI, id: Id) {
+	if len(ui.memo_stack) > 0 do append(&ui.memo_states, id)
 	if entry, ok := &ui.states[id]; ok {
 		entry.frame = ui.frame
 		state_path(ui, entry)

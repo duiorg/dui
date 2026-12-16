@@ -1,0 +1,7 @@
+# drag_drop seed=797434701 platform=Mac size=600,320 motion=0
+Release at=331,92
+Press role=Group label="Item 4" at=57,52
+Release role=Group label="Order" at=26,70
+Press role=Group label="Item 7" at=69,45
+Move at=301,203
+App value=989454

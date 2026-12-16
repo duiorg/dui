@@ -1,0 +1,7 @@
+# dynamic_counters seed=797434985 platform=Windows size=460,380 motion=0
+A11y_Press role=Button label="New card" at=42,58
+App value=854181
+App value=1016017
+Resize by=390,188 burst=1
+App value=61887
+Resize by=556,159 burst=1

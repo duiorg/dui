@@ -1,0 +1,5 @@
+# nested_overlay seed=797434704 platform=Windows size=520,420 motion=0
+Resize by=612,210
+Click role=Button label="Open dialog" at=32,63
+Resize by=556,305
+Click role=Button label="Inside" at=26,47

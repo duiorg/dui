@@ -499,6 +499,7 @@ relayout_text :: proc(ui: ^UI, node: ^Node) {
 	} else if .Clip in node.bits && too_wide {
 		nt.layout = ellipsize(ui, nt, available)
 		node.flags += {.Truncated}
+		if .Hit not_in node.flags do append(&ui.cut_texts, node.id)
 	}
 }
 
@@ -1478,8 +1479,9 @@ distribute_h :: proc(ui: ^UI, node_idx: i32) {
 place :: proc(ui: ^UI, node_idx: i32) {
 	nodes := ui.nodes[:]
 	node := &nodes[node_idx]
-	if node.kind == .Text || node.first < 0 do return
+	// A list with no rows left still has its size to update.
 	if .Rows in node.flags && rows_place(ui, node_idx) do return
+	if node.kind == .Text || node.first < 0 do return
 
 	padding_left := node.pad.left
 	padding_top := node.pad.top
@@ -1601,7 +1603,7 @@ place :: proc(ui: ^UI, node_idx: i32) {
 					if child.bits & {.Has_Pos_Trans, .Has_Translate} != {} {
 						move_child(ui, node, child)
 					}
-					if child.first >= 0 {
+					if child.first >= 0 || .Rows in child.flags {
 						place(ui, child_idx)
 					}
 				}
@@ -1631,7 +1633,7 @@ place :: proc(ui: ^UI, node_idx: i32) {
 					if child.bits & {.Has_Pos_Trans, .Has_Translate} != {} {
 						move_child(ui, node, child)
 					}
-					if child.first >= 0 {
+					if child.first >= 0 || .Rows in child.flags {
 						place(ui, child_idx)
 					}
 				}
@@ -1644,7 +1646,7 @@ place :: proc(ui: ^UI, node_idx: i32) {
 						move_child(ui, node, child)
 					}
 					stick(ui, node_idx, child)
-					if child.first >= 0 {
+					if child.first >= 0 || .Rows in child.flags {
 						place(ui, child_idx)
 					}
 				}
@@ -1716,7 +1718,7 @@ place :: proc(ui: ^UI, node_idx: i32) {
 		if child.position == .Sticky {
 			stick(ui, node_idx, child)
 		}
-		if child.first >= 0 {
+		if child.first >= 0 || .Rows in child.flags {
 			place(ui, child_idx)
 		}
 	}
@@ -1824,6 +1826,9 @@ mirror_tree :: proc(ui: ^UI, root_idx: i32) {
 	}
 }
 
+@(private)
+SNAP_UNIT :: 16384
+
 // Moves every edge onto a device pixel, so 1 px borders and lines stay crisp and text starts on
 // a pixel at any scale. Both edges round on their own, so neighbours that touch keep touching.
 @(private)
@@ -1836,7 +1841,9 @@ snap_to_pixels :: proc(ui: ^UI) {
 			top := math.round(node.y)
 			if node.kind != .Text {
 				if node.w > 0 do node.w = math.round(node.x + node.w) - left
+				height := node.h
 				if node.h > 0 do node.h = math.round(node.y + node.h) - top
+				node.snapped = i16((height - node.h) * SNAP_UNIT)
 			}
 			node.x = left
 			node.y = top
@@ -1853,10 +1860,12 @@ snap_to_pixels :: proc(ui: ^UI) {
 				right := math.round((node.x + node.w) * density) * inv_density
 				node.w = right - left
 			}
+			height := node.h
 			if node.h > 0 {
 				bottom := math.round((node.y + node.h) * density) * inv_density
 				node.h = bottom - top
 			}
+			node.snapped = i16((height - node.h) * SNAP_UNIT)
 		}
 		node.x = left
 		node.y = top

@@ -1,0 +1,77 @@
+# retained_counters seed=797436426 platform=Mac size=460,380 motion=0
+App value=283489
+Click role=Button label="New card" at=50,44
+App value=254104
+App value=661720
+Key_Down key=Space
+App value=121304
+Key_Up key=Space
+Key_Down key=Space
+App value=443113
+Key_Up key=Space
+Key_Down key=Space
+App value=641312
+App value=2004
+Key_Up key=Space
+Press role=Button label="Count 6" at=66,81
+Key key=End
+App value=577533
+A11y_Press role=Button label="Remove 12" at=83,71
+Release role=Button label="Remove 16" at=21,64
+Key_Down key=Space
+App value=396262
+Key_Up key=Space
+Key_Down key=Space
+Key_Up key=Space
+App value=32437
+Press role=Button label="Remove 4" at=64,58
+App value=766538
+App value=719348
+Release
+Key_Down key=Space
+App value=289288
+Key_Up key=Space
+App value=182252
+App value=206610
+App value=135428 burst=1
+App value=67931
+Key_Down key=Space
+Key_Up key=Space
+App value=1016532
+App value=369435
+App value=48372
+Click at=160,121
+Key_Down key=Space
+App value=1016440
+Key_Up key=Space
+Press role=Button label="New card" at=59,30
+App value=744084
+App value=764033
+Release
+Press role=Button label="New card" at=39,20
+App value=655997
+App value=494042
+App value=917200
+App value=620636
+App value=488020
+App value=951357
+App value=719826
+App value=641460
+App value=572891
+App value=371811
+App value=308586
+Release role=Button label="New card" at=29,17
+App value=387450
+App value=526539
+App value=249885
+A11y_Press role=Button label="New card" at=42,75
+App value=259275
+Key_Down key=Space
+App value=899157
+Key_Up key=Space
+App value=643551 burst=1
+A11y_Press role=Button label="Count 39" at=66,28
+App value=532625
+Click at=448,337
+App value=6538
+App value=356631 burst=1

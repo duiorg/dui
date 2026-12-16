@@ -1,0 +1,7 @@
+# splitter seed=797434743 platform=Mac size=600,400 motion=0
+Press role=Separator label="Side bar" at=54,25
+Move at=343,155
+Release
+Press role=Separator label="Log" at=28,63 burst=1
+Resize by=244,304
+Resize by=576,413

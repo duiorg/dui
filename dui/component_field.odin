@@ -135,6 +135,8 @@ Edit_State :: struct {
 	after:       bool,
 	granularity: int,
 	bar_grab:    f32,
+	// When dragging past an edge last scrolled.
+	auto_time:   f64,
 	original:    [dynamic]u8,
 	menu_edit:   bool,
 	committed:   [dynamic]u8,
@@ -177,6 +179,7 @@ Edit_Ctx :: struct {
 	multiline:  bool,
 	max_len:    int,
 	changed:    bool,
+	composed:   bool,
 	read_only:  bool,
 	password:   bool,
 	align:      Align,
@@ -477,7 +480,7 @@ ec_replace :: proc(edit: ^Edit_Ctx, lo, hi: int, insert: string, kind: Edit_Kind
 	}
 
 	removed := 0
-	if len(ranges) > 1 {
+	if len(ranges) > 0 {
 		for range in ranges[1:] {
 			removed += utf16_len(ec_text(edit)[range[0]:range[1]])
 		}
@@ -539,6 +542,8 @@ ec_ranges :: proc(edit: ^Edit_Ctx) -> [][2]int {
 
 	line := text_layout.lines[line_idx]
 	if !is_bidi(line) do return single
+	// All of it, whatever is drawn between the places its two ends are at.
+	if lo <= line.start && hi >= line.end do return single
 
 	x0 := offset_x(line, anchor)
 	x1 := offset_x(line, head, edit.state.after)
@@ -1585,6 +1590,8 @@ TEXT_DRAG_SLOP :: 4
 // Drag auto-scroll speed, in points per second per point the pointer is past the edge.
 @(private)
 AUTOSCROLL_RATE :: 7
+@(private)
+AUTOSCROLL_STEP :: 1.0 / 60
 
 // Whether local (relative to the text origin) lies on the drawn selection.
 @(private)
@@ -1692,6 +1699,8 @@ SEARCH_ICON_TAG :: 0x5ea7
 @(private)
 Field_Draw :: struct {
 	text_layout: ^Text_Layout,
+	// The width the text was wrapped and scrolled for: the field's as of the frame before.
+	built_w:     f32,
 	// Set for a visual selection of more than one logical range.
 	ranges:      [][2]int,
 	anchor:      int,
@@ -1816,6 +1825,9 @@ field_draw :: proc(ui: ^UI, node: ^Node) {
 		node.y + padding.top,
 		node.w - padding.left - padding.right,
 		node.h - padding.top - padding.bottom,
+	}
+	if abs(inner.w - field_draw.built_w) > 0.5 {
+		ui.dirty = true
 	}
 	if !field_draw.multiline && field_draw.scroll.x > 0 {
 		bleed.left = min(bleed.left, 0)
@@ -2614,6 +2626,8 @@ field_core :: proc(
 				drag_out_start(ui)
 			}
 
+			mode_before := edit_state.drag_mode
+			drop_before := edit_state.drop_at
 			edit_state.drop_at = -1
 			// Mode 7: the drag was cancelled with Escape or handed to the OS; it ends at release.
 			if edit_state.drag_mode == 6 {
@@ -2644,7 +2658,9 @@ field_core :: proc(
 				}
 			}
 
-			ui.dirty = true
+			if mode_before != edit_state.drag_mode || drop_before != edit_state.drop_at {
+				ui.dirty = true
+			}
 		} else if ui.active == id && ui.pointer.down[.Left] && edit_state.drag_mode != 0 {
 			drag_at := pointer_local(ui, id)
 			field_rect := previous.rect
@@ -2668,12 +2684,14 @@ field_core :: proc(
 				}
 			}
 
-			if auto_scroll != {} {
-				dt := f32(clamp(ui.time - ui.previous_time, 0, 0.05))
+			// At its own pace, not once a build: each would scroll on and select more.
+			steps := auto_scroll != {} && ui.time >= edit_state.auto_time + AUTOSCROLL_STEP
+			if steps {
+				dt := f32(clamp(ui.time - edit_state.auto_time, 0, 0.05))
+				edit_state.auto_time = ui.time
 				edit_state.scroll += auto_scroll * dt * AUTOSCROLL_RATE
 				edit_state.scroll.x = max(0, edit_state.scroll.x)
 				edit_state.scroll.y = max(0, edit_state.scroll.y)
-				wake(ui, ui.time + 1.0 / 60)
 
 				origin = {area.x - edit_state.scroll.x, area.y - edit_state.scroll.y}
 				if !multiline {
@@ -2681,7 +2699,10 @@ field_core :: proc(
 				}
 			}
 
-			if pointer_moved(ui) || auto_scroll != {} {
+			if auto_scroll != {} do wake(ui, edit_state.auto_time + AUTOSCROLL_STEP)
+
+			if pointer_moved(ui) || steps {
+				before := [2]int{edit_state.anchor, edit_state.head}
 				local := drag_at - origin
 				if !multiline {
 					// Past the edge the head stays at the visible edge; auto-scroll moves the view.
@@ -2720,7 +2741,9 @@ field_core :: proc(
 					}
 				}
 
-				ui.dirty = true
+				if before != {edit_state.anchor, edit_state.head} {
+					ui.dirty = true
+				}
 			}
 		}
 
@@ -2764,6 +2787,7 @@ field_core :: proc(
 				clear(&edit_state.compose)
 				append(&edit_state.compose, event.text)
 				edit_state.compose_at = clamp(event.cursor, 0, len(event.text))
+				edit.composed = true
 				event.handled = true
 				edit_state.blink = ui.time
 				ui.dirty = true
@@ -2960,6 +2984,7 @@ field_core :: proc(
 			dragging_bar := edit_state.drag_mode == 4
 			caret_may_move :=
 				edit.changed ||
+				edit.composed ||
 				(!dragging_bar && (result.pressed || ui.pointer.down[.Left])) ||
 				key_moved(ui)
 			if pinned && edit.scroll_req == .None {
@@ -3150,6 +3175,7 @@ field_core :: proc(
 	open.draw = new(Field_Draw, ui.temp)
 	open.draw^ = {
 		text_layout = text_layout,
+		built_w     = inner_w,
 		anchor      = anchor,
 		head        = caret,
 		compose_lo  = compose_lo,

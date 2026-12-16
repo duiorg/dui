@@ -1,0 +1,147 @@
+# chat seed=797494236 platform=Windows size=900,640 motion=0
+Type text="msg 0 "
+Key key=N mods=Ctrl
+Key key=Enter
+Key key=End
+Blur
+Click role=Button label="Hide sidebar" at=31,47
+Click role=Button label="Work log" at=67,79
+Click role=Button label="Commit & push" at=56,66
+Move role=Button label="Build" at=68,57
+A11y_Press role=Button label="Stop" at=50,22
+Click role=Button label="Diff" at=17,81
+Click role=Button label="Show sidebar" at=29,59
+Click role=Text_Area label="Message" at=24,40
+Move role=Text_Area label="Message" at=34,56
+A11y_Press role=Scroll_Area label="Conversation" at=28,58
+Type text="msg 21 "
+Click role=Button label="New thread" at=80,60
+Key key=Enter
+Key key=End
+A11y_Press role=Button label="Scroll up" at=71,53
+Wait ms=80
+Click role=Button label="apps/web/src/components/ChatView.tsx" at=18,40
+Click role=Button label="Glyph atlas for HiDPI text" at=39,39
+Click role=Button label="acme-api" at=74,26
+A11y_Press role=Button label="msg 0" at=70,35
+Type text="msg 55 "
+Click role=Button label="New thread" at=57,56
+Click role=Button label="Fix composer losing focus on thread switch" at=76,56
+Type text="msg 58 "
+Click role=Button label="Build" at=68,72
+Resize by=891,781
+Type text="msg 67 "
+Wait ms=49
+Type text="msg 69 "
+Click role=Button label="Stop" at=58,75
+Key key=Down
+Click role=Button label="acme-api" at=79,27
+A11y_Press role=Text_Area label="Message" at=55,61
+Type text="msg 92 "
+Wait ms=3143
+Key key=Enter
+Move role=Button label="Hide sidebar" at=81,52
+Resize by=466,797
+Click role=Button label="Scroll down" at=65,30
+Click role=Button label="Stop" at=77,79
+Move role=Text_Area label="Message" at=79,59
+Click role=Button label="Claude Opus 5.5" at=68,25
+Blur
+A11y_Press role=Button label="Scroll down" at=33,16
+Click role=Scroll_Area label="Conversation" at=23,81
+Wait ms=75
+Click role=Button label="Show sidebar" at=41,76
+Move role=Button label="Work log" at=69,53
+Click role=Button label="msg 0" at=35,79
+Click role=Button label="src/lib/format.ts" at=23,41
+Key key=B mods=Ctrl
+A11y_Press role=Button label="t3code" at=31,38
+Blur
+Activate
+Click role=Button label="fast-t3code" at=79,40
+Wait ms=49
+Wait ms=1878
+Wait ms=34
+Key key=N mods=Ctrl
+Move role=Button label="Settings" at=69,49
+A11y_Press role=Button label="msg 21" at=78,34
+Move role=Button label="Close changes" at=62,29
+Move role=Button label="Close changes" at=44,52
+Click role=Button label="Close changes" at=84,83
+Resize by=559,591
+Click role=Button label="Claude Opus 5.5" at=32,69
+Key key=B mods=Ctrl
+Click role=Scroll_Area label="Conversation" at=40,71
+A11y_Press role=Button label="Commit & push" at=73,53
+Click role=Button label="Claude Opus 5.5" at=37,82
+Click role=Button label="Send" at=28,49
+Key key=N mods=Ctrl
+Wait ms=107
+Key key=Enter
+Wait ms=84
+Click role=Scroll_Area label="Conversation" at=65,23
+Key key=B mods=Ctrl
+Wait ms=28
+Resize by=904,474
+Click role=Button label="Full access" at=63,78
+Click role=Button label="Stop" at=19,80
+A11y_Press role=Button label="Commit & push" at=50,22
+Key key=N mods=Ctrl
+Wait ms=51
+Click role=Text_Area label="Message" at=48,46
+Key key=Up
+Click role=Button label="Fix composer losing focus on thread switch" at=30,24
+Key key=N mods=Ctrl
+Type text="msg 285 "
+Key key=Enter
+Type text="msg 287 "
+Click role=Button label="Add keyboard shortcuts for thread navigation" at=78,33
+Move role=Button label="Add keyboard shortcuts for thread navigation" at=40,39
+Key key=B mods=Ctrl
+Key key=D mods=Ctrl
+Key key=N mods=Ctrl
+Key key=Enter
+Click role=Button label="Close changes" at=43,32
+Move role=Button label="Scroll down" at=44,63
+Wait ms=88
+A11y_Press role=Button label="Show sidebar" at=67,51
+Resize by=773,290
+Move role=Button label="msg 285" at=29,62
+Click role=Button label="t3code" at=45,61
+Click role=Button label="t3code" at=69,58
+Wait ms=120
+Wait ms=2963
+Blur
+A11y_Press role=Button label="New thread" at=51,21
+Wait ms=9
+Activate
+Type text="msg 344 "
+Wait ms=2687
+Move role=Button label="Commit & push" at=30,68
+Key key=Enter
+Key key=Enter
+Click role=Button label="msg 344" at=33,27
+Wheel role=Button label="msg 287" at=78,78 by=0,322
+Wait ms=75
+Wheel role=Button label="Stop" at=31,38 by=0,385 value=1
+Type text="msg 365 "
+Key key=K mods=Ctrl
+Wait ms=41
+Wheel role=Button label="Scroll down" nth=1 at=62,16 by=0,-299
+Key key=End
+Blur
+Resize by=988,378
+Wait ms=68
+Activate
+Click role=Button label="New thread" at=37,47
+Type text="msg 375 "
+Wait ms=80
+Key key=Enter
+Click role=Button label="Stop" at=66,76
+Wait ms=97
+A11y_Press role=Scroll_Bar label="" at=74,36
+Wait ms=64
+Key key=Space
+Key key=Home
+Wheel role=Button label="Add keyboard shortcuts for thread navigation" at=83,16 by=0,-250
+Click role=Button label="Add keyboard shortcuts for thread navigation" at=61,21

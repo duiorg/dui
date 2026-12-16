@@ -448,6 +448,8 @@ a11y_walk :: proc(
 			if .Region not_in node.flags &&
 			   node.flags & {.Clickable, .Focusable, .Selectable} == {.Clickable, .Focusable} {
 				role = .Button
+			} else if .Scroll_Y in node.flags && .Focusable in node.flags {
+				role = .Scroll_Area
 			} else if len(box_label) > 0 ||
 			   (info_ptr != nil && (.Busy in info_ptr.states || info_ptr.current != .None)) {
 				role = .Group

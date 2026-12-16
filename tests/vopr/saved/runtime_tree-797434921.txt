@@ -1,0 +1,43 @@
+# runtime_tree seed=797434921 platform=Windows size=500,420 motion=0
+A11y_Press role=Button label="Leaf 3" at=79,21
+App value=167374
+App value=132444
+App value=604269
+Wheel role=Button label="Leaf 11" at=37,18 by=-258,0 value=1
+App value=199481
+App value=703893
+App value=4911
+App value=893377
+App value=167727
+App value=317375
+App value=611015
+App value=801732
+App value=636280
+App value=119332
+App value=735910
+App value=819157
+Blur
+App value=103311
+App value=923149
+Wait ms=29
+App value=767091
+App value=1038049
+App value=858352
+App value=382347
+App value=990809
+App value=19158
+App value=98275
+App value=679343
+Wait ms=19
+Wheel role=Button label="Leaf 26" at=32,28 by=0,55 value=1
+App value=648851
+App value=240304
+Wait ms=30
+Wheel role=Button label="Leaf 36" at=16,76 by=131,0 value=1
+App value=440831
+Wheel role=Button label="Leaf 25" at=74,48 by=23,0 value=1
+App value=552896
+App value=935360
+App value=650033
+App value=725934
+App value=203006

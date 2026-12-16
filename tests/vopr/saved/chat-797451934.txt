@@ -1,0 +1,156 @@
+# chat seed=797451934 platform=Windows size=900,640 motion=0
+Click role=Button label="Scroll up" at=44,35
+Move role=Scroll_Area label="Conversation" at=41,35
+Resize by=1093,628
+Wait ms=302
+Blur
+Activate
+Type text="a"
+Click role=Scroll_Area label="Conversation" at=50,56
+Move role=Button label="Work log" nth=1 at=39,36
+Move at=375,93
+Click role=Button label="Stop" at=49,59
+Key key=N mods=Ctrl
+Click role=Button label="Build" at=34,41
+Click role=Button label="t3code" at=57,73
+A11y_Press role=Button label="Scroll down" at=45,58
+Click role=Button label="Hide sidebar" at=83,26
+Key key=B mods=Ctrl
+Wait ms=3003
+Click role=Button label="Port sidebar to raylib" at=47,39
+Type text="msg 69 "
+A11y_Press role=Scroll_Area label="Conversation" at=80,58
+A11y_Press role=Button label="Work log" at=62,84
+Click role=Text_Field label="Search threads" at=35,77
+A11y_Press role=Button label="Port sidebar to raylib" at=49,47
+Type text="Z"
+Wait ms=118
+A11y_Press role=Button label="Plan" at=46,21
+Click role=Button label="Settings" at=17,79
+A11y_Press role=Button label="Settings" at=69,23
+Key key=N mods=Ctrl
+Click role=Button label="Commit & push" at=71,29
+Click at=123,571
+Type text="b"
+Click role=Button label="Branch" at=20,35
+Wait ms=3278
+Blur
+Click role=Button label="Send" at=81,39
+Click role=Button label="Build" at=79,31
+Wait ms=1268
+Click role=Button label="Supervised" at=38,42
+Click role=Button label="Show sidebar" at=38,49
+Click role=Button label="Claude Opus 5.5" at=41,16
+Key key=N mods=Ctrl
+A11y_Press role=Button label="Full access" at=36,65
+Type text="1"
+Click role=Button label="Branch" at=76,54
+Move role=Button label="New thread" at=24,23
+Type text="milk"
+Click role=Button label="New thread" at=22,53
+Wait ms=3278
+Click role=Button label="New thread" at=48,21
+Key key=D mods=Ctrl
+Key key=B mods=Ctrl
+A11y_Press role=Button label="Plan" at=18,53
+Key key=K mods=Ctrl
+Click role=Button label="Commit & push" at=54,44
+Wait ms=592
+A11y_Press role=Button label="Local" at=68,76
+A11y_Press role=Button label="Diff" at=65,59
+Click role=Button label="Add project" at=47,72
+Click role=Button label="Stop" at=66,44
+A11y_Press role=Button label="Clear search" at=79,75
+Key key=B mods=Ctrl
+Click role=Button label="Close changes" at=44,24
+Wheel role=Button label="Build" at=40,78 by=0,246 value=1
+Wheel role=Button label="Worktree" at=38,29 by=0,-106
+Key key=B mods=Ctrl
+A11y_Press role=Button label="Add project" at=62,70
+Click role=Button label="New thread" nth=4 at=82,76
+Click role=Button label="Add project" at=58,82
+Move role=Button label="msg 83 b" at=82,55
+Wheel role=Button label="Full access" at=16,31 by=0,-243
+Click role=Button label="t3code" at=40,57
+Wheel role=Button label="Add project" at=43,63 by=0,-105 value=1
+Blur
+A11y_Press role=Button label="New thread" nth=4 at=60,27
+Activate
+Type text="msg 244 "
+Move role=Button label="Diff" at=28,43
+Click role=Button label="Glyph atlas for HiDPI text" at=30,47
+Click role=Button label="Fix composer losing focus on thread switch" at=74,16
+Key key=B mods=Ctrl
+Click role=Button label="Diff" at=20,67
+Click at=163,108
+Wheel role=Button label="Scroll up" at=24,39 by=0,-21
+A11y_Press role=Button label="Work log" at=25,17
+Click role=Button label="Claude Opus 5.5" at=26,31
+Click role=Menu_Item label="Claude Sonnet 5.5" at=78,59
+Key key=B mods=Ctrl
+Wheel role=Button label="é" at=16,40 by=0,-257 value=1
+Wait ms=72
+Click role=Button label="Settings" at=79,79
+Wheel at=262,242 by=0,-277
+Click at=603,579
+Click role=Button label="New thread" at=42,77
+Click role=Button label="New thread" nth=2 at=82,36
+Type text="msg 355 "
+Click role=Button label="Full access" at=31,34
+Click role=Button label="Diff" at=65,57
+Click role=Button label="Close changes" at=50,81
+Click at=286,79
+Click role=Button label="Branch" at=28,35
+Move at=487,612
+Wait ms=838
+Click role=Button label="Supervised" at=72,60
+Resize by=1062,306
+Wait ms=42
+A11y_Press role=Button label="t3code" at=82,36
+A11y_Press role=Text_Field label="Search threads" at=78,52
+Wait ms=2043
+A11y_Press role=Button label="Commit & push" at=61,64
+Click role=Button label="Diff" at=70,41
+Type text="שלום"
+Wait ms=2965
+Type text="שלום"
+A11y_Press role=Button label="New thread" at=73,40
+Move at=808,47
+Wait ms=1356
+Click role=Text_Area label="Message" at=18,46
+Type text="msg 378 "
+Key key=D mods=Ctrl
+Click role=Button label="Plan" at=32,31
+A11y_Press role=Button label="msg 355 msg 378" at=81,75
+Key key=Enter
+Wait ms=2751
+Type text="msg 411 "
+Click role=Button label="Worktree" at=58,69
+A11y_Press role=Button label="Scroll up" at=50,32
+Move role=Button label="Settings" at=44,63
+Click role=Button label="Claude Sonnet 5.5" at=74,60
+Type text="日本"
+Key key=N mods=Ctrl
+Key key=Enter
+Click role=Button label="Stop" at=63,30
+Click role=Button label="Scroll down" at=33,59
+Click role=Button label="msg 355 msg 378" at=55,59
+Click role=Scroll_Bar label="" at=53,64
+A11y_Press role=Button label="Scroll down" nth=1 at=29,51
+Click role=Button label="Stop" at=48,45
+Move role=Button label="New thread" nth=1 at=26,27
+Click role=Button label="Scroll down" nth=1 at=67,55
+Type text="Z"
+Click role=Button label="Add keyboard shortcuts for thread navigation" at=55,38
+A11y_Press role=Text_Area label="Message" at=76,20
+A11y_Press role=Button label="Build" at=67,40
+Click role=Button label="Fix composer losing focus on thread switch" at=25,49
+Wheel role=Button label="Hide sidebar" at=30,77 by=0,-261
+Type text="msg 433 "
+Key key=Enter
+Click role=Button label="Add keyboard shortcuts for thread navigation" at=49,62
+Click role=Button label="Fix composer losing focus on thread switch" at=47,79
+Wait ms=3714
+Type text="👨\u200d👩\u200d👧"
+Key key=K mods=Ctrl
+Type text="b"

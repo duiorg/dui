@@ -162,7 +162,7 @@ touch_frame :: proc(ui: ^UI) {
 		if touch.fling_t == 0 do touch.fling_t = ui.time
 
 		elapsed := ui.time - touch.fling_t
-		if elapsed >= TOUCH_FLING_TICK {
+		if ui.time >= touch.fling_t + TOUCH_FLING_TICK {
 			step := min(elapsed, 0.05)
 			input_wheel(ui, touch.fling * f32(step), touch.start)
 			touch.fling *= f32(math.exp(-step / TOUCH_FLING_TAU))

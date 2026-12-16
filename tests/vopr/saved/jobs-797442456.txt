@@ -1,0 +1,7 @@
+# jobs seed=797442456 platform=Mac size=440,360 motion=0
+Click role=Button label="Start 6" at=65,28
+App value=534968
+Press role=Button label="Stop 4" at=71,17
+Move role=Button label="Stop 6" at=60,79
+A11y_Press role=Button label="Stop 3" at=20,74
+App value=289133 burst=1

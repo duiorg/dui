@@ -1,0 +1,14 @@
+# text_area seed=797434808 platform=Windows size=360,300 motion=0
+Resize by=163,352 burst=1
+Type text="two words" burst=1
+Key key=Enter burst=1
+Key key=Delete
+Key key=Backspace
+Key key=Z mods=Shift+Ctrl
+Type text="👨\u200d👩\u200d👧" burst=1
+Type text="a" burst=1
+Type text="\u0301" burst=1
+Key key=Backspace
+Key key=Tab mods=Shift burst=1
+Resize by=179,410
+Click role=Text_Area label="Notes" at=58,59

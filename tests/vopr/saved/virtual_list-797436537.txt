@@ -1,0 +1,10 @@
+# virtual_list seed=797436537 platform=Windows size=420,400 motion=0
+App value=943243 burst=1
+App value=774201
+App value=646384 burst=1
+App value=186954 burst=1
+Resize by=329,234 burst=1
+App value=623288 burst=1
+App value=970929
+Press role=Scroll_Bar label="" at=59,31 burst=1
+App value=267813 burst=1

@@ -1,0 +1,4 @@
+# chat seed=797434733 platform=Mac size=900,640 motion=0
+Resize by=536,870 burst=1
+Click role=Text_Area label="Message" at=39,27 burst=1
+Click role=Button label="Claude Opus 5.5" at=54,55

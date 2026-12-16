@@ -1,0 +1,4 @@
+# retained_counters seed=797434725 platform=Windows size=460,380 motion=0
+App value=219736
+App value=654702
+App value=386496

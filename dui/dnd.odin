@@ -12,6 +12,7 @@ drag_frame_begin :: proc(ui: ^UI) {
 	drag.dropped = false
 	drag.hide = false
 	drag.custom = false
+	drag.bounds_of = 0
 
 	pending := &drag.pending
 	if pending.source != 0 && !drag.active {
@@ -517,6 +518,7 @@ reorder_end :: proc(
 	drag.hide = true
 	if !state.options.free {
 		drag.bounds = list_rect.rect
+		drag.bounds_of = state.id
 	}
 	preview := drag_preview_rect(ui)
 

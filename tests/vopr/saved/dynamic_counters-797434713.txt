@@ -1,0 +1,4 @@
+# dynamic_counters seed=797434713 platform=Mac size=460,380 motion=0
+App value=355933
+App value=10753
+App value=828231

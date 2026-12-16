@@ -1,0 +1,15 @@
+# retained_counters seed=797461412 platform=Mac size=460,380 motion=0
+A11y_Press role=Button label="Remove 4" at=82,32
+Resize by=527,177
+Click role=Button label="New card" at=73,23
+Press role=Button label="Remove 2" at=53,46
+App value=745529
+App value=403030
+App value=804618
+A11y_Press role=Button label="Count 6" at=72,82
+App value=898560
+App value=959424
+App value=42190
+App value=600063
+Move role=Scroll_Bar label="" at=72,32
+App value=928558

@@ -1,0 +1,4 @@
+# chat seed=797456171 platform=Windows size=900,640 motion=0
+Click at=132,175
+Press at=263,22
+Move at=265,254
