@@ -10,6 +10,8 @@ import "core:sync"
 wake_poll_skips_when_false :: proc() {
 	Poll_State :: struct {
 		polls:          int,
+		quiet_polls:    int,
+		builds_seen:    int,
 		builds:         int,
 		builds_at_mark: int,
 		builds_after:   int,
@@ -24,10 +26,17 @@ wake_poll_skips_when_false :: proc() {
 		poll_every = 0.01,
 		poll = proc(ui: ^dui.UI, data: rawptr) -> bool {
 			s := (^Poll_State)(data)
+			// SDL's window-creation events can come late: start once they stop causing builds.
+			if s.quiet_polls < 10 {
+				s.quiet_polls += 1
+				if s.builds != s.builds_seen do s.quiet_polls = 0
+				s.builds_seen = s.builds
+				return false
+			}
+
 			s.polls += 1
 			switch s.polls {
 			case 1:
-				// Let initial SDL window-creation events drain.
 				return false
 			case 2:
 				s.builds_at_mark = s.builds

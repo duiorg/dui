@@ -861,6 +861,8 @@ renderer_idle_trim :: proc(renderer: ^Renderer) {
 	if len(renderer.batch.fast_quads) == 0 && cap(renderer.batch.fast_quads) > 1024 {
 		shrink(&renderer.batch.fast_quads)
 	}
+	atlas_trim(renderer, &renderer.atlas, 1)
+	atlas_trim(renderer, &renderer.emoji, 1)
 	shrink(&renderer.svgs.pixels)
 	shrink(&renderer.svgs.coverage)
 	shrink(&renderer.raster_scratch.pixels)

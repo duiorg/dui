@@ -33,6 +33,8 @@ text_begin_frame :: proc(renderer: ^Renderer) {
 }
 
 text_end_frame :: proc(renderer: ^Renderer) {
+	atlas_end_frame(renderer, &renderer.atlas)
+	atlas_end_frame(renderer, &renderer.emoji)
 }
 
 text_upload :: proc(renderer: ^Renderer) {
@@ -260,7 +262,13 @@ gpu_draw_text :: proc(renderer: ^Renderer, command: ^Command) {
 						ascii_bucket_reset(ab, atlas.gen)
 						last_page = -1
 					}
-					if !ok do continue
+					if !ok {
+						if atlas_full(renderer, atlas) {
+							push_vector(renderer, face_idx, gid, em, glyph_x, baseline, color)
+							last_page = -1
+						}
+						continue
+					}
 				}
 
 				if i32(entry.page) != last_page {
@@ -330,6 +338,7 @@ gpu_draw_text :: proc(renderer: ^Renderer, command: ^Command) {
 							f32(entry.h) * last_ratio,
 						},
 						clip       = clip_shifted,
+						clip_radii = clip_radii,
 						uv         = uv,
 						color0     = color,
 						params     = {0, 0, last_magnify, 1},
@@ -360,6 +369,40 @@ gpu_draw_text :: proc(renderer: ^Renderer, command: ^Command) {
 		y := baseline - glyph.offset_y * em
 		push_glyph(renderer, int(glyph.face), glyph.id, em, x, y, command.color)
 	}
+}
+
+// Draws the glyph from its curves.
+@(private)
+push_vector :: proc(
+	renderer: ^Renderer,
+	face_idx: int,
+	glyph: u32,
+	em, pen_x, baseline: f32,
+	color: Color,
+) {
+	vector, ok, _ := vector_glyph(renderer, face_idx, glyph)
+	if !ok do return
+
+	bbox := vector.bbox
+	y := baseline
+	if em <= SUBPIXEL_MAX do y = math.round(baseline)
+
+	vector_instance := Instance {
+		rect       = {
+			pen_x + bbox[0] * em,
+			y - bbox[3] * em,
+			(bbox[2] - bbox[0]) * em,
+			(bbox[3] - bbox[1]) * em,
+		},
+		clip       = renderer.clip,
+		clip_radii = renderer.clip_radii,
+		uv         = {bbox[0], bbox[3], bbox[2], bbox[1]},
+		color0     = color,
+		params     = {1, 0, 0, 1},
+		meta       = {u8(Instance_Kind.Vector), 0, 0, 0},
+		extra      = {u16(vector.base), u16(vector.base >> 16)},
+	}
+	batch_push(&renderer.batch, vector_instance)
 }
 
 @(private)
@@ -410,29 +453,7 @@ push_glyph :: proc(
 
 	// Turned or scaled text draws from curves: atlas bitmaps would blur.
 	if em >= VECTOR_MIN_EM || batch_rotated(&renderer.batch) {
-		vector, ok, _ := vector_glyph(renderer, face_idx, glyph)
-		if !ok do return
-
-		bbox := vector.bbox
-		y := baseline
-		if em <= SUBPIXEL_MAX do y = math.round(baseline)
-
-		vector_instance := Instance {
-			rect       = {
-				pen_x + bbox[0] * em,
-				y - bbox[3] * em,
-				(bbox[2] - bbox[0]) * em,
-				(bbox[3] - bbox[1]) * em,
-			},
-			clip       = renderer.clip,
-			clip_radii = renderer.clip_radii,
-			uv         = {bbox[0], bbox[3], bbox[2], bbox[1]},
-			color0     = color,
-			params     = {1, 0, 0, 1},
-			meta       = {u8(Instance_Kind.Vector), 0, 0, 0},
-			extra      = {u16(vector.base), u16(vector.base >> 16)},
-		}
-		batch_push(&renderer.batch, vector_instance)
+		push_vector(renderer, face_idx, glyph, em, pen_x, baseline, color)
 		return
 	}
 
@@ -453,7 +474,12 @@ push_glyph :: proc(
 	}
 
 	entry, ok := atlas_glyph(renderer, face_idx, glyph, em, bin)
-	if !ok do return
+	if !ok {
+		if atlas_full(renderer, &renderer.atlas) {
+			push_vector(renderer, face_idx, glyph, em, pen_x, baseline, color)
+		}
+		return
+	}
 
 	ratio := em / entry.size
 	page := &renderer.atlas.pages[entry.page]

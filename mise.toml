@@ -106,6 +106,18 @@ depends = ["deps"]
 shell = "nu -c"
 run = "mkdir build; odin run tests/gpu -vet -out:build/gpu-tests"
 
+[tasks.stress]
+description = "Random screens drawn by a renderer short of room and time, which must match a new renderer's. New seeds until stopped, or: mise run stress 60, mise run stress seed 12"
+depends = ["deps"]
+usage = 'arg "[args]" var=#true help="Seconds, or: seed SEED"'
+shell = "nu -c"
+run = """
+mkdir build
+odin build tests/gpu -vet -out:build/gpu-tests
+let args = $env.usage_args? | default '' | split row ' ' | where $it != ''
+^build/gpu-tests stress ...$args
+"""
+
 [tasks."test:video"]
 description = "The video renderer's frames agree, and match the run saved with --save (needs ffmpeg)"
 depends = ["deps"]

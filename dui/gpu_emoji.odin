@@ -32,6 +32,8 @@ emoji_glyph :: proc(
 		}
 	}
 
+	if atlas_full(renderer, atlas) do return {}, false, false
+
 	face := &renderer.fonts.faces[face_idx]
 	font := face.harfbuzz_font
 	ppem := c.uint(math.ceil(size))
@@ -52,8 +54,8 @@ emoji_glyph :: proc(
 	top := i32(math.round(f32(extents.y_bearing) * scale))
 	full_w := i32(math.round(f32(extents.width) * scale))
 	full_h := i32(math.round(f32(-extents.height) * scale))
-	w := min(full_w, ATLAS_SIZE)
-	h := min(full_h, ATLAS_SIZE)
+	w := min(full_w, CELL_MAX)
+	h := min(full_h, CELL_MAX)
 	if w <= 0 || h <= 0 {
 		atlas.entries[key] = Glyph_Entry {
 			page = NO_CELL,

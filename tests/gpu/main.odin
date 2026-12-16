@@ -652,6 +652,12 @@ main :: proc() {
 			return
 		}
 
+		if len(os.args) > 1 && os.args[1] == "stress" {
+			code := stress_main(os.args[2:])
+			dui.offscreen_destroy(&renderer)
+			os.exit(code)
+		}
+
 		draw_into_target(&renderer)
 		glyphs_draw(&renderer)
 		glyphs_retry_after_budget(&renderer)
@@ -662,6 +668,7 @@ main :: proc() {
 		renderer_images(&renderer)
 		transform_draws(&renderer)
 		opacity_group_bounds(&renderer)
+		stress_fixed()
 		dui.offscreen_destroy(&renderer)
 		when ODIN_OS == .Darwin do svg_damage()
 	}

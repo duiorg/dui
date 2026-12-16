@@ -150,6 +150,7 @@ mise run dist          # build the library, fill build/dist and zip dui with the
 mise run demo:gallery  # run the gallery
 mise run test          # headless tests
 mise run vopr          # simulated users on 18 apps, new seeds until stopped (tests/vopr)
+mise run stress        # random screens on a worn-out renderer must match a new one
 mise run test:linux    # the same and e2e on Linux, in Docker
 mise run e2e           # gallery driven with real events; its shots must match tests/shots/<os>
 mise run e2e:approve   # approve the last e2e run's shots: all, or by name (buttons forms)

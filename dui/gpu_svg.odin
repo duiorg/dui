@@ -331,30 +331,7 @@ svg_raster :: proc(
 	}
 
 	if raster_w > SVG_ATLAS_MAX || raster_h > SVG_ATLAS_MAX {
-		format := i32(TEX_RGBA8)
-		bytes_per_pixel := 4
-		if mask {
-			format = TEX_R8
-			bytes_per_pixel = 1
-		}
-		raster_bytes := int(raster_w) * int(raster_h) * bytes_per_pixel
-		svg_evict_big(renderer, raster_bytes)
-
-		texture := gpu_create_texture(renderer, raster_w, raster_h, format)
-		if texture == 0 {
-			return svg_fallback(renderer, svg, mask)
-		}
-
-		big_raster := Svg_Raster {
-			texture    = texture,
-			page       = -1,
-			w          = raster_w,
-			h          = raster_h,
-			last_frame = renderer.frame,
-		}
-		svgs.rasters[key] = big_raster
-		svgs.big_bytes += raster_bytes
-		return svg_draw_bands(renderer, svg, mask, key, &svgs.rasters[key])
+		return svg_raster_big(renderer, svg, mask, key, raster_w, raster_h)
 	}
 
 	weight := int(raster_w * raster_h) / SVG_PIXELS_PER_WEIGHT
@@ -365,7 +342,7 @@ svg_raster :: proc(
 	atlas := svg_atlas(renderer, mask)
 	page_idx, x, y, allocated := shelf_alloc(renderer, atlas, raster_w, raster_h)
 	if !allocated {
-		return svg_fallback(renderer, svg, mask)
+		return svg_raster_big(renderer, svg, mask, key, raster_w, raster_h)
 	}
 
 	page := &atlas.pages[page_idx]
@@ -384,6 +361,45 @@ svg_raster :: proc(
 	svgs.rasters[key] = raster
 	svg.latest = key
 	return raster, true
+}
+
+// The icon in a texture of its own.
+@(private)
+svg_raster_big :: proc(
+	renderer: ^Renderer,
+	svg: ^Svg,
+	mask: bool,
+	key: u64,
+	raster_w, raster_h: i32,
+) -> (
+	Svg_Raster,
+	bool,
+) {
+	svgs := &renderer.svgs
+	format := i32(TEX_RGBA8)
+	bytes_per_pixel := 4
+	if mask {
+		format = TEX_R8
+		bytes_per_pixel = 1
+	}
+	raster_bytes := int(raster_w) * int(raster_h) * bytes_per_pixel
+	svg_evict_big(renderer, raster_bytes)
+
+	texture := gpu_create_texture(renderer, raster_w, raster_h, format)
+	if texture == 0 {
+		return svg_fallback(renderer, svg, mask)
+	}
+
+	big_raster := Svg_Raster {
+		texture    = texture,
+		page       = -1,
+		w          = raster_w,
+		h          = raster_h,
+		last_frame = renderer.frame,
+	}
+	svgs.rasters[key] = big_raster
+	svgs.big_bytes += raster_bytes
+	return svg_draw_bands(renderer, svg, mask, key, &svgs.rasters[key])
 }
 
 @(private)
