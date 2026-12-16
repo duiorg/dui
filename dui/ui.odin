@@ -1005,11 +1005,14 @@ next_frame :: proc(ui: ^UI) {
 	ui.next_frame = true
 }
 
+// A frame asked for comes this much late, so an app that checks time - start against its delay
+// finds it over, whichever way that rounds.
+@(private)
+WAKE_LATE :: 1e-6
+
 // Requests a frame at the given UI time. Paused native windows wait until visible again.
 wake :: proc(ui: ^UI, at: f64) {
-	// A moment late, so an app that checks time - start against its delay finds it over, whichever
-	// way that rounds.
-	wake_at := at + 1e-6
+	wake_at := at + WAKE_LATE
 	if wake_at <= ui.time do return
 
 	if ui.wake_at == 0 || wake_at < ui.wake_at {

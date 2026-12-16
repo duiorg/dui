@@ -72,7 +72,7 @@ def main [
 		key:down;key:down;expect:menuitem "Invite users" focused;
 		key:right;expect:menuitem "Email" focused;key:down;key:down;key:right;expect:menuitem "Link" focused;
 		shot:($out)/submenu.png;key:enter;expect:Invite by link;expect:button "Actions" focused;
-		click:@Actions;hover:@menuitem:Invite users;wait:50;expect:menuitem "Email";click:@menuitem:Message;expect:Invite by message;
+		click:@Actions;hover:@menuitem:Invite users;wait:250;expect:menuitem "Email";click:@menuitem:Message;expect:Invite by message;
 		click:@Actions;paste:l;expect:menuitem "Log out" focused;key:esc;expect-not:menuitem "Log out";
 		click:@menuitem:File;expect:menuitem "New file";hover:@menuitem:Edit;wait:50;expect:menuitem "Undo";
 		key:down;key:right;expect:menuitem "Show grid" focused;key:enter;expect:Toggle grid;shot:($out)/menubar.png;

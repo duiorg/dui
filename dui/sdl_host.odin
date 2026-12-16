@@ -765,7 +765,10 @@ frame :: proc(host: ^Sdl_Host) {
 		wake_before = host.out.wake_at
 		// An animation's next frame was due soon anyway, so this frame shows it further along:
 		// what changed is time, not the move, and skipping the move was right.
-		if wake_before > 0 && wake_before - host.ui.time <= FRAME_WAKE + 1e-6 do check_skip = false
+		until_wake := wake_before - host.ui.time
+		if wake_before > 0 && until_wake <= FRAME_WAKE + WAKE_LATE + 1e-6 {
+			check_skip = false
+		}
 	}
 
 	build_ns, end_ns: u64
