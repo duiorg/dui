@@ -42,6 +42,9 @@ Config :: struct {
 	hz:               f64,
 	// Open the window hidden, e.g. for a run another program drives.
 	hidden:           bool,
+	// Build the accessibility tree (Output.a11y) even while no assistive technology is on, for an
+	// app that reads it. Otherwise it is left out then, and a11y_now builds it on demand.
+	keep_a11y_tree:   bool,
 	min_size:         [2]i32,
 	// Asked before each frame: true while the app animates or follows the pointer, so background
 	// work (rasters, uploads) gets less of the frame.
@@ -85,6 +88,7 @@ Stats :: struct {
 open_window :: proc(ui: ^UI) {
 	host := (^Sdl_Host)(ui.host.user)
 	if host.main != nil do host = host.main
+	invariant(host.main == nil, "dui: an extra window's main host is itself an extra")
 	host.want_windows += 1
 	wake_frame(host)
 }
@@ -97,6 +101,7 @@ window_index :: proc(ui: ^UI) -> int {
 	for extra, extra_idx in host.main.windows {
 		if extra == host do return extra_idx + 1
 	}
+	invariant(false, "dui: extra window is missing from its main host's windows")
 	return len(host.main.windows) + 1
 }
 

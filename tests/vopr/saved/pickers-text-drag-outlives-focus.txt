@@ -1,0 +1,20 @@
+# pickers seed=797488564 platform=Windows size=520,360 motion=0
+Wheel role=Option label="Place 0" at=69,50 by=0,-237
+Resize by=624,468 burst=1
+Click role=Combobox label="City" at=32,62
+Click role=Option label="Place 7" at=43,47 burst=1
+Click role=Option label="Place 9" at=74,32 burst=1
+Key key=End burst=1
+Press role=Combobox label="City" at=23,35 burst=1
+Release role=Option label="Place 38" at=43,45
+Press role=Combobox label="City" at=40,51
+Move role=Listbox label="Places" at=33,39
+A11y_Press role=Option label="Place 39" at=54,70
+Wheel role=Listbox label="Places" at=17,42 by=0,193 value=1
+Move role=Option label="Place 31" at=35,43
+Release
+Click role=Combobox label="City" at=78,80
+A11y_Press role=Option label="Place 30" at=76,74
+Click role=Combobox label="City" at=18,56 burst=1
+Press role=Combobox label="City" at=17,72 burst=1
+Move role=Option label="Place 31" at=32,66

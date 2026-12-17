@@ -128,7 +128,7 @@ sel_offset :: proc(ui: ^UI, node: ^Node, rect: Rect, pos: Vec2) -> int {
 		wrap_w: f32 = 0
 		if .Wrap in node.bits do wrap_w = max(text_w, 1)
 
-		rich_layout := layout_rich(ui, nt.spans, nt.style, wrap_w, ui.temp)
+		rich_layout := layout_rich_node(ui, node, wrap_w)
 		return rich_offset_at(ui, rich_layout, local, text_w, node.text_align)
 	}
 
@@ -180,7 +180,11 @@ sel_hit :: proc(ui: ^UI, items: []i32, pos: Vec2) -> (Sel_Pt, bool) {
 		return {node.id, nlen}, true
 	}
 
-	return {node.id, sel_offset(ui, node, best_rect, pos)}, true
+	nt := node_text(ui, node)
+	text_len := len(nt.text) if nt != nil else 0
+	off := sel_offset(ui, node, best_rect, pos)
+	invariant(off >= 0 && off <= text_len, "dui: hit-tested text offset is out of range")
+	return {node.id, off}, true
 }
 
 @(private)
@@ -201,7 +205,7 @@ sel_over_text :: proc(ui: ^UI, items: []i32, pos: Vec2) -> bool {
 			wrap_w: f32 = 0
 			if .Wrap in node.bits do wrap_w = max(text_w, 1)
 
-			rich_layout := layout_rich(ui, nt.spans, nt.style, wrap_w, ui.temp)
+			rich_layout := layout_rich_node(ui, node, wrap_w)
 			for line in rich_layout.lines {
 				line_x := rich_line_x(rich_layout, line, text_w, node.text_align)
 				inside_y := local.y >= line.y && local.y < line.y + line.h
@@ -285,7 +289,9 @@ sel_autoscroll :: proc(ui: ^UI, region: ^Region_Sel) {
 
 @(private)
 region_end :: proc(ui: ^UI) {
+	invariant(len(ui.sel_regions) > 0, "dui: region_end called with no selection region open")
 	frame := pop(&ui.sel_regions)
+	invariant(frame.items >= 0 && frame.items <= len(ui.sel_items), "dui: selection frame items index is out of range")
 	region_node := frame.node
 	items := ui.sel_items[frame.items:]
 	id := ui.nodes[region_node].id
@@ -299,11 +305,13 @@ region_end :: proc(ui: ^UI) {
 		result.focused = true
 	}
 
+	// A selection cleared while the button is held ends the drag too, until the next press.
 	anchor_gone := sel_index(ui, items, region.anchor.id) < 0
 	head_gone := sel_index(ui, items, region.head.id) < 0
 	if region.anchor.id != 0 && (anchor_gone || head_gone) {
 		region.anchor = {}
 		region.head = {}
+		region.mode = 0
 	}
 
 	pressed_outside := (ui.pointer.pressed[.Left] || ui.pointer.pressed[.Right]) && !result.hovered
@@ -311,6 +319,7 @@ region_end :: proc(ui: ^UI) {
 	if region.anchor.id != 0 && !region.menu_open && (pressed_outside || focus_outside) {
 		region.anchor = {}
 		region.head = {}
+		region.mode = 0
 		ui.dirty = true
 	}
 
@@ -451,6 +460,7 @@ region_end :: proc(ui: ^UI) {
 		}
 	}
 
+	invariant((region.anchor.id == 0) == (region.head.id == 0), "dui: selection anchor and head are not cleared together")
 	sel_mark(ui, items, region)
 }
 
@@ -468,6 +478,9 @@ region_range :: proc(ui: ^UI, items: []i32, region: ^Region_Sel) -> (int, int, S
 
 	start_idx := sel_index(ui, items, start.id)
 	end_idx := sel_index(ui, items, end.id)
+	invariant(start_idx >= 0 && end_idx >= 0, "dui: a selection endpoint is not in the region's items")
+	invariant(start_idx <= end_idx, "dui: selection range is reversed")
+	invariant(start_idx < len(items) && end_idx < len(items), "dui: selection range item is out of bounds")
 	return start_idx, end_idx, start, end
 }
 
@@ -504,6 +517,7 @@ sel_mark :: proc(ui: ^UI, items: []i32, region: ^Region_Sel) {
 		lo, hi := item_bounds(item_idx, start_idx, end_idx, start, end, text_len)
 		nt.sel_lo = i32(clamp(lo, 0, text_len))
 		nt.sel_hi = i32(clamp(hi, 0, text_len))
+		invariant(nt.sel_lo >= 0 && nt.sel_lo <= nt.sel_hi && int(nt.sel_hi) <= text_len, "dui: marked selection range is out of the text")
 	}
 }
 
@@ -613,7 +627,7 @@ sel_caret :: proc(ui: ^UI, items: []i32, point: Sel_Pt) -> (Vec2, f32, bool) {
 		wrap_w: f32 = 0
 		if .Wrap in node.bits do wrap_w = max(text_w, 1)
 
-		rich_layout := layout_rich(ui, nt.spans, nt.style, wrap_w, ui.temp)
+		rich_layout := layout_rich_node(ui, node, wrap_w)
 		for pass in 0 ..< 2 {
 			for line in rich_layout.lines {
 				for frag in rich_layout.frags[line.first:line.first + line.count] {

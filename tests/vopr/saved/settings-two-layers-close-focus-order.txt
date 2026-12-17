@@ -1,0 +1,5 @@
+# settings seed=282 platform=Windows size=660,560 motion=0 forced=true
+Click role=Combobox label="Fruit" at=44,77
+A11y_Press role=Slider label="Volume" at=51,52
+Key key=Page_Up burst=1
+Click role=Radio label="Month" at=19,79

@@ -1,0 +1,3 @@
+# schedule seed=3 platform=Windows size=600,520 motion=0 forced=true
+Press role=Tab label="Notes" at=45,43
+Move role=Button label="Close Notes" at=58,65

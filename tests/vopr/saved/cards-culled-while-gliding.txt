@@ -1,0 +1,64 @@
+# cards seed=118 platform=Mac size=640,500 motion=1 forced=false
+App value=429880 burst=1
+App value=82624
+Click role=Checkbox label="Pinned only" at=39,68 burst=1
+Release
+Click role=Button label="Remove Canyon 3" at=31,78
+Click role=Button label="Remove Delta 6" at=44,34
+Click role=Button label="Canyon 3" at=57,38 burst=1
+App value=648719
+Wait ms=83
+Click role=Checkbox label="Three columns" at=58,29
+Wheel at=221,25 by=0,-249
+App value=487631
+App value=691771
+Click role=Button label="Add card" at=72,45
+Click role=Checkbox label="Dim others" at=66,21 burst=1
+Resize by=274,478 burst=1
+A11y_Press role=Button label="Add card" at=45,67
+App value=107375
+Click role=Button label="Canyon 3" at=61,30 burst=1
+Click role=Button label="Shuffle" at=35,71
+Key key=Space burst=1
+A11y_Press role=Button label="Canyon 3" at=72,35
+App value=162280
+Click role=Button label="Shuffle" at=20,51
+Resize by=608,580 burst=1
+Click at=347,571 burst=1
+A11y_Press role=Button label="Shuffle" at=54,27
+Click role=Button label="Add card" at=84,34
+Click role=Button label="Meadow 9" at=57,78
+Click role=Button label="Add card" at=58,46
+Click role=Button label="Remove Meadow 9" at=70,82
+Click role=Button label="Shuffle" at=19,67 burst=1
+Move role=Button label="Add card" at=66,49
+Click role=Checkbox label="Pinned only" at=78,18
+App value=760212
+Click role=Button label="Shuffle" at=72,80
+A11y_Press role=Button label="Meadow 1" at=25,46
+Click role=Button label="Remove Lagoon 4" at=72,23 burst=1
+Resize by=486,226
+Click role=Button label="Shuffle" at=50,23
+Click role=Button label="Remove Harbor 8" at=27,43
+Wheel role=Button label="Lagoon 4" at=53,82 by=0,363 value=1
+App value=273967
+App value=114582
+Click role=Button label="Shuffle" at=36,70
+Click role=Button label="Add card" at=32,48
+Move role=Button label="Summit 2" at=20,57
+Click role=Button label="Remove Lagoon 4" at=54,18 burst=1
+Key key=Tab mods=Shift burst=1
+Click role=Button label="Canyon 11" at=24,68
+Click role=Checkbox label="Three columns" at=56,41 burst=1
+Click role=Button label="Add card" at=56,23 burst=1
+Click role=Button label="Summit 10" at=68,56
+Click role=Button label="Remove Summit 2" at=36,34
+Press role=Button label="Harbor 8" at=38,73
+Move role=Checkbox label="Pinned only" at=40,59
+Release
+Click role=Button label="Shuffle" at=68,57
+A11y_Press role=Button label="Remove Prairie 7" at=39,26
+A11y_Press role=Button label="Shuffle" at=62,21
+Wheel role=Button label="Meadow 9" at=29,55 by=0,273
+App value=590802 burst=1
+App value=210034

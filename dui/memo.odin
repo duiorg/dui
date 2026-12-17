@@ -56,13 +56,40 @@ Memo_Cache :: struct {
 	cmd_strings:   [dynamic]u8,
 	hits:          [dynamic]Hit,
 	child_prevs:   [dynamic]Prev,
+	// Where the last two replays put child_prevs: by frame parity, as ui.current alternates.
+	prevs_kept:    [2]Prevs_Kept,
 	a11y:          [dynamic]A11y_Node,
 	a11y_parents:  [dynamic]i32,
 	a11y_strings:  [dynamic]u8,
+	a11y_has_set:  bool,
+	// Where the last build put its a11y nodes, which the next build finds still there.
+	a11y_kept:     A11y_Kept,
 	state_ids:     [dynamic]Id,
 	hidden_states: [dynamic]Id,
 	focus_ids:     [dynamic]Id,
 	focus_stops:   [dynamic]Focus_Entry,
+}
+
+@(private)
+Prevs_Kept :: struct {
+	frame:       u64,
+	at:          int,
+	data:        rawptr,
+	gen:         u64,
+	pos:         [2]u32,
+	clip:        [4]u32,
+	scroller:    Id,
+	scroll:      [2]u32,
+	paint_frame: i32,
+}
+
+@(private)
+A11y_Kept :: struct {
+	frame:  u64,
+	at:     int,
+	parent: i32,
+	pos:    [2]u32,
+	clip:   [4]u32,
 }
 
 @(private)
@@ -268,6 +295,9 @@ memo :: proc(ui: ^UI, hash: u64, box: Box = {}, loc := #caller_location) -> bool
 
 	box_hash := hash_box_memo(&b)
 	cache := ui.memos[id]
+	if cache != nil {
+		invariant(cache.id == id, "dui: memo cache is stored under another id")
+	}
 	if !self_dynamic && cache != nil && memo_can_hit(ui, cache, hash, box_hash) {
 		node_idx, _ := add_node_ptr(ui, id, .Box, b)
 		node := &ui.nodes[node_idx]
@@ -352,9 +382,13 @@ memo_leave :: proc(ui: ^UI) {
 	top_idx := ui.stack[len(ui.stack) - 1]
 	is_record := .Memo_Record in ui.nodes[top_idx].bits
 	leave_box(ui)
+	if is_record {
+		invariant(len(ui.memo_stack) > 0, "dui: memo stack is empty when a memo box closes")
+	}
 	if !is_record || len(ui.memo_stack) == 0 do return
 
 	mf := pop(&ui.memo_stack)
+	invariant(mf.node_idx == top_idx, "dui: memo frame does not match the box that closed")
 	cache := mf.cache
 	node := &ui.nodes[mf.node_idx]
 
@@ -426,6 +460,9 @@ memo_leave :: proc(ui: ^UI) {
 		append(&cache.hidden_states, ..ui.hidden_states[mf.hidden_before:])
 	}
 	cache.has_live = live
+	if live {
+		invariant(!cache.valid, "dui: live memo is marked valid")
+	}
 	cache.has_hit = has_hit
 	cache.has_focusable = has_focusable
 	cache.text_style = mf.text_style
@@ -436,6 +473,7 @@ memo_leave :: proc(ui: ^UI) {
 	cache.forced_colors = ui.system.forced_colors
 	cache.see_through = ui.see_through
 	if live {
+		invariant(.Memo_Record in node.bits, "dui: live memo lost its record flag")
 		node.bits -= {.Memo_Record}
 	}
 }
@@ -533,16 +571,40 @@ memo_record_paint :: proc(ui: ^UI, node_idx: i32, rect, clip: Rect, cmd_start, h
 		}
 		cache.commands[i] = c
 	}
+	invariant(str_at == total_str, "dui: copied memo strings do not match their total")
+	invariant(grad_at == grad_count, "dui: copied memo gradients do not match their total")
 
 	hits := ui.hits[hit_start:]
 	resize(&cache.hits, len(hits))
 	copy(cache.hits[:], hits)
 
 	child_count := int(node.end - node_idx)
+	cache.prevs_kept = {}
 	resize(&cache.child_prevs, child_count)
 	if child_count > 0 {
 		copy(cache.child_prevs[:], ui.current[node_idx + 1:node.end + 1])
 	}
+}
+
+@(private)
+memo_child_prev :: #force_inline proc(
+	ui: ^UI,
+	cache: ^Memo_Cache,
+	i: int,
+	moved: bool,
+	dx, dy: f32,
+	clip: Rect,
+) -> Prev {
+	p := cache.child_prevs[i]
+	if moved {
+		p.rect.x += dx
+		p.rect.y += dy
+	}
+	p.clip = clip
+	p.scroller = ui.paint_scroller
+	p.scroll_offset = ui.paint_scroll
+	p.frame = ui.paint_frame
+	return p
 }
 
 @(private)
@@ -567,6 +629,9 @@ memo_replay_paint :: proc(ui: ^UI, node_idx: i32, rect, clip: Rect, parent: Id) 
 	}
 
 	cache, ok := ui.memos[node.id]
+	if ok && cache.valid {
+		invariant(!cache.has_live, "dui: live memo is replayed as valid")
+	}
 	if !ok || !cache.valid || cache.has_live {
 		ui.dirty = true
 		return false
@@ -605,17 +670,38 @@ memo_replay_paint :: proc(ui: ^UI, node_idx: i32, rect, clip: Rect, parent: Id) 
 	if len(cache.child_prevs) > 0 {
 		base := len(ui.current)
 		non_zero_resize(&ui.current, base + len(cache.child_prevs))
-		for i in 0 ..< len(cache.child_prevs) {
-			p := cache.child_prevs[i]
-			if moved {
-				p.rect.x += dx
-				p.rect.y += dy
+		kept := Prevs_Kept {
+			frame       = ui.frame,
+			at          = base,
+			data        = raw_data(ui.current),
+			gen         = ui.prev_gen,
+			pos         = transmute([2]u32)Vec2{rect.x, rect.y},
+			clip        = transmute([4]u32)clip,
+			scroller    = ui.paint_scroller,
+			scroll      = transmute([2]u32)ui.paint_scroll,
+			paint_frame = ui.paint_frame,
+		}
+		// The same ids as last frame in the same place, which prev_swap need not look at.
+		last_frame := cache.prevs_kept[(ui.frame - 1) & 1]
+		if last_frame.frame != 0 && last_frame.frame + 1 == ui.frame && last_frame.at == base {
+			append(&ui.prev_same, [2]int{base, base + len(cache.child_prevs)})
+		}
+		// ui.current two frames ago, the same array, got the same records in the same place.
+		slot := &cache.prevs_kept[ui.frame & 1]
+		last := slot^
+		slot^ = kept
+		written := last.frame != 0 && last.frame + 2 == ui.frame
+		last.frame = ui.frame
+		if !written || last != kept {
+			for i in 0 ..< len(cache.child_prevs) {
+				ui.current[base + i] = memo_child_prev(ui, cache, i, moved, dx, dy, clip)
 			}
-			p.clip = clip
-			p.scroller = ui.paint_scroller
-			p.scroll_offset = ui.paint_scroll
-			p.frame = ui.paint_frame
-			ui.current[base + i] = p
+		}
+		when DUI_ASSERTS {
+			for i in 0 ..< len(cache.child_prevs) {
+				p := memo_child_prev(ui, cache, i, moved, dx, dy, clip)
+				invariant(ui.current[base + i] == p, "dui: a kept memo record differs from its memo's")
+			}
 		}
 	}
 
@@ -694,6 +780,7 @@ memo_record_a11y :: proc(ui: ^UI, node_idx: i32, a11y_start: int) {
 	node := &ui.nodes[node_idx]
 	cache, ok := ui.memos[node.id]
 	if !ok || cache.has_live || cache.painted_frame != ui.frame do return
+	invariant(cache.id == node.id, "dui: memo cache is stored under another id")
 
 	src := ui.a11y[a11y_start:]
 	total_str := 0
@@ -734,8 +821,9 @@ memo_record_a11y :: proc(ui: ^UI, node_idx: i32, a11y_start: int) {
 		return res
 	}
 
-	for i in 0 ..< len(src) {
-		a := src[i]
+	copy(cache.a11y[:], src)
+	cache.a11y_has_set = false
+	for &a, i in cache.a11y {
 		rel_p := a.parent - i32(a11y_start)
 		if rel_p < 0 do rel_p = -1
 		cache.a11y_parents[i] = rel_p
@@ -747,9 +835,11 @@ memo_record_a11y :: proc(ui: ^UI, node_idx: i32, a11y_start: int) {
 		a.value_text = clone_into(cache.a11y_strings[:], &str_at, a.value_text)
 		a.placeholder = clone_into(cache.a11y_strings[:], &str_at, a.placeholder)
 		a.shortcut = clone_into(cache.a11y_strings[:], &str_at, a.shortcut)
-		cache.a11y[i] = a
+		if a.role in SET_ROLES || a.place.pos > 0 do cache.a11y_has_set = true
 	}
+	invariant(str_at == total_str, "dui: cloned a11y strings do not match their total")
 
+	cache.a11y_kept = {}
 	cache.valid = true
 }
 
@@ -767,25 +857,88 @@ memo_replay_a11y :: proc(ui: ^UI, node_idx: i32, parent: i32, wf: ^A11y_Walk_Fla
 		clip = ui.previous[node_idx].clip
 	}
 
+	invariant(
+		len(cache.a11y_parents) == len(cache.a11y),
+		"dui: memo a11y parents do not match its a11y nodes",
+	)
+	when DUI_ASSERTS {
+		for i in 0 ..< len(cache.a11y_parents) {
+			rel_p := cache.a11y_parents[i]
+			invariant(
+				rel_p == -1 || (rel_p >= 0 && int(rel_p) < i),
+				"dui: cached a11y parent is not an earlier node",
+			)
+		}
+	}
 	base := len(ui.a11y)
+	if cache.a11y_has_set do wf.has_set = true
+
+	// The last build put the same nodes in the same place, and nothing has written there since.
+	kept := A11y_Kept {
+		frame  = ui.frame,
+		at     = base,
+		parent = parent,
+		pos    = transmute([2]u32)Vec2{node.x, node.y},
+		clip   = transmute([4]u32)clip,
+	}
+	last := cache.a11y_kept
+	cache.a11y_kept = kept
+	last_build := last.frame != 0 && last.frame + 1 == ui.frame
+	last.frame = ui.frame
+	still_there := raw_data(ui.a11y) == wf.kept_data && base + len(cache.a11y) <= wf.kept_len
+	if last_build && last == kept && still_there {
+		non_zero_resize(&ui.a11y, base + len(cache.a11y))
+		invariant(raw_data(ui.a11y) == wf.kept_data, "dui: kept a11y nodes moved")
+		when DUI_ASSERTS {
+			for i in 0 ..< len(cache.a11y) {
+				a := cache.a11y[i]
+				memo_a11y_place(&a, cache.a11y_parents[i], base, parent, moved, dx, dy, clip)
+				kept_node := &ui.a11y[base + i]
+				if a.role in SET_ROLES || a.place.pos > 0 {
+					a.pos = kept_node.pos
+					a.size = kept_node.size
+				}
+				invariant(
+					runtime.memory_compare(&a, kept_node, size_of(A11y_Node)) == 0,
+					"dui: a kept a11y node differs from its memo's",
+				)
+			}
+		}
+		if !cache.a11y_has_set {
+			append(&wf.kept, [2]int{base, base + len(cache.a11y)})
+		}
+		return
+	}
+
 	if base + len(cache.a11y) > cap(ui.a11y) {
 		reserve(&ui.a11y, max(base + len(cache.a11y), cap(ui.a11y) * 2))
 	}
 	non_zero_resize(&ui.a11y, base + len(cache.a11y))
-	for i in 0 ..< len(cache.a11y) {
-		a := cache.a11y[i]
-		if a.role in SET_ROLES || a.place.pos > 0 do wf.has_set = true
-		rel_p := cache.a11y_parents[i]
-		a.parent = parent if rel_p < 0 else i32(base) + rel_p
-		if moved && a.rect.w > 0 && a.rect.h > 0 {
-			a.rect.x += dx
-			a.rect.y += dy
-			a.rect = rect_intersect(a.rect, clip)
-			if a.rect.w <= 0 || a.rect.h <= 0 {
-				a.rect.w = 0
-				a.rect.h = 0
-			}
+	copy(ui.a11y[base:], cache.a11y[:])
+	for &a, i in ui.a11y[base:] {
+		memo_a11y_place(&a, cache.a11y_parents[i], base, parent, moved, dx, dy, clip)
+	}
+}
+
+// Where a memo's a11y node goes in this build: its parent and its rect.
+@(private)
+memo_a11y_place :: #force_inline proc(
+	a: ^A11y_Node,
+	rel_p: i32,
+	base: int,
+	parent: i32,
+	moved: bool,
+	dx, dy: f32,
+	clip: Rect,
+) {
+	a.parent = parent if rel_p < 0 else i32(base) + rel_p
+	if moved && a.rect.w > 0 && a.rect.h > 0 {
+		a.rect.x += dx
+		a.rect.y += dy
+		a.rect = rect_intersect(a.rect, clip)
+		if a.rect.w <= 0 || a.rect.h <= 0 {
+			a.rect.w = 0
+			a.rect.h = 0
 		}
-		ui.a11y[base + i] = a
 	}
 }

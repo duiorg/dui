@@ -31,6 +31,8 @@ Face_Ascii :: struct {
 	advance:     [ASCII_COUNT]f32,
 	kern:        [ASCII_COUNT][ASCII_COUNT]f32,
 	complex:     [ASCII_COUNT][2]u64,
+	// The ink of all covered glyphs, em from the pen and baseline: x0, y0, x1, y1, y up.
+	ink:         [4]f32,
 }
 
 Font_File :: struct {
@@ -52,6 +54,8 @@ Face :: struct {
 	line_gap:      f32,
 	space_advance: f32,
 	embolden:      f32,
+	// The ink of all the face's glyphs, em from the pen and baseline: x0, y0, x1, y1, y up.
+	ink:           [4]f32,
 	colr:          bool,
 	png:           bool,
 	ascii:         ^Face_Ascii,
@@ -194,6 +198,7 @@ face_open :: proc(fonts: ^Fonts, file: int, weight: u16, italic: bool) -> int {
 
 	face.ascent = f32(ft_face.ascender) * face.em_per_unit
 	face.descent = f32(-ft_face.descender) * face.em_per_unit
+	face.ink = face_ink(face, ft_face)
 	line_gap_units := i32(ft_face.height) - i32(ft_face.ascender) + i32(ft_face.descender)
 	face.line_gap = max(f32(line_gap_units) * face.em_per_unit, 0)
 	if face.ascent <= 0 && face.descent <= 0 {
@@ -209,6 +214,26 @@ face_open :: proc(fonts: ^Fonts, file: int, weight: u16, italic: bool) -> int {
 
 	append(&fonts.faces, face)
 	return len(fonts.faces) - 1
+}
+
+// From the font's bounding box, which covers every glyph's outline. Synthetic bold and another
+// weight of a variable font draw a little past it; colour bitmaps may not be in it at all.
+@(private)
+face_ink :: proc(face: Face, ft_face: freetype.FT_Face) -> [4]f32 {
+	bbox := ft_face.bbox
+	ink := [4]f32{f32(bbox[0]), f32(bbox[1]), f32(bbox[2]), f32(bbox[3])} * face.em_per_unit
+	bolder := face.embolden * face.em_per_unit + 0.05
+	ink += {-bolder, -bolder, bolder, bolder}
+	if face.png {
+		BITMAP_INK :: [4]f32{-0.25, -0.5, 1.5, 1.5}
+		ink = {
+			min(ink[0], BITMAP_INK[0]),
+			min(ink[1], BITMAP_INK[1]),
+			max(ink[2], BITMAP_INK[2]),
+			max(ink[3], BITMAP_INK[3]),
+		}
+	}
+	return ink
 }
 
 @(private)
@@ -333,6 +358,7 @@ face_build_ascii :: proc(face: ^Face, buffer: harfbuzz.Hb_Buffer) -> ^Face_Ascii
 	latn := harfbuzz.hb_script_from_iso15924_tag(harfbuzz.hb_tag("Latn"))
 	zyyy := harfbuzz.hb_script_from_iso15924_tag(harfbuzz.hb_tag("Zyyy"))
 	adv_units: [ASCII_COUNT]i32
+	ink_units: [4]i32
 
 	// Step 1: verify each single printable ASCII char under both Latn and Zyyy scripts.
 	for i in 0 ..< ASCII_COUNT {
@@ -383,6 +409,19 @@ face_build_ascii :: proc(face: ^Face, buffer: harfbuzz.Hb_Buffer) -> ^Face_Ascii
 		tbl.covered[i] = true
 		tbl.glyph[i] = gid
 		adv_units[i] = adv
+		extents: harfbuzz.Hb_Glyph_Extents
+		if harfbuzz.hb_font_get_glyph_extents(hb, gid, &extents) {
+			glyph_ink := [4]i32 {
+				extents.x_bearing,
+				extents.y_bearing + extents.height,
+				extents.x_bearing + extents.width,
+				extents.y_bearing,
+			}
+			for edge in 0 ..< 2 {
+				ink_units[edge] = min(ink_units[edge], glyph_ink[edge])
+				ink_units[edge + 2] = max(ink_units[edge + 2], glyph_ink[edge + 2])
+			}
+		}
 		units := f32(adv)
 		if units > 0 do units += face.embolden
 		tbl.advance[i] = units * face.em_per_unit
@@ -664,6 +703,9 @@ face_build_ascii :: proc(face: ^Face, buffer: harfbuzz.Hb_Buffer) -> ^Face_Ascii
 	}
 
 	tbl.ok = true
+	bolder := face.embolden * face.em_per_unit + 0.05
+	tbl.ink = [4]f32{f32(ink_units[0]), f32(ink_units[1]), f32(ink_units[2]), f32(ink_units[3])}
+	tbl.ink = tbl.ink * face.em_per_unit + {-bolder, -bolder, bolder, bolder}
 	return tbl
 }
 

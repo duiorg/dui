@@ -1,0 +1,2 @@
+# toolbar seed=797529815 platform=Linux size=640,480 motion=0 forced=false
+Move role=Button label="Delete layer" at=69,76 step=1

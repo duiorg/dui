@@ -1,0 +1,4 @@
+# images seed=1 platform=Mac size=460,360 motion=0 forced=false
+A11y_Press role=Button label="After" at=35,42
+A11y_Press role=Button label="After" at=35,42
+A11y_Press role=Button label="After" at=35,42

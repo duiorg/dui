@@ -1,0 +1,2 @@
+# settings seed=6 platform=Mac size=660,560 motion=0 forced=false
+Click role=Button label="Accent" at=43,42

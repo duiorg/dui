@@ -1,0 +1,3 @@
+# settings seed=10 platform=Linux size=660,560 motion=0 forced=false
+A11y_Press role=Combobox label="City" at=55,58
+Move role=Option label="London" at=72,69

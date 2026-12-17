@@ -60,7 +60,9 @@ segments :: proc(
 		disabled := options.disabled || idx in options.off
 		result := interact(ui, segment_id)
 		released_here := pressed_here && let_go(ui, .Left) && pointer_over(ui, segment_id)
-		if !disabled && (released_here || (result.clicked && !pressed_here)) {
+		// A key or assistive technology picks even while the pointer holds another segment.
+		not_pointer := result.by_key || ui.a11y_clicked == segment_id
+		if !disabled && (released_here || (result.clicked && (!pressed_here || not_pointer))) {
 			picked = idx
 		}
 

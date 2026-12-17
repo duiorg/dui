@@ -1,0 +1,37 @@
+# runtime_tree seed=797472392 platform=Mac size=500,420 motion=0
+App value=679286
+App value=866467
+App value=57496
+App value=746473
+App value=41522
+App value=616092
+App value=808584
+App value=480698
+App value=167291
+App value=242488
+App value=906241
+App value=720699
+App value=917390
+App value=412363
+App value=332235
+App value=69314
+App value=731887
+Wheel at=206,43 by=0,-115
+App value=615739
+App value=790034
+App value=948485
+App value=1034057
+Wheel role=Button label="Leaf 22" at=59,16 by=0,-361 value=1
+App value=814697
+App value=202395
+App value=489223
+App value=875647
+Wheel role=Button label="Leaf 22" at=38,71 by=0,39
+App value=423392
+Resize by=649,199
+A11y_Press role=Button label="Leaf 20" at=57,75
+Click at=429,84
+App value=459353
+Key key=Tab
+App value=998165
+Click at=317,14

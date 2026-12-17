@@ -1,0 +1,2 @@
+# controls seed=13 platform=Mac size=720,520 motion=0 forced=false
+A11y_Set role=Slider label="Minimum" value=30

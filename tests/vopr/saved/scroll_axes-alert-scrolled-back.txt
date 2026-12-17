@@ -1,0 +1,5 @@
+# scroll_axes seed=1 platform=Mac size=420,360 motion=0
+App value=339125
+Resize by=230,223
+Wheel role=Button label="79" at=63,25 by=0,370
+Wheel role=Button label="8" at=78,80 by=0,-331

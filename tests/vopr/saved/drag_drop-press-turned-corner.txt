@@ -1,0 +1,9 @@
+# drag_drop seed=797498573 platform=Windows size=600,320 motion=0 forced=false
+App value=780964 burst=1
+App value=232960 burst=1
+Press at=115,65 burst=1
+Release at=364,150
+App value=668236
+Resize by=786,325
+Press at=750,158 burst=1
+Move role=Group label="Order" at=54,82

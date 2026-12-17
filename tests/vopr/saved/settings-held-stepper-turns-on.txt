@@ -1,0 +1,5 @@
+# settings seed=797493972 platform=Windows size=660,560 motion=0 forced=true
+Click role=Button label="Decrease" at=64,40
+Press role=Button label="Decrease" at=77,76
+Move role=Combobox label="Fruit" at=76,55
+Type text="1"

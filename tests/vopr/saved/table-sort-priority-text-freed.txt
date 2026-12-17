@@ -1,0 +1,3 @@
+# table seed=2 platform=Linux size=620,460 motion=0 forced=false
+Click role=Row label="foxtrot 17" at=55,67
+App value=803913

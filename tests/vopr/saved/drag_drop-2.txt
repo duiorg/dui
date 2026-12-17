@@ -1,0 +1,4 @@
+# drag_drop seed=2 platform=Linux size=600,320 motion=0
+Press role=Group label="Item 9" at=53,21
+Move role=Group label="Order" at=19,74
+App value=1048576

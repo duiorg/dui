@@ -131,6 +131,9 @@ touch_velocity :: proc(touch: ^Touch_State) -> Vec2 {
 @(private)
 touch_frame :: proc(ui: ^UI) {
 	touch := &ui.touch
+	invariant(!touch.pressed || touch.down, "dui: touch pressed without touching")
+	invariant(!touch.panning || touch.down, "dui: touch panning without touching")
+	invariant(!touch.down || touch.count > 0, "dui: touch is down with no samples")
 	if touch.leave {
 		touch.leave = false
 		ui.pointer.inside = false

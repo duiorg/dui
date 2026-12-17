@@ -1,0 +1,6 @@
+# chat seed=797517995 platform=Mac size=900,640 motion=0 forced=false
+Resize by=815,353 step=47
+Click role=Button label="t3code" at=38,51 step=74
+Key key=B mods=Cmd step=77
+Wait ms=2124 step=80
+Key key=B mods=Cmd step=81

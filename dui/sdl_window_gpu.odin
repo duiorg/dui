@@ -201,6 +201,7 @@ window_gpu_recover :: proc(win: ^Window) -> bool {
 	window_gpu_close(win)
 	win.gpu.generation = generation + 1
 	if !window_gpu_create(win) do return false
+	invariant(win.gpu.generation == generation + 1, "dui: recovered renderer lost its device generation")
 
 	win.gpu.image_source = image_source
 	win.gpu.draw_host = draw_host

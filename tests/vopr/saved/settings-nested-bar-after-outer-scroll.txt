@@ -1,0 +1,10 @@
+# settings seed=797497474 platform=Windows size=660,560 motion=0 forced=true
+Resize by=393,320 burst=1
+Click at=381,134 burst=1
+Wait ms=359 burst=1
+Click role=Button label="Scroll down" at=40,55
+Press role=Scroll_Bar label="" at=29,39
+Move role=Radio label="Free" at=24,42
+Move role=Checkbox label="Videos" at=66,61
+Move role=Option label="home" at=47,16
+Click role=Spin_Button label="Hour" at=74,66

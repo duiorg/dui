@@ -1,0 +1,14 @@
+# rich seed=4 platform=Linux size=560,460 motion=0 forced=false
+Press role=Slider label="Saturation" at=19,57
+App value=274260
+Release role=Button label="Add code" at=37,63
+Release role=Slider label="Saturation" at=38,76
+Click role=Slider label="Brightness" at=19,56
+App value=1022654
+Click role=Button label="Add code" at=32,57
+Wait ms=55
+Resize by=782,229
+App value=125264
+Press role=Slider label="Hue" at=63,80
+Move role=Button label="Remove last" at=68,51
+Click role=Option label="Yellow" at=66,81

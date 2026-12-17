@@ -320,8 +320,10 @@ script_loop_end :: proc(host: ^Sdl_Host, start, waited: u64) {
 	if !script_args.virtual || !script.active || script.record.on do return
 
 	ticks := sdl.GetTicksNS()
-	// The clock skips what a step holds for the OS once the hold is over.
-	if script.skipped_at == 0 || ticks < script.hold_until do script.skipped_at = ticks
+	// The clock skips what a step holds for the OS once the hold is over. The renderer's backlog
+	// (rasters, uploads) ends by itself, in more frames on a busy machine: it isn't stuck.
+	backlog := host.more_frames
+	if script.skipped_at == 0 || ticks < script.hold_until || backlog do script.skipped_at = ticks
 	stuck := f64(ticks - script.skipped_at) / NS_PER_SECOND > STUCK_SECONDS
 	if !stuck && !script_waits_outside(host) do return
 

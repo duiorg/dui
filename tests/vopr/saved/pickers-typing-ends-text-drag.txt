@@ -1,0 +1,16 @@
+# pickers seed=797530001 platform=Windows size=520,360 motion=0 forced=false
+A11y_Press role=Combobox label="City" at=18,45 step=137
+Type text="call mum" burst=1 step=145
+Click role=Combobox label="Size" at=60,38 step=199
+A11y_Press role=Combobox label="City" at=78,64 step=201
+Press role=Combobox label="City" at=31,58 burst=1 step=205
+Move at=364,307 step=207
+Type text="é" step=208
+Type text="👨\u200d👩\u200d👧" burst=1 step=210
+Type text="milk" step=211
+Type text="👨\u200d👩\u200d👧" burst=1 step=376
+A11y_Press role=Combobox label="Size" at=36,35 step=378
+A11y_Press role=Combobox label="City" at=80,16 step=380
+Cancel burst=1 step=381
+Press at=358,22 step=382
+Move role=Combobox label="Size" at=66,69 step=383

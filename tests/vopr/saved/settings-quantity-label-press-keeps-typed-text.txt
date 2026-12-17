@@ -1,0 +1,5 @@
+# settings seed=797549361 platform=Linux size=660,560 motion=0 forced=false
+Click role=Static_Text label="Quantity" at=74,39 burst=1 step=268
+Type text="1" step=270
+Click role=Static_Text label="Quantity" at=69,68 step=271
+Key key=Tab step=273

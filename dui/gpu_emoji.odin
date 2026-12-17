@@ -25,6 +25,7 @@ emoji_glyph :: proc(
 	if cached, found := atlas.entries[key]; found {
 		if cached.page == NO_CELL do return {}, false, false
 
+		invariant(int(cached.page) < len(atlas.pages), "dui: cached emoji entry points past the emoji pages")
 		cached_page := &atlas.pages[cached.page]
 		if cached_page.gen == cached.gen {
 			cached_page.last_frame = renderer.frame
@@ -93,7 +94,10 @@ emoji_glyph :: proc(
 	defer delete(pixels, heap)
 
 	page_idx, x, y, allocated := shelf_alloc(renderer, atlas, w, h)
-	if !allocated do return {}, false, false
+	if !allocated {
+		invariant(atlas_full(renderer, atlas), "dui: emoji allocation failed without marking the atlas full")
+		return {}, false, false
+	}
 
 	cell_pixels := pixels
 	if png_w != int(w) || png_h != int(h) {
@@ -104,10 +108,14 @@ emoji_glyph :: proc(
 		delete(cell_pixels, heap)
 	}
 
+	invariant(page_idx >= 0 && page_idx < len(atlas.pages), "dui: emoji page index is out of range")
 	page := &atlas.pages[page_idx]
 	if len(page.data) == 0 {
 		gpu_texture_upload(renderer, page.texture, x, y, w, h, TEX_RGBA8, raw_data(cell_pixels))
 	} else {
+		invariant(len(cell_pixels) >= int(w * h * 4), "dui: emoji cell buffer is smaller than its cell")
+		invariant(x >= 0 && y >= 0 && x + w <= page.size && y + h <= page.size, "dui: emoji cell does not fit in its page")
+		invariant(len(page.data) >= int(page.size) * int(page.size) * 4, "dui: emoji page data is smaller than the page")
 		row_bytes := int(w) * 4
 		for row in 0 ..< int(h) {
 			row_start := ((int(y) + row) * int(page.size) + int(x)) * 4

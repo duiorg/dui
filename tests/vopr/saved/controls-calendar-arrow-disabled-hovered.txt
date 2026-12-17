@@ -1,0 +1,4 @@
+# controls seed=797488714 platform=Mac size=720,520 motion=0 forced=false
+Click role=Button label="Previous month" at=75,76
+A11y_Press role=Button label="Next month" at=18,29
+Click role=Grid_Cell label="23" at=69,71 burst=1

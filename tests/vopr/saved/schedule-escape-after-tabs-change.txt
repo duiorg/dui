@@ -1,0 +1,6 @@
+# schedule seed=797494232 platform=Windows size=600,520 motion=0 forced=true
+Click role=Button label="Close Day" at=17,52
+Press role=Tab label="Alarm" at=55,79
+Move role=Tab label="Notes" at=67,22
+App value=626205 burst=1
+Key key=Escape

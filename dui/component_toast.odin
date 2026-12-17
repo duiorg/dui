@@ -90,6 +90,14 @@ toasts :: proc(ui: ^UI) -> (key: u64, acted: bool) {
 		return key, acted
 	}
 
+	when DUI_ASSERTS {
+		for entry, i in toaster.entries {
+			for other in toaster.entries[i + 1:] {
+				invariant(entry.id != other.id, "dui: two toasts share an id")
+			}
+		}
+	}
+
 	action_ids := make([dynamic]Id, 0, len(toaster.entries), ui.temp)
 	for entry in toaster.entries {
 		if entry.action != "" {

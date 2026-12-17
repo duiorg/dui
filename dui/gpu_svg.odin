@@ -210,6 +210,8 @@ svg_intern :: proc(renderer: ^Renderer, markup: string, color: Color) -> int {
 
 	key := u64(source_idx) << 32 | u64(svg_color_u32(variant))
 	if id, found := svgs.ids[key]; found {
+		invariant(svgs.list[id].live, "dui: svg id map points at a dead svg")
+		invariant(svgs.list[id].source == source_idx, "dui: svg id map points at another source")
 		svgs.list[id].last_frame = renderer.frame
 		return id
 	}
@@ -245,6 +247,7 @@ svg_release :: proc(renderer: ^Renderer, id: int) {
 	delete_key(&svgs.ids, svg_key)
 	source := &svgs.sources[svg.source]
 	source.uses -= 1
+	invariant(source.uses >= 0, "dui: svg source released more often than used")
 	if source.uses <= 0 {
 		delete_key(&svgs.source_ids, source.markup)
 		delete(source.markup)
@@ -449,6 +452,7 @@ svg_draw_bands :: proc(
 svg_draw_rows :: proc(renderer: ^Renderer, svg: ^Svg, mask: bool, raster: ^Svg_Raster, rows: i32) {
 	svgs := &renderer.svgs
 	row_count := min(rows, raster.h - raster.rows)
+	invariant(raster.rows >= 0 && raster.rows < raster.h, "dui: svg row band starts outside the raster")
 	start_ms := real_ms()
 	sched_unit_begin(&renderer.sched, UNIT_SVG)
 	defer sched_unit_end(&renderer.sched, int(row_count * raster.w) / SVG_PIXELS_PER_WEIGHT)
@@ -481,6 +485,8 @@ svg_draw_rows :: proc(renderer: ^Renderer, svg: ^Svg, mask: bool, raster: ^Svg_R
 	if raster.page >= 0 {
 		atlas := svg_atlas(renderer, mask)
 		page := &atlas.pages[raster.page]
+		invariant(raster.x >= 0 && raster.y >= 0, "dui: svg cell starts outside its page")
+		invariant(raster.x + raster.w <= page.size && raster.y + raster.h <= page.size, "dui: svg cell does not fit in its page")
 		if len(page.data) == 0 {
 			gpu_texture_upload(
 				renderer,
@@ -545,6 +551,7 @@ svg_drop_raster :: proc(renderer: ^Renderer, key: u64, mask: bool) {
 	if raster.page < 0 {
 		gpu_delete_texture(renderer, raster.texture)
 		svgs.big_bytes -= svg_big_bytes(raster, mask)
+		invariant(svgs.big_bytes >= 0, "dui: svg big raster bytes went negative")
 	}
 	delete_key(&svgs.rasters, key)
 }

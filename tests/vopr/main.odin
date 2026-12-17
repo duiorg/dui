@@ -6,6 +6,7 @@
 //   vopr soak [seconds] [app]   new seeds until time is up, or forever
 //   vopr APP [SEED]             one seed, printing what it does
 //   vopr FILE                   replays a saved scenario
+//   vopr digest OUT [app]       what every build puts out, hashed (digest.odin)
 package vopr
 
 import dui "../../dui"
@@ -23,8 +24,13 @@ import "core:time"
 EXIT_FAILED :: 3
 STEPS :: 150
 SEEDS :: 8
-// Seeds one child process runs: enough to hide what starting it costs.
+// Seeds one child process runs: enough to hide what starting it costs, few enough to spread the
+// slowest apps over many cores.
 CHUNK :: 2
+// Seeds a child runs in the soak.
+SOAK_CHUNK :: 8
+// Saved scenarios one child replays.
+SAVED_CHUNK :: 12
 HANG_SECONDS :: 30
 OUT_DIR :: "build/vopr"
 SAVED_DIR :: "tests/vopr/saved"
@@ -46,12 +52,18 @@ main :: proc() {
 	switch args[0] {
 	case "--seeds":
 		child_seeds(args[1:])
+	case "--a11y-off":
+		a11y_off_child(args[1:])
 	case "--record":
 		child_record(args[1:])
 	case "--replay":
-		child_replay(args[1])
+		child_replay(args[1:])
 	case "soak":
 		os.exit(soak(args[1:]))
+	case "digest":
+		os.exit(digest_main(args[1:]))
+	case "--digest", "--digest-builds", "--digest-text":
+		digest_child(args)
 	case:
 		os.exit(one(args))
 	}
@@ -76,11 +88,13 @@ say :: proc(format: string, args: ..any) {
 	_, _ = os.write_string(os.stdout, "\n")
 }
 
+// APP FIRST COUNT STEPS [REPEAT]: REPEAT 0 leaves out running the first seed twice.
 child_seeds :: proc(args: []string) {
 	scenario := scenario_find(args[0])
 	first := int_arg(args[1])
 	seed_count := int_arg(args[2])
 	steps := int_arg(args[3])
+	repeat := len(args) < 5 || int_arg(args[4]) != 0
 	watchdog_start()
 
 	totals := make(map[string]int)
@@ -89,7 +103,7 @@ child_seeds :: proc(args: []string) {
 		config := config_pick(scenario, u64(seed))
 		actions := make([dynamic]Action)
 		trace := seed_run(config, steps, &actions, &totals)
-		if seed == first {
+		if seed == first && repeat {
 			// Same actions, same result: nothing outside the seed may decide anything.
 			again := actions_run(config, actions[:])
 			if again != trace {
@@ -177,12 +191,17 @@ child_record :: proc(args: []string) {
 	seed_run(config, int_arg(args[2]), &actions, nil, file)
 }
 
-child_replay :: proc(path: string) {
+// Each file in turn, until one fails.
+child_replay :: proc(paths: []string) {
 	watchdog_start()
-	config, actions, ok := scenario_read(path)
-	if !ok do os.exit(2)
+	for path in paths {
+		say("file %s", path)
+		config, actions, ok := scenario_read(path)
+		if !ok do os.exit(2)
 
-	actions_run(config, actions[:])
+		actions_run(config, actions[:])
+		free_all(context.allocator)
+	}
 }
 
 progress: int
@@ -207,13 +226,14 @@ watchdog_start :: proc() {
 
 config_line :: proc(config: Config) -> string {
 	return fmt.tprintf(
-		"# %s seed=%d platform=%v size=%d,%d motion=%d",
+		"# %s seed=%d platform=%v size=%d,%d motion=%d forced=%v",
 		config.scenario,
 		config.seed,
 		config.platform,
 		config.size.x,
 		config.size.y,
 		config.motion,
+		config.forced,
 	)
 }
 
@@ -267,6 +287,8 @@ config_parse :: proc(line: string) -> (config: Config, ok: bool) {
 			config.size = pair_parse(value) or_return
 		case "motion":
 			config.motion = strconv.parse_int(value) or_return
+		case "forced":
+			config.forced = strconv.parse_bool(value) or_return
 		}
 	}
 	return config, true
@@ -277,9 +299,12 @@ config_parse :: proc(line: string) -> (config: Config, ok: bool) {
 Child_Result :: struct {
 	ok:      bool,
 	seed:    int,
+	// The saved scenario it was replaying last.
+	file:    string,
 	failure: string,
 	detail:  string,
 	counts:  map[string]int,
+	digest:  string,
 }
 
 child_run :: proc(args: []string) -> Child_Result {
@@ -289,7 +314,7 @@ child_run :: proc(args: []string) -> Child_Result {
 		os.exit(2)
 	}
 	command := slice.concatenate([][]string{{self}, args})
-	state, stdout, stderr, err := os.process_exec({command = command}, context.allocator)
+	state, stdout, stderr, err := process_run(command)
 	if err != nil {
 		fmt.eprintfln("cannot run %v: %v", command, err)
 		os.exit(2)
@@ -308,10 +333,14 @@ child_run :: proc(args: []string) -> Child_Result {
 		switch line[:space] {
 		case "seed":
 			result.seed, _ = strconv.parse_int(rest)
+		case "file":
+			result.file = rest
 		case "failure":
 			result.failure = rest
 		case "detail":
 			result.detail = rest
+		case "digest":
+			result.digest = rest
 		case "count":
 			name_at := strings.index_byte(rest, ' ')
 			amount, _ := strconv.parse_int(rest[:name_at])
@@ -329,6 +358,39 @@ child_run :: proc(args: []string) -> Child_Result {
 		result.detail = first
 	}
 	return result
+}
+
+// os.process_exec polls both pipes without blocking, which keeps a core busy for each child it
+// waits on. Here standard output is read as it comes, and standard error goes to a file.
+process_run :: proc(
+	command: []string,
+) -> (
+	state: os.Process_State,
+	stdout: []u8,
+	stderr: []u8,
+	err: os.Error,
+) {
+	errors := os.create_temp_file("", "vopr-stderr-*") or_return
+	defer os.close(errors)
+	defer os.remove(os.name(errors))
+	out_read, out_write := os.pipe() or_return
+	defer os.close(out_read)
+
+	process, start_err := os.process_start({command = command, stdout = out_write, stderr = errors})
+	os.close(out_write)
+	if start_err != nil do return {}, nil, nil, start_err
+
+	output: [dynamic]u8
+	buffer: [4096]u8
+	for {
+		read, read_err := os.read(out_read, buffer[:])
+		if read <= 0 || read_err != nil do break
+		append(&output, ..buffer[:read])
+	}
+	exited := os.process_wait(process) or_return
+	_ = os.seek(errors, 0, .Start) or_return
+	error_text := os.read_entire_file(errors, context.allocator) or_return
+	return exited, output[:], error_text, nil
 }
 
 Job :: struct {
@@ -366,14 +428,52 @@ jobs_run :: proc(jobs: []Job) {
 	}
 }
 
-job_seeds :: proc(scenario: ^Scenario, first, seed_count, steps: int) -> Job {
-	args := make([]string, 5)
+job_seeds :: proc(scenario: ^Scenario, first, seed_count, steps: int, repeat := true) -> Job {
+	args := make([]string, 6)
 	args[0] = "--seeds"
 	args[1] = scenario.name
 	args[2] = fmt.aprint(first)
 	args[3] = fmt.aprint(seed_count)
 	args[4] = fmt.aprint(steps)
+	args[5] = fmt.aprint(int(repeat))
 	return {args = args, scenario = scenario, name = scenario.name}
+}
+
+job_replay :: proc(paths: []string) -> Job {
+	args := make([dynamic]string)
+	append(&args, "--replay")
+	append(&args, ..paths)
+	return {args = args[:]}
+}
+
+// The saved scenarios, a few to a child, the longest first.
+saved_jobs :: proc() -> [dynamic]Job {
+	saved, _ := os.read_all_directory_by_path(SAVED_DIR, context.allocator)
+	files := make([dynamic]os.File_Info)
+	for file in saved {
+		if strings.has_suffix(file.name, ".txt") do append(&files, file)
+	}
+	slice.sort_by(files[:], proc(a, b: os.File_Info) -> bool { return a.size > b.size })
+	groups := make([][dynamic]string, (len(files) + SAVED_CHUNK - 1) / SAVED_CHUNK)
+	for file, i in files {
+		append(&groups[i % len(groups)], file.fullpath)
+	}
+	jobs := make([dynamic]Job)
+	for group in groups {
+		append(&jobs, job_replay(group[:]))
+	}
+	return jobs
+}
+
+// A replay that failed stopped at its file: the files after it go in a job of their own.
+saved_rest :: proc(job: Job) -> (Job, bool) {
+	paths := job.args[1:]
+	for path, i in paths {
+		if path != job.result.file do continue
+		if i + 1 == len(paths) do return {}, false
+		return job_replay(paths[i + 1:]), true
+	}
+	return {}, false
 }
 
 scenario_steps :: proc(scenario: ^Scenario) -> int {
@@ -383,42 +483,50 @@ scenario_steps :: proc(scenario: ^Scenario) -> int {
 
 fixed_run :: proc() -> int {
 	started := time.tick_now()
-	jobs: [dynamic]Job
+	jobs := a11y_off_jobs()
+	off_count := len(jobs)
 	for scenario in SCENARIOS {
 		for first := 1; first <= SEEDS; first += CHUNK {
-			append(&jobs, job_seeds(scenario, first, CHUNK, scenario_steps(scenario)))
+			// Once an app is enough to tell whether anything but the seed decides what happens.
+			job := job_seeds(scenario, first, CHUNK, scenario_steps(scenario), first == 1)
+			append(&jobs, job)
 		}
 	}
-	saved, _ := os.read_all_directory_by_path(SAVED_DIR, context.allocator)
-	for file in saved {
-		if !strings.has_suffix(file.name, ".txt") do continue
-
-		args := make([]string, 2)
-		args[0] = "--replay"
-		args[1] = file.fullpath
-		append(&jobs, Job{args = args, name = file.name})
+	seed_jobs := len(jobs) - off_count
+	saved_count := 0
+	for job in saved_jobs() {
+		saved_count += len(job.args) - 1
+		append(&jobs, job)
 	}
-	jobs_run(jobs[:])
 
 	failures := 0
 	totals: map[^Scenario]map[string]int
-	for job in jobs {
-		if job.scenario == nil {
-			if job.result.ok do continue
+	all_jobs: [dynamic]Job
+	for len(jobs) > 0 {
+		jobs_run(jobs[:])
+		append(&all_jobs, ..jobs[:])
+		rest: [dynamic]Job
+		for job in jobs {
+			if job.args[0] == "--a11y-off" do continue
+			if job.scenario == nil {
+				if job.result.ok do continue
 
-			failures += 1
-			fmt.printfln("FAIL saved %s: %s", job.name, job.result.failure)
-			fmt.printfln("     %s", job.result.detail)
-			continue
+				failures += 1
+				fmt.printfln("FAIL saved %s: %s", path_base(job.result.file), job.result.failure)
+				fmt.printfln("     %s", job.result.detail)
+				if next, more := saved_rest(job); more do append(&rest, next)
+				continue
+			}
+			if !job.result.ok {
+				failures += 1
+				failure_report(job)
+				continue
+			}
+			if job.scenario not_in totals do totals[job.scenario] = make(map[string]int)
+			reached := &totals[job.scenario]
+			for name, amount in job.result.counts do reached[name] += amount
 		}
-		if !job.result.ok {
-			failures += 1
-			failure_report(job)
-			continue
-		}
-		if job.scenario not_in totals do totals[job.scenario] = make(map[string]int)
-		reached := &totals[job.scenario]
-		for name, amount in job.result.counts do reached[name] += amount
+		jobs = rest
 	}
 
 	// A seed cut short by a failure reaches less.
@@ -441,12 +549,13 @@ fixed_run :: proc() -> int {
 			)
 		}
 	}
+	failures += a11y_off_report(all_jobs[:off_count])
 	elapsed := time.duration_seconds(time.tick_since(started))
 	fmt.printfln(
 		"vopr: %d apps, %d seeds, %d saved, %d steps, %d builds in %.1f s: %d failed",
 		len(SCENARIOS),
-		len(SCENARIOS) * SEEDS,
-		len(jobs) - len(SCENARIOS) * SEEDS / CHUNK,
+		seed_jobs * CHUNK,
+		saved_count,
 		steps,
 		builds,
 		elapsed,
@@ -454,6 +563,11 @@ fixed_run :: proc() -> int {
 	)
 	if failures > 0 do return 1
 	return 0
+}
+
+path_base :: proc(path: string) -> string {
+	slash := strings.last_index_any(path, "/\\")
+	return path[slash + 1:]
 }
 
 // Reduces and prints each failure; the same rule broken in the same app is reported once.
@@ -465,52 +579,95 @@ failure_report :: proc(job: Job) {
 
 	fmt.printfln("FAIL %s seed %d: %s", job.name, job.result.seed, job.result.failure)
 	fmt.printfln("     %s", job.result.detail)
-	reduce(job.scenario, job.result, int_arg(job.args[len(job.args) - 1]))
+	reduce(job.scenario, job.result, int_arg(job.args[4]))
 }
 
+// New seeds handed out to the cores as each comes free, each app in turn, until time is up.
 soak :: proc(args: []string) -> int {
-	seconds := 0.0
-	only: ^Scenario
+	Soak :: struct {
+		mutex:      sync.Mutex,
+		reporting:  sync.Mutex,
+		only:       ^Scenario,
+		seconds:    f64,
+		started:    time.Tick,
+		printed:    time.Tick,
+		next_seed:  int,
+		next_app:   int,
+		failures:   int,
+		totals:     map[string]int,
+	}
+	soak_state := Soak {
+		started = time.tick_now(),
+	}
 	for arg in args {
 		if scenario := scenario_find(arg); scenario != nil {
-			only = scenario
+			soak_state.only = scenario
 		} else {
-			seconds = f64(int_arg(arg))
+			soak_state.seconds = f64(int_arg(arg))
 		}
 	}
+	soak_state.printed = soak_state.started
+	soak_state.next_seed = int(time.time_to_unix(time.now())) % 1_000_000_000
+	fmt.printfln("vopr: new seeds from %d", soak_state.next_seed)
 
-	started := time.tick_now()
-	first := int(time.time_to_unix(time.now())) % 1_000_000_000
-	fmt.printfln("vopr: new seeds from %d", first)
-	failures := 0
-	totals: map[string]int
-	for seconds == 0 || time.duration_seconds(time.tick_since(started)) < seconds {
-		jobs: [dynamic]Job
-		for _ in 0 ..< 4 {
-			for scenario in SCENARIOS {
-				if only != nil && scenario != only do continue
-				append(&jobs, job_seeds(scenario, first, 8, scenario_steps(scenario) * 3))
-				first += 8
-			}
-		}
-		jobs_run(jobs[:])
-		for job in jobs {
-			for name, amount in job.result.counts do totals[name] += amount
-			totals["seeds"] += 8
-			if job.result.ok do continue
-
-			failures += 1
-			failure_report(job)
-		}
+	progress_print :: proc(soak_state: ^Soak) {
 		fmt.printfln(
 			"vopr: %d seeds, %d steps, %.0f s, %d failed",
-			totals["seeds"],
-			totals["steps"],
-			time.duration_seconds(time.tick_since(started)),
-			failures,
+			soak_state.totals["seeds"],
+			soak_state.totals["steps"],
+			time.duration_seconds(time.tick_since(soak_state.started)),
+			soak_state.failures,
 		)
 	}
-	if failures > 0 do return 1
+	work :: proc(soak_state: ^Soak) {
+		for {
+			sync.mutex_lock(&soak_state.mutex)
+			elapsed := time.duration_seconds(time.tick_since(soak_state.started))
+			if soak_state.seconds > 0 && elapsed >= soak_state.seconds {
+				sync.mutex_unlock(&soak_state.mutex)
+				return
+			}
+			scenario := soak_state.only
+			if scenario == nil {
+				scenario = SCENARIOS[soak_state.next_app % len(SCENARIOS)]
+				soak_state.next_app += 1
+			}
+			steps := scenario_steps(scenario) * 3
+			job := job_seeds(scenario, soak_state.next_seed, SOAK_CHUNK, steps, true)
+			soak_state.next_seed += SOAK_CHUNK
+			sync.mutex_unlock(&soak_state.mutex)
+
+			job.result = child_run(job.args)
+
+			if !job.result.ok {
+				// Reducing takes a while: the others go on meanwhile.
+				sync.mutex_lock(&soak_state.reporting)
+				failure_report(job)
+				sync.mutex_unlock(&soak_state.reporting)
+			}
+
+			sync.mutex_lock(&soak_state.mutex)
+			for name, amount in job.result.counts do soak_state.totals[name] += amount
+			soak_state.totals["seeds"] += SOAK_CHUNK
+			if !job.result.ok do soak_state.failures += 1
+			if time.duration_seconds(time.tick_since(soak_state.printed)) >= 5 {
+				soak_state.printed = time.tick_now()
+				progress_print(soak_state)
+			}
+			sync.mutex_unlock(&soak_state.mutex)
+		}
+	}
+	workers := make([dynamic]^thread.Thread)
+	for _ in 0 ..< os.get_processor_core_count() {
+		worker := thread.create_and_start_with_poly_data(&soak_state, work, runtime.default_context())
+		append(&workers, worker)
+	}
+	for worker in workers {
+		thread.join(worker)
+		thread.destroy(worker)
+	}
+	progress_print(&soak_state)
+	if soak_state.failures > 0 do return 1
 	return 0
 }
 
@@ -536,7 +693,7 @@ one :: proc(args: []string) -> int {
 	steps := scenario_steps(scenario)
 	if len(args) > 2 do steps = int_arg(args[2])
 
-	result := child_run({"--seeds", scenario.name, fmt.aprint(seed), "1", fmt.aprint(steps)})
+	result := child_run({"--seeds", scenario.name, fmt.aprint(seed), "1", fmt.aprint(steps), "1"})
 	if result.ok {
 		fmt.printfln("%s seed %d passes", scenario.name, seed)
 		names, _ := slice.map_keys(result.counts)

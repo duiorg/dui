@@ -62,6 +62,7 @@ render_transform :: proc(renderer: ^dui.Renderer, app: ^Transform_App) -> (pixel
 	)
 	ok: bool
 	pixels, w, _, ok = dui.texture_read(renderer, target)
+	image_digest(pixels, w)
 	expect(ok, "read")
 	if !ok do return make([]u8, SIZE * SIZE * 4, context.temp_allocator), SIZE
 	return

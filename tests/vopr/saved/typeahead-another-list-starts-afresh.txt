@@ -1,0 +1,5 @@
+# typeahead seed=1 platform=Mac size=520,460 motion=0 forced=false
+Click role=Option label="Black" at=58,47
+Type text="m"
+Click role=Option label="Avocado" at=77,48
+Type text="pe"

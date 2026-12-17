@@ -1,0 +1,6 @@
+# text_area seed=797489245 platform=Windows size=360,300 motion=0 forced=true
+Type text="milk"
+Type text=" "
+Key key=Z mods=Ctrl
+Key key=Left mods=Shift
+Compose text="日本"

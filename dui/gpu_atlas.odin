@@ -289,6 +289,7 @@ page_alloc :: proc(
 // What the page held before would show in the blank px around the cells.
 @(private)
 page_rows_clear :: proc(renderer: ^Renderer, atlas: ^Atlas, page: ^Shelf_Page, y, rows: i32) {
+	invariant(y >= 0 && rows >= 0 && y + rows <= page.size, "dui: cleared rows are outside the glyph page")
 	row_bytes := int(page.size * atlas_pixel_bytes(atlas))
 	if len(page.data) > 0 {
 		slice.zero(page.data[int(y) * row_bytes:][:int(rows) * row_bytes])
@@ -327,6 +328,8 @@ page_new :: proc(renderer: ^Renderer, atlas: ^Atlas, w, h: i32, limit: int) -> (
 	for page_size < need && page_size < ATLAS_SIZE {
 		page_size *= 2
 	}
+	invariant(page_size >= need, "dui: new glyph page is smaller than its cell")
+	invariant(page_size <= ATLAS_SIZE, "dui: new glyph page is larger than the atlas size")
 	texture := gpu_create_texture(renderer, page_size, page_size, atlas.format)
 	if texture == 0 do return 0, false
 
@@ -446,6 +449,7 @@ atlas_glyph_bucketed :: proc(
 		slot := &atlas.fast[fast_idx]
 		if slot.key == key && (slot.entry.page == NO_CELL || slot.entry.size != 0) {
 			if slot.entry.page == NO_CELL do return {}, false
+			invariant(int(slot.entry.page) < len(atlas.pages), "dui: fast glyph slot points past the glyph pages")
 			cached_page := &atlas.pages[slot.entry.page]
 			if cached_page.gen == slot.entry.gen {
 				if cached_page.last_frame != renderer.frame {
@@ -479,6 +483,7 @@ atlas_glyph_slow :: proc(
 			return {}, false
 		}
 
+		invariant(int(cached.page) < len(atlas.pages), "dui: cached glyph entry points past the glyph pages")
 		cached_page := &atlas.pages[cached.page]
 		if cached_page.gen == cached.gen {
 			cached_page.last_frame = renderer.frame
@@ -493,6 +498,9 @@ atlas_glyph_slow :: proc(
 	has_latest := false
 	if latest_key, found := atlas.latest[glyph_key]; found {
 		cached, has_cached := atlas.entries[latest_key]
+		if has_cached && cached.page != NO_CELL {
+			invariant(int(cached.page) < len(atlas.pages), "dui: latest glyph entry points past the glyph pages")
+		}
 		if has_cached && cached.page != NO_CELL && atlas.pages[cached.page].gen == cached.gen {
 			latest = cached
 			has_latest = true
@@ -544,7 +552,9 @@ atlas_glyph_slow :: proc(
 
 	page_idx, x, y := shelf_alloc(renderer, atlas, w, h) or_return
 
+	invariant(page_idx >= 0 && page_idx < len(atlas.pages), "dui: glyph page index is out of range")
 	page := &atlas.pages[page_idx]
+	invariant(x >= 0 && y >= 0 && x + w <= page.size && y + h <= page.size, "dui: glyph cell does not fit in its page")
 	raster_outline(renderer, page, outline, scale, shift_x, box.x0, box.y0, x, y, w, h)
 	page.last_frame = renderer.frame
 
@@ -559,6 +569,7 @@ atlas_glyph_slow :: proc(
 		offset_x = i16(box.x0),
 		offset_y = i16(box.y0),
 	}
+	invariant(int(entry.page) == page_idx && entry.gen == page.gen, "dui: glyph entry does not match its page")
 	atlas.entries[key] = entry
 	atlas.latest[glyph_key] = key
 	if len(atlas.fast) > 0 do atlas.fast[fast_idx] = {key, entry}
@@ -576,6 +587,8 @@ atlas_upload :: proc(renderer: ^Renderer, atlas: ^Atlas) {
 	for &page in atlas.pages {
 		if len(page.data) == 0 || page.dirty_y0 >= page.dirty_y1 do continue
 
+		invariant(page.texture != 0, "dui: dirty glyph page has no texture")
+		invariant(page.dirty_y0 >= 0 && page.dirty_y0 < page.dirty_y1 && page.dirty_y1 <= page.size, "dui: dirty rows are outside the glyph page")
 		rows := page.dirty_y1 - page.dirty_y0
 		first_dirty_byte := int(page.dirty_y0 * page.size * atlas_pixel_bytes(atlas))
 		first_dirty_pixel := &page.data[first_dirty_byte]

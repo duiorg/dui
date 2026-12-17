@@ -105,8 +105,10 @@ transform_begin :: proc(renderer: ^Renderer, command: Command) {
 }
 
 transform_end :: proc(renderer: ^Renderer) {
+	invariant(len(renderer.frames) > 0, "dui: transform ended without one open")
 	frame := pop(&renderer.frames)
 	if frame.warp {
+		invariant(len(renderer.groups) > 0, "dui: warped transform ended without its group")
 		flush(renderer)
 		pop(&renderer.groups)
 	}

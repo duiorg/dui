@@ -1,0 +1,34 @@
+# chat seed=797541695 platform=Mac size=900,640 motion=0 forced=false
+A11y_Press role=Button label="Hide sidebar" at=16,78 step=34
+Key key=B mods=Cmd step=40
+Click role=Button label="fast-t3code" at=43,47 step=43
+Click role=Button label="Refactor provider session lifecycle" at=82,52 step=56
+Type text="msg 56 " step=57
+Key key=Enter step=58
+Type text="msg 69 " step=70
+Key key=N mods=Cmd step=78
+Key key=Enter step=79
+Click role=Button label="Full access" at=34,20 burst=1 step=80
+Key key=Enter step=109
+Key key=Enter step=140
+Key key=N mods=Cmd step=141
+Type text="msg 141 " step=142
+Key key=D mods=Cmd step=143
+Key key=Enter step=144
+Click role=Button label="t3code" at=82,59 burst=1 step=149
+Click role=Button label="fast-t3code" at=42,45 step=153
+Click at=87,228 step=156
+Type text="call mum" burst=1 step=159
+Click role=Button label="Send" at=56,64 step=167
+Click at=6,504 burst=1 step=169
+Key key=D mods=Cmd step=170
+Wait ms=2542 step=171
+Click role=Button label="Add project" at=34,34 burst=1 step=172
+Click at=235,489 step=173
+Click at=466,22 step=174
+Click at=169,22 burst=1 step=175
+Key key=D mods=Cmd step=176
+Key key=B mods=Cmd step=177
+Click at=661,592 burst=1 step=178
+Click role=Button label="Branch" at=60,53 burst=1 step=179
+Click at=255,494 burst=1 step=180

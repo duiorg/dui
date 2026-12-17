@@ -1,0 +1,11 @@
+# pickers seed=797529633 platform=Windows size=520,360 motion=0 forced=true
+Click role=Combobox label="City" at=69,59 step=79
+Type text="👨\u200d👩\u200d👧" step=80
+A11y_Press role=Option label="Place 3" at=54,53 step=98
+A11y_Press role=Combobox label="City" at=44,16 step=99
+Press role=Combobox label="City" at=23,40 step=126
+Move role=Button label="Show City options" at=70,82 step=127
+Resize by=286,252 step=374
+Blur step=384
+Press role=Combobox label="City" at=25,51 step=408
+Release role=Combobox label="City" at=16,56 step=409

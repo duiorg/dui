@@ -1,0 +1,2 @@
+# table seed=5 platform=Windows size=620,460 motion=0 forced=false
+Resize by=738,188

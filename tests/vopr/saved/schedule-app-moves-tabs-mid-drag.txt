@@ -1,0 +1,4 @@
+# schedule seed=797499671 platform=Mac size=600,520 motion=0 forced=false
+Press role=Tab label="Notes" at=46,74
+Move role=Tab label="Trip" at=46,41
+App value=345991

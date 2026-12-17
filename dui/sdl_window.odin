@@ -28,6 +28,8 @@ Window :: struct {
 	secure_input:     bool,
 	a11y:             rawptr,
 	a11y_dirty:       bool,
+	// Build the accessibility tree with no assistive technology on: the app or a script reads it.
+	keep_a11y:        bool,
 	announce:         [dynamic]Announcement,
 	alt_alone:        bool,
 	selection:        Selection_Note,
@@ -573,6 +575,7 @@ window_apply :: proc(win: ^Window, out: ^Output) -> (again: bool) {
 @(private)
 window_collect :: proc(win: ^Window, out: ^Output) {
 	win.out = out
+	a11y_tree_sync(win)
 	if out.a11y_changed do sync.atomic_store(&win.a11y_dirty, true)
 	menubar_sync(win)
 	vibrancy_sync(win)
@@ -732,13 +735,8 @@ window_hit_test :: proc "c" (
 @(private)
 window_sync_secure :: proc(win: ^Window, out: ^Output) {
 	secure := win.ui.window_focused && out.ime.secure
-	if win.ui.window_focused && !secure && out.a11y_focus != 0 {
-		for node in out.a11y {
-			if node.id == out.a11y_focus {
-				secure = node.role == .Password_Field
-				break
-			}
-		}
+	if win.ui.window_focused && !secure {
+		secure = a11y_focus_password(win.ui)
 	}
 
 	if secure == win.secure_input do return

@@ -212,6 +212,7 @@ menu_layer_begin :: proc(
 		// Where the pointer was when it last showed.
 		menu_state.hover_id = 0
 		menu_state.pending = 0
+		if root do invariant(menu_state.sub == 0, "dui: newly shown menu has a submenu open")
 	}
 	menu_state.layer = layer_id
 	menu_state.separator = 0
@@ -232,7 +233,8 @@ menu_layer_begin :: proc(
 		false,
 	)
 
-	if len(ui.typeahead) > 0 && ui.time - ui.typeahead_time <= TYPEAHEAD_RESET {
+	typing := len(ui.typeahead) > 0 && ui.typeahead_owner == layer_id
+	if typing && ui.time - ui.typeahead_time <= TYPEAHEAD_RESET {
 		for &event in ui.events {
 			if event.kind == .Key && !event.handled && event.key == .Space && event.mods == {} {
 				event.handled = true
@@ -255,6 +257,7 @@ Menu_Exit :: enum u8 {
 
 @(private)
 menu_layer_end :: proc(ui: ^UI, menu_state: ^Menu_State) -> Menu_Exit {
+	invariant(top_menu(ui) == menu_state, "dui: menu layer ended is not the top menu")
 	layer_id := menu_state.layer
 
 	if ui.focus == layer_id {
@@ -701,6 +704,7 @@ menu_item_close :: proc(ui: ^UI, item: ^Menu_Item_Open) {
 		icon_child(ui, item.id, 4, .Chevron_Right, style.chevron_size, style.chevron)
 	}
 
+	invariant(ui.stack[len(ui.stack) - 1] == item.node, "dui: menu item ends a node it didn't open")
 	leave(ui)
 }
 
@@ -871,6 +875,7 @@ menu_item_end :: proc(ui: ^UI) {
 	ui.menu_item = item.outer
 
 	if item.native {
+		invariant(ui.inert > 0, "dui: native menu item ends with nothing inert")
 		ui.inert -= 1
 		leave(ui)
 		return
@@ -977,9 +982,12 @@ submenu_end :: proc(
 		return
 	}
 
+	invariant(len(ui.menus) >= 2, "dui: submenu ended without a parent menu")
 	sub_menu := top_menu(ui)
 	parent_menu := ui.menus[len(ui.menus) - 2]
+	invariant(sub_menu.layer == sub_id(parent_menu.sub, SUBMENU_LAYER_TAG), "dui: ended submenu is not the one its parent has open")
 	exit := menu_layer_end(ui, sub_menu)
+	invariant(top_menu(ui) != nil && top_menu(ui).layer == parent_menu.layer, "dui: submenu end left the wrong menu on top")
 	trigger_id := parent_menu.sub
 
 	switch exit {
@@ -1534,7 +1542,10 @@ menubar_end_proc :: proc(
 		ui.dirty = true
 	}
 
-	if bar.hidden_now do ui.inert -= 1
+	if bar.hidden_now {
+		invariant(ui.inert > 0, "dui: hidden menubar ends with nothing inert")
+		ui.inert -= 1
+	}
 
 	bar.focus_first = false
 	bar.move = 0

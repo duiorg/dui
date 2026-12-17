@@ -1,0 +1,3 @@
+# table seed=3 platform=Windows size=620,460 motion=0 forced=true
+Resize by=311,385
+Press role=Button label="Scroll right" at=52,46

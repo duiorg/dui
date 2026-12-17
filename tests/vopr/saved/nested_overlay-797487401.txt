@@ -1,0 +1,4 @@
+# nested_overlay seed=797487401 platform=Windows size=520,420 motion=0
+A11y_Press role=Menu_Item label="Edit" at=84,76
+Click role=Menu_Item label="File" at=83,64
+Key key=Escape

@@ -1,0 +1,4 @@
+# table seed=208 platform=Linux size=620,460 motion=0 forced=false
+Press role=Column_Header label="Name" at=73,26
+Move role=Button label="Remove" at=35,61
+A11y_Press role=Column_Header label="Name" at=71,82

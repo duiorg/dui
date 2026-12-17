@@ -1,0 +1,4 @@
+# typeahead seed=1 platform=Mac size=520,460 motion=0 forced=false
+Click role=Option label="Black" at=58,47
+Type text=" "
+Type text="b"

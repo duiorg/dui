@@ -289,6 +289,11 @@ text_edit_apply :: proc(text: ^[dynamic]u8, input: ^Text_Input, edit: Text_Edit)
 			input.selection = {lo + selected[0], lo + selected[1]}
 			input.marked = {lo, hi}
 		}
+
+		selection := input.selection
+		marked := input.marked
+		invariant(selection[0] <= selection[1] && selection[1] <= len(text), "dui: applied text selection is outside the text")
+		invariant(marked[0] <= marked[1] && marked[1] <= len(text), "dui: applied marked range is outside the text")
 	case .Unmark:
 		input.marked = {}
 	}

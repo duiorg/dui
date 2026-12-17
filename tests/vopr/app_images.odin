@@ -46,6 +46,14 @@ GALLERY_PAGES :: 4
 GALLERY_CELLS :: 12
 GALLERY_SIDE :: 90
 
+// Each page's badge; past the first, sizes no picture can have, which it must not take.
+GALLERY_BADGES := [GALLERY_PAGES]string {
+	`<svg viewBox="0 0 24 24"></svg>`,
+	`<svg viewBox="0 0 nan 24"></svg>`,
+	`<svg width="inf" height="24"></svg>`,
+	`<svg height="24" viewBox="0 0 1e30 1e-30"></svg>`,
+}
+
 Gallery_State :: struct {
 	page: int,
 }
@@ -73,6 +81,7 @@ gallery_app :: proc(ui: ^dui.UI, data: rawptr) {
 			if dui.button(ui, "Before").clicked do state.page = max(state.page - 1, 0)
 			if dui.button(ui, "After").clicked do state.page = min(state.page + 1, GALLERY_PAGES - 1)
 			dui.text(ui, fmt.tprintf("Page %d", state.page + 1))
+			_ = dui.svg(ui, GALLERY_BADGES[state.page], {height = dui.fixed(24), alt = "Badge"})
 		}
 		grid := dui.Box {
 			width  = dui.grow(),

@@ -9,6 +9,7 @@ import "core:math"
 ANIMATION := Scenario {
 	name = "animation",
 	size = {460, 300},
+	by_color = true,
 	motion = 1,
 	weights = #partial{
 		.Wait = 10,

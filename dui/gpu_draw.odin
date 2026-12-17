@@ -6,10 +6,12 @@ import sdl "libs/sdl3"
 
 Draw_Host :: proc(renderer: ^Renderer, rect_px: Rect, density: f32, user: rawptr)
 
+// A command as a frame drew it. Its text and gradient point into that frame's memory, gone the
+// next frame: the copies at copy_at in the renderer's text or gradients stay.
 @(private)
 Prev_Cmd :: struct {
-	hash: u64,
-	rect: [4]f32, // device px: x0, y0, x1, y1
+	command: Command,
+	copy_at: int,
 }
 
 Renderer :: struct {
@@ -29,6 +31,18 @@ Renderer :: struct {
 	main_scissor:   [4]f32,
 	prev_cmds:      [dynamic]Prev_Cmd,
 	cur_cmds:       [dynamic]Prev_Cmd,
+	// Where each command may draw, device px x0, y0, x1, y1.
+	prev_bounds:    [dynamic][4]f32,
+	cur_bounds:     [dynamic][4]f32,
+	prev_text:      [dynamic]u8,
+	cur_text:       [dynamic]u8,
+	prev_gradients: [dynamic]Gradient,
+	cur_gradients:  [dynamic]Gradient,
+	// This frame built cur_cmds anew; otherwise it updated prev_cmds in place.
+	cmds_rebuilt:   bool,
+	// How much text and how many gradients prev_cmds held when it was last rebuilt.
+	text_kept:      int,
+	gradients_kept: int,
 	prev_valid:     bool,
 	prev_w:         u32,
 	prev_h:         u32,
@@ -38,6 +52,8 @@ Renderer :: struct {
 	prev_emoji_gen: u32,
 	screen_valid:   bool,
 	frame_skipped:  bool,
+	// Frames drawn only where they changed: tests check that damage tracking is used.
+	partial_frames: int,
 	frame_w:        u32,
 	frame_h:        u32,
 	ramps:          Ramps,
@@ -274,6 +290,10 @@ push_texture :: proc(
 	}
 
 	slot := batch_slot(&renderer.batch, texture)
+	invariant(
+		int(slot) < renderer.batch.current.used && renderer.batch.current.textures[slot] == texture,
+		"dui: texture slot does not hold its texture",
+	)
 	instance := Instance {
 		rect       = {rect.x, rect.y, rect.w, rect.h},
 		radii      = radius,

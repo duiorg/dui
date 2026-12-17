@@ -1,0 +1,3 @@
+# host seed=1 platform=Mac size=360,200 motion=0 forced=false
+App value=13184
+App value=718225

@@ -1,0 +1,38 @@
+# chat seed=797473217 platform=Windows size=900,640 motion=0
+Type text="msg 4 "
+Key key=Enter
+Key key=N mods=Ctrl
+A11y_Press role=Button label="New thread" at=38,71
+Type text="msg 31 "
+Key key=Enter
+Click role=Button label="acme-api" at=23,34
+Key key=N mods=Ctrl
+Type text="msg 65 "
+Key key=Enter
+Click role=Group label="Close sidebar" at=24,30
+Resize by=1207,605
+Click role=Button label="Glyph atlas for HiDPI text" at=61,65 burst=1
+Wait ms=64
+Click role=Button label="Build" at=78,23
+Wait ms=28
+Click role=Button label="msg 31" at=66,41
+Key key=N mods=Ctrl
+Click role=Button label="New thread" nth=1 at=32,26
+Key key=D mods=Ctrl
+Wait ms=48
+Move role=Button label="Plan" at=25,32
+A11y_Press role=Button label="acme-api" at=70,78
+A11y_Press role=Button label="Plan" at=84,84
+Wait ms=112
+Press role=Button label="Glyph atlas for HiDPI text" at=67,34
+Release
+Type text="msg 102 "
+Click role=Button label="Local" at=62,50
+Wait ms=1924 burst=1
+Click role=Button label="Port sidebar to raylib" at=68,45
+Press at=149,232 burst=1
+Release
+Wait ms=88 burst=1
+Key key=Enter
+Wait ms=3960
+Resize by=1012,822

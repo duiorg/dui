@@ -1,0 +1,4 @@
+# settings seed=492 platform=Windows size=660,560 motion=0 forced=false
+Press role=Option label="urgent" at=50,83
+Move role=Button label="Show City options" at=36,80
+Wait ms=25

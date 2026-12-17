@@ -1,0 +1,20 @@
+# chat seed=797466745 platform=Windows size=900,640 motion=0
+Click role=Button label="t3code" at=83,52
+Click role=Button label="Port sidebar to raylib" at=54,70
+Type text="msg 11 "
+Key key=Enter
+Click role=Button label="Show sidebar" at=60,20
+Click role=Button label="Settings" at=67,30
+Click role=Group label="Close sidebar" at=16,42 burst=1
+Click role=Button label="t3code" at=82,34
+Click role=Scroll_Area label="Conversation" at=59,82 burst=1
+Click role=Button label="Supervised" at=47,26
+Wait ms=2767
+Click role=Text_Area label="Message" at=57,19
+Type text="msg 122 "
+Key key=Enter
+Click role=Button label="Fix composer losing focus on thread switch" at=80,42
+Type text="b" burst=1
+Key key=Enter
+Resize by=730,262
+Key key=D mods=Ctrl

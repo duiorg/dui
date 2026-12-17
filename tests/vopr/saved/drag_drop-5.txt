@@ -1,0 +1,4 @@
+# drag_drop seed=5 platform=Windows size=600,320 motion=0
+Press role=Group label="Item 11" at=73,42
+App value=1048576
+Move role=Button label="Close" at=60,80

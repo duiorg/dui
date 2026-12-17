@@ -338,6 +338,7 @@ push_undo :: proc(edit: ^Edit_Ctx, kind: Edit_Kind) {
 @(private)
 ec_splice :: proc(edit: ^Edit_Ctx, lo, hi: int, insert: string) {
 	edit_state := edit.state
+	invariant(len(edit_state.undo) > 0, "dui: edited text with no undo step")
 	removed := ec_text(edit)[lo:hi]
 	step := &edit_state.undo[len(edit_state.undo) - 1]
 
@@ -406,6 +407,18 @@ undo_trim :: proc(edit_state: ^Edit_State) {
 		edit_state.undo_bytes -= undo_step_bytes(&edit_state.undo[0])
 		undo_step_free(&edit_state.undo[0])
 		ordered_remove(&edit_state.undo, 0)
+	}
+
+	invariant(len(edit_state.undo) <= UNDO_LIMIT, "dui: undo history is over its limit")
+	when DUI_ASSERTS {
+		history_bytes := 0
+		for &step in edit_state.undo {
+			history_bytes += undo_step_bytes(&step)
+		}
+		for &step in edit_state.redo {
+			history_bytes += undo_step_bytes(&step)
+		}
+		invariant(history_bytes == edit_state.undo_bytes, "dui: undo byte count disagrees with the history")
 	}
 }
 
@@ -510,6 +523,7 @@ ec_replace :: proc(edit: ^Edit_Ctx, lo, hi: int, insert: string, kind: Edit_Kind
 
 	edit.state.anchor = lo + len(text)
 	edit.state.head = edit.state.anchor
+	invariant(edit.state.head <= len(ec_text(edit)), "dui: caret after a replacement is outside the text")
 	edit.state.last_head = edit.state.head
 	edit.state.has_goal = false
 	edit.state.upstream = false
@@ -571,6 +585,15 @@ ec_ranges :: proc(edit: ^Edit_Ctx) -> [][2]int {
 
 	if len(ranges) == 0 do return single
 
+	when DUI_ASSERTS {
+		text_len := len(ec_text(edit))
+		last_end := 0
+		for range in ranges {
+			invariant(range[0] >= last_end, "dui: text ranges are out of order")
+			invariant(range[0] <= range[1] && range[1] <= text_len, "dui: text range is outside the text")
+			last_end = range[1]
+		}
+	}
 	return ranges[:]
 }
 
@@ -1262,6 +1285,8 @@ ec_undo :: proc(edit: ^Edit_Ctx) {
 	append(&edit_state.redo, step)
 
 	ec_set_caret(edit, step.before)
+	invariant(edit_state.anchor >= 0 && edit_state.anchor <= len(ec_text(edit)), "dui: undone caret anchor is outside the text")
+	invariant(edit_state.head >= 0 && edit_state.head <= len(ec_text(edit)), "dui: undone caret head is outside the text")
 	edit_state.undo_hash = hash_string(ec_text(edit))
 	edit_state.last_kind = .None
 	edit.changed = true
@@ -1287,6 +1312,8 @@ ec_redo :: proc(edit: ^Edit_Ctx) {
 	append(&edit_state.undo, step)
 
 	ec_set_caret(edit, step.after)
+	invariant(edit_state.anchor >= 0 && edit_state.anchor <= len(ec_text(edit)), "dui: redone caret anchor is outside the text")
+	invariant(edit_state.head >= 0 && edit_state.head <= len(ec_text(edit)), "dui: redone caret head is outside the text")
 	edit_state.undo_hash = hash_string(ec_text(edit))
 	edit_state.last_kind = .None
 	edit.changed = true
@@ -1635,6 +1662,7 @@ ec_drop_text :: proc(edit: ^Edit_Ctx, lo, hi, at: int, copy_text: bool) {
 	ec_splice(edit, at, at, moved)
 	edit.state.anchor = at
 	edit.state.head = at + len(moved)
+	invariant(edit.state.head <= len(ec_text(edit)), "dui: dropped text selection is outside the text")
 	edit.state.last_head = edit.state.head
 	edit.state.has_goal = false
 	edit.state.upstream = false
@@ -1774,7 +1802,14 @@ field_a11y_lines :: proc(ui: ^UI, node: ^Node, value: string) -> []A11y_Line {
 
 	origin_x, origin_y, _ := field_origin(node, field_draw)
 	lines := make([]A11y_Line, len(text_layout.lines), ui.temp)
+	// Lines of one paragraph share its shape, whose clusters the walk passes in order.
+	walked_para := -1
+	cluster_idx := 0
 	for line, line_idx in text_layout.lines {
+		if line.para_start != walked_para {
+			walked_para = line.para_start
+			cluster_idx = 0
+		}
 		end := len(value)
 		if line_idx + 1 < len(text_layout.lines) {
 			end = text_layout.lines[line_idx + 1].start
@@ -1787,9 +1822,21 @@ field_a11y_lines :: proc(ui: ^UI, node: ^Node, value: string) -> []A11y_Line {
 			char := A11y_Char {
 				len = u8(min(next - at, 255)),
 			}
-			if at < line.end {
-				a := offset_x(line, at)
-				b := offset_x(line, min(next, line.end), true)
+			if at < line.end && is_bidi(line) {
+				// A caret where the direction turns stands at one run's edge: take where the grapheme is drawn.
+				spans := range_spans(text_layout, line_idx, at, min(next, line.end), ui.temp)
+				// Split across runs, a grapheme is where its first character is drawn.
+				if len(spans) > 1 {
+					_, first_size := utf8.decode_rune_in_string(value[at:])
+					spans = range_spans(text_layout, line_idx, at, at + first_size, ui.temp)
+				}
+				if len(spans) > 0 {
+					char.x = spans[0][0] - line.x
+					char.w = spans[len(spans) - 1][1] - spans[0][0]
+				}
+			} else if at < line.end {
+				a := offset_x_forward(line, at, &cluster_idx)
+				b := offset_x_forward(line, min(next, line.end), &cluster_idx)
 				char.x = min(a, b) - line.x
 				char.w = abs(b - a)
 			} else {
@@ -1805,6 +1852,16 @@ field_a11y_lines :: proc(ui: ^UI, node: ^Node, value: string) -> []A11y_Line {
 			end   = i32(end),
 			rect  = {left, origin_y + line.y, line.width, text_layout.line_h},
 			chars = chars[:],
+		}
+	}
+
+	when DUI_ASSERTS {
+		invariant(lines[0].start == 0, "dui: field a11y lines don't start at the start of the value")
+		for line, line_idx in lines {
+			invariant(line.start <= line.end, "dui: field a11y line ends before it starts")
+			if line_idx > 0 {
+				invariant(line.start == lines[line_idx - 1].end, "dui: field a11y lines don't tile the value")
+			}
 		}
 	}
 
@@ -2308,6 +2365,8 @@ field_core :: proc(
 
 	edit_state.anchor = rune_floor(string(buffer[:]), edit_state.anchor)
 	edit_state.head = rune_floor(string(buffer[:]), edit_state.head)
+	edit_state.drag_a = rune_floor(string(buffer[:]), edit_state.drag_a)
+	edit_state.drag_b = rune_floor(string(buffer[:]), edit_state.drag_b)
 	if fresh {
 		edit_state.anchor = len(buffer)
 		edit_state.head = len(buffer)
@@ -2405,6 +2464,12 @@ field_core :: proc(
 	if !focused && edit_state.was_focused && !edit_state.menu_open {
 		ec_end_compose(&edit, true)
 		committed = string(buffer[:]) != string(edit_state.original[:])
+	}
+	// A drag ends with the focus: the release that would end it goes unseen.
+	if !focused && edit_state.drag_mode != 0 {
+		if edit_state.drag_mode == 6 do drag_out_end(ui, .None)
+		edit_state.drag_mode = 0
+		edit_state.drop_at = -1
 	}
 
 	edit_state.keep_sel = false
@@ -2582,6 +2647,8 @@ field_core :: proc(
 				edit_state.drag_a = edit_state.anchor
 				edit_state.drag_b = edit_state.head
 			} else if shift && edit_state.granularity > 1 {
+				invariant(edit_state.drag_a <= len(ec_text(&edit)), "dui: field drag start is outside the text")
+				invariant(edit_state.drag_b <= len(ec_text(&edit)), "dui: field drag end is outside the text")
 				unit_start, unit_end := ec_unit(&edit, offset, edit_state.granularity)
 				if offset < edit_state.drag_a {
 					edit_state.anchor = edit_state.drag_b
@@ -2643,7 +2710,9 @@ field_core :: proc(
 			}
 
 			pos := pointer_local(ui, id)
+			// Without a platform to take it, a drag out of the window stays the field's until let go.
 			if edit_state.drag_mode == 6 &&
+			   ui.host.os_drag &&
 			   (pos.x < 0 || pos.y < 0 || pos.x >= ui.size.x || pos.y >= ui.size.y) {
 				lo, hi := sel_range(edit_state)
 				drag_out_leave(ui, ec_text(&edit)[lo:hi], previous.rect)
@@ -2731,6 +2800,8 @@ field_core :: proc(
 					edit_state.upstream = upstream
 					edit_state.after = false
 				case 2, 3:
+					invariant(edit_state.drag_a <= len(text), "dui: field drag start is outside the text")
+					invariant(edit_state.drag_b <= len(text), "dui: field drag end is outside the text")
 					unit_start, unit_end := ec_unit(&edit, offset, edit_state.drag_mode)
 					if offset < edit_state.drag_a {
 						edit_state.anchor = edit_state.drag_b
@@ -2802,6 +2873,10 @@ field_core :: proc(
 				}
 
 				clear(&edit_state.compose)
+				if edit_state.drag_mode == 6 {
+					drag_out_end(ui, .None)
+					edit_state.drop_at = -1
+				}
 				edit_state.drag_mode = 0
 				lo, hi := sel_range(edit_state)
 
@@ -2922,6 +2997,8 @@ field_core :: proc(
 	shown_focus := focused || edit_state.menu_open
 
 	text := ec_text(&edit)
+	invariant(edit_state.anchor >= 0 && edit_state.anchor <= len(text), "dui: field caret anchor is outside the text")
+	invariant(edit_state.head >= 0 && edit_state.head <= len(text), "dui: field caret head is outside the text")
 	lo, hi := sel_range(edit_state)
 	display := ec_display(&edit, text)
 	compose_lo := 0
@@ -2938,9 +3015,14 @@ field_core :: proc(
 
 		compose_lo = len(before)
 		compose_hi = compose_lo + len(middle)
+		invariant(edit_state.compose_at >= 0 && edit_state.compose_at <= len(compose), "dui: compose caret is outside the marked text")
 		caret = compose_lo + len(ec_display(&edit, compose[:edit_state.compose_at]))
 		anchor = caret
 	}
+
+	invariant(compose_lo <= compose_hi && compose_hi <= len(display), "dui: marked range is outside the drawn text")
+	invariant(caret >= 0 && caret <= len(display), "dui: drawn caret is outside the drawn text")
+	invariant(anchor >= 0 && anchor <= len(display), "dui: drawn anchor is outside the drawn text")
 
 	upstream := edit_state.upstream && compose_hi == compose_lo
 	after := edit_state.after && compose_hi == compose_lo && !password
@@ -3384,6 +3466,8 @@ selectable_text :: proc(ui: ^UI, node_idx: i32, result: Result, menu: bool) {
 	text := nt.text
 	selection.anchor = min(selection.anchor, len(text))
 	selection.head = min(selection.head, len(text))
+	selection.drag_a = min(selection.drag_a, len(text))
+	selection.drag_b = min(selection.drag_b, len(text))
 	previous, ok := prev_get(ui, node.id)
 
 	result := result
@@ -3514,6 +3598,11 @@ selectable_text :: proc(ui: ^UI, node_idx: i32, result: Result, menu: bool) {
 	if !result.focused && !keep && !selection.menu_open {
 		selection.anchor = selection.head
 	}
+
+	invariant(selection.anchor >= 0 && selection.anchor <= len(text), "dui: text selection anchor is outside the text")
+	invariant(selection.head >= 0 && selection.head <= len(text), "dui: text selection head is outside the text")
+	invariant(selection.drag_a >= 0 && selection.drag_a <= len(text), "dui: text selection drag start is outside the text")
+	invariant(selection.drag_b >= 0 && selection.drag_b <= len(text), "dui: text selection drag end is outside the text")
 
 	// On Linux the selection is the PRIMARY selection, for a middle click to paste.
 	if result.focused && ui.host.platform == .Linux && ui.host.primary_set != nil {

@@ -1,0 +1,6 @@
+# typeahead seed=1 platform=Mac size=520,460 motion=0 forced=false
+Click role=Option label="Banana" at=50,50
+Type text="c"
+Click role=Button label="Pick" at=50,50
+Key key=Down
+Key key=Space

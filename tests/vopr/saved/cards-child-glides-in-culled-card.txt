@@ -1,0 +1,20 @@
+# cards seed=797495517 platform=Mac size=640,500 motion=1 forced=false
+App value=953681
+App value=327400
+Click role=Button label="Remove Canyon 3" at=17,77
+App value=709864
+App value=218129
+Resize by=357,522 burst=1
+Click role=Button label="Remove Meadow 1" at=21,30
+Click role=Button label="Shuffle" at=17,16
+Move role=Button label="Shuffle" at=19,32 burst=1
+Key key=Tab mods=Shift
+Wait ms=54
+Resize by=277,213
+Wait ms=79
+Click role=Button label="Remove Lagoon 4" at=74,63
+Click role=Button label="Remove Delta 6" at=46,69
+App value=868570
+Wait ms=24
+Wheel role=Button label="Harbor 8" at=26,61 by=0,-268 value=1
+Wheel role=Button label="Summit 2" at=28,60 by=0,254

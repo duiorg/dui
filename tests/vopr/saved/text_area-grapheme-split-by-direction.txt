@@ -1,0 +1,5 @@
+# text_area seed=797490130 platform=Windows size=360,300 motion=0 forced=true
+Type text="two words"
+Type text="🏽" burst=1
+Key key=Home burst=1
+Type text="שלום" burst=1

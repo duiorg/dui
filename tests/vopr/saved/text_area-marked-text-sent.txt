@@ -1,0 +1,3 @@
+# text_area seed=1 platform=Mac size=360,300 motion=0
+Compose text="milk"
+Compose text="n"

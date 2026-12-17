@@ -1,0 +1,11 @@
+# settings seed=797529691 platform=Mac size=660,560 motion=0 forced=false
+Resize by=451,328 step=14
+App value=778525 step=56
+App value=921180 step=72
+App value=494443 step=119
+App value=686778 step=141
+App value=345098 step=194
+Wheel at=300,147 by=0,-400 step=196
+Press role=Listbox label="Tags" at=57,79 step=207
+Move at=337,295 step=210
+A11y_Press role=Option label="work" at=29,73 step=211

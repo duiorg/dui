@@ -1,0 +1,4 @@
+# schedule seed=359 platform=Windows size=600,520 motion=0 forced=true
+Click role=Button label="Close Trip" at=71,22
+Press role=Tab label="Alarm" at=21,68
+App value=191773

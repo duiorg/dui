@@ -95,6 +95,7 @@ saved_scroll_apply :: proc(ui: ^UI, key: Id, scroll_state: ^Scroll_State, max_sc
 @(private)
 saved_parse :: proc(ui: ^UI, data: string) {
 	saved := &ui.saved
+	invariant(!saved.on, "dui: saved state parsed twice")
 	saved.on = true
 	saved.scrolls = make(map[Id]Vec2, 16)
 	saved.rows = make(map[Id]Saved_Row, 4)

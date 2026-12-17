@@ -120,6 +120,9 @@ transform_matrix :: proc(t: Transform, rect: Rect) -> (m: Mat3, back: bool) {
 
 	// Acting on the plane z = 0, seen from the front: rows and columns x, y and w.
 	m = {full[0], full[1], full[3], full[4], full[5], full[7], full[12], full[13], full[15]}
+	if t.mat == {} && t.perspective <= 0 {
+		invariant(mat3_affine(m), "dui: transform without perspective is not affine")
+	}
 	// The inverse's z scale is det(m) / det(full).
 	back = t.backface_hidden && mat3_det(m) * mat4_det(full) < 0
 	return m, back

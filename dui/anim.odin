@@ -280,6 +280,10 @@ motion_step :: proc(ui: ^UI, motion: ^Motion, timing: Timing) -> f32 {
 
 @(private)
 tween_values :: proc(ui: ^UI, motion: ^Motion, from, to, shown, target: []f32, timing: Timing) {
+	invariant(len(from) == len(target), "dui: tween from and target differ in length")
+	invariant(len(to) == len(target), "dui: tween to and target differ in length")
+	invariant(len(shown) == len(target), "dui: tween shown and target differ in length")
+
 	changed := false
 	for value_idx in 0 ..< len(target) {
 		if target[value_idx] != to[value_idx] {
@@ -310,6 +314,10 @@ tween_values :: proc(ui: ^UI, motion: ^Motion, from, to, shown, target: []f32, t
 
 @(private)
 snap_values :: proc(motion: ^Motion, from, to, shown, target: []f32) {
+	invariant(len(from) == len(target), "dui: tween from and target differ in length")
+	invariant(len(to) == len(target), "dui: tween to and target differ in length")
+	invariant(len(shown) == len(target), "dui: tween shown and target differ in length")
+
 	copy(from, target)
 	copy(to, target)
 	copy(shown, target)
@@ -457,7 +465,10 @@ presence_end :: proc(
 ) {
 	if !ok do return
 
-	if !open do ui.inert -= 1
+	if !open {
+		ui.inert -= 1
+		invariant(ui.inert >= 0, "dui: inert count went negative")
+	}
 	leave(ui)
 }
 
@@ -720,6 +731,41 @@ Box_Motion :: struct {
 	to:      Visual,
 	shown:   Visual,
 	motions: [Transition_Property]Motion,
+	box:     Id,
+	// Built last with its hover, pressed or focus look, which it may be about to leave.
+	looked:  bool,
+}
+
+BOX_MOTION_TAG :: 0x7a45
+
+// Whether the box, or one inside it, is on its way to a new look or may start for one.
+@(private)
+box_gliding :: proc(ui: ^UI, id: Id) -> bool {
+	if ui.box_motion_count == 0 do return false
+
+	if ui.glide_frame != ui.frame {
+		ui.glide_frame = ui.frame
+		clear(&ui.glide_ids)
+		for _, entry in ui.states {
+			if entry.type != Box_Motion do continue
+
+			box_motion := (^Box_Motion)(entry.data)
+			gliding := box_motion.looked
+			for motion in box_motion.motions {
+				gliding ||= motion.moving
+			}
+			if !gliding do continue
+
+			holder := box_motion.box
+			for _ in 0 ..< MAX_CHAIN_DEPTH {
+				if holder == 0 || holder in ui.glide_ids do break
+				ui.glide_ids[holder] = true
+				previous := prev_get(ui, holder) or_break
+				holder = previous.parent
+			}
+		}
+	}
+	return id in ui.glide_ids
 }
 
 @(private)
@@ -867,7 +913,7 @@ resolve_look_ptr :: proc(
 		return look_text
 	}
 
-	motion_id := sub_id(id, 0x7a45)
+	motion_id := sub_id(id, BOX_MOTION_TAG)
 	existing := peek_state(ui, motion_id, Box_Motion) if ui.box_motion_count > 0 else nil
 
 	// Resting interactive box with no explicit transition and no active motion: zero state allocation!
@@ -913,6 +959,8 @@ resolve_look_ptr :: proc(
 
 	box_motion, fresh := get_state(ui, motion_id, Box_Motion)
 	if fresh do ui.box_motion_count += 1
+	box_motion.box = id
+	box_motion.looked = hovered || pressed || focused
 	// If this box existed last frame in resting state without a Box_Motion state, seed from resting
 	// so the transition from resting -> hovered/pressed/focused eases smoothly.
 	if fresh && !has_transition && prev_find(ui, id) >= 0 {

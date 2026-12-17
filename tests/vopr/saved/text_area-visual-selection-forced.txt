@@ -1,0 +1,10 @@
+# text_area seed=797492005 platform=Windows size=360,300 motion=0 forced=true
+Type text="two words"
+Key key=Page_Up burst=1
+Type text="שלום"
+Key key=Right
+Key key=Left mods=Shift
+Type text="é"
+Compose text="1"
+Key key=Enter
+Key key=Up mods=Shift

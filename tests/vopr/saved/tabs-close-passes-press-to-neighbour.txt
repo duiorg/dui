@@ -1,0 +1,5 @@
+# tabs seed=797487707 platform=Windows size=640,320 motion=0
+Press role=Tab label="Account" at=43,37 burst=1
+Move at=527,24
+Key key=Backspace
+Release role=Button label="Close Password" at=18,69

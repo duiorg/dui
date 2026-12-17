@@ -40,6 +40,7 @@ NESTED_OVERLAY := Scenario {
 		{"items picked", 22},
 		{"escapes", 27},
 		{"shortcuts held back", 14},
+		{"folded from inside", 1},
 	},
 }
 
@@ -53,13 +54,17 @@ OVERLAY_LABELS := []string {
 	"Beta",
 	"Yes",
 	"Shortcut",
+	"Save",
+	"Old",
+	"Undo",
 }
 
 Overlay_State :: struct {
-	dialog: bool,
-	inner:  bool,
-	counts: [16]int,
-	name:   strings.Builder,
+	dialog:   bool,
+	inner:    bool,
+	advanced: bool,
+	counts:   [16]int,
+	name:     strings.Builder,
 }
 
 Overlay_Model :: struct {
@@ -95,6 +100,17 @@ overlay_app :: proc(ui: ^dui.UI, data: rawptr) {
 			if dui.submenu(ui, "More") do item(ui, state, "Deep")
 		}
 		if dui.button(ui, "Open dialog").clicked do state.dialog = true
+		if dui.menubar(ui) {
+			if dui.menubar_menu(ui, "File") {
+				item(ui, state, "Save")
+				if dui.submenu(ui, "Recent") do item(ui, state, "Old")
+			}
+			if dui.menubar_menu(ui, "Edit") do item(ui, state, "Undo")
+		}
+		// The button folds the disclosure it is in.
+		if dui.disclosure(ui, "Advanced", &state.advanced) {
+			if dui.button(ui, "Fold").clicked do state.advanced = false
+		}
 		if dui.dialog(ui, &state.dialog, {title = "Settings", no_close = true}) {
 			tap(ui, state, "Inside")
 			if dui.menu(ui, dui.menu_button(ui, "Choose")) {
@@ -180,7 +196,10 @@ overlay_predict :: proc(run: ^Run, action: Action, effect: Effect) {
 	if !has_click do return
 
 	if clicked.role == .Menu_Item {
-		if clicked.label == "More" do return
+		switch clicked.label {
+		case "More", "Recent", "File", "Edit":
+			return
+		}
 
 		overlay_count(&model.counts, clicked.label)
 		model.picked = true
@@ -208,6 +227,8 @@ overlay_predict :: proc(run: ^Run, action: Action, effect: Effect) {
 		model.returned_to = model.opener
 	case "Actions", "Choose":
 		count(run, "menus opened")
+	case "Fold":
+		count(run, "folded from inside")
 	}
 	overlay_count(&model.counts, clicked.label)
 }
@@ -240,6 +261,8 @@ overlay_check :: proc(run: ^Run, world: ^World) {
 	)
 
 	menus := overlay_menus(world)
+	// One step opens a menu, never its submenu along with it.
+	if model.menus == 0 do check(run, menus <= 1, "a menu opens on its own", "%d are open", menus)
 	if model.picked do check(run, menus == 0, "picking an item closes the menus", "%d are open", menus)
 	if model.escaped && model.menus > 0 {
 		check(

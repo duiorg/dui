@@ -1,0 +1,6 @@
+# cards seed=222 platform=Mac size=640,500 motion=1 forced=false
+Click role=Checkbox label="Three columns" at=81,82
+Resize by=563,421
+Click role=Checkbox label="Three columns" at=67,24
+Wheel at=338,207 by=0,-282
+Wait ms=34

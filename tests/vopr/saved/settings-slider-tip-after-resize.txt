@@ -1,0 +1,4 @@
+# settings seed=797515056 platform=Linux size=660,560 motion=0 forced=false
+Click role=Slider label="Volume" at=81,29
+Resize by=320,440 burst=1
+Click at=150,195

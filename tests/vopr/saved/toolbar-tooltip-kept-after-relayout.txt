@@ -1,0 +1,5 @@
+# toolbar seed=318 platform=Mac size=640,480 motion=0 forced=false
+Move role=Button label="Help" at=52,56
+Wait ms=1425 burst=1
+A11y_Press role=Button label="Save" at=74,72
+Resize by=263,416 burst=1

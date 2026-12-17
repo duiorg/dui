@@ -1,0 +1,9 @@
+# typeahead seed=797488687 platform=Mac size=520,460 motion=0 forced=false
+Key key=Tab burst=1
+Type text="p"
+Wait ms=800
+Type text="c"
+A11y_Press role=Tree_Item label="src" at=21,21
+Type text="m"
+A11y_Press role=Option label="Durian" at=84,24
+Type text="m"

@@ -194,6 +194,7 @@ host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 		wake                = wake_tramp,
 		substitutions_panel = substitutions_panel_tramp,
 		native_menus        = ODIN_OS == .Darwin && !config.drawn_menus && !host.script.active,
+		os_drag             = ODIN_OS == .Darwin,
 	}
 	window_clipboard(&dui_host)
 	ui_init(&host.ui, dui_host)
@@ -589,6 +590,7 @@ extra_frames :: proc(host: ^Sdl_Host) {
 	}
 	for extra_idx := len(host.windows) - 1; extra_idx >= 0; extra_idx -= 1 {
 		extra := host.windows[extra_idx]
+		invariant(extra.main == host, "dui: extra window points at another main host")
 		if extra.win.closed {
 			ordered_remove(&host.windows, extra_idx)
 			extra_close(extra)
@@ -749,6 +751,11 @@ frame :: proc(host: ^Sdl_Host) {
 	frame_start := sdl.GetTicksNS()
 	defer host.slowest_ns = max(host.slowest_ns, sdl.GetTicksNS() - frame_start)
 	busy := host.config.busy != nil && host.config.busy(&host.ui, host.data)
+	host.win.keep_a11y = host.config.keep_a11y_tree
+	when DUI_TEST {
+		script_host := host.main if host.main != nil else host
+		host.win.keep_a11y ||= script_host.script.active
+	}
 	window_frame_begin(&host.win, busy)
 
 	window_width, window_height: i32

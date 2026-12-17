@@ -1,0 +1,6 @@
+# nested_overlay seed=797488183 platform=Mac size=520,420 motion=0 forced=false
+A11y_Press role=Button label="Behind" at=38,16
+Key key=Tab
+Key key=Up
+A11y_Press role=Menu_Item label="File" at=35,81
+Key key=Escape burst=1

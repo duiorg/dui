@@ -124,7 +124,8 @@ def tidy [vm: string] {
 
 def install-nu [vm: string] {
 	^tart exec $vm mkdir -p $"($HOME)/bin"
-	^cat (which nu | get path.0) | ^tart exec -i $vm sh -c $"cat > ($HOME)/bin/nu && chmod +x ($HOME)/bin/nu"
+	# The running binary: the nu on PATH may be a mise shim, which runs mise in the guest.
+	^cat $nu.current-exe | ^tart exec -i $vm sh -c $"cat > ($HOME)/bin/nu && chmod +x ($HOME)/bin/nu"
 }
 
 # The tracked files and the built apps (newer than their sources, so they don't rebuild), plus the

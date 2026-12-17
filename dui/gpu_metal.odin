@@ -688,6 +688,7 @@ commit :: proc(renderer: ^Renderer, drawable: Obj = nil) -> ^Mtl_Command_Buffer 
 	}
 	objc_autoreleasePoolPop(pool)
 
+	invariant(len(renderer.in_flight) < MAX_IN_FLIGHT, "dui: more command buffers in flight than MAX_IN_FLIGHT")
 	append(&renderer.in_flight, In_Flight{command_buffer, renderer.serial})
 	renderer.serial += 1
 	return command_buffer
@@ -753,6 +754,7 @@ lease_write :: proc(
 	lease.serial = renderer.serial
 	mem.copy(contents(lease.buffer)[at:], data, size)
 	lease.used = at + size
+	invariant(lease.used <= lease.size, "dui: lease writes past its buffer")
 	return lease.buffer, at
 }
 
@@ -1702,6 +1704,7 @@ gpu_layer_begin :: proc(renderer: ^Renderer, depth: int, rect: [4]f32) {
 	}
 
 	layer := renderer.textures[renderer.layers[depth]]
+	invariant(len(renderer.pass_stack) < LAYER_DEPTH, "dui: more layers open than LAYER_DEPTH")
 	end_pass(renderer.pass)
 	append(&renderer.pass_stack, renderer.pass_info)
 
@@ -1840,6 +1843,7 @@ gpu_draw_fast :: proc(
 		renderer.pass_info.bound_fast = true
 	}
 
+	invariant(texture_count <= TEX_SLOTS, "dui: fast draw binds more textures than TEX_SLOTS")
 	if texture_count > 0 {
 		slots: [TEX_SLOTS]^Mtl_Texture
 		serial := renderer.serial
@@ -2165,7 +2169,8 @@ gpu_end_frame :: proc(renderer: ^Renderer, show := true) {
 	drawable: Obj
 	if show && !hidden do drawable = present_texture(renderer, target, renderer.main.clear)
 
-	if hidden || readbacks_count(renderer, .Recorded) > 0 {
+	// A hidden window doesn't wait for its last frame: MAX_IN_FLIGHT bounds how far it runs ahead.
+	if renderer.window == nil || readbacks_count(renderer, .Recorded) > 0 {
 		fence := commit(renderer, drawable)
 		msg(nil, fence, "retain")
 		if !readbacks_submitted(renderer, fence) do renderer.fence = fence

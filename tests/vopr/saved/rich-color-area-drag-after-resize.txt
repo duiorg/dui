@@ -1,0 +1,5 @@
+# rich seed=74 platform=Linux size=560,460 motion=0 forced=false
+Resize by=419,582 burst=1
+Press role=Slider label="Saturation" at=59,28
+Move role=Button label="Add code" at=27,39
+Resize by=640,251

@@ -1,0 +1,6 @@
+# chat seed=797462742 platform=Mac size=900,640 motion=0
+Type text="msg 24 "
+Key key=Enter
+Press at=826,236
+Move role=Text_Area label="Message" at=52,57
+Wait ms=3162 burst=1

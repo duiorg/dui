@@ -1,7 +1,11 @@
 package vopr
 
 import dui "../../dui"
+import "base:intrinsics"
 import "core:fmt"
+import "core:hash/xxhash"
+import "core:slice"
+import "core:strings"
 
 // What a user or a screen reader gets: enough to tell whether two frames are the same, and what
 // differs if not.
@@ -286,6 +290,14 @@ check_output :: proc(run: ^Run, world: ^World) {
 		if run.failed do return
 	}
 
+	// The host sends the tree to the screen reader only when dui says it changed.
+	sent := a11y_full_hash(out.a11y)
+	if !out.a11y_changed {
+		check(run, sent == world.a11y_sent, "a changed accessibility tree is sent", "build %d, %d nodes", run.builds, len(out.a11y))
+		if run.failed do return
+	}
+	world.a11y_sent = sent
+
 	focused := 0
 	for node, node_idx in out.a11y {
 		ok := finite(node.rect) && node.rect.w >= 0 && node.rect.h >= 0
@@ -310,7 +322,7 @@ check_step :: proc(run: ^Run) {
 
 	world := fast(run)
 	ui := &world.harness.ui
-	check_ids(run, world)
+	check_nodes(run, world)
 	if ui.focus != 0 {
 		node, ok := node_by_id(world, ui.focus)
 		// Text clicked to select in it has focus without being in the accessibility tree.
@@ -330,9 +342,14 @@ check_step :: proc(run: ^Run) {
 		}
 	}
 	check_twins(run)
+	check_announced(run)
+	check_selection_shown(run, world)
+	check_char_boxes(run, world)
 	if run.failed do return
 
-	if run.step % run.swarm.idle_every == 0 {
+	step := run.step
+	if run.last.step > 0 do step = run.last.step - 1
+	if step % run.swarm.idle_every == 0 {
 		// The slow copy too, or the two would differ by a frame.
 		for &idle in run.worlds {
 			check_idle(run, &idle, "an idle frame changes nothing")
@@ -342,7 +359,7 @@ check_step :: proc(run: ^Run) {
 }
 
 @(private = "file")
-check_ids :: proc(run: ^Run, world: ^World) {
+check_nodes :: proc(run: ^Run, world: ^World) {
 	nodes := world.harness.out.a11y
 	seen := make(map[dui.Id]bool, len(nodes) * 2, context.temp_allocator)
 	for node in nodes {
@@ -356,7 +373,152 @@ check_ids :: proc(run: ^Run, world: ^World) {
 		)
 		if run.failed do return
 		seen[node.id] = true
+
+		// The roles whose popup assistive technology can open.
+		POPUP_ROLES :: bit_set[dui.Role]{.Button, .Text_Field, .Tab, .Menu_Item, .Combobox}
+		popup_legal := .Has_Popup not_in node.states || node.role in POPUP_ROLES
+		check(
+			run,
+			popup_legal,
+			"only a role that can have a popup says so",
+			"%v %q",
+			node.role,
+			node.label,
+		)
+		if run.failed do return
 	}
+}
+
+// In high contrast the focused field's selected text is marked in the system's highlight colour,
+// whatever colours the app gave the field. A field out of focus shows no selection, as in browsers.
+@(private = "file")
+check_selection_shown :: proc(run: ^Run, world: ^World) {
+	if !world.harness.ui.system.forced_colors do return
+
+	size := world.harness.size
+	for node in world.harness.out.a11y {
+		if node.role != .Text_Field && node.role != .Text_Area do continue
+		if .Focused not_in node.states do continue
+		// Text being composed takes the selection's place, shown as such.
+		if len(node.marked) > 0 do continue
+
+		start := int(min(node.sel_start, node.sel_end))
+		end := int(max(node.sel_start, node.sel_end))
+		if start == end || end > len(node.value) do continue
+
+		right := node.rect.x + node.rect.w
+		bottom := node.rect.y + node.rect.h
+		in_window := node.rect.x >= 0 && node.rect.y >= 0 && right <= size.x && bottom <= size.y
+		if !in_window || !node_shown(node) do continue
+
+		// The selected characters wholly in view: a long text scrolls, or runs out of the window.
+		boxes := selection_boxes(node, start, end)
+		if len(boxes) == 0 do continue
+
+		shown := false
+		for command in world.harness.out.commands {
+			if command.kind != .Rect || command.color != dui.FORCED_HIGHLIGHT do continue
+
+			for box in boxes {
+				shown ||= rects_overlap(command.rect, box)
+			}
+		}
+		check(run, shown, "a selection shows in high contrast", "%q in %v", node.label, node.role)
+		if run.failed do return
+	}
+}
+
+// Marks of no width, as a lone accent, leave nothing to see; nor do spaces. A line that turns
+// direction is left out: there a selection shows what lies between its two ends as drawn.
+@(private = "file")
+selection_boxes :: proc(node: dui.A11y_Node, start, end: int) -> [dynamic]dui.Rect {
+	boxes := make([dynamic]dui.Rect, context.temp_allocator)
+	for line in node.lines {
+		if line_turns(line) do continue
+
+		at := int(line.start)
+		for char in line.chars {
+			char_start := at
+			at += int(char.len)
+			if char_start < start || at > end || at > len(node.value) do continue
+			if !text_printable(node.value[char_start:at]) do continue
+
+			box := dui.Rect{line.rect.x + char.x, line.rect.y, char.w, line.rect.h}
+			inside := box.x >= node.rect.x && box.y >= node.rect.y
+			inside &&= box.x + box.w <= node.rect.x + node.rect.w
+			inside &&= box.y + box.h <= node.rect.y + node.rect.h
+			if inside do append(&boxes, box)
+		}
+	}
+	return boxes
+}
+
+@(private = "file")
+line_turns :: proc(line: dui.A11y_Line) -> bool {
+	last_x: f32 = -1
+	for char in line.chars {
+		if char.w <= 0 do continue
+		if char.x < last_x do return true
+		last_x = char.x
+	}
+	return false
+}
+
+@(private = "file")
+text_printable :: proc(text: string) -> bool {
+	for byte in transmute([]u8)text {
+		if byte > ' ' && byte < 0x7f do return true
+	}
+	return false
+}
+
+// A screen reader finds each character of a field by its box: one that shows takes room, and
+// no two share any.
+@(private = "file")
+check_char_boxes :: proc(run: ^Run, world: ^World) {
+	for node in world.harness.out.a11y {
+		if node.role != .Text_Field && node.role != .Text_Area do continue
+
+		for line in node.lines {
+			spans := make([dynamic][2]f32, context.temp_allocator)
+			at := int(line.start)
+			for char in line.chars {
+				char_start := at
+				at += int(char.len)
+				if at > len(node.value) || !text_printable(node.value[char_start:at]) do continue
+
+				check(run, char.w > 0, "a character's box takes room", "%q in %q", node.value[char_start:at], node.label)
+				if run.failed do return
+				append(&spans, [2]f32{char.x, char.x + char.w})
+			}
+			slice.sort_by(spans[:], proc(a, b: [2]f32) -> bool { return a[0] < b[0] })
+			for i in 1 ..< len(spans) {
+				apart := spans[i][0] >= spans[i - 1][1] - 0.01
+				check(run, apart, "no two characters share a box", "%v and %v in %q", spans[i - 1], spans[i], node.label)
+				if run.failed do return
+			}
+		}
+	}
+}
+
+@(private = "file")
+rects_overlap :: proc(a, b: dui.Rect) -> bool {
+	return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+}
+
+// Leaving out what is off screen changes nothing a screen reader reads out.
+@(private = "file")
+check_announced :: proc(run: ^Run) {
+	fast_said := fast(run).announced[:]
+	slow_said := slow(run).announced[:]
+	same := len(fast_said) == len(slow_said)
+	for message, i in fast_said {
+		if !same do break
+		same = message == slow_said[i]
+	}
+	check(run, same, "fast and slow announce the same", "fast %q, slow %q", fast_said, slow_said)
+	clear(&fast(run).announced)
+	clear(&slow(run).announced)
 }
 
 // The fast copy skips what is off screen and replays what it kept; the slow one builds it all.
@@ -391,45 +553,28 @@ check_twins :: proc(run: ^Run) {
 		}
 		fast_idx += 1
 		slow_idx += 1
-		lagging_bar := run.scenario.measures && fast_node.role == .Scroll_Bar
-		same_kind := fast_node.role == slow_node.role && fast_node.label == slow_node.label
-		check(
-			run,
-			same_kind,
-			RULE,
-			"%v %q in the fast copy, %v %q in the slow one",
-			fast_node.role,
-			fast_node.label,
-			slow_node.role,
-			slow_node.label,
-		)
-		same_state :=
-			fast_node.value == slow_node.value &&
-			fast_node.states == slow_node.states &&
-			fast_node.sel_start == slow_node.sel_start &&
-			fast_node.sel_end == slow_node.sel_end
-		check(
-			run,
-			same_state,
-			RULE,
-			"%v %q is %q %v in the fast copy, %q %v in the slow one",
-			fast_node.role,
-			fast_node.label,
-			fast_node.value,
-			fast_node.states,
-			slow_node.value,
-			slow_node.states,
-		)
-		check(
-			run,
-			rects_near(fast_node.rect, slow_node.rect, max(slack, 0.6)) || lagging_bar,
-			RULE,
-			"%v %q is at %v in the fast copy, %v in the slow one",
-			fast_node.role,
-			fast_node.label,
-			fast_node.rect,
-			slow_node.rect,
-		)
+		twin_slack = max(slack, 0.6)
+		twin_moves = run.scenario.measures && fast_node.role == .Scroll_Bar
+		twin_bar = fast_node.role == .Scroll_Bar
+		twin_scrolled_apart = run.scenario.sync != nil
+		guesses := run.scenario.measures || run.scenario.sync != nil
+		twin_scrolled = guesses && fast_node.role == .Scroll_Area
+		differs := plan_compare(plan_of(dui.A11y_Node), &fast_node, &slow_node, "", node_slack)
+		if differs != "" {
+			holder: dui.A11y_Node
+			if fast_node.parent >= 0 do holder = fast_nodes[fast_node.parent]
+			check(
+				run,
+				false,
+				RULE,
+				"%v %q in %v %q: %s in the fast copy and the slow one",
+				fast_node.role,
+				fast_node.label,
+				holder.role,
+				holder.label,
+				differs,
+			)
+		}
 		if run.failed do return
 	}
 	for node in fast_nodes[fast_idx:] {
@@ -446,20 +591,56 @@ check_twins :: proc(run: ^Run) {
 	fast_focus := fast_world.harness.ui.focus
 	slow_focus := slow_world.harness.ui.focus
 	if fast_focus != slow_focus {
-		fast_node, _ := node_by_id(slow_world, fast_focus)
+		fast_node, _ := node_by_id(fast_world, fast_focus)
 		slow_node, _ := node_by_id(slow_world, slow_focus)
 		check(
 			run,
 			false,
 			"fast and slow focus the same",
-			"%v %q in the fast copy, %v %q at %v in the slow one",
+			"%v %q (%x) in the fast copy, %v %q (%x) at %v in the slow one",
 			fast_node.role,
 			fast_node.label,
+			u64(fast_focus),
 			slow_node.role,
 			slow_node.label,
+			u64(slow_focus),
 			slow_node.rect,
 		)
 	}
+
+	fast_ui := &fast_world.harness.ui
+	slow_ui := &slow_world.harness.ui
+	if fast_focus == slow_focus {
+		check(
+			run,
+			fast_ui.focus_visible == slow_ui.focus_visible,
+			"fast and slow focus the same",
+			"its ring shows in one copy only (fast %v)",
+			fast_ui.focus_visible,
+		)
+	}
+	fast_out := fast_world.harness.out
+	slow_out := slow_world.harness.out
+	// The slow copy builds what moves out of view too, so it may ask for more frames, never fewer,
+	// and it draws more frames, so a timer may start up to a frame later in it.
+	slow_wakes := slow_out.next_frame || slow_out.wake_at > 0 && slow_out.wake_at <= fast_out.wake_at + TICK
+	check(
+		run,
+		slow_out.next_frame || !fast_out.next_frame,
+		"fast and slow wake the same",
+		"only the fast copy asks for the next frame",
+	)
+	// Known gap: where the copies are brought together (sync), their bars show for as long as each
+	// learnt its sizes, and wake to hide at their own times.
+	if run.scenario.sync != nil do slow_wakes = true
+	check(
+		run,
+		slow_wakes || fast_out.wake_at == 0,
+		"fast and slow wake the same",
+		"the fast copy wakes at %.4f, the slow one at %.4f",
+		fast_out.wake_at,
+		slow_out.wake_at,
+	)
 
 	same_cursor := fast_world.harness.out.cursor == slow_world.harness.out.cursor
 	// A pixel apart, the pointer can be over a control's edge in one and not in the other.
@@ -467,6 +648,79 @@ check_twins :: proc(run: ^Run) {
 	if run.scenario.slack > 0 && !clear_of_edges do return
 	check(run, same_cursor, RULE, "the cursor differs")
 	check_twin_paint(run, fast_world, slow_world)
+}
+
+@(private = "file")
+twin_slack: f32
+
+// A list that measures its rows lags by a little in its bar.
+@(private = "file")
+twin_moves: bool
+
+@(private = "file")
+twin_bar: bool
+
+// Known gap: where the copies are brought together (sync), each learns its sizes at its own build,
+// and shows its bars, and lets them take a press, from then.
+@(private = "file")
+twin_scrolled_apart: bool
+
+// And is scrolled by its own guess at the sizes of what is out of view, as a list that measures
+// its rows is, or one whose copies are brought together: where its content is shows how far.
+@(private = "file")
+twin_scrolled: bool
+
+// The node's place in the tree, which counts what culling left out, may differ; where it is on
+// screen only by the slack.
+@(private = "file")
+node_slack :: proc(path: string) -> f32 {
+	if path == "parent" do return -1
+	if twin_moves && strings.has_prefix(path, "rect.") do return -1
+	// Known gap: a bar's value and its end are worked out from the frames before, which the slow
+	// copy has more of.
+	if twin_bar && (path == "num" || path == "max") do return -1
+	if twin_bar && twin_scrolled_apart && path == "clickable" do return -1
+	if twin_scrolled && path == "num" do return -1
+	return float_slack(path)
+}
+
+@(private = "file")
+twin_gliding: bool
+
+@(private = "file")
+command_slack :: proc(path: string) -> f32 {
+	if path == "opacity" do return 0.01
+	if twin_gliding {
+		looks := path == "kind" || path == "text" || strings.has_prefix(path, "color[")
+		if !looks && !strings.has_prefix(path, "rect.") do return -1
+	}
+	return float_slack(path)
+}
+
+// Where something is on screen, which may be off by the slack.
+@(private = "file")
+float_slack :: proc(path: string) -> f32 {
+	last_dot := strings.last_index_byte(path, '.')
+	switch path[last_dot + 1:] {
+	case "x", "y", "w", "h":
+	case:
+		return 0
+	}
+	holder := path[:max(last_dot, 0)]
+	last_holder_dot := strings.last_index_byte(holder, '.')
+	switch holder[last_holder_dot + 1:] {
+	case "rect", "a", "b":
+		return twin_slack
+	}
+	// A character's box in a line.
+	if strings.has_suffix(holder, "]") && strings.contains(holder, "chars[") do return twin_slack
+	return 0
+}
+
+// Whether a frame is to come by itself, as one does while something glides.
+moving :: proc(world: ^World) -> bool {
+	out := world.harness.out
+	return out.next_frame || out.wake_at > world.harness.time
 }
 
 sliver :: proc(rect: dui.Rect, slack: f32) -> bool {
@@ -490,12 +744,10 @@ check_twin_paint :: proc(run: ^Run, fast_world, slow_world: ^World) {
 	for fast_idx < len(fast_commands) && slow_idx < len(slow_commands) {
 		fast_command := fast_commands[fast_idx]
 		slow_command := slow_commands[slow_idx]
-		same :=
-			fast_command.kind == slow_command.kind &&
-			fast_command.color == slow_command.color &&
-			rects_near(fast_command.rect, slow_command.rect, max(slack, 0.6)) &&
-			near(fast_command.opacity, slow_command.opacity, 0.01)
-		if same && fast_command.kind == .Text do same = fast_command.text == slow_command.text
+		twin_slack = max(slack, 0.6)
+		twin_gliding = run.scenario.glides && moving(slow_world)
+		differs := plan_compare(plan_of(dui.Command), &fast_command, &slow_command, "", command_slack)
+		same := differs == ""
 		if !same && sliver(fast_seen[fast_idx], edge) {
 			fast_idx += 1
 			continue
@@ -511,14 +763,13 @@ check_twin_paint :: proc(run: ^Run, fast_world, slow_world: ^World) {
 			run,
 			same,
 			RULE,
-			"command %d is %v %v %v in the fast copy, %v %v %v in the slow one",
+			"command %d, %v at %v in the fast copy and %v at %v in the slow one: %s",
 			fast_idx,
 			fast_command.kind,
 			fast_command.rect,
-			fast_command.color,
 			slow_command.kind,
 			slow_command.rect,
-			slow_command.color,
+			differs,
 		)
 		if run.failed do return
 		fast_idx += 1
@@ -561,10 +812,25 @@ paint_shown :: proc(world: ^World, seen_rects: ^[dynamic]dui.Rect = nil) -> []du
 			transforms += 1
 		case .Transform_End:
 			transforms -= 1
-		case .Group_Begin, .Group_End, .Line:
+		case .Group_Begin, .Group_End:
+		case .Line:
+			// A line has no rect, only its ends.
+			corner := dui.Vec2{min(command.a.x, command.b.x), min(command.a.y, command.b.y)}
+			size := dui.Vec2{abs(command.a.x - command.b.x), abs(command.a.y - command.b.y)}
+			reach := command.width / 2 + 1
+			bounds := dui.Rect{corner.x - reach, corner.y - reach, size.x + reach * 2, size.y + reach * 2}
+			if transforms == 0 && dui.rect_intersect(bounds, clip).w <= 0 do continue
+			if transforms == 0 && dui.rect_intersect(bounds, clip).h <= 0 do continue
 		case:
 			seen = dui.rect_intersect(command.rect, clip)
 			if transforms == 0 && (seen.w <= 0 || seen.h <= 0) do continue
+		}
+		// An opacity group with nothing left in it shows nothing, as one culled whole.
+		last := len(shown) - 1
+		if command.kind == .Group_End && last >= 0 && shown[last].kind == .Group_Begin {
+			pop(&shown)
+			if seen_rects != nil do pop(seen_rects)
+			continue
 		}
 		append(&shown, command)
 		if seen_rects != nil do append(seen_rects, seen)
@@ -677,6 +943,10 @@ scroll_follow :: proc(run: ^Run) {
 		to.step_t = from.step_t
 		to.last_active = from.last_active
 		to.bar_since = from.bar_since
+		// tests/same.nu builds these tests against an older dui too.
+		when intrinsics.type_has_field(dui.Scroll_State, "bar_hidden") {
+			to.bar_hidden = from.bar_hidden
+		}
 	}
 	if moved do world_frame(run, slow(run))
 }
@@ -693,4 +963,13 @@ check_rest :: proc(run: ^Run, world: ^World) {
 		check(run, entry.frame + 4 >= ui.frame || len(ui.cull_items) > 0, RULE, "state leaks")
 		if run.failed do return
 	}
+}
+
+// Every field of every node, following strings and slices, so a field added later counts too.
+a11y_full_hash :: proc(nodes: []dui.A11y_Node) -> u64 {
+	@(static) buffer: [dynamic]u8
+	clear(&buffer)
+	nodes := nodes
+	plan_hash(plan_of([]dui.A11y_Node), &nodes, &buffer, raw_ids = true)
+	return xxhash.XXH3_64_with_seed(buffer[:], 7)
 }

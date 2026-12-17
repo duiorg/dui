@@ -141,7 +141,10 @@ shape_paragraph :: proc(
 ) -> Shaped_Text {
 	shaper := &renderer.shaper
 	key := shape_key(text, runs, options)
-	if cached, ok := shaper.cache[key]; ok do return cached
+	if cached, ok := shaper.cache[key]; ok {
+		invariant(int(cached.first) + int(cached.count) <= len(shaper.pool), "dui: shaped text range is outside the pool")
+		return cached
+	}
 
 	count(.Text_Misses)
 	result := Shaped_Text {
@@ -528,6 +531,7 @@ shape_run :: proc(renderer: ^Renderer, text: string, from, to: int) {
 }
 
 pool_glyphs :: #force_inline proc(shaper: ^Shaper, shaped: Shaped_Text) -> []Shaped_Glyph {
+	invariant(int(shaped.first) + int(shaped.count) <= len(shaper.pool), "dui: shaped text range is outside the pool")
 	return shaper.pool[shaped.first:][:shaped.count]
 }
 

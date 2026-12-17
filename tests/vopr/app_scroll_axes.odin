@@ -53,6 +53,7 @@ GRID_ROWS :: 14
 CELL_W :: 80
 CELL_H :: 34
 CELL_GAP :: 6
+ALERT_ROW :: 11
 
 Grid_State :: struct {
 	clicks:  [GRID_ROWS * GRID_COLUMNS]int,
@@ -91,7 +92,16 @@ grid_app :: proc(ui: ^dui.UI, data: rawptr) {
 		if dui.scroll(ui, box, horizontal = true, bars = .Hide) {
 			state.grid_id = dui.current_node(ui).id
 			for row in 0 ..< GRID_ROWS {
-				if dui.row(ui, {key = u64(row) + 1, gap = CELL_GAP}) {
+				row_box := dui.Box {
+					key = u64(row) + 1,
+					gap = CELL_GAP,
+				}
+				// Read out once as it first shows, not again each time it scrolls back.
+				if row == ALERT_ROW {
+					row_box.role = .Alert
+					row_box.label = "Low stock"
+				}
+				if dui.row(ui, row_box) {
 					for column in 0 ..< GRID_COLUMNS {
 						cell := row * GRID_COLUMNS + column
 						options := dui.Button {

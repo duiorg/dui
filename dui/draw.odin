@@ -1,6 +1,7 @@
 package dui
 
 import "core:fmt"
+import "core:mem"
 import "core:slice"
 
 Command_Kind :: enum u8 {
@@ -355,6 +356,11 @@ visible_span :: proc(
 	if clip.w < 0 do return
 
 	clusters := line.shape.clusters[:]
+	when DUI_ASSERTS {
+		for i in 1 ..< len(clusters) {
+			invariant(clusters[i - 1].x <= clusters[i].x, "dui: left-to-right clusters are not sorted by x")
+		}
+	}
 	rel_start := line.start - line.para_start
 	rel_end := line.end - line.para_start
 	margin := 8 * text_layout.size
@@ -469,6 +475,10 @@ draw_selection :: proc(
 	high := max(a, b)
 	if low == high do return
 
+	// High contrast shows every text selection in the system highlight, whatever the app's colours.
+	color := color
+	if ui.system.forced_colors do color = FORCED_HIGHLIGHT
+
 	for line, line_idx in text_layout.lines {
 		start := max(low, line.start)
 		end := min(high, line.end)
@@ -534,12 +544,29 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 		_ = memo_replay_paint(ui, node_idx, rect, clip, parent)
 		return
 	}
+	// Recorded already by paint_unseen, from the node that holds it, or stopped where that did.
+	in_unseen := node_idx > ui.paint_unseen[0] && node_idx < ui.paint_unseen[1]
+	if in_unseen && node.end < ui.paint_unseen[1] {
+		invariant(ui.current[node_idx].id == node.id, "dui: an unseen node was not recorded")
+		return
+	}
+	if !in_unseen {
+		seen := rect_intersect(rect, clip)
+		if (seen.w <= 0 || seen.h <= 0) && paint_unseen(ui, node_idx, clip, parent) do return
+	}
 	is_memo_rec := .Memo_Record in bits
 	memo_cmd_start := len(ui.commands) if is_memo_rec else 0
 	memo_hit_start := len(ui.hits) if is_memo_rec else 0
 	special := bits & SPECIAL_PAINT_BITS != {}
 
 	around_radii := ui.paint_clip_radii
+	around_clip := clip
+	// From before the transform, so a hidden source takes its Transform_Begin with its Transform_End.
+	is_drag_source := ui.drag.active && node.id == ui.drag.source
+	if is_drag_source {
+		ui.drag_command_start = len(ui.commands)
+		ui.drag.painted = rect
+	}
 	transformed := false
 	saved_world: Mat3
 	saved_frame: i32
@@ -550,6 +577,8 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 		world := mat3_mul(ui.paint_world, local)
 		inverse, ok := mat3_inverse(world)
 		if back || !ok {
+			invariant(node.end >= node_idx, "dui: node ends before it starts")
+			invariant(int(node.end) < len(ui.nodes), "dui: node end is past the tree")
 			for skip in node_idx ..= node.end {
 				ui.current[skip] = {}
 			}
@@ -577,11 +606,6 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 	if alpha_changed {
 		saved_alpha = ui.paint_alpha
 		ui.paint_alpha = ui_alpha(ui) * 0.5
-	}
-	is_drag_source := ui.drag.active && node.id == ui.drag.source
-	if is_drag_source {
-		ui.drag_command_start = len(ui.commands)
-		ui.drag.painted = rect
 	}
 	grouped := .Has_Opacity in bits
 	if grouped {
@@ -620,6 +644,7 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 
 	parent_width := node.w
 	if node.parent >= 0 {
+		invariant(node.parent < node_idx, "dui: node parent is not earlier in the tree")
 		parent_width = ui.nodes[node.parent].w
 	}
 	ui.current[node_idx] = Prev {
@@ -843,6 +868,12 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 	}
 	if is_drag_source {
 		ui.drag_command_end = len(ui.commands)
+		invariant(ui.drag_command_start >= 0, "dui: drag command start was not set")
+		invariant(ui.drag_command_end >= ui.drag_command_start, "dui: drag command span is not ordered")
+		when DUI_ASSERTS {
+			drag_span := ui.commands[ui.drag_command_start:ui.drag_command_end]
+			invariant(commands_nest(drag_span, ui.temp), "dui: drag preview splits a group or transform")
+		}
 		if ui.drag.hide {
 			ui.drag_saved = make(
 				[dynamic]Command,
@@ -852,22 +883,83 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 			)
 			append(&ui.drag_saved, ..ui.commands[ui.drag_command_start:ui.drag_command_end])
 			resize(&ui.commands, ui.drag_command_start)
-			restore_clip(ui, clip)
+			ui.paint_clip_radii = around_radii
+			restore_clip(ui, around_clip)
 		}
 	}
 	if alpha_changed {
 		ui.paint_alpha = saved_alpha
 	}
 	if is_memo_rec {
+		invariant(memo_cmd_start <= len(ui.commands), "dui: memo command span is out of range")
+		invariant(memo_hit_start <= len(ui.hits), "dui: memo hit span is out of range")
 		memo_record_paint(ui, node_idx, rect, clip, memo_cmd_start, memo_hit_start)
 	}
 	ui.paint_clip_radii = around_radii
+}
+
+@(private)
+UNSEEN_STOP_BITS :: Node_Bits{.Memo_Hit, .Memo_Record, .Has_Transform, .Has_Opacity}
+@(private)
+UNSEEN_STOP_FLAGS :: Node_Flags{.Layer, .Clip, .Scroll_Y, .Culled}
+
+// A part out of the clip that paints nothing anywhere only records where each node is, in one
+// pass over the nodes. false: something in it is seen or paints, so it is painted node by node.
+@(private)
+paint_unseen :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) -> bool {
+	if ui.drag.active || ui.check_skips do return false
+
+	end := ui.nodes[node_idx].end
+	invariant(end >= node_idx && int(end) < len(ui.nodes), "dui: node end is outside the tree")
+	old := ui.previous[:]
+	same_ids := int(end) < len(old)
+	for at in node_idx ..= end {
+		node := &ui.nodes[at]
+		stops := node.bits & UNSEEN_STOP_BITS != {} || node.flags & UNSEEN_STOP_FLAGS != {}
+		if stops || node.position == .Sticky || node.id == ui.focus {
+			ui.paint_unseen = {node_idx, at}
+			return false
+		}
+		rect := node_rect(node)
+		seen := rect_intersect(rect, clip)
+		if seen.w > 0 && seen.h > 0 {
+			ui.paint_unseen = {node_idx, at}
+			return false
+		}
+
+		parent_id := parent
+		parent_width := node.w
+		if node.parent >= 0 {
+			parent_node := &ui.nodes[node.parent]
+			parent_width = parent_node.w
+			if at != node_idx do parent_id = parent_node.id
+		}
+		ui.current[at] = Prev {
+			id            = node.id,
+			parent        = parent_id,
+			scroller      = ui.paint_scroller,
+			rect          = rect,
+			clip          = clip,
+			scroll_offset = ui.paint_scroll,
+			parent_width  = parent_width,
+			flags         = node.flags,
+			frame         = ui.paint_frame,
+			cursor        = node.cursor,
+			snapped       = node.snapped,
+		}
+		if same_ids {
+			same_ids = old[at].id == node.id && .Culled not_in old[at].flags
+		}
+	}
+	if same_ids do append(&ui.prev_same, [2]int{int(node_idx), int(end) + 1})
+	return true
 }
 
 // clip, in the current transform's frame, as upright bounds on screen within the frames around it.
 @(private)
 screen_clip :: proc(ui: ^UI, clip: Rect) -> Rect {
 	if ui.paint_frame == 0 do return clip
+	invariant(ui.frames[ui.paint_frame].world == ui.paint_world, "dui: paint world differs from its frame")
 
 	outer := ui.frames[ui.paint_frame].clip
 	if clip == UNCLIPPED do return outer
@@ -947,7 +1039,10 @@ layer_parent :: proc(ui: ^UI, node_idx: i32) -> Id {
 
 @(private)
 remember_culled_run :: proc(ui: ^UI, node: ^Node, rect: Rect, clip: Rect, parent_width: f32) {
+	invariant(node.extra_idx >= 0, "dui: culled node has no extras")
 	ex := &ui.node_extras[node.extra_idx]
+	invariant(ex.cull_count > 0, "dui: culled node has an empty run")
+	invariant(int(ex.cull_first + ex.cull_count) <= len(ui.cull_items), "dui: culled run is past the cull items")
 	run := ui.cull_items[ex.cull_first:][:ex.cull_count]
 	parent_resized := cull_resized(ui, parent_width, ex.cull_width)
 	if parent_resized {
@@ -1015,6 +1110,7 @@ paint_all :: proc(ui: ^UI) {
 	ui.paint_scroller = 0
 	ui.paint_scroll = {}
 	ui.paint_clip_radii = {}
+	ui.paint_unseen = {}
 	clear(&ui.draw_clips)
 	rem_compact(ui)
 	ui.full_clip = {0, 0, ui.size.x, ui.size.y}
@@ -1042,6 +1138,36 @@ paint_all :: proc(ui: ^UI) {
 	}
 
 	paint_drag_preview(ui)
+	invariant(ui.paint_frame == 0, "dui: paint frame was not restored")
+	invariant(ui.paint_world == MAT3_IDENTITY, "dui: paint world was not restored")
+	invariant(ui.paint_alpha == 1, "dui: paint alpha was not restored")
+	invariant(ui.paint_scroller == 0, "dui: paint scroller was not restored")
+	invariant(ui.paint_scroll == {}, "dui: paint scroll was not restored")
+	invariant(ui.paint_clip_radii == {}, "dui: paint clip radii were not restored")
+	invariant(len(ui.draw_clips) == 0, "dui: draw clips left open")
+
+	when DUI_ASSERTS {
+		nested := commands_nest(ui.commands[:], ui.temp)
+		invariant(nested, "dui: a group or transform ends one it didn't begin")
+	}
+}
+
+// Whether each Group_End and Transform_End closes the begin of its own kind opened last, and
+// nothing is left open.
+@(private)
+commands_nest :: proc(commands: []Command, allocator: mem.Allocator) -> bool {
+	open := make([dynamic]Command_Kind, 0, 8, allocator)
+	for command in commands {
+		#partial switch command.kind {
+		case .Group_Begin, .Transform_Begin:
+			append(&open, command.kind)
+		case .Group_End:
+			if len(open) == 0 || pop(&open) != .Group_Begin do return false
+		case .Transform_End:
+			if len(open) == 0 || pop(&open) != .Transform_Begin do return false
+		}
+	}
+	return len(open) == 0
 }
 
 // Over a see-through window, paints the window background everywhere but the material boxes,

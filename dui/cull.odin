@@ -74,12 +74,113 @@ try_cull :: #force_inline proc(ui: ^UI, id: Id, box: Box) -> bool {
 	return try_cull_fast(ui, id, box.position, box.width, box.span)
 }
 
+// Inlined, as most boxes are turned away by its first check.
 @(private)
-try_cull_fast :: proc(ui: ^UI, id: Id, position: Position, box_width: Size, span: int) -> bool {
+try_cull_fast :: #force_inline proc(
+	ui: ^UI,
+	id: Id,
+	position: Position,
+	box_width: Size,
+	span: int,
+) -> bool {
 	if ui.cull_disabled || ui.no_cull || position == .Absolute || position == .Sticky {
 		return false
 	}
+	if try_cull_streak(ui, id, box_width) do return true
 
+	return try_cull_slow(ui, id, box_width, span)
+}
+
+// try_cull_slow's answer for the item after the one it last put in a column's spacer, when
+// nothing came between: the same parent, group and width, so only what is the item's own is checked.
+@(private)
+try_cull_streak :: #force_inline proc(ui: ^UI, id: Id, box_width: Size) -> bool #no_bounds_check {
+	streak := &ui.cull_streak
+	if streak.build != ui.seen_frame || streak.spacer != ui.last_node do return false
+	if int(streak.spacer) != len(ui.nodes) - 1 || int(streak.depth) != len(ui.cull_stack) {
+		return false
+	}
+
+	cursor := ui.rem_cursor
+	if int(cursor) >= len(ui.rem_items) do return false
+	item := ui.rem_items[cursor]
+	if item.id != id || item.group != streak.group do return false
+
+	same_width :=
+		box_width.kind == streak.width.kind &&
+		box_width.value == streak.width.value &&
+		box_width.min == 0 &&
+		box_width.max == 0
+	if !same_width || len(ui.uncull) > 0 || len(ui.sel_pins) > 0 do return false
+
+	spacer := &ui.nodes[streak.spacer]
+	spacer_ex := &ui.node_extras[spacer.extra_idx]
+	if int(spacer_ex.cull_first + spacer_ex.cull_count) != len(ui.cull_items) do return false
+	when DUI_ASSERTS {
+		parent_idx := ui.cull_stack[len(ui.cull_stack) - 1].parent_idx
+		invariant(
+			spacer.parent == parent_idx && .Culled in spacer.flags,
+			"dui: a cull streak's spacer is not the last child of the parent being built",
+		)
+	}
+
+	rect := item.rect
+	rect.x -= streak.shift.x
+	rect.y -= streak.shift.y
+	near_y := rect.y + rect.h >= streak.near_lo.y && rect.y <= streak.near_hi.y
+	near_x := rect.x + rect.w >= streak.near_lo.x && rect.x <= streak.near_hi.x
+	if near_y && near_x do return false
+
+	none_gliding := ui.box_motion_count == 0 || (ui.glide_frame == ui.frame && len(ui.glide_ids) == 0)
+	if (ui.focus != 0 || ui.active != 0 || !none_gliding) && cull_kept(ui, id) do return false
+
+	ui.rem_cursor = cursor + 1
+	ui.last_id = id
+	spacer.height_val += streak.gap + rect.h
+	spacer_ex.cull_count += 1
+	array_push(&ui.cull_items, Cull_Item{id = id, rect = rect, width = box_width, rem_idx = cursor})
+	return true
+}
+
+// Out of line, so that try_cull_streak saves no registers when nothing is focused, held or gliding.
+@(private)
+cull_kept :: #force_no_inline proc(ui: ^UI, id: Id) -> bool {
+	if holds(ui, id, ui.focus, &ui.focus_ancestors) do return true
+	if holds(ui, id, ui.active, &ui.active_ancestors) do return true
+	return box_gliding(ui, id)
+}
+
+// Lets try_cull_streak take the items after this one, culled into spacer_idx.
+@(private)
+cull_streak_start :: proc(ui: ^UI, ctx: ^Cull_Ctx, spacer_idx: i32, rem_idx: i32, grp: Remembered_Group) {
+	streak := &ui.cull_streak
+	streak.build = 0
+	spacer := &ui.nodes[spacer_idx]
+	plain_width := spacer.width_kind != .Fit && .Has_Bounds not_in spacer.bits
+	if rem_idx < 0 || !plain_width do return
+
+	clip := grp.clip
+	margin := max(clip.h, 200)
+	shift: Vec2
+	if grp.scroller == ctx.scroller {
+		shift = {ctx.scroll_offset.x - grp.scroll_offset.x, ctx.scroll_offset.y - grp.scroll_offset.y}
+	}
+	streak^ = {
+		build   = ui.seen_frame,
+		spacer  = spacer_idx,
+		depth   = i32(len(ui.cull_stack)),
+		group   = ui.rem_items[rem_idx].group,
+		width   = {kind = spacer.width_kind, value = spacer.width_val},
+		shift   = shift,
+		near_lo = {clip.x - margin, clip.y - margin},
+		near_hi = {clip.x + clip.w + margin, clip.y + clip.h + margin},
+		gap     = ctx.parent_gap,
+	}
+}
+
+@(private)
+try_cull_slow :: proc(ui: ^UI, id: Id, box_width: Size, span: int) -> bool {
+	invariant(len(ui.cull_stack) > 0, "dui: culling ran outside a container")
 	ctx := &ui.cull_stack[len(ui.cull_stack) - 1]
 	if ctx.in_rows do return false
 	if ctx.parent_checked && !ctx.parent_ok do return false
@@ -123,6 +224,10 @@ try_cull_fast :: proc(ui: ^UI, id: Id, position: Position, box_width: Size, span
 			if len(ui.rem_index) == 0 do return false
 			idx, ok := ui.rem_index[id]
 			if !ok do return false
+			invariant(
+				idx >= 0 && int(idx) < len(ui.rem_items) && ui.rem_items[idx].id == id,
+				"dui: remembered index does not point at its item",
+			)
 			item := &ui.rem_items[idx]
 			if item.group < 0 do return false
 			orig_rect = item.rect
@@ -160,6 +265,8 @@ try_cull_fast :: proc(ui: ^UI, id: Id, position: Position, box_width: Size, span
 	// The control with focus and the one held down stay built, as in rows.
 	if holds(ui, id, ui.focus, &ui.focus_ancestors) do return false
 	if holds(ui, id, ui.active, &ui.active_ancestors) do return false
+	// One gliding to a new look goes on to it, as it would where it could be seen.
+	if box_gliding(ui, id) do return false
 	if len(ui.sel_pins) > 0 {
 		for pin in ui.sel_pins {
 			if within(ui, pin, id) do return false
@@ -201,6 +308,7 @@ try_cull_fast :: proc(ui: ^UI, id: Id, position: Position, box_width: Size, span
 					Cull_Item{id = id, rect = rect, width = width, rem_idx = rem_idx},
 				)
 				ui.last_node = spacer_idx
+				cull_streak_start(ui, ctx, spacer_idx, rem_idx, grp)
 				return true
 			}
 		}
@@ -235,6 +343,7 @@ try_cull_fast :: proc(ui: ^UI, id: Id, position: Position, box_width: Size, span
 	append(&ui.cull_items, Cull_Item{id = id, rect = rect, width = width, rem_idx = rem_idx})
 
 	ui.last_node = new_node_idx
+	if ctx.is_plain_column do cull_streak_start(ui, ctx, new_node_idx, rem_idx, grp)
 	return true
 }
 
@@ -346,14 +455,24 @@ merge_grid_cell :: proc(
 	parent_ex := node_extra_mut(ui, parent_node)
 	spacer := &ui.nodes[spacer_idx]
 	spacer_ex := node_extra(ui, spacer)
+	invariant(
+		spacer_ex.grid_run > 0 && int(spacer_ex.grid_run) <= len(ui.grid_runs),
+		"dui: grid run index is out of range",
+	)
 	run := &ui.grid_runs[spacer_ex.grid_run - 1]
+	invariant(len(run.columns) == int(column_count), "dui: grid run column count differs from the grid's")
 
 	item_width, _ := apply_size(width, 0, 0)
 	column := parent_ex.grid_column
+	invariant(
+		column >= 0 && column < column_count,
+		"dui: grid column is past the last column",
+	)
 	run.columns[column] = max(run.columns[column], item_width)
 	run.pending += 1
 	run.pending_height = max(run.pending_height, rect.h)
 	spacer_ex.cull_count += 1
+	invariant(run.pending <= spacer_ex.cull_count, "dui: grid run has more pending cells than culled items")
 	append(&ui.cull_items, Cull_Item{id = id, rect = rect, width = width, rem_idx = rem_idx})
 
 	row_gap := row_gap_of(ui, parent_node)
@@ -385,12 +504,24 @@ split_grid_run :: proc(ui: ^UI, parent_idx: i32) {
 	if spacer_ex == nil || spacer_ex.grid_run == 0 {
 		return
 	}
+	invariant(
+		int(spacer_ex.grid_run) <= len(ui.grid_runs),
+		"dui: grid run index is out of range",
+	)
 
 	run := &ui.grid_runs[spacer_ex.grid_run - 1]
 	pending_count := run.pending
 	if pending_count == 0 do return
+	invariant(
+		pending_count <= spacer_ex.cull_count,
+		"dui: grid run has more pending cells than culled items",
+	)
 
 	first_pending_idx := spacer_ex.cull_first + spacer_ex.cull_count - pending_count
+	invariant(
+		int(first_pending_idx + pending_count) <= len(ui.cull_items),
+		"dui: grid run pending cells end past the culled items",
+	)
 	cull_width := spacer_ex.cull_width
 	spacer_ex.cull_count -= pending_count
 	run.pending = 0
@@ -450,6 +581,21 @@ advance_grid_column :: proc(ui: ^UI, parent_idx: i32, child_idx: i32) {
 	parent_ex.grid_column = (parent_ex.grid_column + span) % column_count
 }
 
+// The width snap_to_pixels gives a box at x.
+@(private)
+snapped_width :: proc(ui: ^UI, x, width: f32) -> f32 {
+	if width <= 0 do return width
+
+	density: f32 = 1
+	if ui.density > 0 do density = ui.density
+	if density == 1 do return round_f32(x + width) - round_f32(x)
+
+	inv_density := 1 / density
+	left := round_f32(x * density) * inv_density
+	right := round_f32((x + width) * density) * inv_density
+	return right - left
+}
+
 // A parent that fits what is in it may come out a pixel wider with an item built than with it
 // skipped, as both round. Past the first build that is no resize, or the two would take turns forever.
 @(private)
@@ -457,6 +603,30 @@ cull_resized :: proc(ui: ^UI, width, before: f32) -> bool {
 	slack: f32 = 0.5
 	if ui.reruns > 0 do slack = 1.01
 	return abs(width - before) > slack
+}
+
+// The scrollers around culled items sized at an old width: their content height is a guess
+// until the next build sizes those items. Runs before snapping, so it judges each width as
+// snapping will make it, by the rule check_culled goes by after: a scroller passed over here waits
+// for the build that check_culled then asks for.
+@(private)
+cull_stale_scrollers :: proc(ui: ^UI) -> map[i32]bool {
+	scrollers := make(map[i32]bool, context.temp_allocator)
+	if len(ui.cull_items) == 0 do return scrollers
+
+	for &node in ui.nodes {
+		if .Culled not_in node.flags do continue
+
+		width_node := &node
+		if node.parent >= 0 do width_node = &ui.nodes[node.parent]
+		parent_width := snapped_width(ui, width_node.x, width_node.w)
+		if !cull_resized(ui, parent_width, node_extra(ui, &node).cull_width) do continue
+
+		for ancestor_idx := node.parent; ancestor_idx >= 0; ancestor_idx = ui.nodes[ancestor_idx].parent {
+			if .Scroll_Y in ui.nodes[ancestor_idx].flags do scrollers[ancestor_idx] = true
+		}
+	}
+	return scrollers
 }
 
 @(private)
@@ -477,6 +647,11 @@ check_culled :: proc(ui: ^UI) {
 
 		ex := node_extra(ui, &node)
 		rect := node_rect(&node)
+		invariant(ex.cull_count > 0, "dui: culled node has no culled items")
+		invariant(
+			ex.cull_first >= 0 && int(ex.cull_first) + int(ex.cull_count) <= len(ui.cull_items),
+			"dui: culled node's item run is out of range",
+		)
 		run := ui.cull_items[ex.cull_first:][:ex.cull_count]
 
 		parent_width := node.w

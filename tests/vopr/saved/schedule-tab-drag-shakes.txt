@@ -1,0 +1,3 @@
+# schedule seed=12 platform=Windows size=600,520 motion=0 forced=false
+Press role=Tab label="Alarm" at=16,78
+Move role=Tab label="Alarm" at=58,80

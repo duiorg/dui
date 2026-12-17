@@ -46,6 +46,7 @@ draw_into_target :: proc(renderer: ^dui.Renderer) {
 
 	dui.draw_batch(renderer, &batch, target, clear = dui.Color{255, 255, 255, 255})
 	pixels, w, _, ok := dui.texture_read(renderer, target)
+	image_digest(pixels, w)
 	expect(ok, "read")
 	if !ok do return
 
@@ -71,6 +72,7 @@ draw_into_target :: proc(renderer: ^dui.Renderer) {
 	dui.draw_buffer(renderer, &buffer, {scale = 2, offset = {40, 0}})
 	dui.pass_end(renderer)
 	pixels, w, _, ok = dui.texture_read(renderer, target)
+	image_digest(pixels, w)
 	expect(ok, "read")
 	if !ok do return
 
@@ -100,6 +102,7 @@ glyphs_draw :: proc(renderer: ^dui.Renderer) {
 
 	dui.draw_batch(renderer, &batch, target, clear = dui.Color{255, 255, 255, 255})
 	pixels, w, h, ok := dui.texture_read(renderer, target)
+	image_digest(pixels, w)
 	expect(ok, "read")
 	if !ok do return
 
@@ -140,6 +143,7 @@ glyphs_retry_after_budget :: proc(renderer: ^dui.Renderer) {
 
 	target := dui.offscreen_render(renderer, commands[:], 96, 48, white)
 	pixels, w, h, ok := dui.texture_read(renderer, target)
+	image_digest(pixels, w)
 	expect(ok, "read retried label")
 	if !ok do return
 
@@ -181,6 +185,7 @@ pass_keeps_order :: proc(renderer: ^dui.Renderer) {
 	dui.pass_end(renderer)
 
 	pixels, w, _, ok := dui.texture_read(renderer, target)
+	image_digest(pixels, w)
 	expect(ok, "read")
 	if !ok do return
 
@@ -283,6 +288,7 @@ gpu_region_order :: proc(renderer: ^dui.Renderer) {
 	white := dui.Color{255, 255, 255, 255}
 	check :: proc(renderer: ^dui.Renderer, target: dui.Texture, what: string) {
 		pixels, w, _, ok := dui.texture_read(renderer, target)
+		image_digest(pixels, w)
 		expect(ok, "read")
 		if !ok do return
 
@@ -356,6 +362,7 @@ gpu_box_draws_without_input :: proc(renderer: ^dui.Renderer) {
 
 	target := dui.offscreen_render(renderer, harness.out.commands, 64, 64, {255, 255, 255, 255})
 	pixels, w, _, ok := dui.texture_read(renderer, target)
+	image_digest(pixels, w)
 	expect(ok, "read")
 	if !ok do return
 
@@ -460,6 +467,7 @@ renderer_images :: proc(renderer: ^dui.Renderer) {
 	white := dui.Color{255, 255, 255, 255}
 	dui.draw_batch(renderer, &batch, target, clear = white)
 	pixels, w, _, ok := dui.texture_read(renderer, target)
+	image_digest(pixels, w)
 	expect(ok, "read")
 	if ok do expect(pixel(pixels, w, 16, 16) != {255, 255, 255, 255}, "image pixels")
 }
@@ -544,6 +552,7 @@ opacity_group_bounds :: proc(renderer: ^dui.Renderer) {
 	}
 
 	pixels, w, _, ok := dui.texture_read(renderer, target)
+	image_digest(pixels, w)
 	expect(ok, "opacity group read")
 	if !ok do return
 
@@ -625,6 +634,7 @@ when ODIN_OS == .Darwin {
 		commands[1].color = {0, 255, 0, 255}
 		expect(dui.window_paint(&win, &out), "tinted SVG")
 		pixels, w, _, ok := dui.texture_read(&win.gpu, win.gpu.main.texture)
+		image_digest(pixels, w)
 		expect(ok, "read partial redraw")
 		if !ok do return
 		expect(pixel(pixels, w, 10, 10).b > 240, "old SVG cleared")
@@ -632,12 +642,16 @@ when ODIN_OS == .Darwin {
 		out.has_gpu = true
 		expect(dui.window_paint(&win, &out), "forced full redraw")
 		full, _, _, read := dui.texture_read(&win.gpu, win.gpu.main.texture)
+		image_digest(full, w)
 		expect(read && string(full) == string(pixels), "partial and full pixels match")
 	}
 }
 
 main :: proc() {
+	if len(os.args) > 1 && os.args[1] == "digest-diff" do os.exit(digest_diff(os.args[2:]))
 	_ = sdl.SetHint(sdl.HINT_MAC_BACKGROUND_APP, "1")
+	stress_workers: []Stress_Worker
+	damage_workers: []Stress_Worker
 	{
 		if !sdl.Init({.VIDEO}) {
 			fmt.eprintln("gpu test skipped:", sdl.GetError())
@@ -652,12 +666,23 @@ main :: proc() {
 			return
 		}
 
+		if len(os.args) > 1 && os.args[1] == "digest" {
+			code := digest_main(&renderer, os.args[2:])
+			dui.offscreen_destroy(&renderer)
+			os.exit(code)
+		}
+		if len(os.args) > 1 && os.args[1] == "damage" {
+			dui.offscreen_destroy(&renderer)
+			os.exit(damage_main(os.args[2:]))
+		}
 		if len(os.args) > 1 && os.args[1] == "stress" {
 			code := stress_main(os.args[2:])
 			dui.offscreen_destroy(&renderer)
 			os.exit(code)
 		}
 
+		stress_workers = stress_fixed_start()
+		damage_workers = damage_fixed_start()
 		draw_into_target(&renderer)
 		glyphs_draw(&renderer)
 		glyphs_retry_after_budget(&renderer)
@@ -668,7 +693,6 @@ main :: proc() {
 		renderer_images(&renderer)
 		transform_draws(&renderer)
 		opacity_group_bounds(&renderer)
-		stress_fixed()
 		dui.offscreen_destroy(&renderer)
 		when ODIN_OS == .Darwin do svg_damage()
 	}
@@ -678,6 +702,8 @@ main :: proc() {
 	visibility_loop()
 	visibility_loop(readback = true)
 	extra_window_wakes()
+	stress_fixed_finish(stress_workers)
+	damage_fixed_finish(damage_workers)
 
 	if failures > 0 do os.exit(1)
 	fmt.println("gpu api: all checks passed")

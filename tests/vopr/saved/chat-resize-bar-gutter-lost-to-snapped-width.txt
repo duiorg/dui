@@ -1,0 +1,6 @@
+# chat seed=797545843 platform=Linux size=900,640 motion=0 forced=false
+Key key=B mods=Ctrl step=222
+Key key=B mods=Ctrl step=231
+Click role=Button label="Investigate websocket reconnect flakiness" at=27,66 step=232
+Resize by=653,582 step=240
+Resize by=652,262 step=244

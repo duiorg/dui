@@ -145,6 +145,10 @@ heights_resize :: proc(heights: ^Row_Heights, count: int) {
 	for block in old_blocks ..< len(heights.blocks) do heights.blocks[block] = {}
 	if count < old && count % ROWS_BLOCK != 0 do heights_sum_block(heights, count / ROWS_BLOCK)
 	heights.stale = true
+	invariant(
+		len(heights.blocks) == (len(heights.of) + ROWS_BLOCK - 1) / ROWS_BLOCK,
+		"dui: row height blocks are not sized to the rows",
+	)
 }
 
 @(private)
@@ -171,6 +175,10 @@ heights_index :: proc(heights: ^Row_Heights) {
 		heights.prefix[block_idx + 1] = {before.sum + block.sum, before.known + block.known}
 	}
 	heights.stale = false
+	invariant(
+		len(heights.prefix) == len(heights.blocks) + 1,
+		"dui: row height prefix is not sized to the blocks",
+	)
 }
 
 @(private)
@@ -192,6 +200,7 @@ heights_of :: proc(heights: ^Row_Heights, row: int) -> f64 {
 heights_top :: proc(heights: ^Row_Heights, row_at: int, gap: f64) -> f64 {
 	row := clamp(row_at, 0, len(heights.of))
 	estimate := heights_estimate(heights)
+	invariant(!heights.stale, "dui: row height index is stale where row tops are measured")
 	block := row / ROWS_BLOCK
 	before := heights.prefix[block]
 	top := before.sum + f64(block * ROWS_BLOCK - before.known) * estimate
@@ -224,6 +233,7 @@ heights_row_at :: proc(heights: ^Row_Heights, y: f64, gap: f64) -> int {
 		if at > y do break
 		row += 1
 	}
+	invariant(row >= 0 && row < count, "dui: row at y is outside the row count")
 	return row
 }
 
@@ -315,6 +325,7 @@ rows_follow_scroll :: proc(
 	} else {
 		heights := &state.heights
 		state.anchor = heights_row_at(heights, max(0, pos - pad_top), gap)
+		invariant(state.anchor >= 0 && state.anchor < state.count, "dui: rows anchor is outside the row count")
 		state.inset = pos - heights_top(heights, state.anchor, gap)
 		state.mode = .Anchor
 	}
@@ -388,6 +399,12 @@ rows_plan :: proc(state: ^Rows_State, pad: Pad, view, gap: f64, all: bool) {
 	}
 	state.first = max(0, first - ROWS_OVERSCAN)
 	state.last = min(count, last + ROWS_OVERSCAN)
+	invariant(
+		state.first >= 0 &&
+		state.first <= state.last &&
+		state.last <= count,
+		"dui: row plan range is outside the row count",
+	)
 
 	kept := 0
 	for pinned in state.pins[:state.pin_count] {
@@ -396,15 +413,33 @@ rows_plan :: proc(state: ^Rows_State, pad: Pad, view, gap: f64, all: bool) {
 		kept += 1
 	}
 	state.pin_count = kept
+	when DUI_ASSERTS {
+		for pinned in state.pins[:kept] {
+			invariant(pinned >= 0 && pinned < count, "dui: a kept row pin is outside the row count")
+			invariant(
+				pinned < state.first || pinned >= state.last,
+				"dui: a kept row pin is inside the planned range",
+			)
+		}
+	}
 	for sorted in 1 ..< kept {
 		for at := sorted; at > 0 && state.pins[at - 1] > state.pins[at]; at -= 1 {
 			state.pins[at - 1], state.pins[at] = state.pins[at], state.pins[at - 1]
+		}
+	}
+	when DUI_ASSERTS {
+		for at in 1 ..< kept {
+			invariant(state.pins[at - 1] < state.pins[at], "dui: row pins are not strictly sorted")
 		}
 	}
 	state.pins_before = 0
 	for pinned in state.pins[:kept] {
 		if pinned < state.first do state.pins_before += 1
 	}
+	invariant(
+		state.pins_before <= state.pin_count && state.pin_count <= ROWS_MAX_PINS,
+		"dui: row pin counts are inconsistent",
+	)
 }
 
 @(private)
@@ -496,6 +531,7 @@ rows :: proc(
 		}
 	}
 
+	invariant(len(state.heights.of) == row_count, "dui: row heights are not sized to the row count")
 	view := f64(state.view)
 	if view <= 0 {
 		view = f64(ui.size.y)
@@ -565,6 +601,11 @@ rows_next :: proc(ui: ^UI, list: ^Rows_List) -> (row: int, ok: bool) {
 		row = state.pins[at - span]
 	}
 
+	invariant(row >= 0 && row < list.count, "dui: rows_next handed out a row outside the count")
+	invariant(
+		len(state.built) == 0 || state.built[len(state.built) - 1].index < row,
+		"dui: rows_next built rows out of order",
+	)
 	row_idx := enter_node(ui, rows_row_id(list.id, row), {width = grow(), role = state.row_role})
 	a11y_place := &node_a11y_mut(ui, &ui.nodes[row_idx]).place
 	a11y_place.pos = i32(row + 1)
@@ -694,6 +735,7 @@ rows_place :: proc(ui: ^UI, node_idx: i32) -> bool {
 			}
 		}
 		state.anchor = built[first_at].index
+		invariant(state.anchor >= 0 && state.anchor < count, "dui: rows anchor is outside the row count")
 		state.inset = f64(pad.top) - ys[first_at]
 
 		max_pos := max(0, content - view)
@@ -741,6 +783,7 @@ rows_place :: proc(ui: ^UI, node_idx: i32) -> bool {
 		move_child(ui, node, child)
 		place(ui, child_idx)
 	}
+	invariant(built_at == len(state.built), "dui: a built row was not placed as a child of its list")
 
 	scroll_state := scroll_state(ui, node.id)
 	state.content = content

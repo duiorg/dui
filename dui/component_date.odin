@@ -17,6 +17,11 @@ CALENDAR_CELL :: 32
 CALENDAR_LAYER_TAG :: 0xca1e
 @(private = "file")
 CALENDAR_CELL_TAG :: 0x100000
+// The span a calendar moves in, the years a date field takes.
+@(private = "file")
+CALENDAR_FIRST :: Date{1, 1, 1}
+@(private = "file")
+CALENDAR_LAST :: Date{9999, 12, 31}
 
 days_in_month :: proc(year, month: int) -> int {
 	switch month {
@@ -95,8 +100,8 @@ date_add_days :: proc(date: Date, days: int) -> Date {
 
 date_add_months :: proc(date: Date, months: int) -> Date {
 	total := date.year * 12 + date.month - 1 + months
-	year := total / 12
-	month := total % 12 + 1
+	month := total %% 12 + 1
+	year := (total - month + 1) / 12
 
 	return {year, month, min(date.day, days_in_month(year, month))}
 }
@@ -173,6 +178,14 @@ calendar_cell_id :: proc(id: Id, date: Date) -> Id {
 }
 
 @(private = "file")
+calendar_clamp :: proc(date: Date) -> Date {
+	if date_before(date, CALENDAR_FIRST) do return CALENDAR_FIRST
+	if date_before(CALENDAR_LAST, date) do return CALENDAR_LAST
+
+	return date
+}
+
+@(private = "file")
 date_unavailable :: proc(options: Calendar, date: Date) -> bool {
 	return options.unavailable != nil && options.unavailable(date)
 }
@@ -216,6 +229,7 @@ calendar_id :: proc(
 		cal_state.focus = value^
 		if !date_valid(cal_state.focus) do cal_state.focus = options.today
 		if !date_valid(cal_state.focus) do cal_state.focus = {2000, 1, 1}
+		cal_state.focus = calendar_clamp(cal_state.focus)
 	}
 
 	if range != nil && cal_state.pending && key_pressed(ui, .Escape) {
@@ -276,6 +290,8 @@ calendar_id :: proc(
 			}
 		}
 
+		focus_date = calendar_clamp(focus_date)
+		invariant(date_valid(focus_date), "dui: calendar keys moved the focus to a date that doesn't exist")
 		if focus_date != cal_state.focus {
 			cal_state.focus = focus_date
 			set_focus(ui, calendar_cell_id(id, focus_date), true)
@@ -289,7 +305,9 @@ calendar_id :: proc(
 	enter_node(ui, id, {gap = 8, role = .Group, label = options.label})
 
 	enter_node(ui, sub_id(id, 1), {dir = .Row, align = .Center, width = grow()})
-	if button(ui, "", {variant = .Ghost, size = .Icon, icon = .Chevron_Left, label = "Previous month", key = u64(id) ~ 1}).clicked {
+	first_month := focus_date.year == CALENDAR_FIRST.year && focus_date.month == CALENDAR_FIRST.month
+	last_month := focus_date.year == CALENDAR_LAST.year && focus_date.month == CALENDAR_LAST.month
+	if button(ui, "", {variant = .Ghost, size = .Icon, icon = .Chevron_Left, label = "Previous month", disabled = first_month, key = u64(id) ~ 1}).clicked {
 		cal_state.focus = date_add_months(cal_state.focus, -1)
 		ui.dirty = true
 	}
@@ -301,12 +319,16 @@ calendar_id :: proc(
 	title_a11y.role = .Heading
 	title_a11y.place.level = 2
 
-	if button(ui, "", {variant = .Ghost, size = .Icon, icon = .Chevron_Right, label = "Next month", key = u64(id) ~ 2}).clicked {
+	if button(ui, "", {variant = .Ghost, size = .Icon, icon = .Chevron_Right, label = "Next month", disabled = last_month, key = u64(id) ~ 2}).clicked {
 		cal_state.focus = date_add_months(cal_state.focus, 1)
 		ui.dirty = true
 	}
 	leave(ui)
 
+	invariant(
+		date_valid(cal_state.focus) && cal_state.focus == calendar_clamp(cal_state.focus),
+		"dui: calendar shows a month outside its years",
+	)
 	focus_date = cal_state.focus
 	month_title = fmt.tprintf("%s %d", month_name(locale, focus_date.month), focus_date.year)
 
@@ -778,7 +800,15 @@ date_field :: proc(
 		}
 	}
 	frame_idx := enter_node(ui, id, frame)
-	node_a11y_mut(ui, &ui.nodes[frame_idx]).value = date_iso(value^, ui.temp)
+	frame_a11y := node_a11y_mut(ui, &ui.nodes[frame_idx])
+	frame_a11y.value = date_iso(value^, ui.temp)
+	// A click opens a calendar. A group can't have a popup, so assistive technology is told it
+	// expands, which also lets it open and close the calendar.
+	if options.open_on_click && field_state.open {
+		frame_a11y.states += {.Expanded}
+	} else if options.open_on_click {
+		frame_a11y.states += {.Collapsed}
+	}
 
 	clicked := result.clicked
 	separator := ui.locale.date_sep

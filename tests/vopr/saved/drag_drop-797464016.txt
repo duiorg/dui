@@ -1,0 +1,3 @@
+# drag_drop seed=797464016 platform=Mac size=600,320 motion=0
+Press role=Group label="Item 7" at=17,41
+Move role=Group label="Left" at=59,26

@@ -4,6 +4,7 @@ import dui "../../dui"
 import dt "../../dui/testing"
 import "core:math"
 import "core:mem"
+import "core:strings"
 
 // More builds than any one step should need: a burst of keys takes one each.
 MAX_BUILDS :: 64
@@ -21,6 +22,10 @@ World :: struct {
 	// What the app allocates; freed as a whole, so cases and example apps need no clean-up.
 	app_arena: mem.Dynamic_Arena,
 	slow:      bool,
+	// What it read out since the last step was checked.
+	announced: [dynamic]string,
+	// The accessibility tree as the host last sent it.
+	a11y_sent: u64,
 }
 
 world_app :: proc(ui: ^dui.UI, data: rawptr) {
@@ -34,6 +39,7 @@ world_app :: proc(ui: ^dui.UI, data: rawptr) {
 world_start :: proc(run: ^Run, world: ^World, slow: bool) {
 	world.run = run
 	world.slow = slow
+	world.announced = make([dynamic]string, run.allocator)
 	mem.dynamic_arena_init(&world.app_arena)
 	{
 		context.allocator = mem.dynamic_arena_allocator(&world.app_arena)
@@ -47,6 +53,9 @@ world_start :: proc(run: ^Run, world: ^World, slow: bool) {
 		run.config.platform,
 	)
 	world.harness.ui.styles.motion = f32(run.config.motion)
+	world.harness.ui.system.forced_colors = run.config.forced
+	world.a11y_sent = a11y_full_hash(world.harness.out.a11y)
+	digest_build(run, world)
 	world_frame(run, world)
 }
 
@@ -65,7 +74,11 @@ world_frame :: proc(run: ^Run, world: ^World) {
 		dui.frame_begin(ui, harness.size, harness.time)
 		world_app(ui, world)
 		harness.out = dui.frame_end(ui)
+		digest_build(run, world)
 		run.builds += 1
+		for message in harness.out.announce {
+			append(&world.announced, strings.clone(message.text, run.allocator))
+		}
 		check_output(run, world)
 		if run.failed do return
 		catching_up := ui.reruns > 0 && harness.out.next_frame
@@ -179,7 +192,8 @@ rect_grown :: proc(rect: dui.Rect, by: f32) -> dui.Rect {
 
 @(private = "file")
 rect_shrunk :: proc(rect: dui.Rect) -> dui.Rect {
-	inset := dui.Vec2{rect.w, rect.h} * 0.14
+	// Past the corners of a round button: (1 - 1/√2) / 2 of it.
+	inset := dui.Vec2{rect.w, rect.h} * 0.15
 	return {rect.x + inset.x, rect.y + inset.y, rect.w - inset.x * 2, rect.h - inset.y * 2}
 }
 

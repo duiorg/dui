@@ -1,0 +1,3 @@
+# controls seed=14 platform=Mac size=720,520 motion=0 forced=false
+Click role=Grid_Cell label="8" at=68,73
+Key key=Page_Up mods=Shift

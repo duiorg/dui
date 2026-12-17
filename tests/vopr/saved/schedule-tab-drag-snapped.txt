@@ -1,0 +1,3 @@
+# schedule seed=9 platform=Linux size=600,520 motion=0 forced=false
+Press role=Tab label="Alarm" at=30,73
+Move role=Tab label="Notes" at=42,62

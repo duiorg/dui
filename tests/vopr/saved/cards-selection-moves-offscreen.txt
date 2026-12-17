@@ -1,0 +1,190 @@
+# cards seed=797497213 platform=Mac size=640,500 motion=1 forced=false
+Key key=Tab mods=Shift
+Key key=Space burst=1
+App value=800768
+App value=903195 burst=1
+Key key=Enter
+Click role=Button label="Shuffle" at=21,54
+App value=362769 burst=1
+Press role=Checkbox label="Dim others" at=38,79 burst=1
+Release
+Wheel role=Button label="Shuffle" at=58,78 by=0,-46 value=1
+Click role=Checkbox label="Three columns" at=48,69
+Move role=Button label="Remove Harbor 8" at=45,75
+Click role=Button label="Prairie 7" at=26,71
+Click role=Button label="Remove Meadow 1" at=36,57 burst=1
+Wheel role=Button label="Remove Canyon 3" at=34,47 by=0,203
+Click role=Button label="Remove Harbor 8" at=70,70
+App value=882201
+App value=1038085 burst=1
+Wait ms=10
+Click role=Button label="Add card" at=22,64 burst=1
+Click role=Button label="Add card" at=18,29
+Click role=Button label="Remove Meadow 3" at=38,36
+Click role=Button label="Remove Meadow 9" at=44,38 burst=1
+Wait ms=23 burst=1
+App value=448559
+App value=883890 burst=1
+App value=364540
+Click role=Button label="Add card" at=82,48
+Wait ms=32 burst=1
+Key key=Space
+Click role=Button label="Add card" at=25,83
+Key key=Enter
+Key key=Enter burst=1
+App value=792564 burst=1
+App value=1016023
+Key key=Space burst=1
+App value=787695 burst=1
+Move role=Checkbox label="Dim others" at=22,56 burst=1
+Click role=Button label="Shuffle" at=59,57
+Click role=Button label="Add card" at=80,22
+Click role=Button label="Remove Lagoon 12" at=40,72
+App value=1041080
+App value=517523
+Click role=Button label="Shuffle" at=38,81
+Click role=Button label="Summit 18" at=34,61
+App value=185559
+App value=1043497 burst=1
+Click role=Button label="Shuffle" at=20,24 burst=1
+App value=867898 burst=1
+Key key=Enter
+App value=434105 burst=1
+Click role=Checkbox label="Dim others" at=29,41
+App value=680323 burst=1
+Click role=Button label="Shuffle" at=29,65
+Click role=Button label="Shuffle" at=77,77 burst=1
+Click role=Button label="Add card" at=52,57 burst=1
+App value=145270
+Click role=Button label="Shuffle" at=53,16 burst=1
+Click role=Button label="Meadow 3" at=54,82
+Click role=Button label="Summit 18" at=22,51
+Click role=Button label="Prairie 15" at=69,72
+App value=969722
+App value=820108
+Wheel role=Checkbox label="Three columns" at=32,45 by=0,172
+App value=255361 burst=1
+Click role=Button label="Summit 18" at=25,63
+Move role=Button label="Shuffle" at=79,44
+Click role=Button label="Remove Summit 18" at=18,47 burst=1
+Blur burst=1
+Click role=Button label="Remove Tundra 21" at=24,55
+Press role=Checkbox label="Three columns" at=28,67
+Release
+Key key=Tab mods=Shift
+Click role=Button label="Shuffle" at=54,57
+Wait ms=10
+Click role=Button label="Add card" at=36,81 burst=1
+Click role=Button label="Shuffle" at=48,61
+Click role=Button label="Prairie 15" at=75,30
+App value=57474
+Click role=Button label="Add card" at=41,54
+App value=1034153
+App value=960842 burst=1
+Move role=Button label="Add card" at=39,57 burst=1
+App value=847743 burst=1
+Resize by=378,550 burst=1
+Key key=Space burst=1
+Click role=Button label="Harbor 16" at=33,38
+App value=755344
+Click role=Button label="Prairie 23" at=80,36
+Click role=Button label="Shuffle" at=22,52
+Move role=Button label="Remove Harbor 16" at=28,81 burst=1
+Click role=Button label="Shuffle" at=80,32
+Wheel role=Button label="Remove Prairie 7" at=82,61 by=0,46 value=1
+Resize by=285,253 burst=1
+Key key=Tab
+Click role=Button label="Shuffle" at=27,59
+Activate
+Click role=Button label="Shuffle" at=42,60
+Click role=Button label="Shuffle" at=72,74
+Key key=Space burst=1
+Click role=Button label="Tundra 5" at=24,43
+App value=752603 burst=1
+App value=923554 burst=1
+App value=477002
+App value=712966
+Press role=Button label="Add card" at=19,31 burst=1
+Blur burst=1
+Move role=Checkbox label="Three columns" at=52,75
+App value=1037637
+Move role=Checkbox label="Three columns" at=74,33 burst=1
+Activate
+Key key=Enter burst=1
+Wheel role=Checkbox label="Dim others" at=32,81 by=0,381
+Click role=Button label="Tundra 5" at=27,30
+App value=92154 burst=1
+Click role=Button label="Summit 26" at=23,42
+App value=144640
+App value=973236
+App value=231195 burst=1
+App value=845127
+Wheel role=Checkbox label="Pinned only" at=63,25 by=0,-233
+Key key=Tab mods=Shift burst=1
+Click role=Button label="Remove Canyon 27" at=43,83
+Key key=Enter burst=1
+Resize by=830,473 burst=1
+Press role=Button label="Remove Canyon 11" at=74,79 burst=1
+Click role=Button label="Remove Lagoon 20" at=52,36
+Key key=Enter
+App value=192677 burst=1
+Wheel role=Checkbox label="Dim others" at=81,69 by=0,40
+Resize by=600,274 burst=1
+Click role=Button label="Add card" at=59,32
+App value=242814 burst=1
+Click role=Button label="Add card" at=27,72 burst=1
+Click role=Button label="Canyon 11" at=58,28
+Click role=Button label="Harbor 25" at=30,74
+App value=217140 burst=1
+Key key=Space
+Blur
+Key key=Escape burst=1
+Click role=Button label="Harbor 25" at=48,65
+Key key=Space
+Click role=Button label="Add card" at=53,21
+Resize by=607,629 burst=1
+App value=168595 burst=1
+App value=2174 burst=1
+Move role=Button label="Remove Lagoon 28" at=57,33 burst=1
+Key key=Tab mods=Shift
+App value=55956
+App value=165482 burst=1
+Wheel role=Checkbox label="Pinned only" at=16,34 by=0,221
+Wheel role=Button label="Delta 22" at=80,43 by=0,-284
+Wheel role=Button label="Lagoon 28" at=25,67 by=0,-388 value=1
+Move role=Button label="Remove Meadow 19" at=46,20 burst=1
+Wait ms=67
+App value=921312
+Blur burst=1
+App value=243093
+Wheel role=Button label="Prairie 23" at=28,78 by=0,-381 value=1
+App value=748522
+Key key=Escape burst=1
+Blur burst=1
+Wait ms=98 burst=1
+Resize by=515,258 burst=1
+Click role=Button label="Tundra 29" at=48,44
+App value=602238 burst=1
+App value=511843
+Move role=Button label="Add card" at=26,62 burst=1
+App value=1029577 burst=1
+Click role=Button label="Shuffle" at=18,42 burst=1
+Click role=Button label="Delta 22" at=32,49 burst=1
+App value=459157 burst=1
+Wheel role=Button label="Add card" at=35,57 by=0,-60
+Wheel role=Button label="Remove Meadow 19" at=54,58 by=0,105 value=1
+Click role=Button label="Delta 22" at=38,62
+Key key=Space burst=1
+Press role=Button label="Meadow 19" at=20,20
+App value=936355 burst=1
+Move role=Button label="Add card" at=51,19
+Move role=Button label="Meadow 19" at=46,79
+Move role=Button label="Meadow 19" at=29,22 burst=1
+Move role=Button label="Add card" at=72,37
+Release
+Move role=Checkbox label="Dim others" at=59,63 burst=1
+App value=668440
+Click role=Button label="Remove Meadow 19" at=70,75
+Click role=Button label="Harbor 25" at=47,53
+App value=3916
+Key key=Tab mods=Shift burst=1

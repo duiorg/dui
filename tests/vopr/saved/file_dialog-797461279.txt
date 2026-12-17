@@ -1,0 +1,5 @@
+# file_dialog seed=797461279 platform=Windows size=420,360 motion=0
+Click role=Button label="Open files" at=54,59
+App value=278629 burst=1
+App value=612091 burst=1
+Resize by=254,164

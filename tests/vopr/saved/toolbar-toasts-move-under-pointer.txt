@@ -1,0 +1,7 @@
+# toolbar seed=797534453 platform=Mac size=640,480 motion=0 forced=false
+Resize by=353,541 step=49
+A11y_Press role=Button label="Delete layer" at=51,80 step=230
+A11y_Press role=Button label="Save" at=39,35 step=231
+A11y_Press role=Button label="Delete layer" at=84,62 step=234
+Move at=275,426 step=236
+Wait ms=3183 step=237

@@ -1,0 +1,5 @@
+# actions seed=3 platform=Windows size=360,200 motion=0 forced=true
+Click role=Text_Field label="Name" at=53,42
+Type text="e\u0301"
+Click role=Button label="Go" at=60,34
+A11y_Press role=Text_Field label="Name" at=34,28

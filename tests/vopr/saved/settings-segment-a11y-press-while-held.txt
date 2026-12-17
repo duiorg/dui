@@ -1,0 +1,3 @@
+# settings seed=444 platform=Windows size=660,560 motion=0 forced=true
+Press role=Radio label="Day" at=27,16
+A11y_Press role=Radio label="Week" at=41,44

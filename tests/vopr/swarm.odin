@@ -63,12 +63,14 @@ swarm_pick :: proc(run: ^Run) -> Swarm {
 
 config_pick :: proc(scenario: ^Scenario, seed: u64) -> Config {
 	rng := Rng{seed ~ 0x5eed}
+	platform := rng_pick(&rng, []dui.Platform{.Mac, .Mac, .Windows, .Linux})
 	return {
 		scenario = scenario.name,
 		seed = seed,
-		platform = rng_pick(&rng, []dui.Platform{.Mac, .Mac, .Windows, .Linux}),
+		platform = platform,
 		size = scenario.size,
 		motion = scenario.motion,
+		forced = platform == .Windows && !scenario.by_color && rng_chance(&rng, 50),
 	}
 }
 
@@ -111,6 +113,13 @@ action_any :: proc(run: ^Run) -> Action {
 		node, ok := target_pick(run)
 		if !ok do return {kind = .Wait, ms = 16}
 		return aimed_at(run, .A11y_Press, node)
+	case .A11y_Set:
+		node, ok := target_pick(run, .Slider)
+		if !ok do return {kind = .Wait, ms = 16}
+		set := aimed_at(run, .A11y_Set, node)
+		set.at = {}
+		set.value = rng_range(rng, int(node.min) - 10, int(node.max) + 10)
+		return set
 	case .Key, .Key_Down, .Key_Up:
 		keys := run.scenario.keys
 		if len(keys) == 0 do keys = KEYS

@@ -1,0 +1,14 @@
+# text_area seed=797490480 platform=Windows size=360,300 motion=0 forced=true
+Resize by=495,153
+Key key=Enter
+Key key=Enter
+Key key=A mods=Ctrl
+Key key=C mods=Ctrl
+Key key=V mods=Ctrl
+Key key=V mods=Ctrl
+Key key=Enter
+Key key=Enter
+Type text="two words"
+Key key=Home
+Type text="x\ny"
+Key key=Right mods=Shift

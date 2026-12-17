@@ -3,7 +3,6 @@ package vopr
 import dui "../../dui"
 import "base:runtime"
 import "core:fmt"
-import "core:math"
 import "core:mem"
 import "core:mem/virtual"
 import "core:os"
@@ -15,6 +14,8 @@ Config :: struct {
 	platform: dui.Platform,
 	size:     [2]int,
 	motion:   int,
+	// Windows high contrast: dui draws in the system's few colours.
+	forced:   bool,
 }
 
 Minimum :: struct {
@@ -38,6 +39,11 @@ Scenario :: struct {
 	slack:    f32,
 	// Holds a rows list, whose bar shifts a little as it goes on measuring rows past the view.
 	measures: bool,
+	// Known gap: a box out of view skips its glide, so while the slow copy still glides one, only
+	// what each command is, its colour, place, opacity and text must agree.
+	glides:   bool,
+	// Its check finds what it drew by colour, which high contrast replaces.
+	by_color: bool,
 	app:      proc(ui: ^dui.UI, state: rawptr),
 	create:   proc(config: Config) -> rawptr,
 	model:    proc(run: ^Run) -> rawptr,
@@ -139,7 +145,9 @@ run_stop :: proc(run: ^Run) {
 run_step :: proc(run: ^Run, action: Action) {
 	if run.failed do return
 
+	action := action
 	if run.record != nil {
+		if action.step == 0 do action.step = run.step + 1
 		line := fmt.tprintf("%s\n", action_string(action))
 		_, _ = os.write_string(run.record, line)
 	}
@@ -277,8 +285,11 @@ effect_of :: proc(run: ^Run, action: Action) -> (Effect, bool) {
 
 		takes: bool
 		#partial switch node.role {
-		case .Button, .Link, .Tab:
+		case .Button, .Tab:
 			takes = action.key == .Enter || action.key == .Space
+		case .Link:
+			// As in browsers: Space scrolls.
+			takes = action.key == .Enter
 		case .Checkbox, .Switch:
 			takes = action.key == .Space
 		}
@@ -295,6 +306,8 @@ effect_of :: proc(run: ^Run, action: Action) -> (Effect, bool) {
 			effect.clicks = effect.target
 			effect.has_click = true
 		}
+	case .A11y_Set:
+		if !effect.has_target do return {}, false
 	}
 	if effect.has_click do effect.nth = node_nth(world, effect.clicks)
 	return effect, true
@@ -406,6 +419,9 @@ perform :: proc(run: ^Run, world: ^World, action: Action, effect: Effect) {
 	case .A11y_Press:
 		world_tick(world)
 		dui.input_a11y(ui, effect.target.id, .Press)
+	case .A11y_Set:
+		world_tick(world)
+		dui.input_a11y(ui, effect.target.id, .Set_Value, fmt.tprint(action.value))
 	case .App:
 		world_tick(world)
 		if run.scenario.apply != nil {
@@ -418,8 +434,8 @@ perform :: proc(run: ^Run, world: ^World, action: Action, effect: Effect) {
 
 crash_report :: proc(prefix, message: string, loc: runtime.Source_Code_Location) -> ! {
 	run := current_run
+	fmt.eprintfln("%s at %s(%d:%d): %s", prefix, loc.file_path, loc.line, loc.column, message)
 	if run != nil {
-		fmt.eprintfln("%s at %s(%d:%d): %s", prefix, loc.file_path, loc.line, loc.column, message)
 		file_name := loc.file_path
 		if slash := strings.last_index_any(file_name, "/\\"); slash >= 0 {
 			file_name = file_name[slash + 1:]
@@ -430,9 +446,7 @@ crash_report :: proc(prefix, message: string, loc: runtime.Source_Code_Location)
 	os.exit(EXIT_FAILED)
 }
 
-finite :: proc(rect: dui.Rect) -> bool {
-	for value in ([4]f32{rect.x, rect.y, rect.w, rect.h}) {
-		if math.is_nan(value) || math.is_inf(value) do return false
-	}
-	return true
+// Infinity or NaN times 0 is NaN.
+finite :: #force_inline proc(rect: dui.Rect) -> bool {
+	return rect.x * 0 + rect.y * 0 + rect.w * 0 + rect.h * 0 == 0
 }

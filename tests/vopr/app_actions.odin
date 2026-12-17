@@ -82,7 +82,16 @@ actions_app :: proc(ui: ^dui.UI, data: rawptr) {
 		}
 	}
 	if dui.column(ui, {padding = dui.all(12), gap = 8, width = dui.grow(), height = dui.grow()}) {
-		field := dui.field(ui, &state.text, {label = "Name", width = dui.grow(), no_drag = true})
+		// Its own colours, as an app's theme gives a field.
+		field_style := ui.styles.field
+		field_style.selection = {200, 240, 200, 255}
+		field_options := dui.Field {
+			label   = "Name",
+			width   = dui.grow(),
+			no_drag = true,
+			style   = &field_style,
+		}
+		field := dui.field(ui, &state.text, field_options)
 		if field.submitted do state.submitted += 1
 		if dui.button(ui, "Go").clicked do state.clicks += 1
 	}

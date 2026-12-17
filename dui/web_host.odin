@@ -150,6 +150,7 @@ platform :: proc() -> Platform {
 @(private)
 render :: proc(out: ^Output) {
 	web_begin(out.clear_color.r, out.clear_color.g, out.clear_color.b)
+	group_depth := 0
 	for command in out.commands {
 		switch command.kind {
 		case .Rect:
@@ -217,8 +218,11 @@ render :: proc(out: ^Output) {
 			radii := command.clip_radii
 			web_clip(rect.x, rect.y, rect.w, rect.h, radii[0], radii[1], radii[2], radii[3])
 		case .Group_Begin:
+			group_depth += 1
 			web_group_begin(command.opacity)
 		case .Group_End:
+			group_depth -= 1
+			invariant(group_depth >= 0, "dui: group ended without one open")
 			web_group_end()
 		case .Transform_Begin, .Transform_End:
 		// Box.transform isn't drawn on the web yet: boxes show untransformed.
@@ -254,6 +258,7 @@ render :: proc(out: ^Output) {
 		case .Host, .Gpu:
 		}
 	}
+	invariant(group_depth == 0, "dui: frame ended with open groups")
 
 	web_end()
 }

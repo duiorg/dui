@@ -1,0 +1,94 @@
+# chat seed=797498319 platform=Windows size=900,640 motion=0
+Type text="milk"
+Key key=Enter
+Type text="msg 4 "
+Click role=Button label="fast-t3code" at=44,55
+Click role=Button label="fast-t3code" at=21,68
+A11y_Press role=Button label="Port sidebar to raylib" at=42,47
+Key key=Enter
+Key key=N mods=Ctrl
+Type text="msg 38 "
+Key key=N mods=Ctrl
+Key key=Enter
+Type text="milk"
+Key key=N mods=Ctrl
+Key key=Enter
+Key key=K mods=Ctrl
+Type text="milk" burst=1
+Key key=N mods=Ctrl
+Type text="msg 64 "
+Key key=Enter
+Key key=D mods=Ctrl
+Click at=182,399 burst=1
+Click at=746,615
+Click role=Button label="Diff" at=69,31
+Click at=683,173
+Click role=Button label="milk" at=30,65
+Wait ms=66
+Click role=Button label="fast-t3code" at=54,41
+Click role=Button label="Diff" at=52,37 burst=1
+Click role=Button label="fast-t3code" at=46,60
+Wait ms=94
+Click at=252,477
+Type text="שלום" burst=1
+Key key=Enter
+Wait ms=101
+Type text="msg 123 "
+Wait ms=120
+Click role=Button label="Stop" at=68,80
+A11y_Press role=Button label="Send" at=25,66
+Click role=Button label="Stop" at=61,76
+Click role=Button label="Clear search" at=36,35
+Key key=N mods=Ctrl
+Type text="msg 149 "
+Key key=Enter
+Key key=B mods=Ctrl
+Key key=B mods=Ctrl
+Click at=172,212
+Type text="msg 169 "
+Key key=Enter
+Type text="msg 174 "
+Click role=Button label="Refactor provider session lifecycle" at=74,24
+Key key=Enter
+A11y_Press role=Button label="Full access" at=63,84
+Click role=Button label="t3code" at=82,55
+Click role=Button label="t3code" at=75,83 burst=1
+A11y_Press role=Button label="Build" at=37,80
+Click role=Button label="Investigate websocket reconnect flakiness" at=52,17
+Type text="1"
+Key key=Enter
+Click role=Button label="fast-t3code" at=79,29
+Click role=Button label="Stop" at=48,43
+Click role=Button label="Fix composer losing focus on thread switch" at=83,48
+Key key=D mods=Ctrl
+Click role=Button label="Stop" at=22,79
+Click at=1008,7
+Type text="שלום"
+Resize by=849,577
+Key key=Enter
+Type text="msg 336 "
+Click role=Button label="fast-t3code" at=62,71
+Key key=B mods=Ctrl
+Key key=B mods=Ctrl
+Key key=D mods=Ctrl
+Click role=Button label="Investigate websocket reconnect flakiness" at=66,49
+Key key=Enter
+Type text="msg 353 "
+A11y_Press role=Button label="milk" at=69,32
+Key key=Enter
+Click role=Button label="Investigate websocket reconnect flakiness" at=35,66
+Type text="Z" burst=1
+Key key=Enter
+Click role=Scroll_Bar label="" at=38,31
+Click role=Button label="Work log" at=72,20 burst=1
+Key key=D mods=Ctrl
+Click role=Button label="Stop" at=63,84
+Key key=K mods=Ctrl
+Click at=843,97
+Click at=300,479
+Type text="msg 395 "
+A11y_Press role=Button label="milk" at=33,71
+Key key=D mods=Ctrl
+Type text="1"
+Click role=Button label="fast-t3code" at=36,59
+Click at=434,211 burst=1

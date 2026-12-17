@@ -10,13 +10,16 @@ import "core:os"
 import "core:slice"
 import "core:strconv"
 import "core:strings"
-import "core:sys/posix"
 import "core:time"
 
 EVENTS :: 120
 CHECKED_EVENTS :: 20
 WARM_UP_POLLS :: 4
 POLL_EVERY :: 0.1
+// How long the cases with no events are checked for, after they are timed.
+CHECK_SECONDS :: 0.5
+// The caret case is timed for this many blinks.
+CARET_BLINKS :: 4
 
 Scene :: enum {
 	Rows,
@@ -40,7 +43,8 @@ Action :: enum {
 	Spinner,
 }
 
-// seconds: how long to watch, for cases that take no events.
+// seconds: how long to watch, for cases that take no events. The caret watches CARET_BLINKS
+// blinks instead, when the system blinks it.
 Case :: struct {
 	name:    string,
 	scene:   Scene,
@@ -53,8 +57,8 @@ Case :: struct {
 // The rows are mygo's BenchmarkLiveRows: a label and a button each, under a field. "whole" builds
 // them all, as mygo's does; "culled" is what dui does by default.
 CASES := [?]Case {
-	{"idle", .Rows, .Idle, 1000, false, 2},
-	{"caret", .Rows, .Caret, 1000, false, 3},
+	{"idle", .Rows, .Idle, 1000, false, 1},
+	{"caret", .Rows, .Caret, 1000, false, 2},
 	{"spinner", .Rows, .Spinner, 1000, false, 1},
 	{"move blank", .Rows, .Move_Blank, 1000, false, 0},
 	{"cross rows", .Rows, .Cross_Rows, 1000, false, 0},
@@ -93,6 +97,7 @@ Phase :: enum {
 Totals :: struct {
 	builds, paints, frames: int,
 	cpu_ms:                 f64,
+	instructions:           u64,
 	zones:                  [dui.Zone]i64,
 }
 
@@ -102,6 +107,8 @@ Result :: struct {
 	builds, paints:            f64,
 	same_frames, same_paints:  f64,
 	cpu, p95:                  f64,
+	// Millions retired per event, or per second.
+	instructions:              f64,
 	build, layout, list, rest: f64,
 	render, a11y, gpu:         f64,
 }
@@ -113,6 +120,7 @@ State :: struct {
 	polls:        int,
 	events:       int,
 	started:      time.Tick,
+	released:     time.Tick,
 	start:        Totals,
 	labels:       [dynamic]string,
 	changes:      int,
@@ -138,13 +146,6 @@ State :: struct {
 	paints_same:  int,
 	paints_read:  int,
 	results:      [dynamic]Result,
-}
-
-cpu_ms :: proc() -> f64 {
-	usage: posix.rusage
-	posix.getrusage(.SELF, &usage)
-	seconds := f64(usage.ru_utime.tv_sec) + f64(usage.ru_stime.tv_sec)
-	return seconds * 1000 + f64(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1000
 }
 
 // The scene
@@ -335,12 +336,19 @@ step :: proc(ui: ^dui.UI, state: ^State, shown: Case, event_idx: int) -> bool {
 
 totals :: proc(ui: ^dui.UI, state: ^State) -> Totals {
 	stats := dui.stats(ui)
-	return {stats.builds, stats.paints, state.frames, cpu_ms(), dui.profile.zone_ns}
+	return {
+		stats.builds,
+		stats.paints,
+		state.frames,
+		cpu_ms(),
+		instructions(),
+		dui.profile.zone_ns,
+	}
 }
 
 find_targets :: proc(ui: ^dui.UI, state: ^State) {
 	clear(&state.open_rects)
-	for node in ui.out.a11y {
+	for node in dui.a11y_now(ui) {
 		if node.role == .Button && node.label == "Open" do append(&state.open_rects, node.rect)
 		if node.label == "Search" do state.field_rect = node.rect
 	}
@@ -374,25 +382,43 @@ poll :: proc(ui: ^dui.UI, data: rawptr) -> bool {
 	state.polls += 1
 	if state.phase == .Warm_Up {
 		find_targets(ui, state)
-		if state.polls == 1 do return true
+		if state.polls == 1 {
+			dui.wake_from_thread(ui)
+			return true
+		}
 		field := state.field_rect
 		x, y := field.x + 30, field.y + field.h / 2
 		if shown.scene == .Memo && state.polls == 3 do push_move(x, y)
 		if shown.action == .Type || shown.action == .Caret {
 			if state.polls == 3 do push_move(x, y)
 			if state.polls == 5 do push_button(x, y, true)
-			if state.polls == 7 do push_button(x, y, false)
-			if state.polls < 12 do return false
+			if state.polls == 7 {
+				push_button(x, y, false)
+				state.released = time.tick_now()
+			}
 		}
-		if state.polls < WARM_UP_POLLS * 3 do return false
+		// Each turn comes as soon as the last ends, with no frame, as no time needs to pass.
+		if state.polls < WARM_UP_POLLS * 3 {
+			dui.wake_from_thread(ui)
+			return false
+		}
+
+		// The caret blinks from the click: half a blink later no blink falls on an end of the
+		// timed window.
+		blink := ui.system.caret_blink
+		since_click := time.duration_seconds(time.tick_since(state.released))
+		if shown.action == .Caret && blink > 0 && since_click < blink / 2 do return false
 
 		phase_start(ui, state, .Timed)
+		if shown.seconds == 0 do dui.wake_from_thread(ui)
 		return false
 	}
 
 	if shown.seconds > 0 {
 		elapsed := time.duration_seconds(time.tick_since(state.started))
-		if elapsed < shown.seconds do return false
+		watch := min(shown.seconds, CHECK_SECONDS)
+		if state.phase == .Timed do watch = case_seconds(ui, shown)
+		if elapsed < watch do return false
 
 		if state.phase == .Timed {
 			finish_timed(ui, state, shown, elapsed)
@@ -428,6 +454,13 @@ poll :: proc(ui: ^dui.UI, data: rawptr) -> bool {
 	return changed
 }
 
+case_seconds :: proc(ui: ^dui.UI, shown: Case) -> f64 {
+	blink := ui.system.caret_blink
+	if shown.action == .Caret && blink > 0 do return CARET_BLINKS * blink
+
+	return shown.seconds
+}
+
 percentile :: proc(samples: []f64, part: f64) -> f64 {
 	if len(samples) == 0 do return 0
 
@@ -449,22 +482,24 @@ finish_timed :: proc(ui: ^dui.UI, state: ^State, shown: Case, per: f64) {
 	how := " whole" if shown.whole else ""
 	unit := " /s" if shown.seconds > 0 else ""
 	result := Result {
-		name        = fmt.aprintf("%s %d%s%s", shown.name, shown.count, how, unit),
-		nodes       = max(state.peak_nodes, dui.stats(ui).nodes),
-		builds      = f64(end.builds - start.builds) / per,
-		paints      = f64(end.paints - start.paints) / per,
-		same_frames = f64(state.frames_same) / f64(max(frames, 1)),
-		cpu         = (end.cpu_ms - start.cpu_ms) / per,
-		p95         = percentile(state.frame_ms[:], 0.95),
-		build       = state.build_ms / per,
-		layout      = layout,
-		list        = list,
-		rest        = state.end_ms / per - layout - list,
-		render      = zone_ms(start, end, .Render, per),
-		a11y        = zone_ms(start, end, .A11y_Update, per),
+		name         = fmt.aprintf("%s %d%s%s", shown.name, shown.count, how, unit),
+		nodes        = max(state.peak_nodes, dui.stats(ui).nodes),
+		builds       = f64(end.builds - start.builds) / per,
+		paints       = f64(end.paints - start.paints) / per,
+		same_frames  = f64(state.frames_same) / f64(max(frames, 1)),
+		cpu          = (end.cpu_ms - start.cpu_ms) / per,
+		instructions = f64(end.instructions - start.instructions) / 1e6 / per,
+		p95          = percentile(state.frame_ms[:], 0.95),
+		build        = state.build_ms / per,
+		layout       = layout,
+		list         = list,
+		rest         = state.end_ms / per - layout - list,
+		render       = zone_ms(start, end, .Render, per),
+		a11y         = zone_ms(start, end, .A11y_Update, per),
 	}
 	append(&state.results, result)
 	phase_start(ui, state, .Checked)
+	dui.wake_from_thread(ui)
 }
 
 finish_case :: proc(state: ^State) {
@@ -522,11 +557,17 @@ after_frame :: proc(ui: ^dui.UI, data: rawptr) {
 
 // The report
 
-HEADER :: "case                         peak builds  same paints  same |   cpu   p95 | build layout  list  rest render  a11y |   gpu"
+INSTRUCTIONS_HEADER :: "  Minst" when HAS_INSTRUCTIONS else ""
+HEADER ::
+	"case                         peak builds  same paints  same |   cpu   p95" +
+	INSTRUCTIONS_HEADER +
+	" | build layout  list  rest render  a11y |   gpu"
 
 print :: proc(result: Result) {
+	instructions := ""
+	when HAS_INSTRUCTIONS do instructions = fmt.tprintf(" %6.2f", result.instructions)
 	fmt.printfln(
-		"%-27s %5d %6.2f %4.0f%% %6.2f %4.0f%% | %5.2f %5.2f | %5.2f  %5.2f %5.2f %5.2f  %5.2f %5.2f | %5.2f",
+		"%-27s %5d %6.2f %4.0f%% %6.2f %4.0f%% | %5.2f %5.2f%s | %5.2f  %5.2f %5.2f %5.2f  %5.2f %5.2f | %5.2f",
 		result.name,
 		result.nodes,
 		result.builds,
@@ -535,6 +576,7 @@ print :: proc(result: Result) {
 		result.same_paints * 100,
 		result.cpu,
 		result.p95,
+		instructions,
 		result.build,
 		result.layout,
 		result.list,
@@ -548,7 +590,7 @@ print :: proc(result: Result) {
 save :: proc(path: string, results: []Result) {
 	out := strings.builder_make()
 	for result in results {
-		fmt.sbprintfln(
+		fmt.sbprintf(
 			&out,
 			"%s\t%f\t%f\t%f\t%f",
 			result.name,
@@ -557,6 +599,8 @@ save :: proc(path: string, results: []Result) {
 			result.cpu,
 			result.gpu,
 		)
+		when HAS_INSTRUCTIONS do fmt.sbprintf(&out, "\t%f", result.instructions)
+		strings.write_byte(&out, '\n')
 	}
 	if err := os.write_entire_file(path, out.buf[:]); err != nil do fmt.eprintln("cannot write", path, err)
 }
@@ -565,10 +609,13 @@ compare :: proc(path: string, results: []Result) {
 	data, err := os.read_entire_file(path, context.allocator)
 	if err != nil do return
 
+	instructions_header := ""
+	when HAS_INSTRUCTIONS do instructions_header = "  M instructions"
 	fmt.printfln(
-		"\nAgainst %s%-13s builds          paints          cpu ms          gpu ms",
+		"\nAgainst %s%-13s builds          paints          cpu ms          gpu ms%s",
 		path,
 		"",
+		instructions_header,
 	)
 	lines := strings.split_lines(string(data))
 	for result in results {
@@ -582,28 +629,46 @@ compare :: proc(path: string, results: []Result) {
 				before, _ := strconv.parse_f64(cells[value_idx + 1])
 				fmt.printf(" %5.2f -> %5.2f ", before, value)
 			}
+			when HAS_INSTRUCTIONS {
+				if len(cells) > 5 {
+					before, _ := strconv.parse_f64(cells[5])
+					change := (result.instructions / max(before, 1e-9) - 1) * 100
+					fmt.printf(" %6.2f -> %6.2f %+5.1f%%", before, result.instructions, change)
+				}
+			}
 			fmt.println()
 		}
 	}
 }
 
-// bench SAVE [AGAINST] [FILTER]
+// bench SAVE [AGAINST] [FILTER] [quick]
 main :: proc() {
 	save_path := os.args[1] if len(os.args) > 1 else ""
 	against := os.args[2] if len(os.args) > 2 else ""
 	filter := os.args[3] if len(os.args) > 3 else ""
+	quick := len(os.args) > 4 && os.args[4] == "quick"
 
 	state: State
 	chosen: [dynamic]Case
 	most := 0
 	for entry in CASES {
-		if filter != "" && !strings.contains(entry.name, filter) do continue
+		// As the row reads, so "change 20000" picks one.
+		row_name := fmt.tprintf("%s %d", entry.name, entry.count)
+		if entry.whole do row_name = fmt.tprintf("%s whole", row_name)
+		if filter != "" && !strings.contains(row_name, filter) do continue
 		append(&chosen, entry)
 		most = max(most, entry.count)
 	}
 	state.cases = chosen[:]
 	for label_idx in 0 ..< most {
 		append(&state.labels, fmt.aprintf("Row %d", label_idx))
+	}
+
+	if quick {
+		quick_run(&state)
+		if against != "" do compare(against, state.results[:])
+		if save_path != "" do save(save_path, state.results[:])
+		return
 	}
 
 	// No Dock icon and no focus taken from what you are doing.

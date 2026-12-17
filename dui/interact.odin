@@ -26,7 +26,7 @@ hover_shown :: proc(ui: ^UI, id: Id) -> bool {
 	if at := prev_find(ui, id); at >= 0 && .Disabled in ui.previous[at].flags do return false
 
 	if ui.active != 0 && ui.pointer.down[ui.active_button] {
-		return is_inside(ui, ui.active, id)
+		return holds_active(ui, id)
 	}
 	if ui.time < ui.scroll_busy_until do return false
 
@@ -43,7 +43,12 @@ pointer_over :: proc(ui: ^UI, id: Id) -> bool {
 
 @(private)
 pointer_over_raw :: #force_inline proc(ui: ^UI, id: Id) -> bool {
-	if len(ui.chain) == 0 do return false
+	when DUI_ASSERTS {
+		bits: u64
+		for chain_id in ui.chain do bits |= chain_bit(chain_id)
+		invariant(bits == ui.watch.chain_bits, "dui: chain bits differ from the hit chain")
+	}
+	if ui.watch.chain_bits & chain_bit(id) == 0 do return false
 	for chain_id in ui.chain {
 		if chain_id == id do return true
 	}
@@ -118,7 +123,7 @@ interact_keys :: proc(ui: ^UI, id: Id, keys: Press_Keys) -> Result {
 		watch_hover(ui, id)
 		if !disabled && ui.window_focused {
 			if ui.active != 0 && ui.pointer.down[ui.active_button] {
-				result.hovered = is_inside(ui, ui.active, id)
+				result.hovered = holds_active(ui, id)
 			} else if ui.time >= ui.scroll_busy_until {
 				result.hovered = pointer_over_raw(ui, id)
 			}
@@ -227,9 +232,26 @@ button_keys :: proc(ui: ^UI, id: Id, keys: Press_Keys, result: ^Result) {
 	}
 }
 
+// The elements under the pointer, and the one held, that were disabled when last built, hashed.
+@(private)
+chain_disabled :: proc(ui: ^UI) -> u64 {
+	disabled: u64
+	for id in ui.chain {
+		at := prev_find(ui, id)
+		if at >= 0 && .Disabled in ui.previous[at].flags do disabled ~= u64(id)
+	}
+	// The held control shows its hover look wherever the pointer is.
+	if ui.active != 0 {
+		at := prev_find(ui, ui.active)
+		if at >= 0 && .Disabled in ui.previous[at].flags do disabled ~= mix(u64(ui.active), 1)
+	}
+	return disabled
+}
+
 @(private)
 compute_chain :: proc(ui: ^UI) {
 	clear(&ui.chain)
+	ui.watch.chain_bits = 0
 	ui.hot = 0
 	if !ui.pointer.inside do return
 
@@ -289,9 +311,15 @@ compute_chain :: proc(ui: ^UI) {
 	id := ui.hot
 	for depth := 0; id != 0 && depth < MAX_CHAIN_DEPTH; depth += 1 {
 		append(&ui.chain, id)
+		ui.watch.chain_bits |= chain_bit(id)
 		previous := prev_get(ui, id) or_break
 		id = previous.parent
 	}
+	invariant(
+		(ui.hot != 0) == (len(ui.chain) > 0),
+		"dui: hot target and hit chain disagree on being empty",
+	)
+	invariant(ui.hot == 0 || ui.chain[0] == ui.hot, "dui: hit chain does not start at the hot target")
 }
 
 // at, a point in the window, in the coordinates of a hit's frame (Box.transform); false outside
@@ -363,6 +391,19 @@ chain_first :: proc(ui: ^UI, want: Node_Flags) -> Id {
 
 in_chain_or_inside :: proc(ui: ^UI, id: Id) -> bool {
 	return pointer_over(ui, id)
+}
+
+// is_inside(ui, ui.active, id), which every control asks while a button is held, from the
+// pressed control's ancestors worked out once a frame.
+@(private)
+holds_active :: proc(ui: ^UI, id: Id) -> bool {
+	held := holds(ui, id, ui.active, &ui.active_ancestors)
+	// holds looks 256 deep, is_inside deeper.
+	if !held && len(ui.active_ancestors.ids) >= 256 do held = is_inside(ui, ui.active, id)
+	when DUI_ASSERTS {
+		invariant(held == is_inside(ui, ui.active, id), "dui: the pressed control's ancestors are stale")
+	}
+	return held
 }
 
 is_inside :: proc(ui: ^UI, id: Id, ancestor: Id) -> bool {

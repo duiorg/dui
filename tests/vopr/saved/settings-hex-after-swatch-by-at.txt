@@ -1,0 +1,24 @@
+# settings seed=797494486 platform=Mac size=660,560 motion=0 forced=false
+App value=865438
+A11y_Press role=Checkbox label="Videos" at=25,77
+A11y_Press role=Switch label="Autosave" at=26,27
+Wait ms=16
+Click role=Radio label="Pro" at=55,33
+Click role=Checkbox label="Videos" at=68,76
+App value=618726
+Resize by=833,655
+Move role=Radio label="Week" at=34,16
+A11y_Press role=Checkbox label="Videos" at=52,37
+A11y_Press role=Checkbox label="Videos" at=38,42
+App value=390565
+App value=862228
+Press role=Button label="Accent" at=21,69
+Move role=Combobox label="Fruit" at=49,29
+Release
+Click role=Spin_Button label="Hour" at=42,66
+A11y_Set role=Slider label="Volume" value=65
+Click role=Option label="work" at=19,72
+Click role=Button label="Accent" at=70,79
+Click role=Text_Field label="Hex" at=74,79
+A11y_Press role=Option label="Blue" at=60,40
+Click role=Option label="urgent" at=36,73

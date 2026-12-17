@@ -7,6 +7,7 @@ import "core:fmt"
 import "core:math"
 import "core:mem/virtual"
 import "core:os"
+import "core:slice"
 import "core:strconv"
 import "core:strings"
 
@@ -14,7 +15,7 @@ import "core:strings"
 // boxes; one renderer draws them with almost no room for glyphs and little time per frame. Each time
 // it says it is done, a new renderer draws the same screen, and the pixels must match.
 //   gpu-tests                    the fixed seeds, with the other GPU tests
-//   gpu-tests stress [SECONDS]   new seeds until time is up, or forever
+//   gpu-tests stress [SECONDS]   new seeds until time is up, or forever, damage.odin's too
 //   gpu-tests stress seed SEED   one seed, printing each step
 
 STRESS_SEEDS :: 60
@@ -450,12 +451,16 @@ Difference :: struct {
 	x0, y0, x1, y1: int,
 }
 
-pixels_differ :: proc(a, b: []u8, w, tolerance: int) -> Difference {
+pixels_differ :: proc(a, b: []u8, w, tolerance: int) -> Difference #no_bounds_check {
 	found := Difference {
 		x0 = max(int),
 		y0 = max(int),
 	}
+	a_words := slice.reinterpret([]u32, a)
+	b_words := slice.reinterpret([]u32, b)
 	for pixel_idx in 0 ..< len(a) / 4 {
+		if a_words[pixel_idx] == b_words[pixel_idx] do continue
+
 		worst := 0
 		for channel in 0 ..< 4 {
 			at := pixel_idx * 4 + channel
@@ -476,23 +481,26 @@ pixels_differ :: proc(a, b: []u8, w, tolerance: int) -> Difference {
 }
 
 // The average of each block px square, as pixels of a smaller image.
-pixels_average :: proc(pixels: []u8, w, h, block: int) -> []u8 {
+pixels_average :: proc(pixels: []u8, w, h, block: int) -> []u8 #no_bounds_check {
 	across := w / block
 	down := h / block
 	averages := make([]u8, across * down * 4, context.temp_allocator)
-	for block_idx in 0 ..< across * down {
-		left := block_idx % across * block
-		top := block_idx / across * block
-		sums: [4]int
-		for y in top ..< top + block {
-			for x in left ..< left + block {
-				for &sum, channel in sums {
-					sum += int(pixels[(y * w + x) * 4 + channel])
+	sums := make([][4]int, across, context.temp_allocator)
+	for row in 0 ..< down {
+		slice.zero(sums)
+		for y in row * block ..< (row + 1) * block {
+			line := pixels[y * w * 4:]
+			for &sum, column in sums {
+				for x in column * block ..< (column + 1) * block {
+					sum += {int(line[x * 4]), int(line[x * 4 + 1]), int(line[x * 4 + 2]), int(line[x * 4 + 3])}
 				}
 			}
 		}
-		for sum, channel in sums {
-			averages[block_idx * 4 + channel] = u8(sum / (block * block))
+		for sum, column in sums {
+			block_idx := row * across + column
+			for channel in 0 ..< 4 {
+				averages[block_idx * 4 + channel] = u8(sum[channel] / (block * block))
+			}
 		}
 	}
 	return averages
@@ -528,6 +536,13 @@ stress_compare :: proc(
 	// Room for the whole screen at once: what the new renderer draws is the truth.
 	fresh.atlas.keep_pages = 16
 	fresh.emoji.keep_pages = 16
+	// Groups draw into textures the size of the worn renderer's, which may be bigger than the new
+	// one would make. Lavapipe, Linux's software GPU, samples colour bitmaps (emoji) a little
+	// differently in targets of another height: seed 16, step 8.
+	for worn_texture in worn.group_textures {
+		texture_size := dui.texture_size(worn, worn_texture)
+		append(&fresh.group_textures, dui.target_create(&fresh, int(texture_size.x), int(texture_size.y)))
+	}
 	commands := stress_commands(&fresh, fonts, items)
 	fresh_target := dui.offscreen_render(&fresh, commands, size, size, PAPER)
 	fresh_pixels, _, _, fresh_ok := dui.texture_read(&fresh, fresh_target)
@@ -535,6 +550,10 @@ stress_compare :: proc(
 		fmt.eprintfln("FAIL stress %s: can't read the new renderer's pixels", name)
 		return false
 	}
+
+	stress_digest_add(name, worn_pixels, fresh_pixels, w, h)
+	// Same bytes: no difference, averaged or not.
+	if string(worn_pixels) == string(fresh_pixels) do return true
 
 	found: Difference
 	if averaged {
@@ -704,16 +723,77 @@ stress_seed :: proc(seed: u64, counts: ^Stress_Counts, verbose := false) -> bool
 	return true
 }
 
-stress_fixed :: proc() {
+Stress_Worker :: struct {
+	process: os.Process,
+	output:  ^os.File,
+	seeds:   int,
+	started: bool,
+}
+
+// The fixed seeds, shared out to child processes that run while the other tests do: the renderer
+// keeps globals, so not threads. stress_fixed_finish waits for them.
+stress_fixed_start :: proc() -> []Stress_Worker {
+	seeds := make([dynamic]u64, context.temp_allocator)
+	for seed in 1 ..= u64(STRESS_SEEDS) {
+		append(&seeds, seed)
+	}
+	append(&seeds, ..STRESS_SAVED[:])
+
+	worker_count := clamp(os.get_processor_core_count(), 1, 8)
+	workers := make([]Stress_Worker, worker_count)
+	executable, _ := os.get_executable_path(context.temp_allocator)
+	for &worker, worker_idx in workers {
+		command := make([dynamic]string, context.temp_allocator)
+		append(&command, executable, "stress", "seeds")
+		for seed_idx := worker_idx; seed_idx < len(seeds); seed_idx += len(workers) {
+			append(&command, fmt.tprint(seeds[seed_idx]))
+		}
+		worker.seeds = len(command) - 3
+
+		output_end, input_end, pipe_err := os.pipe()
+		if pipe_err != nil do continue
+
+		desc := os.Process_Desc {
+			command = command[:],
+			stdout  = input_end,
+			stderr  = os.stderr,
+		}
+		process, start_err := os.process_start(desc)
+		os.close(input_end)
+		worker.process = process
+		worker.output = output_end
+		worker.started = start_err == nil
+	}
+	return workers
+}
+
+stress_fixed_finish :: proc(workers: []Stress_Worker) {
+	defer delete(workers)
+
+	seeds := 0
 	counts: Stress_Counts
 	failed := 0
-	for seed in 1 ..= u64(STRESS_SEEDS) {
-		if !stress_seed(seed, &counts) do failed += 1
+	for worker in workers {
+		seeds += worker.seeds
+		// A worker that crashed or said nothing fails all its seeds.
+		worker_failed := worker.seeds
+		if worker.started {
+			_, _ = os.process_wait(worker.process)
+			output, _ := os.read_entire_file(worker.output, context.temp_allocator)
+			fields := strings.fields(string(output), context.temp_allocator)
+			if len(fields) == 6 {
+				worker_failed, _ = strconv.parse_int(fields[0])
+				counts.screens += strconv.parse_int(fields[1]) or_else 0
+				counts.frames += strconv.parse_int(fields[2]) or_else 0
+				counts.unfinished += strconv.parse_int(fields[3]) or_else 0
+				counts.full += strconv.parse_int(fields[4]) or_else 0
+				counts.evictions += strconv.parse_int(fields[5]) or_else 0
+			}
+		}
+		if worker.output != nil do os.close(worker.output)
+		failed += worker_failed
 	}
-	for seed in STRESS_SAVED {
-		if !stress_seed(seed, &counts) do failed += 1
-	}
-	seeds := STRESS_SEEDS + len(STRESS_SAVED)
+
 	expect(failed == 0, fmt.tprintf("stress: %d of %d seeds failed", failed, seeds))
 	// A run that never ran out of room or time tests nothing.
 	expect(counts.unfinished > 0, "stress: no frame ran out of time")
@@ -748,6 +828,27 @@ stress_main :: proc(args: []string) -> int {
 		return 1
 	}
 
+	if len(args) > 0 && args[0] == "digest-seeds" do return stress_digest_seeds(args[1:])
+
+	// A share of stress_fixed's seeds, reported to it on stdout.
+	if len(args) > 0 && args[0] == "seeds" {
+		failed := 0
+		for arg in args[1:] {
+			seed, ok := strconv.parse_u64(arg)
+			if !ok || !stress_seed(seed, &counts) do failed += 1
+		}
+		fmt.printfln(
+			"%d %d %d %d %d %d",
+			failed,
+			counts.screens,
+			counts.frames,
+			counts.unfinished,
+			counts.full,
+			counts.evictions,
+		)
+		return 0
+	}
+
 	seconds := max(int)
 	if len(args) > 0 {
 		given, ok := strconv.parse_int(args[0])
@@ -758,16 +859,22 @@ stress_main :: proc(args: []string) -> int {
 		seconds = given
 	}
 
+	// Each new seed also drives the partial redraw check (damage.odin).
+	_ = sdl.SetHint(sdl.HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0")
 	seeds := 0
 	failed := 0
+	damage_failed := 0
+	damage_counts: Damage_Counts
 	started := sdl.GetTicks()
 	seed := u64(intrinsics.read_cycle_counter()) >> 8
-	for int((sdl.GetTicks() - started) / 1000) < seconds && failed < 20 {
+	for int((sdl.GetTicks() - started) / 1000) < seconds && failed + damage_failed < 20 {
 		if !stress_seed(seed, &counts) do failed += 1
+		if !damage_seed(seed, &damage_counts) do damage_failed += 1
 		seeds += 1
 		seed += 1
 	}
 	stress_report(seeds, failed, counts)
-	if failed > 0 do return 1
+	damage_report(seeds, damage_failed, damage_counts)
+	if failed > 0 || damage_failed > 0 || !damage_enough_partial(damage_counts) do return 1
 	return 0
 }

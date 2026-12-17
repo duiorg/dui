@@ -1,0 +1,6 @@
+# actions seed=797495875 platform=Windows size=360,200 motion=0 forced=true
+A11y_Press role=Text_Field label="Name" at=82,56
+Type text="שלום"
+Type text="1"
+Press at=216,32
+Release at=95,124

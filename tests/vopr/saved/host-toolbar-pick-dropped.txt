@@ -1,0 +1,4 @@
+# host seed=4 platform=Linux size=360,200 motion=0 forced=false
+App value=288122
+App value=288377
+App value=631242

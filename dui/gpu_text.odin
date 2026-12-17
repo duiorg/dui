@@ -125,6 +125,7 @@ gpu_draw_text :: proc(renderer: ^Renderer, command: ^Command) {
 				mask := ab.pages_mask
 				for mask != 0 {
 					p := intrinsics.count_trailing_zeros(mask)
+					invariant(int(p) < len(atlas.pages), "dui: ascii page mask points past the glyph pages")
 					if atlas.pages[p].last_frame != frame {
 						atlas.pages[p].last_frame = frame
 					}
@@ -182,8 +183,10 @@ gpu_draw_text :: proc(renderer: ^Renderer, command: ^Command) {
 					x = pixel_x
 				}
 
+				invariant(!use_ab || ab.gen == atlas.gen, "dui: ascii bucket is from another atlas generation")
 				if use_ab && ab.glyphs[c_idx][bin].page >= 0 {
 					g := &ab.glyphs[c_idx][bin]
+					invariant(int(g.page) < len(atlas.pages), "dui: cached ascii glyph points past the glyph pages")
 					if i32(g.page) != last_page {
 						last_page = i32(g.page)
 						tex := atlas.pages[last_page].texture
@@ -246,6 +249,7 @@ gpu_draw_text :: proc(renderer: ^Renderer, command: ^Command) {
 					slot := &fast[fast_idx]
 					if slot.key == key {
 						if slot.entry.page == NO_CELL do continue
+						invariant(int(slot.entry.page) < len(atlas.pages), "dui: fast glyph slot points past the glyph pages")
 						cached_page := &atlas.pages[slot.entry.page]
 						if cached_page.gen == slot.entry.gen {
 							if cached_page.last_frame != frame {
@@ -281,6 +285,11 @@ gpu_draw_text :: proc(renderer: ^Renderer, command: ^Command) {
 					texel_page = last_page
 					last_texel = 1.0 / f32(atlas.pages[texel_page].size)
 				}
+				invariant(
+					i32(entry.x) + i32(entry.w) <= atlas.pages[int(entry.page)].size &&
+					i32(entry.y) + i32(entry.h) <= atlas.pages[int(entry.page)].size,
+					"dui: glyph cell lies outside its page",
+				)
 				if entry.size != last_size {
 					last_size = entry.size
 					last_ratio = em / last_size
@@ -302,6 +311,8 @@ gpu_draw_text :: proc(renderer: ^Renderer, command: ^Command) {
 				// A partial frame can borrow a different size or subpixel bin.
 				// Draw that bitmap once, but retry the requested glyph next frame.
 				if use_ab && !renderer.partial {
+					invariant(int(entry.page) < len(atlas.pages) && int(entry.page) < MAX_PAGES, "dui: glyph page index does not fit the ascii page mask")
+					invariant(entry.size > 0 && entry.w > 0 && entry.h > 0, "dui: cached ascii glyph is blank")
 					page_idx := i16(entry.page)
 					ab.glyphs[c_idx][bin] = Ascii_Glyph {
 						uv    = uv,
@@ -413,6 +424,7 @@ push_glyph :: proc(
 	em, pen_x, baseline: f32,
 	color: Color,
 ) {
+	invariant(face_idx >= 0 && face_idx < len(renderer.fonts.faces), "dui: glyph face index is out of range")
 	if renderer.fonts.faces[face_idx].png {
 		entry, ok, pending := emoji_glyph(renderer, face_idx, glyph, em)
 		if pending do return

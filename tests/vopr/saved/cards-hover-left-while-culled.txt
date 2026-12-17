@@ -1,0 +1,28 @@
+# cards seed=797495411 platform=Windows size=640,500 motion=1 forced=false
+Click role=Button label="Add card" at=24,76
+Key key=Enter
+App value=889391
+App value=683410
+App value=745296
+Click role=Button label="Sort by name" at=43,44
+App value=40307
+App value=744365
+Click role=Button label="Add card" at=54,28
+Click role=Button label="Sort by name" at=20,81
+App value=109081
+App value=993487
+App value=741864
+Click role=Button label="Shuffle" at=40,73
+Key key=Enter burst=1
+Click role=Button label="Shuffle" at=82,71
+App value=134199
+App value=511461
+Click role=Button label="Tundra 13" at=73,54
+Click role=Button label="Sort by name" at=45,84
+App value=14329 burst=1
+App value=567831
+App value=729013
+Move role=Button label="Remove Summit 1" at=77,48
+Click role=Button label="Remove Delta 14" at=25,17
+Resize by=373,232
+Resize by=626,464

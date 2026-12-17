@@ -57,6 +57,7 @@ spinner :: proc(ui: ^UI, options: Spinner = {}, loc := #caller_location) -> Resu
 		key    = options.key,
 	}
 	result := custom(ui, box, draw, paint, loc)
+	invariant(ui.nodes[ui.last_node].id == ui.last_id, "dui: spinner's last node is not the spinner")
 	info := node_a11y_mut(ui, &ui.nodes[ui.last_node])
 	info.max = 1
 	info.indeterminate = true

@@ -52,6 +52,7 @@ shrink_frame_buffers :: proc(ui: ^UI) {
 	shrink_discard(&ui.node_texts, len(ui.node_texts), 256)
 	shrink_discard(&ui.node_a11ys, len(ui.node_a11ys), 128)
 	shrink_discard(&ui.current, len(ui.previous), 1024)
+	ui.prev_gen += 1
 	shrink_discard(&ui.a11y_hashes, len(ui.a11y_hashes), 256)
 	shrink_discard(&ui.commands, len(ui.commands), 1024)
 	shrink_discard(&ui.hits, len(ui.prev_hits), 256)
@@ -90,6 +91,8 @@ frame_begin :: proc(ui: ^UI, size: Vec2, time: f64) {
 	ui.size = size
 	ui.in_frame = true
 	arena_free_all(&ui.arena)
+	ui.scroll_nodes = make([dynamic]i32, 0, 8, ui.temp)
+	ui.prev_same = make([dynamic][2]int, 0, 4, ui.temp)
 	ui.str_cur = nil
 	ui.str_rem = 0
 	ui.tl_cur = nil
@@ -109,6 +112,7 @@ frame_begin :: proc(ui: ^UI, size: Vec2, time: f64) {
 	seen_reset(ui)
 	clear(&ui.traps)
 	clear(&ui.groups)
+	ui.group_starts = nil
 	ui.roving_every = 0
 	clear(&ui.layers)
 	clear(&ui.focus_order)
@@ -280,6 +284,7 @@ frame_begin :: proc(ui: ^UI, size: Vec2, time: f64) {
 }
 
 frame_end :: proc(ui: ^UI) -> ^Output {
+	invariant(ui.in_frame, "dui: frame_end called outside a frame")
 	if len(ui.stack) != 1 {
 		open_count := len(ui.stack) - 1
 		innermost_idx := ui.stack[open_count]
@@ -291,6 +296,13 @@ frame_end :: proc(ui: ^UI) -> ^Output {
 			node_box_label(ui, innermost),
 		)
 	}
+	invariant(len(ui.memo_stack) == 0, "dui: a memo block was left open at frame end")
+	invariant(len(ui.groups) == 0, "dui: a roving group was left open at frame end")
+	invariant(ui.roving_every == 0, "dui: a roving group that takes every focusable was left set")
+	invariant(len(ui.traps) == 0, "dui: a modal trap was left open at frame end")
+	invariant(len(ui.style_stack) == len(ui.stack), "dui: the style stack is out of step with the node stack")
+	invariant(len(ui.scopes) == len(ui.stack), "dui: the scope stack is out of step with the node stack")
+	invariant(len(ui.cull_stack) == len(ui.stack), "dui: the cull stack is out of step with the node stack")
 	pop(&ui.stack)
 	pop(&ui.style_stack)
 	pop(&ui.scopes)
@@ -322,6 +334,35 @@ frame_end :: proc(ui: ^UI) -> ^Output {
 	gc_states(ui)
 	gc_memos(ui)
 	fix_focus(ui)
+	invariant(
+		ui.focus == 0 || in_focus_order(ui, ui.focus),
+		"dui: focus is not on a visible node in the focus order",
+	)
+	when DUI_ASSERTS {
+		trap := active_trap(ui)
+		seen := make(map[Id]bool, len(ui.focus_order), ui.temp)
+		for entry in ui.focus_order {
+			invariant(
+				entry.node >= 0 && int(entry.node) < len(ui.nodes),
+				"dui: a focus order entry names a node out of range",
+			)
+			entry_node := ui.nodes[entry.node]
+			invariant(
+				entry_node.id == entry.id || .Memo_Hit in entry_node.bits,
+				"dui: a focus order entry's id is not its node's",
+			)
+			if entry.tab {
+				invariant(!seen[entry.id], "dui: a node is a Tab stop twice in the focus order")
+				seen[entry.id] = true
+			}
+			if trap != 0 && entry.id == ui.focus {
+				invariant(
+					node_inside_layer(ui, entry.node, trap),
+					"dui: focus is outside the active modal trap",
+				)
+			}
+		}
+	}
 	carry_events(ui)
 
 	layout(ui)
@@ -332,7 +373,11 @@ frame_end :: proc(ui: ^UI) -> ^Output {
 		forced_colors_commands(ui)
 	}
 	check_culled(ui)
+	disabled_under_pointer := chain_disabled(ui)
 	prev_swap(ui)
+	// What they were inside of was looked up in the records just swapped out.
+	ui.focus_ancestors.of = 0
+	ui.active_ancestors.of = 0
 	if ui.focus != 0 && focus_hidden(ui, ui.focus) {
 		ui.dirty = true
 	}
@@ -348,6 +393,11 @@ frame_end :: proc(ui: ^UI) -> ^Output {
 	}
 	if ui.widths_stale do ui.dirty = true
 	clear(&ui.width_reads)
+	for read in ui.rect_reads {
+		previous := prev_get(ui, read.id) or_continue
+		if previous.rect != read.rect do ui.dirty = true
+	}
+	clear(&ui.rect_reads)
 	for text_id in ui.cut_texts {
 		previous := prev_get(ui, text_id) or_continue
 		has_tip := .Hit in previous.flags
@@ -406,6 +456,8 @@ frame_end :: proc(ui: ^UI) -> ^Output {
 	if ui.cursor_region != 0 && sel_over_text(ui, ui.cursor_items, pointer_pos(ui)) {
 		region_at := prev_find(ui, ui.cursor_region)
 		if region_at >= 0 do ui.previous[region_at].cursor = .Text
+		// A memo's record kept for the frame after next no longer is what it would write.
+		if region_at >= i32(len(ui.nodes)) do ui.prev_gen += 1
 	}
 	out.cursor = pick_cursor(ui)
 	out.ime = ui.ime
@@ -433,6 +485,10 @@ frame_end :: proc(ui: ^UI) -> ^Output {
 	old_hot := ui.hot
 	compute_chain(ui)
 	if ui.pointer.inside && ui.hot != old_hot {
+		ui.dirty = true
+	}
+	// Hover shows on none that are disabled, so one under the pointer turning on or off shows next build.
+	if ui.pointer.inside && chain_disabled(ui) != disabled_under_pointer {
 		ui.dirty = true
 	}
 	_, active_built := prev_get(ui, ui.active)
@@ -518,15 +574,17 @@ fix_focus :: proc(ui: ^UI) {
 	}
 	if ui.focus != 0 && !in_focus_order(ui, ui.focus) {
 		gone := ui.focus
+		by_key := ui.focus_by_key
 		ui.orphan_visible = ui.focus_visible
 		ui.focus = 0
 		ui.focus_visible = false
+		ui.focus_by_key = false
 		ui.key_press = 0
 		ui.dirty = true
 		lost = true
 		if ui.focus_restore == 0 {
 			if near := nearest_stop(ui, gone); near != 0 {
-				set_focus(ui, near, ui.focus_by_key || ui.keyboard_mode)
+				set_focus(ui, near, by_key || ui.keyboard_mode)
 				ui.focus_dropped = gone
 				ui.focus_dropped_frame = ui.frame
 				ui.focus_fallback = near
@@ -551,6 +609,8 @@ fix_focus :: proc(ui: ^UI) {
 		}
 	}
 	ui.focus_restore = 0
+	ui.focus_restore_opened = 0
+	ui.focus_restore_live = false
 	if ui.focus == 0 && ui.focus_orphan > 0 {
 		ui.focus_orphan -= 1
 		ui.dirty = true
@@ -654,6 +714,14 @@ fix_focus :: proc(ui: ^UI) {
 			break
 		}
 	}
+	invariant(
+		ui.focus_dropped == 0 || ui.focus_fallback != 0,
+		"dui: focus was dropped without a fallback",
+	)
+	invariant(
+		ui.focus_dropped == 0 || ui.focus_dropped_frame <= ui.frame,
+		"dui: focus was dropped in a future frame",
+	)
 }
 
 // A modal with no focusable content focuses its dialog panel.
@@ -693,8 +761,24 @@ carry_events :: proc(ui: ^UI) {
 		held := event
 		#partial switch event.kind {
 		case .Text, .Drop_Text:
+			when DUI_ASSERTS {
+				invariant(
+					event.cursor >= 0 &&
+					int(event.value) >= 0 &&
+					event.cursor + int(event.value) <= len(ui.held_text),
+					"dui: held event text range is outside the held text",
+				)
+			}
 			held.text = string(ui.held_text[event.cursor:][:int(event.value)])
 		case .Compose:
+			when DUI_ASSERTS {
+				invariant(
+					int(event.target) >= 0 &&
+					int(event.value) >= 0 &&
+					int(event.target) + int(event.value) <= len(ui.held_text),
+					"dui: held compose text range is outside the held text",
+				)
+			}
 			held.text = string(ui.held_text[int(event.target):][:int(event.value)])
 		}
 		move_event(held, &carried, &ui.pending_text)
