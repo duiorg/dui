@@ -64,7 +64,7 @@ serve_run :: proc(batch: string) -> int {
 		)
 		free_all(context.temp_allocator)
 	}
-	serve_text_shutdown()
+	when DUI_TEST do serve_text_shutdown()
 	return 0
 }
 

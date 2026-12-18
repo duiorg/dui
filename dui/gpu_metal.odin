@@ -997,6 +997,7 @@ Pipeline_Cache_Key :: struct {
 
 @(private = "file")
 Pipeline_Cache_Entry :: struct {
+	key:              Pipeline_Cache_Key,
 	pipeline:         Obj,
 	pipeline_replace: Obj,
 }
@@ -1009,6 +1010,7 @@ Utility_Cache_Key :: struct {
 
 @(private = "file")
 Utility_Cache_Entry :: struct {
+	key:                   Utility_Cache_Key,
 	utility:               Obj,
 	upload_pipelines:      [3]Obj,
 	present_pipeline:      Obj,
@@ -1021,9 +1023,13 @@ Utility_Cache_Entry :: struct {
 @(private = "file")
 metal_cache_lock: sync.Mutex
 @(private = "file")
-metal_pipeline_cache: map[Pipeline_Cache_Key]Pipeline_Cache_Entry
+metal_pipeline_cache: [16]Pipeline_Cache_Entry
 @(private = "file")
-metal_utility_cache: map[Utility_Cache_Key]Utility_Cache_Entry
+metal_pipeline_count: int
+@(private = "file")
+metal_utility_cache: [16]Utility_Cache_Entry
+@(private = "file")
+metal_utility_count: int
 
 @(private = "file")
 retain_obj :: proc(object: Obj) -> Obj {
@@ -1036,11 +1042,14 @@ gpu_create_pipeline :: proc(renderer: ^Renderer, stride: i32, slots: i32) -> boo
 
 	key := Pipeline_Cache_Key{Obj(renderer.device), renderer.format, stride}
 	sync.mutex_lock(&metal_cache_lock)
-	if cached, ok := metal_pipeline_cache[key]; ok {
-		sync.mutex_unlock(&metal_cache_lock)
-		renderer.pipeline = retain_obj(cached.pipeline)
-		renderer.pipeline_replace = retain_obj(cached.pipeline_replace)
-		return renderer.pipeline != nil && renderer.pipeline_replace != nil
+	for i in 0 ..< metal_pipeline_count {
+		if metal_pipeline_cache[i].key == key {
+			cached := metal_pipeline_cache[i]
+			sync.mutex_unlock(&metal_cache_lock)
+			renderer.pipeline = retain_obj(cached.pipeline)
+			renderer.pipeline_replace = retain_obj(cached.pipeline_replace)
+			return renderer.pipeline != nil && renderer.pipeline_replace != nil
+		}
 	}
 	sync.mutex_unlock(&metal_cache_lock)
 
@@ -1101,11 +1110,20 @@ gpu_create_pipeline :: proc(renderer: ^Renderer, stride: i32, slots: i32) -> boo
 	)
 	if renderer.pipeline != nil && renderer.pipeline_replace != nil {
 		sync.mutex_lock(&metal_cache_lock)
-		if key not_in metal_pipeline_cache {
-			metal_pipeline_cache[key] = {
+		found := false
+		for i in 0 ..< metal_pipeline_count {
+			if metal_pipeline_cache[i].key == key {
+				found = true
+				break
+			}
+		}
+		if !found && metal_pipeline_count < len(metal_pipeline_cache) {
+			metal_pipeline_cache[metal_pipeline_count] = {
+				key              = key,
 				pipeline         = retain_obj(renderer.pipeline),
 				pipeline_replace = retain_obj(renderer.pipeline_replace),
 			}
+			metal_pipeline_count += 1
 		}
 		sync.mutex_unlock(&metal_cache_lock)
 		return true
@@ -1117,18 +1135,21 @@ gpu_create_pipeline :: proc(renderer: ^Renderer, stride: i32, slots: i32) -> boo
 utility_init :: proc(renderer: ^Renderer) {
 	key := Utility_Cache_Key{Obj(renderer.device), renderer.format}
 	sync.mutex_lock(&metal_cache_lock)
-	if cached, ok := metal_utility_cache[key]; ok {
-		sync.mutex_unlock(&metal_cache_lock)
-		renderer.utility = retain_obj(cached.utility)
-		for pipeline, slot in cached.upload_pipelines {
-			renderer.upload_pipelines[slot] = retain_obj(pipeline)
+	for i in 0 ..< metal_utility_count {
+		if metal_utility_cache[i].key == key {
+			cached := metal_utility_cache[i]
+			sync.mutex_unlock(&metal_cache_lock)
+			renderer.utility = retain_obj(cached.utility)
+			for pipeline, slot in cached.upload_pipelines {
+				renderer.upload_pipelines[slot] = retain_obj(pipeline)
+			}
+			renderer.present_pipeline = retain_obj(cached.present_pipeline)
+			renderer.copy_pipeline = retain_obj(cached.copy_pipeline)
+			renderer.fast_pipeline = retain_obj(cached.fast_pipeline)
+			renderer.fast_pipeline_replace = retain_obj(cached.fast_pipeline_replace)
+			renderer.download_pipeline = retain_obj(cached.download_pipeline)
+			return
 		}
-		renderer.present_pipeline = retain_obj(cached.present_pipeline)
-		renderer.copy_pipeline = retain_obj(cached.copy_pipeline)
-		renderer.fast_pipeline = retain_obj(cached.fast_pipeline)
-		renderer.fast_pipeline_replace = retain_obj(cached.fast_pipeline_replace)
-		renderer.download_pipeline = retain_obj(cached.download_pipeline)
-		return
 	}
 	sync.mutex_unlock(&metal_cache_lock)
 
@@ -1178,8 +1199,16 @@ utility_init :: proc(renderer: ^Renderer) {
 	if renderer.download_pipeline == nil do fmt.eprintln("dui: Metal download pipeline:", ns_error(error))
 
 	sync.mutex_lock(&metal_cache_lock)
-	if key not_in metal_utility_cache {
+	found := false
+	for i in 0 ..< metal_utility_count {
+		if metal_utility_cache[i].key == key {
+			found = true
+			break
+		}
+	}
+	if !found && metal_utility_count < len(metal_utility_cache) {
 		entry := Utility_Cache_Entry {
+			key                   = key,
 			utility               = retain_obj(renderer.utility),
 			present_pipeline      = retain_obj(renderer.present_pipeline),
 			copy_pipeline         = retain_obj(renderer.copy_pipeline),
@@ -1190,7 +1219,8 @@ utility_init :: proc(renderer: ^Renderer) {
 		for pipeline, slot in renderer.upload_pipelines {
 			entry.upload_pipelines[slot] = retain_obj(pipeline)
 		}
-		metal_utility_cache[key] = entry
+		metal_utility_cache[metal_utility_count] = entry
+		metal_utility_count += 1
 	}
 	sync.mutex_unlock(&metal_cache_lock)
 }

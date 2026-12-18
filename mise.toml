@@ -16,59 +16,64 @@ description = "Copy dui and video into build/dist, and zip dui with the platform
 depends = ["deps"]
 run = "scripts/dist.nu"
 
+[tasks."dist:local"]
+hide = true
+depends = ["deps"]
+run = "scripts/dist.nu --no-zip"
+
 [tasks."demo:gallery"]
 description = "Run the gallery"
-depends = ["dist"]
+depends = ["dist:local"]
 shell = "nu -c"
 run = 'mkdir build; odin run examples/gallery -o:none -out:build/gallery-dev $env.DUI'
 
 [tasks."demo:t3"]
 description = "Run the T3 Code example"
-depends = ["dist"]
+depends = ["dist:local"]
 shell = "nu -c"
 run = 'mkdir build; odin run examples/t3 -o:none -out:build/t3-dev $env.DUI'
 
 [tasks."demo:7guis"]
 description = "Run the 7GUIs tasks"
-depends = ["dist"]
+depends = ["dist:local"]
 shell = "nu -c"
 run = 'mkdir build; odin run examples/7guis -o:none -out:build/7guis-dev $env.DUI'
 
 [tasks."demo:canvas"]
 description = "Run the infinite canvas example"
-depends = ["dist"]
+depends = ["dist:local"]
 shell = "nu -c"
 run = 'mkdir build; odin run examples/canvas -o:none -out:build/canvas-dev $env.DUI'
 
 [tasks."demo:todo"]
 description = "Run the todo example"
-depends = ["dist"]
+depends = ["dist:local"]
 shell = "nu -c"
 run = 'mkdir build; odin run examples/todo -o:none -out:build/todo-dev $env.DUI'
 
 [tasks.example]
 description = "Run a feature example: mise run example styles"
-depends = ["dist"]
+depends = ["dist:local"]
 usage = 'arg "<name>" help="styles, boxes, buttons, fields, menus, reorder, layers, focus, a11y, gpu, transforms or video"'
 shell = "nu -c"
 run = 'mkdir build; odin run $"examples/($env.usage_name)" -o:none $"-out:build/($env.usage_name)-dev" $env.DUI'
 
 [tasks.promo]
 description = "Render the promo video to build/promo.mp4"
-depends = ["dist"]
+depends = ["dist:local"]
 shell = "nu -c"
 run = 'mkdir build; odin run examples/promo -o:speed -out:build/promo $env.DUI'
 
 [tasks.preview]
 description = "Play a video example in a window without rendering it: mise run preview promo"
-depends = ["dist"]
+depends = ["dist:local"]
 usage = 'arg "<name>" help="promo or video"'
 shell = "nu -c"
 run = 'mkdir build; let bin = $"build/($env.usage_name)-preview"; odin build $"examples/($env.usage_name)" -o:minimal $"-out:($bin)" $env.DUI; with-env {VIDEO_PREVIEW: 1} { ^$bin }'
 
 [tasks.build]
 description = "Build the gallery into build/gallery"
-depends = ["dist"]
+depends = ["dist:local"]
 shell = "nu -c"
 run = 'mkdir build; odin build examples/gallery -vet -o:speed -out:build/gallery $env.DUI'
 
@@ -76,28 +81,44 @@ run = 'mkdir build; odin build examples/gallery -vet -o:speed -out:build/gallery
 description = "Headless tests of the whole library, and a check that the Metal and D3D12 shaders are current"
 depends = ["test:unit", "test:vopr", "test:gpu", "test:shader", "test:video"]
 
-[tasks."test:unit"]
+[tasks."test:fast"]
+description = "Fast local test gate: unit, fixed VOPR, and shader checks"
+depends = ["test:unit", "test:vopr", "test:shader"]
+
+[tasks."build:unit"]
 hide = true
 depends = ["deps"]
+sources = ["dui/**/*.odin", "dui/libdui_darwin_arm64.a", "tests/*.odin"]
+outputs = ["build/tests"]
 shell = "nu -c"
-run = "mkdir build; odin test tests -vet -define:DUI_ASSERTS=true -out:build/tests"
+run = "mkdir build; odin build tests -build-mode:test -vet -define:DUI_ASSERTS=true -out:build/tests"
+
+[tasks."test:unit"]
+hide = true
+depends = ["build:unit"]
+run = "./build/tests"
+
+[tasks."build:vopr"]
+hide = true
+depends = ["deps"]
+sources = ["dui/**/*.odin", "dui/libdui_darwin_arm64.a", "tests/vopr/**/*.odin"]
+outputs = ["build/vopr/vopr"]
+shell = "nu -c"
+run = "mkdir build/vopr; odin build tests/vopr -collection:libs=. -vet -define:DUI_ASSERTS=true -o:speed -use-separate-modules -out:build/vopr/vopr"
 
 [tasks."test:vopr"]
 description = "Simulated use of every app in tests/vopr: a fixed set of seeds and the saved scenarios"
-depends = ["deps"]
-shell = "nu -c"
-run = "mkdir build/vopr; odin run tests/vopr -collection:libs=. -vet -define:DUI_ASSERTS=true -o:speed -use-separate-modules -out:build/vopr/vopr"
+depends = ["build:vopr"]
+run = "./build/vopr/vopr"
 
 [tasks.vopr]
 description = "New seeds until stopped: mise run vopr; or for 60 seconds of one app: mise run vopr soak 60 chat; or a saved scenario: mise run vopr FILE"
-depends = ["deps"]
+depends = ["build:vopr"]
 usage = 'arg "[args]" var=#true'
 shell = "nu -c"
 run = """
-mkdir build/vopr
-odin build tests/vopr -collection:libs=. -vet -define:DUI_ASSERTS=true -o:speed -out:build/vopr/vopr-soak
 let args = $env.usage_args? | default '' | split row ' ' | where $it != ''
-^build/vopr/vopr-soak ...(if ($args | is-empty) { [soak] } else { $args })
+^build/vopr/vopr ...(if ($args | is-empty) { [soak] } else { $args })
 """
 
 [tasks.same]
@@ -114,22 +135,35 @@ let gpu = if ($env.usage_no_gpu? | default 'false') == 'true' { ['--no-gpu'] } e
 nu tests/same.nu ($env.usage_ref? | default 'refs/wip/base') --app ($env.usage_app? | default '') ...$gpu
 """
 
-[tasks."test:gpu"]
+[tasks."build:gpu"]
 hide = true
 depends = ["deps"]
+sources = ["dui/**/*.odin", "dui/libdui_darwin_arm64.a", "dui/gpu.metal", "tests/gpu/**/*.odin"]
+outputs = ["build/gpu-tests"]
 shell = "nu -c"
-run = "mkdir build; odin run tests/gpu -vet -define:DUI_ASSERTS=true -out:build/gpu-tests"
+run = "mkdir build; odin build tests/gpu -vet -define:DUI_ASSERTS=true -out:build/gpu-tests"
+
+[tasks."test:gpu"]
+hide = true
+depends = ["build:gpu"]
+run = "./build/gpu-tests"
+
+[tasks."build:stress"]
+hide = true
+depends = ["deps"]
+sources = ["dui/**/*.odin", "dui/libdui_darwin_arm64.a", "dui/gpu.metal", "tests/gpu/**/*.odin"]
+outputs = ["build/gpu-stress"]
+shell = "nu -c"
+run = "mkdir build; odin build tests/gpu -vet -o:speed -use-separate-modules -out:build/gpu-stress"
 
 [tasks.stress]
 description = "Random screens drawn by a renderer short of room and time, which must match a new renderer's. New seeds until stopped, or: mise run stress 60, mise run stress seed 12"
-depends = ["deps"]
+depends = ["build:stress"]
 usage = 'arg "[args]" var=#true help="Seconds, or: seed SEED"'
 shell = "nu -c"
 run = """
-mkdir build
-odin build tests/gpu -vet -out:build/gpu-tests
 let args = $env.usage_args? | default '' | split row ' ' | where $it != ''
-^build/gpu-tests stress ...$args
+^build/gpu-stress stress ...$args
 """
 
 [tasks."test:video"]
@@ -184,7 +218,7 @@ run = "tests/windows/vm.nu"
 
 [tasks.e2e]
 description = "Gallery driven with real SDL events, shots in build/e2e compared with the approved ones in tests/shots"
-depends = ["dist"]
+depends = ["dist:local"]
 run = "tests/e2e.nu"
 
 [tasks."e2e:approve"]
@@ -198,8 +232,13 @@ let names = $env.usage_names? | default '' | split row ' ' | where $it != ''
 
 [tasks."e2e:behaviours"]
 description = "One gallery run per behaviour from the behaviours list: mise run e2e:behaviours TK-001"
-depends = ["dist"]
+depends = ["dist:local"]
 run = "tests/behaviours.nu"
+
+[tasks."e2e:behaviours:fast"]
+description = "All headless-eligible behaviours without a GPU"
+depends = ["dist:local"]
+run = "nu tests/behaviours.nu --headless-only"
 
 [tasks."e2e:behaviours:linux"]
 description = "The behaviours on Linux, in Docker (tests/linux): mise run e2e:behaviours:linux TK-001"
@@ -207,17 +246,17 @@ run = "tests/linux/linux.nu nu tests/linux/test.nu behaviours"
 
 [tasks."e2e:behaviours:vm"]
 description = "The behaviours in a throwaway macOS VM (tests/mac/vm.nu): mise run e2e:behaviours:vm TK-001"
-depends = ["dist"]
+depends = ["dist:local"]
 run = "tests/mac/vm.nu"
 
 [tasks."e2e:a11y"]
 description = "Gallery driven through the macOS Accessibility API"
-depends = ["dist"]
+depends = ["dist:local"]
 run = "tests/a11y_e2e.nu"
 
 [tasks."demo:spec"]
 description = "Render the WHATWG HTML Standard (downloaded once, cached in build/spec)"
-depends = ["dist"]
+depends = ["dist:local"]
 shell = "nu -c"
 run = '''
 mkdir build/spec
@@ -232,25 +271,25 @@ odin build examples/spec -vet -o:speed -out:build/spec-demo $env.DUI
 
 [tasks."web:t3"]
 description = "Build the T3 Code example for the web into build/web/t3 and serve it"
-depends = ["dist"]
+depends = ["dist:local"]
 shell = "nu -c"
 run = 'scripts/web.nu t3; python3 -m http.server -d build/web/t3 8080'
 
 [tasks."web:7guis"]
 description = "Build the 7GUIs tasks for the web into build/web/7guis and serve them"
-depends = ["dist"]
+depends = ["dist:local"]
 shell = "nu -c"
 run = 'scripts/web.nu 7guis; python3 -m http.server -d build/web/7guis 8080'
 
 [tasks."web:canvas"]
 description = "Build the infinite canvas example for the web into build/web/canvas and serve it"
-depends = ["dist"]
+depends = ["dist:local"]
 shell = "nu -c"
 run = 'scripts/web.nu canvas; python3 -m http.server -d build/web/canvas 8080'
 
 [tasks."web:deploy"]
 description = "Build the T3 Code example for the web and deploy it to Cloudflare"
-depends = ["dist"]
+depends = ["dist:local"]
 shell = "nu -c"
 run = 'scripts/web.nu t3; npx -y wrangler@latest deploy -c scripts/wrangler.jsonc'
 
