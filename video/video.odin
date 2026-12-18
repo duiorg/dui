@@ -81,6 +81,7 @@ Plan :: struct {
 	sheet_from:  int,
 	sheet_every: int,
 	sheet_base:  string, // where those frames wait
+	no_sheet:    bool,
 	using level: Level,
 }
 
@@ -113,6 +114,7 @@ render :: proc(options: Options, scene: Scene) -> bool {
 	plan.sheet_from = plan.first
 	plan.sheet_every = max(frames / SHEET_FRAMES, 1)
 	plan.sheet_base = options.out
+	plan.no_sheet = os.get_env("VIDEO_NO_SHEET", context.temp_allocator) != ""
 
 	if os.get_env("VIDEO_PREVIEW", context.temp_allocator) != "" {
 		// Nothing after render runs: there is no file for it to work on.
@@ -142,7 +144,7 @@ render :: proc(options: Options, scene: Scene) -> bool {
 	} else {
 		render_split(scene, plan, jobs, options.out) or_return
 	}
-	if !contact_sheet(plan, sheet) {
+	if !plan.no_sheet && !contact_sheet(plan, sheet) {
 		fmt.eprintln("video: no contact sheet")
 		return false
 	}
@@ -408,14 +410,16 @@ encode :: proc(
 			ok = false
 			break
 		}
-		written := (frame_idx - plan.sheet_from) / plan.step
-		index := written / plan.sheet_every
-		if written % plan.sheet_every == 0 && index < SHEET_FRAMES {
-			path := sheet_path(plan.sheet_base, index)
-			if os.write_entire_file(path, writer.frames[slot]) != nil {
-				fmt.eprintln("video: can't write", path)
-				ok = false
-				break
+		if !plan.no_sheet {
+			written := (frame_idx - plan.sheet_from) / plan.step
+			index := written / plan.sheet_every
+			if written % plan.sheet_every == 0 && index < SHEET_FRAMES {
+				path := sheet_path(plan.sheet_base, index)
+				if os.write_entire_file(path, writer.frames[slot]) != nil {
+					fmt.eprintln("video: can't write", path)
+					ok = false
+					break
+				}
 			}
 		}
 		chan.send(writer.full, slot)
