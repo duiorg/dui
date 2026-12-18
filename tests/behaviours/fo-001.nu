@@ -3,7 +3,9 @@
 const APP = "fo-001"
 
 def seq [...steps: any]: nothing -> string {
-	$steps | flatten | str join ";"
+	$steps
+		| flatten
+		| str join ";"
 }
 
 def to-page [name: string]: nothing -> list<string> {

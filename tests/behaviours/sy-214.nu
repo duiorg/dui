@@ -8,7 +8,9 @@ const OVERLAYS = "idle;click:@option:Overlays;idle;"
 const SHEET = "idle;click:@button:Show sheet;idle;"
 
 def repeat-steps [step: string, n: int]: nothing -> string {
-	1..$n | each { $step } | str join ";"
+	1..$n
+		| each { $step }
+		| str join ";"
 }
 
 export def items [] {

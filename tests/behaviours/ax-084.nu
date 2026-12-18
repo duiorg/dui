@@ -8,7 +8,9 @@ const DOC = 'idle;click:@option:Document;idle;'
 
 export def items [] {
 	let family = (char -u 1F468) + (char -u 200D) + (char -u 1F469) + (char -u 200D) + (char -u 1F467)
-	let typed = (1..40 | each {|n| $"type:line ($n);key:enter" } | str join ";")
+	let typed = 1..40
+		| each {|n| $"type:line ($n);key:enter" }
+		| str join ";"
 
 	[
 		{

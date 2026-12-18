@@ -22,12 +22,16 @@ def blen [text: string]: nothing -> int {
 }
 
 def times [step: string, n: int]: nothing -> string {
-	1..$n | each { $step } | str join ";"
+	1..$n
+		| each { $step }
+		| str join ";"
 }
 
 # Types the twelve lines of the Lines field, one per row.
 def typed-lines []: nothing -> string {
-	$LINE_IDS | each {|l| $"type:($l)" } | str join ";key:enter;"
+	$LINE_IDS
+		| each {|line| $"type:($line)" }
+		| str join ";key:enter;"
 }
 
 export def items [] {

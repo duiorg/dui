@@ -9,7 +9,9 @@ const CHECK = "@checkbox:I agree to the terms"
 const ACCENTS = ["blue" "purple" "pink" "red" "orange" "yellow" "green" "graphite"]
 
 def accent_loop []: nothing -> string {
-	$ACCENTS | each {|a| $"display:accent=($a);display:highlight=($a);idle;expect-display:accent=($a);expect-hue:($SWITCH)|($a);expect-hue:($NAME)|($a)" } | str join ";"
+	$ACCENTS
+		| each {|accent| $"display:accent=($accent);display:highlight=($accent);idle;expect-display:accent=($accent);expect-hue:($SWITCH)|($accent);expect-hue:($NAME)|($accent)" }
+		| str join ";"
 }
 
 def clear_checks []: nothing -> string {
@@ -21,7 +23,8 @@ def clear_checks []: nothing -> string {
 		"expect-clear:@radio:Pro|@radio:Team"
 		"expect-clear:@checkbox:I agree to the terms|@switch:Email notifications"
 		"expect-clear:@slider:Volume|@text:40"
-	] | str join ";"
+	]
+		| str join ";"
 }
 
 export def items [] {

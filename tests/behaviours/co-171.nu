@@ -4,7 +4,9 @@ const TODO = "idle;click:@option:Todo;idle;"
 const TABLE = "idle;"
 
 def alt_up [n: int] {
-	1..$n | each { "key:alt+up" } | str join ";"
+	1..$n
+		| each { "key:alt+up" }
+		| str join ";"
 }
 
 export def items [] {

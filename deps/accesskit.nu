@@ -7,10 +7,18 @@ def main [] {
 	cd $env.FILE_PWD
 	let version = "0.23.2"
 	let os = $nu.os-info.name
-	let dir = if $os == macos { ".cache/accesskit" } else { $".cache/($os)/accesskit" }
-	if ($"($dir)/.version" | path exists) and (open --raw $"($dir)/.version" | decode utf-8 | str trim) == $version {
-		return
+	let dir = if $os == macos {
+		".cache/accesskit"
+	} else {
+		$".cache/($os)/accesskit"
 	}
+
+	let version_file = $"($dir)/.version"
+	let current = if ($version_file | path exists) {
+		open --raw $version_file | decode utf-8 | str trim
+	}
+	if $current == $version { return }
+
 	let tmp = mktemp -d
 	try {
 		if $os == macos {
@@ -29,12 +37,20 @@ def main [] {
 			let target = $env.PWD | path join $".cache/($os)/accesskit-target"
 			# The toolchain resvg_ffi builds with, so the two copies of Rust's std agree.
 			let rust = open resvg_ffi/rust-toolchain.toml | get toolchain.channel
-			let rustflags = if $os == windows { {RUSTFLAGS: "-Ctarget-feature=+crt-static"} } else { {} }
+			let rustflags = if $os == windows {
+				{RUSTFLAGS: "-Ctarget-feature=+crt-static"}
+			} else {
+				{}
+			}
 			do {
 				cd $"($tmp)/accesskit-c-($version)"
 				with-env ({CARGO_TARGET_DIR: $target} | merge $rustflags) { ^cargo $"+($rust)" build --quiet --release --locked --lib }
 			}
-			let lib = if $os == windows { "accesskit.lib" } else { "libaccesskit.a" }
+			let lib = if $os == windows {
+				"accesskit.lib"
+			} else {
+				"libaccesskit.a"
+			}
 			mkdir $dir
 			cp $"($target)/release/($lib)" $"($dir)/($lib)"
 		}

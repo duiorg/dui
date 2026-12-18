@@ -15,11 +15,18 @@ def main [--check] {
 		^naga --metal-version 2.1 gpu.wgsl $"($tmp)/gpu.metal"
 		let fake = '[[user(fake0)]]'
 		let wrapped = 'constant NagaArgumentBufferWrapper<(metal::texture2d<[^>]*>)>\* (\w+)'
-		let slots = open gpu.wgsl | parse -r 'binding_array<texture_2d<f32>, (?<n>\d+)>' | get n | first | into int
+		let slots = open gpu.wgsl
+			| parse -r 'binding_array<texture_2d<f32>, (?<n>\d+)>'
+			| get n
+			| first
+			| into int
 		mut t = 0
 		mut lines = []
 		for line in (open --raw $"($tmp)/gpu.metal" | lines) {
-			mut l = ($line | str replace -r $wrapped $"metal::array<$1, ($slots)> $2" | str replace -ar '(slots\[\w+\])\.inner' '$1')
+			let fixed = $line
+				| str replace -r $wrapped $"metal::array<$1, ($slots)> $2"
+				| str replace -ar '(slots\[\w+\])\.inner' '$1'
+			mut l = $fixed
 			if ($line | str contains $fake) {
 				let slot = if ($line =~ $wrapped) {
 					$t += $slots

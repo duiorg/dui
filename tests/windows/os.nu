@@ -188,7 +188,7 @@ def main [...groups: string] {
 	cd ($env.FILE_PWD | path join ../..)
 	mkdir $OUT
 	let exes = [[name src]; [gallery examples/gallery] [canvas examples/canvas] [quitter tests/behaviours/apps/sy-336] [settings tests/windows/settings] [restorer tests/behaviours/apps/sy-108]]
-		| each {|a| build $a.name $a.src }
+		| each {|app| build $app.name $app.src }
 	let checks = {
 		uia: {|| check-uia }
 		clipboard: {|| check-clipboard }
@@ -199,10 +199,18 @@ def main [...groups: string] {
 		scale: {|| check-scale }
 		rescale: {|| check-rescale }
 	}
-	let names = if ($groups | is-empty) { $checks | columns } else { $groups }
-	let results = $names | each {|name| guard $name ($checks | get $name) } | flatten
-	for r in $results { print $r }
-	let fails = $results | where { $in starts-with "FAIL" } | length
+	let names = if ($groups | is-empty) {
+		$checks | columns
+	} else {
+		$groups
+	}
+	let results = $names
+		| each {|name| guard $name ($checks | get $name) }
+		| flatten
+	for result in $results { print $result }
+	let fails = $results
+		| where { $in starts-with "FAIL" }
+		| length
 	if $fails > 0 {
 		print $"($fails) check\(s\) failed"
 		exit 1
@@ -212,15 +220,18 @@ def main [...groups: string] {
 
 def build [name: string, src: string]: nothing -> string {
 	let exe = $"($OUT)/($name).exe"
-	^odin build $src $"-out:($exe)" -o:minimal -use-separate-modules -define:DUI_TEST=true -collection:libs=.
+	let flags = [$"-out:($exe)" -o:minimal -use-separate-modules -define:DUI_TEST=true -collection:libs=.]
+	^odin build $src ...$flags
 	$exe
 }
 
 # A group's lines, or one failure saying where it stopped.
 def guard [name: string, body: closure]: nothing -> list<string> {
-	let lines = try { do $body } catch {|e| [$"FAIL ($name) stopped: ($e.msg)"] }
+	let lines = try { do $body } catch {|err| [$"FAIL ($name) stopped: ($err.msg)"] }
 	# A group that stopped part way leaves its apps open.
-	^powershell -NoProfile -Command "Get-Process gallery,canvas,quitter,settings,restorer -ErrorAction SilentlyContinue | Stop-Process -Force" | complete | ignore
+	^powershell -NoProfile -Command "Get-Process gallery,canvas,quitter,settings,restorer -ErrorAction SilentlyContinue | Stop-Process -Force"
+		| complete
+		| ignore
 	$lines
 }
 
@@ -228,8 +239,19 @@ def guard [name: string, body: closure]: nothing -> list<string> {
 def ps [script: string]: nothing -> list<string> {
 	let res = ^powershell -NoProfile -Command ($PS + "\n" + $script) | complete
 	let lines = $res.stdout | lines
-	$lines | where { not ($in starts-with "ok") and not ($in starts-with "FAIL") } | each { print $"  ($in)" } | ignore
-	if $res.exit_code != 0 { error make {msg: ($res.stderr | lines | where { $in != "" } | first 3 | str join " ")} }
+	$lines
+		| where { not ($in starts-with "ok") and not ($in starts-with "FAIL") }
+		| each { print $"  ($in)" }
+		| ignore
+	if $res.exit_code != 0 {
+		let message = $res.stderr
+			| lines
+			| where { $in != "" }
+			| first 3
+			| str join " "
+		error make {msg: $message}
+	}
+
 	$lines | where { ($in starts-with "ok") or ($in starts-with "FAIL") }
 }
 
@@ -237,23 +259,35 @@ def ps [script: string]: nothing -> list<string> {
 def --wrapped launch [exe: string, ...args: string]: nothing -> int {
 	let path = $exe | path expand
 	# Start-Process joins the arguments with spaces, so each is quoted as the C runtime parses it.
-	let quoted = $args | each { $"'\"($in | str replace --all '"' '\"' | str replace --all "'" "''")\"'" } | str join ","
-	let list = if ($args | is-empty) { "" } else { $" -ArgumentList ($quoted)" }
+	let quoted = $args
+		| each { $"'\"($in | str replace --all '"' '\"' | str replace --all "'" "''")\"'" }
+		| str join ","
+	let argument_list = if ($args | is-empty) {
+		""
+	} else {
+		$" -ArgumentList ($quoted)"
+	}
 	# The app inherits PowerShell's handles, so its output goes to a file: on a pipe, reading it to
 	# the end would wait for the app to quit.
 	let id_file = $"($path).id"
-	^powershell -NoProfile -Command $"\(Start-Process '($path)'($list) -PassThru -NoNewWindow -RedirectStandardOutput '($path).out' -RedirectStandardError '($path).err'\).Id" o+e> $id_file
-	open $id_file | str trim | into int
+	^powershell -NoProfile -Command $"\(Start-Process '($path)'($argument_list) -PassThru -NoNewWindow -RedirectStandardOutput '($path).out' -RedirectStandardError '($path).err'\).Id" o+e> $id_file
+	open $id_file
+		| str trim
+		| into int
 }
 
 def stop [id: int] {
-	do -i { ^taskkill /F /PID $id } | complete | ignore
+	do -i { ^taskkill /F /PID $id }
+		| complete
+		| ignore
 }
 
 # At 150% display scale (two steps up from the VM's recommended 100%): the gallery drawn half as
 # large again, its window on screen, and a real click where UI Automation puts a button clicks it.
 def check-scale []: nothing -> list<string> {
-	let before = ^powershell -NoProfile -Command ($PS + "\n[Dui.W]::ScaleOffset()") | str trim | into int
+	let before = ^powershell -NoProfile -Command ($PS + "\n[Dui.W]::ScaleOffset()")
+		| str trim
+		| into int
 	ps "[Dui.W]::SetScaleOffset(2); Start-Sleep 3" | ignore
 	let lines = try {
 		let id = launch $"($OUT)/gallery.exe"
@@ -269,7 +303,7 @@ def check-scale []: nothing -> list<string> {
 			[void]\(Shot '($OUT)/scale-150.png'\)"
 		stop $id
 		$lines
-	} catch {|e| [$"FAIL scale stopped: ($e.msg)"] }
+	} catch {|err| [$"FAIL scale stopped: ($err.msg)"] }
 	ps $"[Dui.W]::SetScaleOffset\(($before)\); Start-Sleep 3" | ignore
 	$lines
 }
@@ -277,7 +311,9 @@ def check-scale []: nothing -> list<string> {
 # The display scale changing from 100% to 150%: a running app keeps its size in points and draws
 # at the new scale, and a window state saved at 100% (sy-108's app restores) opens as large in points.
 def check-rescale []: nothing -> list<string> {
-	let before = ^powershell -NoProfile -Command ($PS + "\n[Dui.W]::ScaleOffset()") | str trim | into int
+	let before = ^powershell -NoProfile -Command ($PS + "\n[Dui.W]::ScaleOffset()")
+		| str trim
+		| into int
 	let state = $"($OUT)/state" | path expand
 	rm -rf $state
 	let lines = try {
@@ -287,7 +323,10 @@ def check-rescale []: nothing -> list<string> {
 		let sizes = ^powershell -NoProfile -Command ($PS + $"\n$g = Win ($gallery); $r = Win ($restorer)
 			$g1 = $g.Current.BoundingRectangle; $r1 = $r.Current.BoundingRectangle
 			[void][Dui.W]::PostMessageW\([IntPtr]$r.Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero\)
-			\"$\($g1.Width\) $\($g1.Height\) $\($r1.Width\) $\($r1.Height\) $\(Wait-Exit ($restorer)\)\"") | lines | last | split row " "
+			\"$\($g1.Width\) $\($g1.Height\) $\($r1.Width\) $\($r1.Height\) $\(Wait-Exit ($restorer)\)\"")
+			| lines
+			| last
+			| split row " "
 		ps "[Dui.W]::SetScaleOffset(2); Start-Sleep 4" | ignore
 		let lines = ps $"$g = Win ($gallery)
 			Say \('($sizes.4)' -eq 'True'\) 'sy-108 quits when closed, saving its window'
@@ -306,7 +345,7 @@ def check-rescale []: nothing -> list<string> {
 			Stop-Process -Id $p.Id -Force"
 		stop $gallery
 		$lines
-	} catch {|e| [$"FAIL rescale stopped: ($e.msg)"] }
+	} catch {|err| [$"FAIL rescale stopped: ($err.msg)"] }
 	ps $"[Dui.W]::SetScaleOffset\(($before)\); Start-Sleep 3" | ignore
 	$lines
 }
@@ -398,7 +437,9 @@ def check-clipboard []: nothing -> list<string> {
 		Front $w
 		Say \([bool]\(Wait-Find $w 'Clipboard image: image/png'\)\) 'a PNG copied in another app reaches the app' \(Named $w 'Clipboard image'\)"
 	stop $id
-	$text | append $html | append $image
+	$text
+		| append $html
+		| append $image
 }
 
 # Alt+F4 and WM_CLOSE: an app that watches quit_requested is asked and stays; one that doesn't quits.
@@ -422,7 +463,9 @@ def check-close []: nothing -> list<string> {
 		[void][Dui.W]::PostMessageW\([IntPtr]$c.Current.NativeWindowHandle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero\)
 		Say \(Wait-Exit ($canvas)\) 'WM_CLOSE quits an app that does not watch quit'"
 	stop $canvas
-	$asked | append $alt_f4 | append $close
+	$asked
+		| append $alt_f4
+		| append $close
 }
 
 # A file dropped on the canvas example by OLE drag and drop, as Explorer does it (CF_HDROP): with
@@ -438,6 +481,7 @@ def check-drop []: nothing -> list<string> {
 	}
 	for _ in 1..600 {
 		if ($ready | path exists) { break }
+
 		sleep 100ms
 	}
 	let lines = ps $"$w = Win ($id)
@@ -449,12 +493,21 @@ def check-drop []: nothing -> list<string> {
 	let exited = (ps $"Say \(Wait-Exit ($id) 40\) 'the app ran its checks'")
 	let out = open --raw $"($OUT)/canvas.exe.out" | lines
 	stop $id
-	$lines | append $exited | append (if ('ok   expect text "landscape.png"' in $out) {
+	let dropped = if ('ok   expect text "landscape.png"' in $out) {
 		"ok   a file dropped by OLE drag and drop lands in the drop region"
 	} else {
-		let sdl = open --raw $"($OUT)/canvas.exe.err" | lines | where { $in =~ '(?i)drag|drop|ole' } | str join '; '
-		$"FAIL a file dropped by OLE drag and drop lands in the drop region, got ($out | where { $in =~ '^(ok|FAIL)' } | str join '; ') \(SDL: ($sdl)\)"
-	})
+		let sdl = open --raw $"($OUT)/canvas.exe.err"
+			| lines
+			| where { $in =~ '(?i)drag|drop|ole' }
+			| str join '; '
+		let got = $out
+			| where { $in =~ '^(ok|FAIL)' }
+			| str join '; '
+		$"FAIL a file dropped by OLE drag and drop lands in the drop region, got ($got) \(SDL: ($sdl)\)"
+	}
+	$lines
+		| append $exited
+		| append $dropped
 }
 
 # Japanese with the Microsoft IME, which Windows ships: romaji composes in the field, Space

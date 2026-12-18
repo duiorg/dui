@@ -12,56 +12,84 @@ def main [] {
 	mkdir $OUT
 	let gallery = build examples/gallery gallery
 	let quitter = build tests/behaviours/apps/sy-336 sy-336
-	let keyboard = ^sh -c "wtype -s 3600000 x > /dev/null 2>&1 & echo $!" | str trim
+	let keyboard_pid = ^sh -c "wtype -s 3600000 x > /dev/null 2>&1 & echo $!" | str trim
 	let results = [
 		(guard clipboard {|| check-clipboard $gallery })
 		(guard image {|| check-image $quitter })
 		(guard close {|| check-close $gallery $quitter })
 		(guard decorations {|| check-decorations $gallery })
 		(guard ime {|| check-ime $gallery })
-	] | flatten
-	^sh -c $"kill ($keyboard) 2>/dev/null; true"
-	for r in $results {
-		print $"(if $r.ok { 'ok  ' } else { 'FAIL' }) ($r.what)"
+	]
+		| flatten
+	^sh -c $"kill ($keyboard_pid) 2>/dev/null; true"
+	for result in $results {
+		let status = if $result.ok {
+			'ok  '
+		} else {
+			'FAIL'
+		}
+		print $"($status) ($result.what)"
 	}
-	let fails = $results | where not ok | length
-	if $fails > 0 {
-		print $"($fails) check\(s\) failed"
+	let fail_count = $results
+		| where not ok
+		| length
+	if $fail_count > 0 {
+		print $"($fail_count) check\(s\) failed"
 		exit 1
 	}
 	print "all checks passed"
 }
 
-def build [src: string, name: string]: nothing -> string {
+def build [source: string, name: string]: nothing -> string {
 	let exe = $"($OUT)/($name)"
-	^odin build $src $"-out:($exe)" -o:minimal -use-separate-modules -define:DUI_TEST=true -collection:libs=.
+	let flags = [-o:minimal -use-separate-modules -define:DUI_TEST=true -collection:libs=.]
+	^odin build $source $"-out:($exe)" ...$flags
+
 	$exe
 }
 
 def guard [name: string, body: closure]: nothing -> list {
-	try { do $body } catch {|e| [{ok: false, what: $"($name) stopped: ($e.msg)"}] }
+	try {
+		do $body
+	} catch {|error|
+		[{ok: false, what: $"($name) stopped: ($error.msg)"}]
+	}
 }
 
 def check [ok: bool, what: string, got: any = null]: nothing -> record {
-	{ok: $ok, what: (if $ok or $got == null { $what } else { $"($what), got ($got | to nuon)" })}
+	let detail = if $ok or $got == null {
+		$what
+	} else {
+		$"($what), got ($got | to nuon)"
+	}
+	{ok: $ok, what: $detail}
 }
 
 # Starts exe in the background, shown, on the real clock; steps "" runs it as a user would.
 def launch [exe: string, name: string, steps: string = "", --env-extra: record = {}]: nothing -> record {
 	let log = $"($OUT)/($name).log"
-	let args = if $steps == "" { "" } else { $"--dui-show --dui-clock=real '--dui-do=($steps)'" }
-	let pid = with-env $env_extra { ^sh -c $"($exe) ($args) > ($log) 2>&1 & echo $!" | str trim }
+	let app_flags = if $steps == "" {
+		""
+	} else {
+		$"--dui-show --dui-clock=real '--dui-do=($steps)'"
+	}
+	let pid = with-env $env_extra { ^sh -c $"($exe) ($app_flags) > ($log) 2>&1 & echo $!" | str trim }
 	{pid: $pid, log: $log}
 }
 
 def alive [app: record]: nothing -> bool {
-	let state = ^ps -o stat= -p $app.pid | complete | get stdout | str trim
+	let state = ^ps -o stat= -p $app.pid
+		| complete
+		| get stdout
+		| str trim
 	$state != "" and not ($state starts-with "Z")
 }
 
 # The app's own step results once it's done, as lines.
 def finish [app: record, seconds: int = 20]: nothing -> list<string> {
-	if $seconds > 0 { poll $seconds {|| not (alive $app) } | ignore }
+	if $seconds > 0 {
+		poll $seconds {|| not (alive $app) } | ignore
+	}
 	^sh -c $"kill ($app.pid) 2>/dev/null; true"
 	open --raw $app.log | lines
 }
@@ -69,13 +97,16 @@ def finish [app: record, seconds: int = 20]: nothing -> list<string> {
 def poll [seconds: int, test: closure]: nothing -> bool {
 	for _ in 1..($seconds * 10) {
 		if (do $test) { return true }
+
 		sleep 100ms
 	}
 	false
 }
 
 def --wrapped paste [...flags: string]: nothing -> string {
-	^wl-paste -n ...$flags | complete | get stdout
+	^wl-paste -n ...$flags
+		| complete
+		| get stdout
 }
 
 def passed [lines: list<string>, step: string]: nothing -> bool {
@@ -84,13 +115,25 @@ def passed [lines: list<string>, step: string]: nothing -> bool {
 
 # The window sway shows for a title: its border is "csd" when the app draws its own.
 def window [title: string]: nothing -> record {
-	tree-nodes (^swaymsg -t get_tree -r | from json)
-	| where { $in.type? == "floating_con" and ($in.name? | default "" | str contains $title) } | get -o 0 | default {}
+	let tree = tree-nodes (^swaymsg -t get_tree -r | from json)
+	let found = $tree
+		| where {|node|
+			let node_name = $node.name? | default ""
+			$node.type? == "floating_con" and ($node_name | str contains $title)
+		}
+		| get -o 0
+	let window_node = $found | default {}
+	$window_node
 }
 
 def tree-nodes [node: record]: nothing -> list<record> {
-	let kids = ($node.nodes? | default []) ++ ($node.floating_nodes? | default [])
-	[($node | reject -o nodes floating_nodes)] ++ ($kids | each {|k| tree-nodes $k } | flatten)
+	let children = $node.nodes? | default []
+	let floating = $node.floating_nodes? | default []
+	let kids = $children ++ $floating
+	let descendants = $kids
+		| each {|child| tree-nodes $child }
+		| flatten
+	[($node | reject -o nodes floating_nodes)] ++ $descendants
 }
 
 def check-clipboard [exe: string]: nothing -> list {
@@ -99,7 +142,8 @@ def check-clipboard [exe: string]: nothing -> list {
 		'idle;wait-real:500;click:@option:Forms;idle;click:@textbox:Name'
 		'key:mod+v;expect:value="from wl-copy";type:!;key:mod+a;key:mod+c;wait-real:3000'
 		'click:@textbox:Email;mclick:@textbox:Email;expect:value="middle";wait-real:300'
-	] | str join ";"
+	]
+		| str join ";"
 	let app = launch $exe clipboard $steps
 	let copied = poll 10 {|| (paste) == "from wl-copy!" }
 	let primary = paste --primary
@@ -116,7 +160,12 @@ def check-clipboard [exe: string]: nothing -> list {
 def check-image [exe: string]: nothing -> list {
 	let app = launch $exe image 'idle;wait-real:500;click:@button:Copy image;wait-real:2000'
 	let offered = poll 10 {|| (^wl-paste -l | complete | get stdout | lines) has "image/png" }
-	let bytes = ^wl-paste -t image/png | complete | get stdout | into binary | bytes at 1..3 | decode
+	let bytes = ^wl-paste -t image/png
+		| complete
+		| get stdout
+		| into binary
+		| bytes at 1..3
+		| decode
 	finish $app | ignore
 	[(check ($offered and $bytes == "PNG") "an image copy reaches another Wayland client as image/png" $bytes)]
 }
@@ -125,13 +174,17 @@ def check-image [exe: string]: nothing -> list {
 def check-close [gallery: string, quitter: string]: nothing -> list {
 	let watched = launch $quitter close-watched 'idle;wait-real:3000;expect:Asked to quit: 1;wait-real:300'
 	sleep 1500ms
-	^swaymsg '[title="^sy-336$"]' kill | complete | ignore
+	^swaymsg '[title="^sy-336$"]' kill
+		| complete
+		| ignore
 	sleep 500ms
 	let stayed = alive $watched
 	let lines = finish $watched
 	let plain = launch $gallery close-plain
 	poll 10 {|| (window "dui gallery") != {} } | ignore
-	^swaymsg '[title="dui gallery"]' kill | complete | ignore
+	^swaymsg '[title="dui gallery"]' kill
+		| complete
+		| ignore
 	let quit = poll 5 {|| not (alive $plain) }
 	finish $plain | ignore
 	[
@@ -147,14 +200,16 @@ def check-decorations [gallery: string]: nothing -> list {
 	let server = launch $gallery decor-server
 	poll 10 {|| (window "dui gallery") != {} } | ignore
 	sleep 1sec
-	let ssd = window "dui gallery" | get -o border | default ""
+	let ssd_border = window "dui gallery" | get -o border
+	let ssd = $ssd_border | default ""
 	^grim $"($OUT)/decor-server.png"
 	finish $server 0 | ignore
 	poll 5 {|| (window "dui gallery") == {} } | ignore
 	let client = launch $gallery decor-libdecor --env-extra {SDL_VIDEO_WAYLAND_PREFER_LIBDECOR: "1", LIBDECOR_FORCE_CSD: "1"}
 	poll 10 {|| (window "dui gallery") != {} } | ignore
 	sleep 1sec
-	let csd = window "dui gallery" | get -o border | default ""
+	let csd_border = window "dui gallery" | get -o border
+	let csd = $csd_border | default ""
 	^grim $"($OUT)/decor-libdecor.png"
 	let log = finish $client 0
 	[
@@ -173,16 +228,30 @@ def check-ime [exe: string]: nothing -> list {
 		"[Groups/0]" "Name=Default" "Default Layout=us" "DefaultIM=anthy"
 		"[Groups/0/Items/0]" "Name=keyboard-us" "[Groups/0/Items/1]" "Name=anthy"
 		"[GroupOrder]" "0=Default"
-	] | str join "\n" | save -f $"($conf)/profile"
+	]
+		| str join "\n"
+		| save -f $"($conf)/profile"
 	"[Behavior]\nActiveByDefault=True\n" | save -f $"($conf)/config"
-	let im = ^sh -c $"fcitx5 > ($OUT)/fcitx5.log 2>&1 & echo $!" | str trim
-	let up = poll 10 {|| (^gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner org.fcitx.Fcitx5 | complete | get stdout) =~ "true" }
+	let ime_pid = ^sh -c $"fcitx5 > ($OUT)/fcitx5.log 2>&1 & echo $!" | str trim
+	let gdbus_args = [
+		call
+		--session
+		--dest org.freedesktop.DBus
+		--object-path /org/freedesktop/DBus
+		--method org.freedesktop.DBus.NameHasOwner
+		org.fcitx.Fcitx5
+	]
+	let up = poll 10 {|| (^gdbus ...$gdbus_args | complete | get stdout) =~ "true" }
 	if not $up { return [(check false "fcitx5 starts")] }
+
 	sleep 1sec
-	let ready = $"($OUT)/ime-ready"
-	rm -f $ready
-	let app = launch $exe ime $'idle;click:@option:Forms;idle;click:@textbox:Name;file-write:($ready)|1;wait-real:6000;snapshot'
-	if not (poll 15 {|| $ready | path exists }) { return [(check false "the app focuses its field" (finish $app 0))] }
+	let ready_file = $"($OUT)/ime-ready"
+	rm -f $ready_file
+	let app = launch $exe ime $'idle;click:@option:Forms;idle;click:@textbox:Name;file-write:($ready_file)|1;wait-real:6000;snapshot'
+	if not (poll 15 {|| $ready_file | path exists }) {
+		return [(check false "the app focuses its field" (finish $app 0))]
+	}
+
 	sleep 300ms
 	let field = field-rect $exe "dui gallery"
 	field-shot $field ime-empty
@@ -194,7 +263,7 @@ def check-ime [exe: string]: nothing -> list {
 	field-shot $field ime-cancelled
 	^wtype -d 100 nihon -k Return
 	let lines = finish $app
-	^sh -c $"kill ($im) 2>/dev/null; true"
+	^sh -c $"kill ($ime_pid) 2>/dev/null; true"
 	let shown = pixels-differ ime-empty ime-composing
 	let gone = pixels-differ ime-empty ime-cancelled
 	[
@@ -206,15 +275,29 @@ def check-ime [exe: string]: nothing -> list {
 # The Name field's left part on screen: the window's content origin plus where a scripted run of
 # the same size puts the field's centre.
 def field-rect [exe: string, title: string]: nothing -> record {
-	let at = ^$exe "--dui-do=idle;click:@option:Forms;idle;snapshot" | lines | parse -r '^\s*textbox "Name".* @(?<x>\d+),(?<y>\d+)$' | first
-	let win = window $title
-	{x: ($win.rect.x + $win.window_rect.x + ($at.x | into int) - 200), y: ($win.rect.y + $win.window_rect.y + ($at.y | into int) - 15)}
+	let at = ^$exe "--dui-do=idle;click:@option:Forms;idle;snapshot"
+		| lines
+		| parse -r '^\s*textbox "Name".* @(?<x>\d+),(?<y>\d+)$'
+		| first
+	let found = window $title
+	let field_half_width = 200
+	let field_half_height = 15
+	let field_x = $found.rect.x + $found.window_rect.x + ($at.x | into int) - $field_half_width
+	let field_y = $found.rect.y + $found.window_rect.y + ($at.y | into int) - $field_half_height
+	{x: $field_x, y: $field_y}
 }
 
 def field-shot [at: record, name: string] {
-	^grim -g $"($at.x),($at.y) 400x30" $"($OUT)/($name).png"
+	let field_width = 400
+	let field_height = 30
+	^grim -g $"($at.x),($at.y) ($field_width)x($field_height)" $"($OUT)/($name).png"
 }
 
-def pixels-differ [a: string, b: string]: nothing -> float {
-	^magick compare -metric AE $"($OUT)/($a).png" $"($OUT)/($b).png" null: | complete | get stderr | split row " " | first | into float
+def pixels-differ [before: string, after: string]: nothing -> float {
+	^magick compare -metric AE $"($OUT)/($before).png" $"($OUT)/($after).png" null:
+		| complete
+		| get stderr
+		| split row " "
+		| first
+		| into float
 }

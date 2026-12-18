@@ -11,16 +11,36 @@
 
 def main [] {
 	cd ($env.FILE_PWD | path join ..)
-	let glslang = if (which glslangValidator | is-empty) { "glslang" } else { "glslangValidator" }
+	let glslang = if (which glslangValidator | is-empty) {
+		"glslang"
+	} else {
+		"glslangValidator"
+	}
 	let tmp = mktemp -d
 	try {
-		open --raw dui/gpu.wgsl | decode utf-8 | unroll_slots | save -f $"($tmp)/gpu.wgsl"
+		open --raw dui/gpu.wgsl
+			| decode utf-8
+			| unroll_slots
+			| save -f $"($tmp)/gpu.wgsl"
 		for stage in [vert frag] {
-			let entry = if $stage == vert { "vs" } else { "fs" }
+			let entry = if $stage == vert {
+				"vs"
+			} else {
+				"fs"
+			}
 			let glsl = $"($tmp)/gpu.($stage)"
 			^naga --keep-coordinate-space --entry-point $entry --profile core450 $"($tmp)/gpu.wgsl" $glsl
-			let fixed = open --raw $glsl | lines | each {|l| if $stage == vert { vertex_line $l } else { fragment_line $l } }
-			($fixed | str join "\n") + "\n" | save -f $glsl
+			let fixed = open --raw $glsl
+				| lines
+				| each {|line|
+					if $stage == vert {
+						vertex_line $line
+					} else {
+						fragment_line $line
+					}
+				}
+			let content = ($fixed | str join "\n") + "\n"
+			$content | save -f $glsl
 			^$glslang -V --quiet -S $stage -o $"dui/gpu.($stage).spv" $glsl
 			^$glslang -V --quiet -S $stage -o $"tests/gpu/region.($stage).spv" $"tests/gpu/region.($stage)"
 			^$glslang -V --quiet -S $stage -o $"examples/gpu/rings.($stage).spv" $"examples/gpu/rings.($stage)"
@@ -32,20 +52,40 @@ def main [] {
 
 def unroll_slots [] {
 	let text = $in
-	let n = $text | parse -r 'binding_array<texture_2d<f32>, (?<n>\d+)>' | get n | first | into int
-	let decl = $text | parse -r '(?<line>@group\(0\) @binding\((?<b>\d+)\) var slots: [^\n]*)' | first
+	let n = $text
+		| parse -r 'binding_array<texture_2d<f32>, (?<n>\d+)>'
+		| get n
+		| first
+		| into int
+	let decl = $text
+		| parse -r '(?<line>@group\(0\) @binding\((?<b>\d+)\) var slots: [^\n]*)'
+		| first
 	let first = $decl.b | into int
-	let textures = 0..<$n | each {|i| $"@group\(0\) @binding\(($first + $i)\) var t($i): texture_2d<f32>;" } | str join "\n"
-	let cases = {|call| 0..<$n | each {|i| let c = if $i == $n - 1 { 'default' } else { $"case ($i)u" }; $"\t($c): { return ($call | str replace 'SLOT' $"t($i)"); }" } | str join "\n" }
+	let textures = 0..<$n
+		| each {|i| $"@group\(0\) @binding\(($first + $i)\) var t($i): texture_2d<f32>;" }
+		| str join "\n"
+	let cases = {|call|
+		0..<$n
+			| each {|i|
+				let label = if $i == $n - 1 {
+					'default'
+				} else {
+					$"case ($i)u"
+				}
+				$"\t($label): { return ($call | str replace 'SLOT' $"t($i)"); }"
+			}
+			| str join "\n"
+	}
 	let sample = 'textureSampleGrad(SLOT, smp, uv, dx, dy)'
 	let size = 'vec2f(textureDimensions(SLOT))'
 	let out = $text
 		| str replace 'enable wgpu_binding_array;' ''
 		| str replace $decl.line $textures
-		| str replace -ar '@binding\((\d+)\) var<storage' {|b| $"@binding\((($b | into int) + $n - 1)\) var<storage" }
+		| str replace -ar '@binding\((\d+)\) var<storage' {|binding| $"@binding\((($binding | into int) + $n - 1)\) var<storage" }
 		| str replace $"return ($sample | str replace 'SLOT' 'slots[s]');" $"switch s {\n(do $cases $sample)\n\t}"
 		| str replace $"return ($size | str replace 'SLOT' 'slots[s]');" $"switch s {\n(do $cases $size)\n\t}"
 	if ($out | str contains 'slots') { error make {msg: "slots left in the unrolled shader"} }
+
 	$out
 }
 
@@ -64,6 +104,7 @@ def vertex_line [line: string] {
 def fragment_line [line: string] {
 	let found = $line | parse --regex '^(?:layout\(std430\) readonly buffer .*|uniform sampler2D) .*_group_0_binding_(?<n>\d+)_fs'
 	if ($found | is-empty) { return $line }
+
 	let n = $found.0.n | into int
 	if ($line | str starts-with "uniform sampler2D") {
 		$"layout\(set = 2, binding = ($n - 2)\) ($line)"

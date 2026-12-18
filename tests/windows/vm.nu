@@ -18,24 +18,33 @@ const KEY = "~/.ssh/doui_win"
 const UTMCTL = "/Applications/UTM.app/Contents/MacOS/utmctl"
 const OUT = "build/windows"
 
-def --wrapped main [...cmd: string] {
+def --wrapped main [...input_args: string] {
 	cd ($env.FILE_PWD | path join ../..)
 	let host = start-vm
 	mkdir $OUT
 	sync $host
-	let cmd = if ($cmd | is-empty) { [nu tests/windows/test.nu] } else { $cmd }
-	let quoted = $cmd | each { $"'($in | str replace --all "'" "''")'" } | str join " "
+	let command = if ($input_args | is-empty) {
+		[nu tests/windows/test.nu]
+	} else {
+		$input_args
+	}
+	let quoted_command = $command
+		| each { $"'($in | str replace --all "'" "''")'" }
+		| str join " "
 	# UTM's guest agent shares the clipboard with the Mac: it reads every copy at once and writes
 	# the Mac's copies in, so it is paused while tests use the clipboard.
 	remote $host "Stop-Service vdservice -ErrorAction SilentlyContinue"
-	let code = try {
-		remote $host $"Set-Location C:\\dui; nu tests/windows/desktop.nu ($OUT)/run.log ($quoted); exit $LASTEXITCODE"
+	let exit_code = try {
+		remote $host $"Set-Location C:\\dui; nu tests/windows/desktop.nu ($OUT)/run.log ($quoted_command); exit $LASTEXITCODE"
 		0
-	} catch {|e| $e.exit_code? | default 1 }
+	} catch {|error|
+		let fallback = $error.exit_code? | default 1
+		$fallback
+	}
 	remote $host "Start-Service vdservice -ErrorAction SilentlyContinue"
 	fetch $host
 	print $"results in ($OUT)"
-	exit $code
+	exit $exit_code
 }
 
 def "main setup" [] {
@@ -52,10 +61,18 @@ def "main screenshot" [--scale: int] {
 	let host = start-vm
 	mkdir $OUT
 	sync $host
-	let png = if $scale == null { "screen.png" } else { $"screen-($scale).png" }
-	let flag = if $scale == null { "" } else { $" --scale ($scale)" }
+	let png = if $scale == null {
+		"screen.png"
+	} else {
+		$"screen-($scale).png"
+	}
+	let scale_flag = if $scale == null {
+		""
+	} else {
+		$" --scale ($scale)"
+	}
 	let build = $"nu deps/build.nu; nu scripts/spirv.nu; odin build examples/gallery -o:speed -collection:libs=. -out:($OUT)/gallery.exe; if \($LASTEXITCODE\) { exit 1 }"
-	let show = $"nu tests/windows/desktop.nu ($OUT)/screen.log nu tests/windows/screen.nu ($OUT)/($png) --app ($OUT)/gallery.exe($flag)"
+	let show = $"nu tests/windows/desktop.nu ($OUT)/screen.log nu tests/windows/screen.nu ($OUT)/($png) --app ($OUT)/gallery.exe($scale_flag)"
 	remote $host $"Set-Location C:\\dui; ($build); ($show); exit $LASTEXITCODE"
 	^scp -q -i ($KEY | path expand) $"($host):C:/dui/($OUT)/($png)" $"($OUT)/($png)"
 	print $"($OUT)/($png)"
@@ -66,11 +83,20 @@ def start-vm [] {
 		^$UTMCTL start $VM
 	}
 	for _ in 1..300 {
-		let ip = do -i { ^$UTMCTL ip-address $VM } | complete | get stdout | lines | where ($it =~ '^\d+\.\d+\.\d+\.\d+$') | get -o 0
+		let ip = do -i { ^$UTMCTL ip-address $VM }
+			| complete
+			| get stdout
+			| lines
+			| where ($it =~ '^\d+\.\d+\.\d+\.\d+$')
+			| get -o 0
 		if $ip != null {
 			let host = $"doui@($ip)"
-			if (do -i { ^ssh ...(ssh-args) $host "exit 0" } | complete).exit_code == 0 { return $host }
+			let probe = do -i { ^ssh ...(ssh-args) $host "exit 0" } | complete
+			if $probe.exit_code == 0 {
+				return $host
+			}
 		}
+
 		sleep 2sec
 	}
 	error make {msg: $"($VM) didn't come up over SSH"}
@@ -87,10 +113,15 @@ def remote [host: string, command: string] {
 # The tracked and new files, replacing what an earlier copy left; build\ and the dependency caches
 # stay, so builds there are incremental.
 def sync [host: string] {
-	let files = ^git ls-files -co --exclude-standard | lines | where { path exists }
+	let files = ^git ls-files -co --exclude-standard
+		| lines
+		| where { path exists }
 	let clean = 'if (Test-Path C:\dui) { Get-ChildItem -Force C:\dui -Exclude build,deps | Remove-Item -Recurse -Force; Get-ChildItem -Force C:\dui\deps -Exclude .cache | Remove-Item -Recurse -Force }; New-Item -ItemType Directory -Force C:\dui | Out-Null'
 	remote $host $clean
-	$files | str join "\n" | with-env {COPYFILE_DISABLE: 1} { ^tar -cf - -T - } | ^ssh ...(ssh-args) $host 'tar -xf - -C C:\dui'
+	$files
+		| str join "\n"
+		| with-env {COPYFILE_DISABLE: 1} { ^tar -cf - -T - }
+		| ^ssh ...(ssh-args) $host 'tar -xf - -C C:\dui'
 }
 
 # The log and what the run left of the e2e shots, the behaviours' results and logs, and the
@@ -98,7 +129,11 @@ def sync [host: string] {
 def fetch [host: string] {
 	rm -rf $"($OUT)/e2e" $"($OUT)/behaviours/logs" $"($OUT)/examples" $"($OUT)/os"
 	mkdir $"($OUT)/behaviours"
-	let get = {|from: string, to: string| do -i { ^scp -q -r -i ($KEY | path expand) $"($host):C:/dui/($OUT)/($from)" $"($OUT)/($to)" } | complete | ignore }
+	let get = {|from_path: string, to_path: string|
+		do -i { ^scp -q -r -i ($KEY | path expand) $"($host):C:/dui/($OUT)/($from_path)" $"($OUT)/($to_path)" }
+			| complete
+			| ignore
+	}
 	do $get run.log ""
 	do $get e2e ""
 	do $get behaviours/results.json behaviours

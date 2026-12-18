@@ -14,15 +14,27 @@ const MESA = {version: "26.3.1", sum: "64e84cf13d67dd354640bf443ed0445e6a83afd06
 const VULKAN = {version: "1.4.309.0", sum: "7d969f4d7b44e387667d3148f61559497c22d50cbe3d50adc9e5409afbce2df1"}
 
 def main [--tools: string = 'C:\tools'] {
-	let root = $env.FILE_PWD | path join ../.. | path expand
-	let arm = $env.PROCESSOR_ARCHITECTURE == "ARM64"
-	let arch = if $arm { "aarch64" } else { "x86_64" }
+	let repo_root = $env.FILE_PWD | path join ../.. | path expand
+	let is_arm = $env.PROCESSOR_ARCHITECTURE == "ARM64"
+	let arch = if $is_arm {
+		"aarch64"
+	} else {
+		"x86_64"
+	}
 
-	let odin = open ($root | path join mise.toml) | get tools.odin
+	let odin = open ($repo_root | path join mise.toml) | get tools.odin
 	install $"($tools)/odin" $odin $"https://github.com/odin-lang/Odin/releases/download/($odin)/odin-windows-amd64-($odin).zip" null
-	let cmake_arch = if $arm { "arm64" } else { "x86_64" }
+	let cmake_arch = if $is_arm {
+		"arm64"
+	} else {
+		"x86_64"
+	}
 	install $"($tools)/cmake" $CMAKE.version $"https://github.com/Kitware/CMake/releases/download/v($CMAKE.version)/cmake-($CMAKE.version)-windows-($cmake_arch).zip" ($CMAKE | get $arch)
-	let ninja_zip = if $arm { "ninja-winarm64.zip" } else { "ninja-win.zip" }
+	let ninja_zip = if $is_arm {
+		"ninja-winarm64.zip"
+	} else {
+		"ninja-win.zip"
+	}
 	install $"($tools)/ninja" $NINJA.version $"https://github.com/ninja-build/ninja/releases/download/v($NINJA.version)/($ninja_zip)" ($NINJA | get $arch)
 	# For the harness's recordings (record steps); x64 only.
 	install $"($tools)/ffmpeg" $FFMPEG.version $"https://github.com/GyanD/codexffmpeg/releases/download/($FFMPEG.version)/ffmpeg-($FFMPEG.version)-essentials_build.zip" $FFMPEG.sum
@@ -34,9 +46,17 @@ def main [--tools: string = 'C:\tools'] {
 	# processes, as SSH sessions are.
 	let icd = $"($tools)\\mesa\\x64\\lvp_icd.x86_64.json"
 	^reg add 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers' /v $icd /t REG_DWORD /d 0 /f | ignore
-	add-path [$"($tools)\\nu" $"($tools)\\odin" $"($tools)\\cmake\\bin" $"($tools)\\ninja" $"($tools)\\ffmpeg\\bin" $"($tools)\\glslang\\bin" $"($tools)\\naga\\bin"]
+	add-path [
+		$"($tools)\\nu"
+		$"($tools)\\odin"
+		$"($tools)\\cmake\\bin"
+		$"($tools)\\ninja"
+		$"($tools)\\ffmpeg\\bin"
+		$"($tools)\\glslang\\bin"
+		$"($tools)\\naga\\bin"
+	]
 
-	let rust = open ($root | path join deps/resvg_ffi/rust-toolchain.toml) | get toolchain.channel
+	let rust = open ($repo_root | path join deps/resvg_ffi/rust-toolchain.toml) | get toolchain.channel
 	let host = "x86_64-pc-windows-msvc"
 	if (which rustup | is-empty) {
 		let init = $tools | path join rustup-init.exe
@@ -48,9 +68,17 @@ def main [--tools: string = 'C:\tools'] {
 	}
 	# deps/build.nu renames resvg's symbols with llvm-objcopy.
 	^rustup component add llvm-tools --toolchain $"($rust)-($host)"
-	let naga = open ($root | path join mise.toml) | get tools | get 'cargo:naga-cli'
+	let naga = open ($repo_root | path join mise.toml) | get tools | get 'cargo:naga-cli'
 	let naga_stamp = $tools | path join naga .version
-	if not ($naga_stamp | path exists) or (open --raw $naga_stamp | decode utf-8 | str trim) != $naga {
+	let stamp_exists = $naga_stamp | path exists
+	let current_naga = if $stamp_exists {
+		open --raw $naga_stamp
+			| decode utf-8
+			| str trim
+	} else {
+		null
+	}
+	if not $stamp_exists or $current_naga != $naga {
 		^cargo $"+($rust)" install --locked naga-cli --version $naga --root ($tools | path join naga)
 		$naga | save -f $naga_stamp
 	}
@@ -58,41 +86,58 @@ def main [--tools: string = 'C:\tools'] {
 }
 
 # Puts the zip's contents in dir, unless dir already holds this version.
-def install [dir: string, version: string, url: string, sum: any] {
+def install [dir: string, version: string, url: string, checksum: any] {
 	let stamp = $dir | path join .version
-	if ($stamp | path exists) and (open --raw $stamp | decode utf-8 | str trim) == $version { return }
-	let tmp = $env.TEMP | path join $"dui-setup-($nu.pid)"
-	mkdir $tmp
+	if ($stamp | path exists) and (open --raw $stamp | decode utf-8 | str trim) == $version {
+		return
+	}
+
+	let temp_dir = $env.TEMP | path join $"dui-setup-($nu.pid)"
+	mkdir $temp_dir
 	try {
-		let zip = $tmp | path join download.zip
+		let zip = $temp_dir | path join download.zip
 		print $"fetching ($url)"
 		^curl -fsSL --retry 3 -o $zip $url
-		if $sum != null {
-			let got = open --raw $zip | hash sha256
-			if $got != $sum { error make {msg: $"($url): sha256 ($got), want ($sum)"} }
+		if $checksum != null {
+			let actual = open --raw $zip | hash sha256
+			if $actual != $checksum {
+				error make {msg: $"($url): sha256 ($actual), want ($checksum)"}
+			}
 		}
-		let unpacked = $tmp | path join unpacked
-		mkdir $unpacked
-		^tar -xf $zip -C $unpacked
-		let entries = ls $unpacked
-		let top = if ($entries | length) == 1 and ($entries.0.type == dir) { $entries.0.name } else { $unpacked }
+		let unpacked_dir = $temp_dir | path join unpacked
+		mkdir $unpacked_dir
+		^tar -xf $zip -C $unpacked_dir
+		let entries = ls $unpacked_dir
+		let top_dir = if ($entries | length) == 1 and ($entries.0.type == dir) {
+			$entries.0.name
+		} else {
+			$unpacked_dir
+		}
 		rm -rf $dir
-		mv $top $dir
+		mv $top_dir $dir
 		$version | save -f $stamp
 	} finally {
-		rm -rf $tmp
+		rm -rf $temp_dir
 	}
 }
 
 def add-path [dirs: list<string>] {
 	if "GITHUB_PATH" in $env {
-		$dirs | each { $"($in)\n" } | str join | save -a $env.GITHUB_PATH
+		$dirs
+			| each { $"($in)\n" }
+			| str join
+			| save -a $env.GITHUB_PATH
 		return
 	}
-	let user = ^powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path', 'User')" | str trim
-	let have = $user | split row ";" | where $it != ""
-	let missing = $dirs | where $it not-in $have
-	if ($missing | is-empty) { return }
-	let path = $have | prepend $missing | str join ";"
-	^powershell -NoProfile -Command $"[Environment]::SetEnvironmentVariable\('Path', '($path)', 'User'\)"
+	let user_path = ^powershell -NoProfile -Command "[Environment]::GetEnvironmentVariable('Path', 'User')" | str trim
+	let existing = $user_path
+		| split row ";"
+		| where $it != ""
+	let missing_dirs = $dirs | where $it not-in $existing
+	if ($missing_dirs | is-empty) { return }
+
+	let new_path = $existing
+		| prepend $missing_dirs
+		| str join ";"
+	^powershell -NoProfile -Command $"[Environment]::SetEnvironmentVariable\('Path', '($new_path)', 'User'\)"
 }

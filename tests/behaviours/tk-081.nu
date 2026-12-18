@@ -16,11 +16,21 @@ const LOCKED = 'idle;click:@textbox:Locked;'
 const DISABLED = 'idle;click:@textbox:Disabled;'
 
 export def items [] {
-	let a120 = (0..119 | each { 'a' } | str join)
-	let a201 = (1..201 | each { 'paste:xy' } | str join ';')
-	let undo201 = (1..201 | each { 'key:mod+z' } | str join ';')
-	let backspace10 = (0..9 | each { 'key:backspace' } | str join '|')
-	let left40 = (1..40 | each { 'key:down' } | str join ';')
+	let a120 = 0..119
+		| each { 'a' }
+		| str join
+	let a201 = 1..201
+		| each { 'paste:xy' }
+		| str join ';'
+	let undo201 = 1..201
+		| each { 'key:mod+z' }
+		| str join ';'
+	let backspace10 = 0..9
+		| each { 'key:backspace' }
+		| str join '|'
+	let left40 = 1..40
+		| each { 'key:down' }
+		| str join ';'
 
 	[
 		{

@@ -11,63 +11,89 @@ export def shots-compare [apps: string, out: string, names: list<string>]: nothi
 		print $"shots: none approved for ($os) yet \(($approved)\), so not compared"
 		return 0
 	}
+
 	# CI's Mac may draw text and edges unlike the Mac that approved them: report, don't fail, for now.
-	let report_only = $os == macos and ($env.CI? | default "" | is-not-empty)
+	let ci = $env.CI? | default ""
+	let report_only = $os == macos and ($ci | is-not-empty)
 	let differ = $"($out)/differ"
 	rm -rf $differ
 	mkdir $differ
-	let kept = glob $"($approved)/*.png" | path parse | get stem
-	let all_names = $names ++ $kept | uniq | sort
+	let kept = glob $"($approved)/*.png"
+		| path parse
+		| get stem
+	let all_names = ($names ++ $kept)
+		| uniq
+		| sort
 	mut problems = []
 	mut to_compare = []
 	for name in $all_names {
-		let old = $"($approved)/($name).png"
-		let new = $"($out)/($name).png"
+		let old_image = $"($approved)/($name).png"
+		let new_image = $"($out)/($name).png"
 		if $name not-in $names {
-			$problems = ($problems | append {name: $name, why: "approved, but no shot makes it any more", files: [$old]})
-		} else if not ($new | path exists) {
+			$problems = ($problems | append {name: $name, why: "approved, but no shot makes it any more", files: [$old_image]})
+		} else if not ($new_image | path exists) {
 			$problems = ($problems | append {name: $name, why: "not taken: its part failed before the shot", files: []})
-		} else if not ($old | path exists) {
-			$problems = ($problems | append {name: $name, why: "no approved image", files: [$new]})
+		} else if not ($old_image | path exists) {
+			$problems = ($problems | append {name: $name, why: "no approved image", files: [$new_image]})
 		} else {
-			$to_compare = ($to_compare | append {name: $name, old: $old, new: $new, diff: $"($differ)/($name)-diff.png"})
+			$to_compare = ($to_compare | append {name: $name, old: $old_image, new: $new_image, diff: $"($differ)/($name)-diff.png"})
 		}
 	}
 	if ($to_compare | is-not-empty) {
 		let list = $"($differ)/batch.tsv"
-		$to_compare | each {|c| $"($c.name)\t($c.old)\t($c.new)\t($c.diff)" } | str join "\n" | save -f $list
+		$to_compare
+			| each {|item| $"($item.name)\t($item.old)\t($item.new)\t($item.diff)" }
+			| str join "\n"
+			| save -f $list
 		let res = ^$apps --compare-batch $list | complete
 		rm -f $list
 		if $res.exit_code != 0 {
-			for c in $to_compare {
-				$problems = ($problems | append {name: $c.name, why: $"can't compare: ($res.stderr | str trim)", files: [$c.old $c.new]})
+			for item in $to_compare {
+				$problems = ($problems | append {name: $item.name, why: $"can't compare: ($res.stderr | str trim)", files: [$item.old $item.new]})
 			}
 		} else {
-			let by_name = $to_compare | reduce -f {} {|c, acc| $acc | insert $c.name $c }
-			for line in ($res.stdout | lines | where $it != "") {
-				let cols = $line | split row "\t"
-				let name = $cols.0
-				let c = $by_name | get $name
-				if $cols.1 != "OK" {
-					$problems = ($problems | append {name: $name, why: $cols.2, files: [$c.old $c.new]})
+			let by_name = $to_compare
+				| reduce -f {} {|item, table| $table | insert $item.name $item }
+			let output = $res.stdout
+				| lines
+				| where $it != ""
+			for line in $output {
+				let columns = $line | split row "\t"
+				let name = $columns.0
+				let entry = $by_name | get $name
+				if $columns.1 != "OK" {
+					$problems = ($problems | append {name: $name, why: $columns.2, files: [$entry.old $entry.new]})
 					continue
 				}
-				let found = $cols.2 | str trim | parse "{count} {old_size} {new_size}" | first
-				if $found.count == "0" { continue }
-				cp $c.old $"($differ)/($name)-old.png"
-				cp $c.new $"($differ)/($name)-new.png"
-				let size = if $found.old_size == $found.new_size { "" } else { $"size ($found.new_size), approved ($found.old_size); " }
+				let sizes = $columns.2
+					| str trim
+					| parse "{count} {old_size} {new_size}"
+					| first
+				if $sizes.count == "0" { continue }
+
+				cp $entry.old $"($differ)/($name)-old.png"
+				cp $entry.new $"($differ)/($name)-new.png"
+				let size = if $sizes.old_size == $sizes.new_size {
+					""
+				} else {
+					$"size ($sizes.new_size), approved ($sizes.old_size); "
+				}
 				$problems = ($problems | append {
 					name: $name
-					why: $"($size)($found.count) pixels differ"
-					files: [$"($differ)/($name)-old.png" $"($differ)/($name)-new.png" $c.diff]
+					why: $"($size)($sizes.count) pixels differ"
+					files: [$"($differ)/($name)-old.png" $"($differ)/($name)-new.png" $entry.diff]
 				})
 			}
 		}
 	}
 	let problems = $problems | sort-by name
 	for problem in $problems {
-		print $"(if $report_only { 'differs' } else { 'FAIL' }) shot ($problem.name): ($problem.why)"
+		let status = if $report_only {
+			"differs"
+		} else {
+			"FAIL"
+		}
+		print $"($status) shot ($problem.name): ($problem.why)"
 		$problem.files | each { print $"  ($in)" } | ignore
 	}
 	if ($problems | is-empty) {
@@ -83,31 +109,42 @@ export def shots-compare [apps: string, out: string, names: list<string>]: nothi
 }
 
 def shot-problem [apps: string, out: string, approved: string, differ: string, names: list<string>, name: string]: nothing -> any {
-	let old = $"($approved)/($name).png"
-	let new = $"($out)/($name).png"
+	let old_image = $"($approved)/($name).png"
+	let new_image = $"($out)/($name).png"
 	if $name not-in $names {
-		return {name: $name, why: "approved, but no shot makes it any more", files: [$old]}
+		return {name: $name, why: "approved, but no shot makes it any more", files: [$old_image]}
 	}
-	if not ($new | path exists) {
+
+	if not ($new_image | path exists) {
 		return {name: $name, why: "not taken: its part failed before the shot", files: []}
 	}
-	if not ($old | path exists) {
-		return {name: $name, why: "no approved image", files: [$new]}
-	}
-	let diff = $"($differ)/($name)-diff.png"
-	let res = ^$apps --compare $old $new $diff | complete
-	if $res.exit_code != 0 {
-		return {name: $name, why: $"can't compare: ($res.stderr | str trim)", files: [$old $new]}
-	}
-	let found = $res.stdout | str trim | parse "{count} {old_size} {new_size}" | first
-	if $found.count == "0" { return null }
 
-	cp $old $"($differ)/($name)-old.png"
-	cp $new $"($differ)/($name)-new.png"
-	let size = if $found.old_size == $found.new_size { "" } else { $"size ($found.new_size), approved ($found.old_size); " }
+	if not ($old_image | path exists) {
+		return {name: $name, why: "no approved image", files: [$new_image]}
+	}
+
+	let diff = $"($differ)/($name)-diff.png"
+	let res = ^$apps --compare $old_image $new_image $diff | complete
+	if $res.exit_code != 0 {
+		return {name: $name, why: $"can't compare: ($res.stderr | str trim)", files: [$old_image $new_image]}
+	}
+
+	let sizes = $res.stdout
+		| str trim
+		| parse "{count} {old_size} {new_size}"
+		| first
+	if $sizes.count == "0" { return null }
+
+	cp $old_image $"($differ)/($name)-old.png"
+	cp $new_image $"($differ)/($name)-new.png"
+	let size = if $sizes.old_size == $sizes.new_size {
+		""
+	} else {
+		$"size ($sizes.new_size), approved ($sizes.old_size); "
+	}
 	{
 		name: $name
-		why: $"($size)($found.count) pixels differ"
+		why: $"($size)($sizes.count) pixels differ"
 		files: [$"($differ)/($name)-old.png" $"($differ)/($name)-new.png" $diff]
 	}
 }
@@ -116,31 +153,45 @@ def shot-problem [apps: string, out: string, approved: string, differ: string, n
 def main [...names: string] {
 	cd ($env.FILE_PWD | path join ..)
 	let os = $nu.os-info.name
-	let out = if $os == macos { "build/e2e" } else { $"build/($os)/e2e" }
+	let out = if $os == macos {
+		"build/e2e"
+	} else {
+		$"build/($os)/e2e"
+	}
 	let list = $"($out)/shots.txt"
 	if not ($list | path exists) {
 		print $"no e2e run in ($out): run `mise run e2e` first"
 		exit 1
 	}
+
 	let shots = open $list | lines
 	let approved = $"tests/shots/($os)"
 	mkdir $approved
-	let stale = glob $"($approved)/*.png" | path parse | get stem | where $it not-in $shots
-	let chosen = if ($names | is-empty) { $shots ++ $stale } else { $names }
+	let stale = glob $"($approved)/*.png"
+		| path parse
+		| get stem
+		| where $it not-in $shots
+	let chosen = if ($names | is-empty) {
+		$shots ++ $stale
+	} else {
+		$names
+	}
 	mut fails = 0
 	for name in $chosen {
-		let new = $"($out)/($name).png"
-		let old = $"($approved)/($name).png"
+		let new_image = $"($out)/($name).png"
+		let old_image = $"($approved)/($name).png"
 		if $name in $stale {
-			rm $old
-			print $"removed ($old): no shot makes it any more"
-		} else if ($new | path exists) {
-			cp $new $old
-			print $"approved ($old)"
+			rm $old_image
+			print $"removed ($old_image): no shot makes it any more"
+		} else if ($new_image | path exists) {
+			cp $new_image $old_image
+			print $"approved ($old_image)"
 		} else {
 			$fails += 1
 			print $"no shot ($name) in ($out)"
 		}
 	}
-	if $fails > 0 { exit 1 }
+	if $fails > 0 {
+		exit 1
+	}
 }

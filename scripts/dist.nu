@@ -9,7 +9,7 @@
 # What an app needs in dui/ to build on each platform. Windows takes the SPIR-V shaders too, for
 # Vulkan.
 const PLATFORMS = [
-	[name files];
+	[name files]
 	[macos-arm64 [libdui_darwin_arm64.a gpu.metal]]
 	[linux-amd64 [libdui_linux_amd64.a gpu.vert.spv gpu.frag.spv]]
 	[linux-arm64 [libdui_linux_arm64.a gpu.vert.spv gpu.frag.spv]]
@@ -19,15 +19,20 @@ const PLATFORMS = [
 def main [--version: string, --all, --no-zip] {
 	cd ($env.FILE_PWD | path join ..)
 	let shader_time = ls dui/gpu.wgsl | get 0.modified
-	let checked = $PLATFORMS | each {|p|
-		let missing = $p.files | where { not ($"dui/($in)" | path exists) }
-		let stale = $p.files | where { ($in | str ends-with .spv) and ($in not-in $missing) and ((ls $"dui/($in)").0.modified < $shader_time) }
+	let checked = $PLATFORMS | each {|platform|
+		let missing = $platform.files | where { not ($"dui/($in)" | path exists) }
+		let stale = $platform.files | where {
+			($in | str ends-with .spv)
+				and ($in not-in $missing)
+				and ((ls $"dui/($in)").0.modified < $shader_time)
+		}
 		let why = if ($missing | is-not-empty) {
-			$"no ($missing | each { $'dui/($in)' } | str join ', ')"
+			let names = $missing | each { $'dui/($in)' } | str join ', '
+			$"no ($names)"
 		} else if ($stale | is-not-empty) {
 			"SPIR-V shaders older than gpu.wgsl (scripts/spirv.nu)"
 		}
-		{name: $p.name, why: $why}
+		{name: $platform.name, why: $why}
 	}
 	let have = $checked | where why == null | get name
 	let lacking = $checked | where why != null
@@ -37,7 +42,10 @@ def main [--version: string, --all, --no-zip] {
 	}
 
 	let libs = $PLATFORMS | each { $in.files.0 }
-	let filters = [...($libs | each { [--include $"/($in)"] } | flatten) --exclude "/libdui*.a*" --exclude "/libdui*.lib*" --exclude gpu.wgsl --exclude .DS_Store --exclude "*.dll"]
+	let includes = $libs
+		| each { [--include $"/($in)"] }
+		| flatten
+	let filters = [...$includes --exclude "/libdui*.a*" --exclude "/libdui*.lib*" --exclude gpu.wgsl --exclude .DS_Store --exclude "*.dll"]
 	mkdir build/dist/dui build/dist/video
 	let changed = ^rsync -a -i --delete --delete-excluded ...$filters dui/ LICENSE build/dist/dui/ | str trim
 	^rsync -a --delete video/ build/dist/video/
@@ -48,14 +56,35 @@ def main [--version: string, --all, --no-zip] {
 		print "build/dist filled; no zip, as dui/ has no platform's library"
 		return
 	}
+
 	let tag = ^git describe --tags --exact-match HEAD | complete
-	let version = $version | default (if $tag.exit_code == 0 { $tag.stdout | str trim } else { "" })
-	let parts = [dui ...(if $version != "" { [$version] } else { [] }) ...(if ($lacking | is-empty) { [] } else { $have })]
+	let found = if $tag.exit_code == 0 {
+		$tag.stdout | str trim
+	}
+	let chosen = $version | default $found
+	let version_part = if $chosen != "" {
+		[$chosen]
+	} else {
+		[]
+	}
+	let platforms_part = if ($lacking | is-empty) {
+		[]
+	} else {
+		$have
+	}
+	let parts = [dui ...$version_part ...$platforms_part]
 	let zip = $"build/($parts | str join '-').zip"
 	if $changed != "" or not ($zip | path exists) {
-		glob build/dui*.zip | each { rm -f $in } | ignore
-		do { cd build/dist; ^zip -qrX $"../($zip | path basename)" dui }
+		glob build/dui*.zip
+			| each { rm -f $in }
+			| ignore
+		do {
+			cd build/dist
+			^zip -qrX $"../($zip | path basename)" dui
+		}
 	}
 	print $"($zip): ($have | str join ', ')"
-	$lacking | each { print $"  without ($in.name): ($in.why)" } | ignore
+	$lacking
+		| each { print $"  without ($in.name): ($in.why)" }
+		| ignore
 }

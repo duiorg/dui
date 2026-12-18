@@ -15,7 +15,11 @@ def main [
 	cd ($env.FILE_PWD | path join ..)
 	let mac = $nu.os-info.name == macos
 	let win = $nu.os-info.name == windows
-	let bin = if $mac { "./build" } else { $"./build/($nu.os-info.name)" }
+	let bin = if $mac {
+		"./build"
+	} else {
+		$"./build/($nu.os-info.name)"
+	}
 	let out = $"($bin)/e2e"
 	rm -rf $out
 	mkdir $out
@@ -24,7 +28,11 @@ def main [
 
 	# Delete to the line end, then select to its start: macOS has Cmd+Delete and Emacs Ctrl+Shift+A;
 	# Linux has neither, so Ctrl+Delete (the word, the same here) and Shift+Home.
-	let line_keys = if $mac { 'key:cmd+delete;expect:value="Ada ";key:ctrl+shift+a' } else { 'key:ctrl+delete;expect:value="Ada ";key:shift+home' }
+	let line_keys = if $mac {
+		'key:cmd+delete;expect:value="Ada ";key:ctrl+shift+a'
+	} else {
+		'key:ctrl+delete;expect:value="Ada ";key:shift+home'
+	}
 	let video = $"($out)/harness.mp4"
 	let parts = [
 		{name: buttons, app: gallery, steps: $'idle;shot:($out)/buttons.png;
@@ -143,7 +151,11 @@ def main [
 		paste:日本;expect:text "Plan日本";dead:acute;key:e;expect:text "Plan日本é";key:backspace;expect:text "Plan日本";
 		key:enter;expect-text-input:off;drop-file:examples/gallery/assets/landscape.png@window;expect:text "landscape.png"' + (
 		# On Linux SDL accepts every drag itself, so the app has no say in the drop cursor.
-		if $mac { ';drag-over:file|@window;expect-drop-cursor:copy;drag-over:file|@button:Fit;expect-drop-cursor:none;drag-leave' } else { '' }))}
+		if $mac {
+			';drag-over:file|@window;expect-drop-cursor:copy;drag-over:file|@button:Fit;expect-drop-cursor:none;drag-leave'
+		} else {
+			''
+		}))}
 		# Box.transform: clicks, typing and drags through 2D and 3D transforms.
 		# Leave room for the tilted slider. Its projected centre is near 53%.
 		# Start on the thumb. On Windows a track press pages once.
@@ -162,30 +174,68 @@ def main [
 		expect-hits:Green|1'}
 	]
 	# Windows has one clipboard for the whole session, so there the parts that use it take turns.
-	let parts = $parts | enumerate | each {|p| $p.item | merge {at: $p.index, clip: ($win and ($p.item.steps =~ 'mod\+[cvx]|clip'))} }
-	let lanes = ($parts | where not clip | each { [$in] }) ++ [($parts | where clip)] | where ($it | is-not-empty)
-	let results = $lanes | par-each {|lane| $lane | each {|p| $p | merge {ok: (run-part $apps $p.app $out $p.name $p.steps $clock $p.at)} } } | flatten | sort-by at
+	let parts = $parts
+		| enumerate
+		| each {|part|
+			let entry = $part.item
+			$entry | merge {at: $part.index, clip: ($win and ($entry.steps =~ 'mod\+[cvx]|clip'))}
+		}
+	let single_lanes = $parts
+		| where not clip
+		| each { [$in] }
+	let clip_lane = $parts | where clip
+	let lanes = ($single_lanes ++ [$clip_lane])
+		| where ($it | is-not-empty)
+	let results = $lanes
+		| par-each {|lane|
+			$lane
+				| each {|part|
+					let ok = run-part $apps $part.app $out $part.name $part.steps $clock $part.at
+					$part | merge {ok: $ok}
+				}
+		}
+		| flatten
+		| sort-by at
 	mut fails = 0
-	for r in $results {
-		let log = open --raw $"($out)/($r.name).log" | decode utf-8 | lines
-		let checks = $log | where { $in starts-with "ok " } | length
-		if $r.ok and (script-complete $log $checks) {
-			print $"pass ($r.name) \(($checks) checks\)"
+	for result in $results {
+		let log = open --raw $"($out)/($result.name).log"
+			| decode utf-8
+			| lines
+		let checks = $log
+			| where { $in starts-with "ok " }
+			| length
+		if $result.ok and (script-complete $log $checks) {
+			print $"pass ($result.name) \(($checks) checks\)"
 		} else {
 			$fails += 1
-			print $"FAIL ($r.name) \(($checks) checks, ($log | where { $in starts-with 'done:' } | str join)\)"
-			$log | where ($it | str starts-with FAIL) | first 5 | each { print $in } | ignore
+			let done = $log
+				| where { $in starts-with 'done:' }
+				| str join
+			print $"FAIL ($result.name) \(($checks) checks, ($done)\)"
+			$log
+				| where ($it | str starts-with FAIL)
+				| first 5
+				| each { print $in }
+				| ignore
 		}
 	}
-	let made = [$video ($video | str replace ".mp4" "-sheet.png") ($video | str replace ".mp4" ".log")] | all { path exists }
+	let sheet = $video | str replace ".mp4" "-sheet.png"
+	let video_log = $video | str replace ".mp4" ".log"
+	let made = [$video $sheet $video_log] | all { path exists }
 	if not $made {
 		$fails += 1
 		print "FAIL harness-ext: no video, sheet or log"
 	}
 
 	# The shot steps' images, and the recording's contact sheet.
-	let shots = $parts | get steps | each { parse --regex 'shot:[^;]*/(?<name>[^/;]+)\.png' | get name } | flatten | append harness-sheet
-	$shots | str join "\n" | save -f $"($out)/shots.txt"
+	let shots = $parts
+		| get steps
+		| each { parse --regex 'shot:[^;]*/(?<name>[^/;]+)\.png' | get name }
+		| flatten
+		| append harness-sheet
+	$shots
+		| str join "\n"
+		| save -f $"($out)/shots.txt"
 	print ""
 	let shot_fails = shots-compare $apps $out $shots
 
@@ -200,10 +250,17 @@ def main [
 def run-part [apps: string, app: string, out: string, name: string, steps: string, clock: string, at: int]: nothing -> bool {
 	let log = $"($out)/($name).log"
 	# Shots show what stays on screen: fades are over and the caret doesn't blink.
-	let steps = $"display:caret-blink=off;($steps)" | str replace --all --regex 'wait:\d+;shot:' 'shot:' | str replace --all 'shot:' 'idle;shot:'
-	let run = {|| ^$apps $"--app=($app)" $"--dui-clock=($clock)" $"--dui-do=($steps)" o+e> $log }
+	let steps = $"display:caret-blink=off;($steps)"
+		| str replace --all --regex 'wait:\d+;shot:' 'shot:'
+		| str replace --all 'shot:' 'idle;shot:'
+	let args = [$"--app=($app)" $"--dui-clock=($clock)" $"--dui-do=($steps)"]
+	let run = {|| ^$apps ...$args o+e> $log }
 	try {
-		if $nu.os-info.name == linux { with-display (100 + $at) $run } else { do $run }
+		if $nu.os-info.name == linux {
+			with-display (100 + $at) $run
+		} else {
+			do $run
+		}
 		true
 	} catch { false }
 }

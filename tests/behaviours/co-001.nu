@@ -2,7 +2,9 @@
 # Fruits and Pick (app co-001) are single-select. Multi-select rows ("Multi fruits", Kiwi..Ugli) and the
 # tree (treeitem rows Src, Docs, ...) are not in dui yet, so those tests fail until they are.
 
-def steps [parts: list<any>]: nothing -> string { $parts | flatten | str join ";" }
+def steps [parts: list<any>]: nothing -> string {
+	$parts | flatten | str join ";"
+}
 
 def sel [label: string]: nothing -> string { $'expect:option "($label)" selected' }
 def fsel [label: string]: nothing -> string { $'expect:option "($label)" focused selected' }
@@ -11,7 +13,9 @@ def foc [label: string]: nothing -> string { $'expect:option "($label)" focused'
 def nofoc [label: string]: nothing -> string { $'expect-not:option "($label)" focused' }
 def says [text: string]: nothing -> string { $'expect:text "($text)"' }
 def walk [names: list<string>]: nothing -> list<string> {
-	$names | each {|n| ['key:down' (fsel $n) $"expect-visible:@option:($n)"] } | flatten
+	$names
+		| each {|name| ['key:down' (fsel $name) $"expect-visible:@option:($name)"] }
+		| flatten
 }
 
 export def items [] {

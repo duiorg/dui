@@ -12,22 +12,35 @@ const STEPS = [100 125 150 175 200 225 250 300 350 400 450 500]
 const DPI = r#'Add-Type -Name Dpi -Namespace Dui -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); [DllImport("user32.dll")] public static extern bool SystemParametersInfoW(uint a, int p, ref int v, uint f);''#
 
 def main [
-	out: string
+	out_path: string
 	--app: string
 	--wait: duration = 45sec
 	--d3d12
 	--scale: int
 	--recommended: int = 100
 ] {
-	let out = $out | path expand
+	let out = $out_path | path expand
 	mkdir ($out | path dirname)
-	if not $d3d12 { use-lavapipe }
-	let before = if $scale != null { set-scale $scale $recommended } else { null }
-	let job = if $app != null { job spawn { ^$app } } else { null }
-	if $job != null {
+	if not $d3d12 {
+		use-lavapipe
+	}
+	let previous_offset = if $scale != null {
+		set-scale $scale $recommended
+	} else {
+		null
+	}
+	let job_id = if $app != null {
+		job spawn { ^$app }
+	} else {
+		null
+	}
+	if $job_id != null {
 		sleep $wait
-		if $job not-in (job list | get id) {
-			if $before != null { set-offset $before }
+		if $job_id not-in (job list | get id) {
+			if $previous_offset != null {
+				set-offset $previous_offset
+			}
+
 			error make {msg: $"($app) quit before the capture"}
 		}
 	}
@@ -40,21 +53,36 @@ def main [
 		r#'$bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height'#
 		r#'[System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)'#
 		$"$bmp.Save\('($out)', [System.Drawing.Imaging.ImageFormat]::Png\)"
-	] | str join "; "
+	]
+		| str join "; "
 	^powershell -NoProfile -Command $script
-	if $job != null { job kill $job }
-	if $before != null { set-offset $before }
+	if $job_id != null {
+		job kill $job_id
+	}
+
+	if $previous_offset != null {
+		set-offset $previous_offset
+	}
 }
 
 # Sets the scale; returns the offset it replaced.
 def set-scale [percent: int, recommended: int]: nothing -> int {
-	let at = {|p| $STEPS | enumerate | where item == $p | get -o index.0 }
-	if (do $at $percent) == null or (do $at $recommended) == null {
+	let index_of = {|step|
+		$STEPS
+			| enumerate
+			| where item == $step
+			| get -o index.0
+	}
+	let percent_index = do $index_of $percent
+	let recommended_index = do $index_of $recommended
+	if $percent_index == null or $recommended_index == null {
 		error make {msg: $"scales are ($STEPS | str join ', ')"}
 	}
-	let before = ^powershell -NoProfile -Command $"($DPI); $v = 0; [void][Dui.Dpi]::SystemParametersInfoW\(0x9E, 0, [ref]$v, 0\); $v" | str trim | into int
-	set-offset ((do $at $percent) - (do $at $recommended))
-	$before
+	let previous_offset = ^powershell -NoProfile -Command $"($DPI); $v = 0; [void][Dui.Dpi]::SystemParametersInfoW\(0x9E, 0, [ref]$v, 0\); $v"
+		| str trim
+		| into int
+	set-offset ($percent_index - $recommended_index)
+	$previous_offset
 }
 
 def set-offset [offset: int] {

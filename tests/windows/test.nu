@@ -9,39 +9,73 @@ use lavapipe.nu use-lavapipe
 use warp.nu use-warp
 
 def main [--d3d12] {
-	if $d3d12 { use-warp }
+	if $d3d12 {
+		use-warp
+	}
 	prepare $d3d12
 	# The standalone shader probe uses vendor:sdl3. It needs the DLL beside
 	# build/windows/d3d12.exe even when the inbox WARP probe ran in build/.
-	if $d3d12 { cp (^odin root | str trim | path join vendor sdl3 SDL3.dll) build/windows/ }
+	if $d3d12 {
+		let odin_root = ^odin root | str trim
+		cp ($odin_root | path join vendor sdl3 SDL3.dll) build/windows/
+	}
 	let tests = $env.PWD | path join build windows tests.exe
 	# On Arm, Windows translates a new x64 binary while it first runs, slowly enough to fail the
 	# timing tests (a decoder deadline, the scheduler's floor); so there that run only warms it up.
 	let unit = if $env.PROCESSOR_ARCHITECTURE == "ARM64" {
 		print "== unit, a first run to have it translated"
 		rm -f $tests
-		try { ^odin test tests -vet $"-out:($tests)" o+e> build/windows/unit-first.log } catch { }
+		try {
+			^odin test tests -vet $"-out:($tests)" o+e> build/windows/unit-first.log
+		} catch { }
 		[$tests]
 	} else {
 		[odin test tests -vet $"-out:($tests)"]
 	}
 	# A test build is what loads DUI_WARP's WARP.
-	let gpu = [odin run tests/gpu -vet -out:build/windows/gpu-tests.exe] | append (if $d3d12 { [-define:DUI_TEST=true] } else { [] })
+	let gpu_flags = if $d3d12 {
+		[-define:DUI_TEST=true]
+	} else {
+		[]
+	}
+	let gpu = [odin run tests/gpu -vet -out:build/windows/gpu-tests.exe] | append $gpu_flags
+	let d3d12_steps = if $d3d12 {
+		[{name: d3d12, cmd: [odin run tests/d3d12 -vet -out:build/windows/d3d12.exe]}]
+	} else {
+		[]
+	}
 	let steps = [
 		[name cmd];
 		[unit $unit]
 		[vopr [odin run tests/vopr -collection:libs=. -vet -o:minimal -out:build/windows/vopr.exe]]
 		[gpu $gpu]
 		[e2e [$nu.current-exe tests/e2e.nu]]
-	] | append (if $d3d12 { [{name: d3d12, cmd: [odin run tests/d3d12 -vet -out:build/windows/d3d12.exe]}] } else { [] })
-	let results = $steps | each {|s|
-		print $"== ($s.name)"
-		let ok = try { run-external ...$s.cmd; true } catch { false }
-		{name: $s.name, ok: $ok}
+	] | append $d3d12_steps
+	let results = $steps | each {|step|
+		print $"== ($step.name)"
+		let passed = try {
+			run-external ...$step.cmd
+			true
+		} catch {
+			false
+		}
+		{name: $step.name, ok: $passed}
 	}
 	print ""
-	$results | each {|r| print $"(if $r.ok { 'pass' } else { 'FAIL' }) ($r.name)" } | ignore
-	if not ($results | all { $in.ok }) { exit 1 }
+	$results
+		| each {|result|
+			let status = if $result.ok {
+				'pass'
+			} else {
+				'FAIL'
+			}
+			print $"($status) ($result.name)"
+		}
+		| ignore
+	let all_passed = $results | all { $in.ok }
+	if not $all_passed {
+		exit 1
+	}
 }
 
 def --wrapped "main behaviours" [...args: string] {
@@ -63,6 +97,8 @@ def --env prepare [d3d12: bool] {
 	cd ($env.FILE_PWD | path join ../..)
 	^$nu.current-exe deps/build.nu
 	^$nu.current-exe scripts/spirv.nu
-	if not $d3d12 { use-lavapipe }
+	if not $d3d12 {
+		use-lavapipe
+	}
 	mkdir build/windows
 }

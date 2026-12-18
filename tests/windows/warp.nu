@@ -8,7 +8,9 @@ const PACKAGE_SHA256 = "700769c2beeea43561f0a0e4337532fbd712be37db8a005ab72f1782
 const DLL_SHA256 = "8b8b327d7c8afad4b0af38a0720b218194947e861d3bf2853bfb79c45d40377d"
 
 export def --env use-warp [tools: string = 'C:\tools'] {
-	if $env.PROCESSOR_ARCHITECTURE == "ARM64" or ($env.PROCESSOR_ARCHITEW6432? | default "") == "ARM64" {
+	let arch = $env.PROCESSOR_ARCHITECTURE
+	let alt_arch = $env.PROCESSOR_ARCHITEW6432? | default ""
+	if $arch == "ARM64" or $alt_arch == "ARM64" {
 		print -e "--d3d12 needs an x64 machine: WARP 1.0.23 refuses to load on Arm, even under x64 emulation (Windows error 1114)"
 		exit 1
 	}
@@ -21,6 +23,7 @@ export def warp-dll [tools: string = 'C:\tools']: nothing -> string {
 	if not ($dll | path exists) or (open --raw $dll | hash sha256) != $DLL_SHA256 {
 		fetch ($dll | path dirname)
 	}
+
 	$dll
 }
 
@@ -33,10 +36,12 @@ def fetch [dir: string] {
 		^curl -fsSL --retry 3 -o $nupkg $PACKAGE
 		let got = open --raw $nupkg | hash sha256
 		if $got != $PACKAGE_SHA256 { error make {msg: $"($PACKAGE): sha256 ($got), want ($PACKAGE_SHA256)"} }
+
 		^tar -xf $nupkg -C $tmp build/native/bin/x64/d3d10warp.dll
 		let dll = $tmp | path join build native bin x64 d3d10warp.dll
 		let got = open --raw $dll | hash sha256
 		if $got != $DLL_SHA256 { error make {msg: $"d3d10warp.dll: sha256 ($got), want ($DLL_SHA256)"} }
+
 		mkdir $dir
 		mv -f $dll ($dir | path join d3d10warp.dll)
 	} finally {

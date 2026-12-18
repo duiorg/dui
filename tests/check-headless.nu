@@ -7,8 +7,14 @@ use script-results.nu script-complete
 def main [--headless-only] {
 	cd ($env.FILE_PWD | path join ..)
 	let os = $nu.os-info.name
-	if $os == windows { use-lavapipe }
-	let out = if $os == macos { "build/behaviours" } else { $"build/($os)/behaviours" }
+	if $os == windows {
+		use-lavapipe
+	}
+	let out = if $os == macos {
+		"build/behaviours"
+	} else {
+		$"build/($os)/behaviours"
+	}
 
 	# A zero exit code alone used to pass failing or incomplete scripts.
 	let done = "done: 1 ok, 0 failed, 12 frames, 2 paints"
@@ -30,6 +36,7 @@ def main [--headless-only] {
 	print $"Headless behaviours took ((date now) - $fast_start)"
 	let fast = assertions $out $ids headless
 	if $headless_only { return }
+
 	let rendered_start = date now
 	^nu tests/behaviours.nu --threads 1 --headless-only --rendered ...$ids
 	print $"Rendered behaviours took ((date now) - $rendered_start)"
@@ -39,12 +46,14 @@ def main [--headless-only] {
 def assertions [out: string, ids: list<string>, mode: string] {
 	let results = open $"($out)/results.json"
 	assert equal ($results | get id) $ids
-	$results | each {|r|
-		assert equal $r.mode $mode
-		assert equal $r.status "pass"
-		assert equal $r.served? "pass"
-		let log = open --raw $"($out)/logs/($r.id).log" | decode utf-8 | lines
-		assert (script-complete $log $r.checks --no-gpu=($mode == headless))
-		{id: $r.id, checks: ($log | where { $in starts-with "ok " })}
+	$results | each {|result|
+		assert equal $result.mode $mode
+		assert equal $result.status "pass"
+		assert equal $result.served? "pass"
+		let log = open --raw $"($out)/logs/($result.id).log"
+			| decode utf-8
+			| lines
+		assert (script-complete $log $result.checks --no-gpu=($mode == headless))
+		{id: $result.id, checks: ($log | where { $in starts-with "ok " })}
 	}
 }

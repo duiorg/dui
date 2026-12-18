@@ -4,7 +4,9 @@ const PAGES = ["Buttons" "Forms" "Overlays" "Menus" "Lists" "Text" "Layout" "Tod
 
 # Visits every gallery page and runs a step on each.
 def tour [step: string]: nothing -> string {
-	$PAGES | each {|page| $"click:@option:($page);idle;($step)" } | str join ";"
+	$PAGES
+		| each {|page| $"click:@option:($page);idle;($step)" }
+		| str join ";"
 }
 
 export def items [] {

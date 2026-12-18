@@ -8,7 +8,9 @@ const TIPS = 'idle;click:@option:Tips;idle;'
 const SHIFT = 'idle;click:@option:Shift;idle;'
 
 export def items [] {
-	let rights = 1..100 | each { "key:right" } | str join ";"
+	let rights = 1..100
+		| each { "key:right" }
+		| str join ";"
 
 	[
 		{

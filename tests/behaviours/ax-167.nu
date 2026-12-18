@@ -4,7 +4,9 @@ const PAGES = ["Buttons" "Forms" "Overlays" "Menus" "Lists" "Text" "Layout" "Tod
 
 # Visits every gallery page and runs one check on each.
 def each_page [check: string]: nothing -> string {
-	$PAGES | each {|p| $"click:@option:($p);idle;($check)" } | str join ";"
+	$PAGES
+		| each {|page| $"click:@option:($page);idle;($check)" }
+		| str join ";"
 }
 
 export def items [] {
