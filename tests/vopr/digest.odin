@@ -81,9 +81,14 @@ Op :: struct {
 
 Plan :: struct {
 	// One op a field, for writing out.
-	ops:    [dynamic]Op,
+	ops:           [dynamic]Op,
 	// Neighbouring plain fields in one op, for hashing.
-	merged: [dynamic]Op,
+	merged:        [dynamic]Op,
+	// True when merged contains only .Bytes ops (no strings, slices, pointers or ids).
+	plain_bytes:   bool,
+	// True when the entire element is one contiguous .Bytes op covering elem_size.
+	flat_bytes:    bool,
+	plain_size:    int,
 }
 
 @(private = "file")
@@ -110,6 +115,20 @@ plan_of :: proc(type: typeid) -> ^Plan {
 		}
 		append(&plan.merged, op)
 	}
+	plan.plain_bytes = true
+	for op in plan.merged {
+		if op.kind != .Bytes {
+			plan.plain_bytes = false
+			break
+		}
+		plan.plain_size += op.size
+	}
+	info := type_info_of(type)
+	plan.flat_bytes =
+		plan.plain_bytes &&
+		len(plan.merged) == 1 &&
+		plan.merged[0].offset == 0 &&
+		plan.merged[0].size == info.size
 	return plan
 }
 
@@ -264,9 +283,29 @@ plan_hash :: proc(plan: ^Plan, base: rawptr, buffer: ^[dynamic]u8, raw_ids := fa
 		case .Slice:
 			raw := (^runtime.Raw_Slice)(at)^
 			bytes_write(buffer, &raw.len, size_of(int))
-			for i in 0 ..< raw.len {
-				element := rawptr(uintptr(raw.data) + uintptr(i * op.elem_size))
-				plan_hash(op.elem, element, buffer, raw_ids)
+			if raw.len == 0 do continue
+			elem := op.elem
+			if elem.flat_bytes {
+				bytes_write(buffer, raw.data, raw.len * op.elem_size)
+			} else if elem.plain_bytes {
+				total := raw.len * elem.plain_size
+				start := len(buffer)
+				if start + total > cap(buffer) do reserve(buffer, max(2 * cap(buffer), start + total, 4096))
+				(^runtime.Raw_Dynamic_Array)(buffer).len = start + total
+				dst := uintptr(&buffer[start])
+				src := uintptr(raw.data)
+				for _ in 0 ..< raw.len {
+					for sub in elem.merged {
+						runtime.mem_copy_non_overlapping(rawptr(dst), rawptr(src + uintptr(sub.offset)), sub.size)
+						dst += uintptr(sub.size)
+					}
+					src += uintptr(op.elem_size)
+				}
+			} else {
+				for i in 0 ..< raw.len {
+					element := rawptr(uintptr(raw.data) + uintptr(i * op.elem_size))
+					plan_hash(elem, element, buffer, raw_ids)
+				}
 			}
 		case .Pointer:
 			pointer := (^rawptr)(at)^
@@ -477,9 +516,9 @@ digest_build :: proc(run: ^Run, world: ^World) {
 
 	clear(&digest.buffer)
 	plan_hash(plan, &frame, &digest.buffer)
-	build_hash := xxhash.XXH3_64_with_seed(digest.buffer[:], 0)
 	digest.running[copy_idx] = xxhash.XXH3_64_with_seed(digest.buffer[:], digest.running[copy_idx])
 	if digest.mode == .Builds {
+		build_hash := xxhash.XXH3_64_with_seed(digest.buffer[:], 0)
 		say("build %d %d %d %016x", copy_idx, digest.builds[copy_idx], run.step, build_hash)
 	}
 }
@@ -536,6 +575,7 @@ digest_child :: proc(args: []string) {
 	switch args[0] {
 	case "--digest":
 		digest.mode = .Run
+		defer digest.mode = .Off
 		status := digest_child_run(args[1:])
 		say(
 			"digest %016x %d %016x %d %s",

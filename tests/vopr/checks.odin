@@ -30,6 +30,24 @@ Shown_Node :: struct {
 	text:   u64,
 }
 
+shown_a11y_hash :: proc(world: ^World) -> u64 {
+	out := world.harness.out
+	hash: u64
+	for node in out.a11y {
+		if !node_shown(node) do continue
+
+		text := dui.hash_string(node.label)
+		text = dui.mix(text, dui.hash_string(node.value))
+		text = dui.mix(text, dui.hash_string(node.marked))
+		place := u64(transmute(u32)node.rect.x) | u64(transmute(u32)node.rect.y) << 32
+		size := u64(transmute(u32)node.rect.w) | u64(transmute(u32)node.rect.h) << 32
+		hash = dui.mix(hash ~ u64(node.id), text)
+		hash = dui.mix(hash ~ place, size ~ u64(transmute(u32)node.states))
+		hash = dui.mix(hash, transmute(u64)node.num ~ transmute(u64)node.max)
+	}
+	return hash
+}
+
 shown_of :: proc(world: ^World) -> Shown {
 	ui := &world.harness.ui
 	out := world.harness.out
@@ -355,7 +373,7 @@ check_step :: proc(run: ^Run) {
 			check_idle(run, &idle, "an idle frame changes nothing")
 		}
 	}
-	run.trace = dui.mix(run.trace ~ ui.last_hash, shown_of(world).a11y)
+	run.trace = dui.mix(run.trace ~ ui.last_hash, shown_a11y_hash(world))
 }
 
 @(private = "file")

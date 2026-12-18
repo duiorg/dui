@@ -24,9 +24,10 @@ A11y_Off_Mode :: enum {
 
 A11y_Off_Build :: struct {
 	// The digest of the build's output without its tree.
-	output:  u64,
-	tree:    []dui.A11y_Node,
-	changed: bool,
+	output:    u64,
+	tree:      []dui.A11y_Node,
+	tree_hash: u64,
+	changed:   bool,
 }
 
 A11y_Off :: struct {
@@ -70,10 +71,23 @@ a11y_off_build :: proc(run: ^Run, world: ^World) -> bool {
 	output := digest.running[copy_idx]
 
 	if pass.mode == .Record {
-		recorded := A11y_Off_Build {
-			output  = output,
-			tree    = tree_clone(tree, pass.allocator),
-			changed = changed,
+		prev_builds := pass.builds[copy_idx][:]
+		recorded: A11y_Off_Build
+		if !changed && len(prev_builds) > 0 {
+			prev := prev_builds[len(prev_builds) - 1]
+			recorded = {
+				output    = output,
+				tree      = prev.tree,
+				tree_hash = prev.tree_hash,
+				changed   = false,
+			}
+		} else {
+			recorded = {
+				output    = output,
+				tree      = tree_clone(tree, pass.allocator),
+				tree_hash = a11y_full_hash(tree),
+				changed   = changed,
+			}
 		}
 		append(&pass.builds[copy_idx], recorded)
 		return true
@@ -87,7 +101,7 @@ a11y_off_build :: proc(run: ^Run, world: ^World) -> bool {
 	check(run, output == want.output, "the tree left out changes nothing else", "build %d", build_idx)
 	built := tree_built(ui)
 	if built {
-		same := a11y_full_hash(out.a11y) == a11y_full_hash(want.tree)
+		same := a11y_full_hash(out.a11y) == want.tree_hash
 		check(run, same, "the tree comes out the same", "build %d", build_idx)
 	} else {
 		// What the checks after the build read.
@@ -102,7 +116,7 @@ a11y_off_build :: proc(run: ^Run, world: ^World) -> bool {
 	if tree_off(ui) {
 		tree_turn(ui, true)
 		pass.turned_on += 1
-		same := a11y_full_hash(out.a11y) == a11y_full_hash(want.tree)
+		same := a11y_full_hash(out.a11y) == want.tree_hash
 		check(run, same, "the tree comes back the same", "build %d", build_idx)
 		out.a11y_changed = want.changed
 	} else {
@@ -192,8 +206,12 @@ a11y_off_child :: proc(args: []string) {
 	watchdog_start()
 
 	pass := &a11y_off
-	_ = virtual.arena_init_growing(&pass.arena)
-	pass.allocator = virtual.arena_allocator(&pass.arena)
+	if pass.allocator.procedure == nil {
+		_ = virtual.arena_init_growing(&pass.arena)
+		pass.allocator = virtual.arena_allocator(&pass.arena)
+	}
+	pass.turned_on = 0
+	pass.off = 0
 	for seed in first ..< first + seed_count {
 		say("seed %d", seed)
 		config := config_pick(scenario, u64(seed))

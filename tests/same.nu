@@ -46,8 +46,9 @@ def tests-hash [dir: string, root: string]: nothing -> string {
 }
 
 # What failed to build, or nothing.
-def build [dir: string]: nothing -> string {
-	[vopr gpu] | par-each {|test|
+def build [dir: string, gpu: bool]: nothing -> string {
+	let targets = [vopr] | append (if $gpu { [gpu] } else { [] })
+	$targets | par-each {|test|
 		let out = if $test == "vopr" { $"($dir)/vopr" } else { $"($dir)/gpu-tests" }
 		let built = ^odin build $"($dir)/tests/($test)" $"-collection:libs=($dir)" ...$FLAGS $"-out:($out)" | complete
 		if $built.exit_code != 0 { $"tests/($test):\n($built.stdout)($built.stderr)" } else { "" }
@@ -59,13 +60,15 @@ def digests [dir: string, app: string, gpu: bool, cache: bool]: nothing -> recor
 	let vopr_out = $"($dir)/vopr-($app | default -e all).digest"
 	let gpu_out = $"($dir)/gpu.digest"
 	let jobs = [vopr] | append (if $gpu { [gpu] } else { [] })
+	let half_cores = ([((sys cpu | length) // 2) 1] | math max)
+	let workers = $env.VOPR_WORKERS? | default ($half_cores | into string)
 	$jobs | par-each {|job|
 		let out = if $job == "vopr" { $vopr_out } else { $gpu_out }
 		if not ($cache and ($out | path exists)) {
 			let temp = $"($out).(random uuid)"
 			let args = if $job == "vopr" { [digest $temp] | append ($app | default -e [] ) } else { [digest $temp] }
 			let bin = if $job == "vopr" { "./vopr" } else { "./gpu-tests" }
-			let ran = do { cd $dir; ^$bin ...$args } | complete
+			let ran = do { cd $dir; with-env {VOPR_WORKERS: $workers} { ^$bin ...$args } } | complete
 			if $ran.exit_code != 0 or not ($temp | path exists) {
 				error make {msg: $"($dir): ($job) digest failed:\n($ran.stdout)($ran.stderr)"}
 			}
@@ -96,18 +99,20 @@ def old-side [root: string, sha: string, new_dir: string, app: string, gpu: bool
 	let lock = $"($base)/lock"
 	lock-take $lock
 	let result = try {
-		if not ($"($dir)/built" | path exists) {
-			^rm -rf $dir
-			mkdir $dir
-			^git -C $root archive $sha dui | ^tar -x -C $dir
-			ignored-link $root $dir
-			tests-copy $new_dir $dir
-			let failed = build $dir
+		let marker = if $gpu { "built-gpu" } else { "built-vopr" }
+		if not ($"($dir)/($marker)" | path exists) {
+			if not ($"($dir)/dui" | path exists) {
+				mkdir $dir
+				^git -C $root archive $sha dui | ^tar -x -C $dir
+				ignored-link $root $dir
+				tests-copy $new_dir $dir
+			}
+			let failed = build $dir $gpu
 			if $failed != "" {
 				^rm -rf $lock
 				fail $"The current tests don't compile against the old dui \(($sha | str substring 0..9)\): ($failed)"
 			}
-			touch $"($dir)/built"
+			touch $"($dir)/($marker)"
 		}
 		digests $dir $app $gpu true
 	} catch {|err|
@@ -119,7 +124,7 @@ def old-side [root: string, sha: string, new_dir: string, app: string, gpu: bool
 }
 
 def new-side [root: string, dir: string, app: string, gpu: bool]: nothing -> record {
-	let failed = build $dir
+	let failed = build $dir $gpu
 	if $failed != "" { fail $"can't build the new side: ($failed)" }
 	digests $dir $app $gpu false | insert dir $dir
 }

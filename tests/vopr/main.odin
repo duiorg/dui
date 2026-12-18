@@ -24,13 +24,12 @@ import "core:time"
 EXIT_FAILED :: 3
 STEPS :: 150
 SEEDS :: 8
-// Seeds one child process runs: enough to hide what starting it costs, few enough to spread the
-// slowest apps over many cores.
-CHUNK :: 2
-// Seeds a child runs in the soak.
-SOAK_CHUNK :: 8
-// Saved scenarios one child replays.
-SAVED_CHUNK :: 12
+// Seeds one job runs: persistent workers have zero spawn cost, so 1 balances slow apps best.
+CHUNK :: 1
+// Seeds a soak job runs before checking the clock.
+SOAK_CHUNK :: 2
+// Saved scenarios one job replays.
+SAVED_CHUNK :: 6
 HANG_SECONDS :: 30
 OUT_DIR :: "build/vopr"
 SAVED_DIR :: "tests/vopr/saved"
@@ -50,6 +49,8 @@ main :: proc() {
 	}
 
 	switch args[0] {
+	case "--worker":
+		worker_main()
 	case "--seeds":
 		child_seeds(args[1:])
 	case "--a11y-off":
@@ -115,6 +116,7 @@ child_seeds :: proc(args: []string) {
 		delete(actions)
 	}
 	for name, total in totals do say("count %d %s", total, name)
+	delete(totals)
 }
 
 report_and_exit :: proc(run: ^Run) {
@@ -200,15 +202,26 @@ child_replay :: proc(paths: []string) {
 		if !ok do os.exit(2)
 
 		actions_run(config, actions[:])
-		free_all(context.allocator)
+		delete(actions)
+		free_all(context.temp_allocator)
 	}
 }
 
 progress: int
+watchdog_started: bool
+watchdog_busy: bool
+
 watchdog_start :: proc() {
+	if sync.atomic_exchange(&watchdog_started, true) do return
+	sync.atomic_store(&watchdog_busy, true)
 	watch :: proc() {
 		seen := -1
 		for {
+			if !sync.atomic_load(&watchdog_busy) {
+				seen = -1
+				time.sleep(100 * time.Millisecond)
+				continue
+			}
 			now := sync.atomic_load(&progress)
 			if now == seen {
 				say("failure a step finishes")
@@ -220,6 +233,51 @@ watchdog_start :: proc() {
 		}
 	}
 	thread.create_and_start(watch)
+}
+
+worker_main :: proc() {
+	watchdog_start()
+	sync.atomic_store(&watchdog_busy, false)
+	line_buf: [dynamic]u8
+	read_buf: [4096]u8
+	for {
+		n, err := os.read(os.stdin, read_buf[:])
+		if n <= 0 || err != nil do break
+		for b in read_buf[:n] {
+			if b != '\n' {
+				append(&line_buf, b)
+				continue
+			}
+			line := string(line_buf[:])
+			if line != "" {
+				args := strings.split(line, "\t", context.allocator)
+				sync.atomic_add(&progress, 1)
+				sync.atomic_store(&watchdog_busy, true)
+				switch args[0] {
+				case "--seeds":
+					child_seeds(args[1:])
+				case "--a11y-off":
+					a11y_off_child(args[1:])
+				case "--replay":
+					child_replay(args[1:])
+				case "--digest", "--digest-builds", "--digest-text":
+					digest_child(args)
+				}
+				sync.atomic_store(&watchdog_busy, false)
+				delete(args)
+				say("done")
+				free_all(context.temp_allocator)
+			}
+			clear(&line_buf)
+		}
+	}
+}
+
+worker_count :: proc() -> int {
+	if text := os.get_env("VOPR_WORKERS", context.temp_allocator); text != "" {
+		if n, ok := strconv.parse_int(text); ok && n > 0 do return n
+	}
+	return max(os.get_processor_core_count(), 1)
 }
 
 // Saved scenarios: a first line with the setup, then one action a line.
@@ -400,6 +458,147 @@ Job :: struct {
 	result:   Child_Result,
 }
 
+Persistent_Worker :: struct {
+	self:    string,
+	process: os.Process,
+	in_w:    ^os.File,
+	out_r:   ^os.File,
+	errors:  ^os.File,
+	buf:     [dynamic]u8,
+	alive:   bool,
+}
+
+worker_start :: proc(w: ^Persistent_Worker) -> bool {
+	if w.self == "" {
+		self, err := os.get_executable_path(context.allocator)
+		if err != nil do return false
+		w.self = self
+	}
+	errors, err0 := os.create_temp_file("", "vopr-stderr-*")
+	if err0 != nil do return false
+	in_r, in_w, err1 := os.pipe()
+	if err1 != nil {
+		os.close(errors)
+		os.remove(os.name(errors))
+		return false
+	}
+	out_r, out_w, err2 := os.pipe()
+	if err2 != nil {
+		os.close(in_r)
+		os.close(in_w)
+		os.close(errors)
+		os.remove(os.name(errors))
+		return false
+	}
+	process, start_err := os.process_start(
+		{command = {w.self, "--worker"}, stdin = in_r, stdout = out_w, stderr = errors},
+	)
+	os.close(in_r)
+	os.close(out_w)
+	if start_err != nil {
+		os.close(in_w)
+		os.close(out_r)
+		os.close(errors)
+		os.remove(os.name(errors))
+		return false
+	}
+	w.process = process
+	w.in_w = in_w
+	w.out_r = out_r
+	w.errors = errors
+	clear(&w.buf)
+	w.alive = true
+	return true
+}
+
+worker_close :: proc(w: ^Persistent_Worker) -> (state: os.Process_State, stderr: []u8) {
+	if !w.alive do return
+	w.alive = false
+	os.close(w.in_w)
+	os.close(w.out_r)
+	state, _ = os.process_wait(w.process)
+	_, _ = os.seek(w.errors, 0, .Start)
+	stderr, _ = os.read_entire_file(w.errors, context.allocator)
+	err_path := os.name(w.errors)
+	os.close(w.errors)
+	os.remove(err_path)
+	return
+}
+
+worker_parse_line :: proc(result: ^Child_Result, line: string) {
+	space := strings.index_byte(line, ' ')
+	if space < 0 do return
+
+	rest := line[space + 1:]
+	switch line[:space] {
+	case "seed":
+		result.seed, _ = strconv.parse_int(rest)
+	case "file":
+		result.file = strings.clone(rest)
+	case "failure":
+		result.failure = strings.clone(rest)
+	case "detail":
+		result.detail = strings.clone(rest)
+	case "digest":
+		result.digest = strings.clone(rest)
+	case "count":
+		name_at := strings.index_byte(rest, ' ')
+		if name_at > 0 {
+			amount, _ := strconv.parse_int(rest[:name_at])
+			result.counts[strings.clone(rest[name_at + 1:])] += amount
+		}
+	}
+}
+
+worker_exec :: proc(w: ^Persistent_Worker, args: []string) -> Child_Result {
+	if !w.alive && !worker_start(w) {
+		return child_run(args)
+	}
+	cmd := strings.join(args, "\t", context.temp_allocator)
+	line_out := fmt.tprintf("%s\n", cmd)
+	if _, write_err := os.write_string(w.in_w, line_out); write_err != nil {
+		_, _ = worker_close(w)
+		return child_run(args)
+	}
+
+	result := Child_Result {
+		ok   = false,
+		seed = -1,
+	}
+	read_buf: [4096]u8
+	for {
+		for idx := 0; idx < len(w.buf); idx += 1 {
+			if w.buf[idx] != '\n' do continue
+			line := string(w.buf[:idx])
+			done := line == "done"
+			if !done do worker_parse_line(&result, line)
+			rem := len(w.buf) - idx - 1
+			if rem > 0 do copy(w.buf[:rem], w.buf[idx + 1:])
+			resize(&w.buf, rem)
+			if done {
+				result.ok = true
+				return result
+			}
+			idx = -1
+		}
+		n, err := os.read(w.out_r, read_buf[:])
+		if n <= 0 || err != nil do break
+		append(&w.buf, ..read_buf[:n])
+	}
+
+	_, stderr := worker_close(w)
+	if result.failure == "" {
+		errors := string(stderr)
+		first, _ := strings.split_lines_iterator(&errors)
+		where_end := strings.index_byte(first, ')')
+		where_start := strings.last_index_any(first[:max(where_end, 0)], "/\\")
+		result.failure = "crash"
+		if where_end > 0 do result.failure = fmt.aprintf("crash at %s", first[where_start + 1:where_end + 1])
+		result.detail = first
+	}
+	return result
+}
+
 jobs_run :: proc(jobs: []Job) {
 	Shared :: struct {
 		jobs: []Job,
@@ -407,16 +606,22 @@ jobs_run :: proc(jobs: []Job) {
 	}
 	shared := Shared{jobs, 0}
 	work :: proc(shared: ^Shared) {
+		w: Persistent_Worker
+		defer {
+			_, _ = worker_close(&w)
+			delete(w.buf)
+		}
 		for {
 			at := sync.atomic_add(&shared.next, 1)
 			if at >= len(shared.jobs) do return
 
 			job := &shared.jobs[at]
-			job.result = child_run(job.args)
+			job.result = worker_exec(&w, job.args)
+			free_all(context.temp_allocator)
 		}
 	}
 	workers := make([dynamic]^thread.Thread)
-	for _ in 0 ..< min(len(jobs), os.get_processor_core_count()) {
+	for _ in 0 ..< min(len(jobs), worker_count()) {
 		append(
 			&workers,
 			thread.create_and_start_with_poly_data(&shared, work, runtime.default_context()),
@@ -426,6 +631,7 @@ jobs_run :: proc(jobs: []Job) {
 		thread.join(worker)
 		thread.destroy(worker)
 	}
+	delete(workers)
 }
 
 job_seeds :: proc(scenario: ^Scenario, first, seed_count, steps: int, repeat := true) -> Job {
@@ -620,6 +826,11 @@ soak :: proc(args: []string) -> int {
 		)
 	}
 	work :: proc(soak_state: ^Soak) {
+		w: Persistent_Worker
+		defer {
+			_, _ = worker_close(&w)
+			delete(w.buf)
+		}
 		for {
 			sync.mutex_lock(&soak_state.mutex)
 			elapsed := time.duration_seconds(time.tick_since(soak_state.started))
@@ -637,7 +848,7 @@ soak :: proc(args: []string) -> int {
 			soak_state.next_seed += SOAK_CHUNK
 			sync.mutex_unlock(&soak_state.mutex)
 
-			job.result = child_run(job.args)
+			job.result = worker_exec(&w, job.args)
 
 			if !job.result.ok {
 				// Reducing takes a while: the others go on meanwhile.
@@ -655,10 +866,11 @@ soak :: proc(args: []string) -> int {
 				progress_print(soak_state)
 			}
 			sync.mutex_unlock(&soak_state.mutex)
+			free_all(context.temp_allocator)
 		}
 	}
 	workers := make([dynamic]^thread.Thread)
-	for _ in 0 ..< os.get_processor_core_count() {
+	for _ in 0 ..< worker_count() {
 		worker := thread.create_and_start_with_poly_data(&soak_state, work, runtime.default_context())
 		append(&workers, worker)
 	}
