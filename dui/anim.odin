@@ -209,7 +209,8 @@ motion_retarget :: proc(ui: ^UI, motion: ^Motion, from, to, shown, target: []f32
 	lead := clamp(ui.time - ui.previous_time, 0, RETARGET_LEAD)
 	motion.started = ui.time + f64(timing.delay * motion_speed(ui)) - lead
 	motion.updated = motion.started
-	motion.moving = true
+	// Back where it shows, as when a build run again takes back a hover: nothing to glide.
+	motion.moving = length_squared > 0
 }
 
 @(private)
@@ -849,6 +850,17 @@ write_extra_visual :: proc(
 	}
 }
 
+// What the hit test needs to take the pointer where the box rests too.
+@(private)
+look_moved :: proc(ui: ^UI, node: ^Node, rest_translate, translate: Vec2, rest_radius: f32) {
+	if translate != rest_translate {
+		node_extra_mut(ui, node).look_shift = translate - rest_translate
+	}
+	if node.radius > rest_radius {
+		node_extra_mut(ui, node).look_round = node.radius - rest_radius
+	}
+}
+
 @(private)
 resolve_look_ptr :: proc(
 	ui: ^UI,
@@ -868,6 +880,7 @@ resolve_look_ptr :: proc(
 ) -> (
 	look_text: Color,
 ) {
+	rest_radius := node.radius
 	hovered := false
 	pressed := false
 	focused := false
@@ -910,6 +923,7 @@ resolve_look_ptr :: proc(
 			&transform,
 			has_t,
 		)
+		look_moved(ui, node, box.translate, translate, rest_radius)
 		return look_text
 	}
 
@@ -1052,6 +1066,7 @@ resolve_look_ptr :: proc(
 	shown.backface = target.backface
 	transform := visual_transform(shown)
 	write_extra_visual(ui, node, tint, &gradient, opacity, shadow, translate, &transform, true)
+	look_moved(ui, node, box.translate, translate, rest_radius)
 	return look_text
 }
 

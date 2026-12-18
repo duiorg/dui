@@ -125,6 +125,7 @@ cards_app :: proc(ui: ^dui.UI, data: rawptr) {
 			dui.checkbox(ui, "Dim others", &state.dim)
 			dui.checkbox(ui, "Three columns", &state.columns)
 			if dui.button(ui, "Add card", {size = .Small}).clicked do cards_add(state)
+			if dui.button(ui, "Sort by name", {size = .Small}).clicked do cards_sort(state)
 			if dui.button(ui, "Shuffle", {size = .Small}).clicked {
 				state.shuffles += 1
 				cards_shuffle(state, state.shuffles)
@@ -149,14 +150,8 @@ cards_app :: proc(ui: ^dui.UI, data: rawptr) {
 			gap     = 8,
 		}
 		if dui.scroll(ui, area) {
-			// Known gap: with all it holds out of view, a scroll area takes it there is something
-			// focusable among them, and takes no focus itself, which it would with all built. A
-			// button always there keeps that off.
-			if dui.button(ui, "Sort by name", {size = .Small}).clicked do cards_sort(state)
-			// Known gap: a culled grid cell keeps its last width, snapped to a whole pixel, which a
-			// column of a fraction of a pixel takes as its least: so whole ones here.
 			columns: []dui.Size
-			if state.columns do columns = []dui.Size{dui.fixed(110), dui.fixed(110), dui.fixed(110)}
+			if state.columns do columns = []dui.Size{dui.fixed(110.5), dui.fixed(110.5), dui.fixed(110.5)}
 			grid := dui.Box {
 				width    = dui.grow(),
 				gap      = 10,
@@ -206,8 +201,6 @@ cards_card :: proc(ui: ^dui.UI, state: ^Cards_State, card: ^Cards_Card, at: int,
 		shadow = {color = {0, 0, 0, 30}, offset = {0, 1}, blur = 3},
 		hover = {
 			shadow = {color = {0, 0, 0, 60}, offset = {0, 4}, blur = 10},
-			// Known gap: a hover look that moves the box off the pointer at its edge has it built
-			// over and over in one frame, so no translate here.
 			radius = 14,
 		},
 		pressed = {
@@ -276,14 +269,18 @@ cards_card :: proc(ui: ^dui.UI, state: ^Cards_State, card: ^Cards_Card, at: int,
 			title_style := dui.Text_Options{weight = .Medium}
 			if selected do title_style.weight = .Bold
 			dui.text(ui, card.title, title_style)
-			// Known gap: what is inside a disabled box reads as disabled, but still takes focus.
 			remove := fmt.tprintf("Remove %s", card.title)
-			if !card.off && dui.icon_button(ui, .Close, remove, {size = .Icon}).clicked {
+			if dui.icon_button(ui, .Close, remove, {size = .Icon}).clicked {
 				cards_remove(state, at)
 				return
 			}
 		}
-		dui.icon(ui, .Sun, 16)
+		// Lifts under the pointer, off a pointer at its lower edge.
+		if dui.box(ui, {hover = {translate = {0, -3}}}) do dui.icon(ui, .Sun, 16)
+		// Text to copy: a click on it picks the card, a drag across it selects.
+		if dui.box(ui, {select_text = true, width = dui.grow()}) {
+			dui.text(ui, fmt.tprintf("Card %d", card.key), {size = 12})
+		}
 	}
 	// Known only once the card is built: build again to show it picked.
 	card_id := ui.last_id

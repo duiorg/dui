@@ -1,0 +1,4 @@
+# chat seed=797587259 platform=Windows size=900,640 motion=0 forced=true
+Resize by=421,456 burst=1 step=149
+Click role=Button label="Commit & push" at=31,48 step=169
+Resize by=678,308 step=174

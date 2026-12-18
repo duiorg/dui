@@ -748,8 +748,9 @@ script_step :: proc(host: ^Sdl_Host) {
 
 	if script.idle {
 		if script_busy(host) && current < script.idle_until do return
-		// A slow machine draws text over many frames; a shot then would miss some.
-		if host.win.gpu.partial {
+		// A slow machine draws text over many frames, and pictures once decoded on another
+		// thread; a shot then would miss some.
+		if host.win.gpu.partial || image_cache_loading(&host.win.gpu.images) {
 			ticks := sdl.GetTicksNS()
 			if script.drawing_until == 0 {
 				script.drawing_until = ticks + u64(IDLE_DRAWING_SECONDS * NS_PER_SECOND)

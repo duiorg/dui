@@ -2982,6 +2982,9 @@ field_core :: proc(
 			}
 		}
 	}
+	if focused && ui.commit_compose {
+		ec_end_compose(&edit, true)
+	}
 
 	if leave_field {
 		if ui.focus == id do blur(ui)

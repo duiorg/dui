@@ -220,7 +220,8 @@ toolbar :: proc(ui: ^UI, options: Toolbar = {}, loc := #caller_location) -> bool
 		}
 
 		if total > available {
-			more_width := style.sizes[.Small].height + open.gap
+			// The last item's gap is in total already.
+			more_width := measure_text(ui, "»", style.text) + style.sizes[.Small].padding * 2
 			open.limit = available - more_width
 		}
 	}
@@ -236,6 +237,8 @@ toolbar :: proc(ui: ^UI, options: Toolbar = {}, loc := #caller_location) -> bool
 		open.group = id
 		roving_begin(ui, id)
 	} else {
+		// Its items count as the root's, so its box counts as none of the root's fixed width.
+		append(&ui.toolbar.items, id)
 		open.group = ui.toolbar.group
 		open.index = ui.toolbar.index
 		open.running = ui.toolbar.running
@@ -346,7 +349,7 @@ toolbar_button :: proc(
 		disabled = options.disabled,
 		key      = options.key,
 	}
-	return button(ui, label, button_options, loc).clicked
+	return button_id(ui, id, label, button_options).clicked
 }
 
 toolbar_toggle :: proc(
@@ -379,7 +382,7 @@ toolbar_toggle :: proc(
 		selected = value^,
 		key      = options.key,
 	}
-	if button(ui, label, button_options, loc).clicked && !options.disabled {
+	if button_id(ui, id, label, button_options).clicked && !options.disabled {
 		value^ = !value^
 		ui.dirty = true
 		return true

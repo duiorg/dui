@@ -1,0 +1,4 @@
+# todo seed=6 platform=Mac size=480,400 motion=0 forced=false
+Click role=Text_Field label="New todo" at=37,66 step=111
+Compose text="é" step=113
+A11y_Press role=Button label="Add" at=21,26 step=116

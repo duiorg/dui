@@ -1,0 +1,121 @@
+# cards seed=797539436 platform=Mac size=640,500 motion=1 forced=false
+Click role=Button label="Shuffle" at=60,35 step=4
+App value=487697 step=5
+Click role=Button label="Delta 6" at=33,62 step=6
+App value=156017 step=7
+Click role=Button label="Sort by name" at=80,39 step=8
+App value=822733 step=18
+App value=391130 step=21
+App value=695707 burst=1 step=25
+App value=972453 step=27
+Click role=Button label="Sort by name" at=52,58 step=29
+Click role=Button label="Remove Prairie 7" at=46,32 step=35
+App value=295535 burst=1 step=38
+Click role=Button label="Remove Tundra 1" at=25,58 step=41
+Click role=Button label="Summit 2" at=69,28 burst=1 step=43
+Click role=Checkbox label="Pinned only" at=42,68 burst=1 step=47
+App value=326680 burst=1 step=48
+App value=552715 step=49
+Click role=Button label="Remove Canyon 3" at=36,38 step=51
+Click role=Button label="Remove Meadow 9" at=17,26 burst=1 step=54
+Click role=Button label="Shuffle" at=41,22 step=56
+Click role=Button label="Add card" at=74,38 burst=1 step=58
+Click role=Checkbox label="Three columns" at=35,50 burst=1 step=60
+App value=519712 burst=1 step=61
+Resize by=320,491 burst=1 step=63
+Click role=Button label="Remove Canyon 6" at=30,69 step=65
+Click role=Button label="Sort by name" at=61,71 step=66
+App value=1048300 burst=1 step=67
+Click role=Button label="Shuffle" at=29,49 step=70
+App value=686511 step=71
+Click role=Button label="Add card" at=64,38 step=72
+Click role=Button label="Shuffle" at=78,16 step=76
+Click role=Checkbox label="Pinned only" at=41,31 step=78
+App value=187793 burst=1 step=80
+Click role=Button label="Remove Tundra 13" at=49,57 step=82
+App value=759679 step=84
+App value=1041743 step=87
+Resize by=718,236 burst=1 step=88
+App value=966009 burst=1 step=90
+App value=421417 step=92
+Click role=Button label="Add card" at=71,68 step=93
+Click role=Button label="Remove Lagoon 12" at=38,76 burst=1 step=94
+Click role=Button label="Shuffle" at=69,68 step=98
+Click at=328,542 burst=1 step=104
+Click role=Button label="Remove Harbor 16" at=30,67 step=105
+Click role=Button label="Add card" at=67,72 burst=1 step=108
+Click role=Checkbox label="Three columns" at=44,49 burst=1 step=111
+Click role=Checkbox label="Three columns" at=83,33 burst=1 step=112
+Click role=Button label="Add card" at=21,32 step=113
+Resize by=727,602 step=117
+Click role=Button label="Add card" at=33,48 step=118
+Click role=Button label="Remove Delta 14" at=55,47 step=124
+App value=485983 step=126
+Click role=Button label="Remove Canyon 19" at=44,47 burst=1 step=128
+Click role=Checkbox label="Three columns" at=60,50 burst=1 step=130
+Press role=Button label="Shuffle" at=61,54 step=138
+Release step=139
+Click role=Checkbox label="Three columns" at=49,17 step=140
+Click role=Button label="Shuffle" at=53,26 burst=1 step=141
+Click role=Button label="Summit 17" at=53,59 burst=1 step=143
+Press role=Checkbox label="Pinned only" at=24,55 burst=1 step=144
+Release step=145
+Click role=Button label="Sort by name" at=34,49 step=150
+App value=1008913 step=151
+Click role=Button label="Shuffle" at=38,46 step=154
+App value=36420 burst=1 step=155
+App value=549136 step=159
+Click role=Button label="Add card" at=21,79 step=170
+Click role=Checkbox label="Pinned only" at=36,44 burst=1 step=171
+App value=119312 burst=1 step=172
+App value=809428 burst=1 step=175
+App value=780602 step=176
+App value=299071 step=177
+App value=681583 burst=1 step=183
+Click role=Button label="Sort by name" at=46,71 step=184
+Resize by=340,629 burst=1 step=185
+Click role=Button label="Sort by name" at=26,72 step=186
+App value=175220 step=187
+Click role=Button label="Sort by name" at=35,49 burst=1 step=188
+Click role=Button label="Add card" at=19,62 burst=1 step=189
+Wait ms=1440 burst=1 step=190
+Resize by=711,389 step=191
+App value=530803 burst=1 step=192
+Click role=Checkbox label="Three columns" at=47,84 step=193
+Click role=Checkbox label="Pinned only" at=46,80 burst=1 step=194
+Click role=Button label="Remove Tundra 21" at=81,22 burst=1 step=195
+App value=1011800 burst=1 step=196
+Resize by=668,575 burst=1 step=197
+Resize by=740,479 step=198
+Click role=Button label="Remove Harbor 24" at=69,34 burst=1 step=199
+Click role=Button label="Tundra 21" at=40,62 step=203
+Click role=Checkbox label="Pinned only" at=58,83 burst=1 step=204
+Click role=Button label="Harbor 8" at=57,47 burst=1 step=205
+Click role=Button label="Remove Tundra 21" at=18,27 step=206
+Click role=Button label="Harbor 24" at=72,83 burst=1 step=207
+App value=939370 burst=1 step=208
+Click role=Button label="Remove Harbor 8" at=76,24 burst=1 step=209
+App value=284093 step=210
+Click role=Button label="Remove Harbor 24" at=73,81 burst=1 step=211
+Wait ms=1225 burst=1 step=212
+Wait ms=46 step=213
+App value=1001655 burst=1 step=214
+Click role=Button label="Tundra 5" at=81,83 step=215
+Resize by=423,327 step=216
+App value=146386 burst=1 step=217
+App value=729745 step=224
+Click role=Button label="Add card" at=70,28 step=225
+Click role=Button label="Add card" at=60,46 step=226
+App value=867880 burst=1 step=227
+Press role=Button label="Canyon 11" at=65,31 burst=1 step=228
+Move role=Button label="Canyon 11" at=50,47 step=229
+Move role=Button label="Remove Canyon 11" at=48,22 step=230
+Move role=Checkbox label="Pinned only" at=64,58 step=231
+Release step=232
+Click role=Button label="Canyon 11" at=83,63 burst=1 step=233
+Click role=Button label="Shuffle" at=69,76 step=234
+App value=910721 step=235
+Resize by=457,534 burst=1 step=236
+Click role=Button label="Add card" at=69,66 burst=1 step=237
+Wait ms=725 step=238
+App value=638267 burst=1 step=239

@@ -319,6 +319,13 @@ take_events :: proc(ui: ^UI) {
 	// sees them in order.
 	split := len(ui.pending)
 	seen_key, seen_text := false, false
+	// A press from assistive technology waits a build, in which the focused field commits what
+	// an input method holds, as a click away from it would.
+	commit_asked := ui.commit_compose
+	ui.commit_compose = false
+	edit_state := peek_state(ui, sub_id(ui.focus, EDIT_STATE_TAG), Edit_State)
+	compose_held := edit_state != nil && len(edit_state.compose) > 0 && !commit_asked
+	presses := A11y_Actions{.Press, .Confirm, .Show_Menu, .Expand, .Collapse}
 	for pending_event, pending_idx in ui.pending {
 		#partial switch pending_event.kind {
 		case .Key:
@@ -329,6 +336,12 @@ take_events :: proc(ui: ^UI) {
 			seen_key = true
 		case .Text, .Compose:
 			seen_text = true
+			compose_held ||= pending_event.kind == .Compose && pending_event.value > 0 && !commit_asked
+		case .A11y:
+			if compose_held && pending_event.action in presses && pending_event.target != ui.focus {
+				split = pending_idx
+				ui.commit_compose = true
+			}
 		}
 		if split != len(ui.pending) do break
 	}

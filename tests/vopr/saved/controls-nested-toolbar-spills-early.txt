@@ -1,0 +1,2 @@
+# controls seed=797540709 platform=Mac size=720,520 motion=0 forced=false
+Resize by=617,506 step=3

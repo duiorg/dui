@@ -1,0 +1,3 @@
+# schedule seed=1 platform=Mac size=600,520 motion=0 forced=false
+App value=410664
+A11y_Press role=Button label="Pick a date" at=51,32

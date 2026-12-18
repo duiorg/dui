@@ -83,6 +83,8 @@ Thread :: struct {
 	sim:      Sim,
 	diff_sel: int,
 	stick:    bool,
+	// Where the conversation was scrolled to at the last build.
+	seen_y:   f32,
 }
 
 Project :: struct {

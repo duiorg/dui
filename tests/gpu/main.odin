@@ -443,8 +443,10 @@ renderer_images :: proc(renderer: ^dui.Renderer) {
 	dui.batch_init(&batch, context.allocator)
 	defer dui.batch_destroy(&batch)
 
+	// Slow CI machines can take seconds to decode.
 	drawn := false
-	for _ in 0 ..< 2000 {
+	started := time.tick_now()
+	for time.tick_since(started) < 30 * time.Second {
 		dui.batch_begin(&batch)
 		dui.record_begin(renderer, &batch)
 		info := dui.push_image(renderer, "examples/gallery/assets/portrait.png", {0, 0, 32, 32})

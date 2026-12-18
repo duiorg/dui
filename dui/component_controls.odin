@@ -141,7 +141,11 @@ button_flags :: proc(ui: ^UI, options: Button) -> Node_Flags {
 }
 
 button :: proc(ui: ^UI, label: string, options: Button = {}, loc := #caller_location) -> Result {
-	id := make_id(ui, loc, options.key)
+	return button_id(ui, make_id(ui, loc, options.key), label, options)
+}
+
+@(private)
+button_id :: proc(ui: ^UI, id: Id, label: string, options: Button) -> Result {
 	result := interact(ui, id)
 	if options.disabled || options.busy {
 		result.clicked = false

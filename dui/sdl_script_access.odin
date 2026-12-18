@@ -372,7 +372,8 @@ state_word :: proc(host: ^Sdl_Host, node: A11y_Node, word: string) -> (on: bool,
 		alpha: f32 = 1
 		for at := node_idx; at >= 0; at = ui.nodes[at].parent {
 			n := &ui.nodes[at]
-			if .Disabled in n.flags && .Has_Disabled_Look not_in n.bits {
+			parent_disabled := n.parent >= 0 && .Disabled in ui.nodes[n.parent].flags
+			if .Disabled in n.flags && .Has_Disabled_Look not_in n.bits && !parent_disabled {
 				alpha *= 0.5
 			}
 			if .Has_Opacity in n.bits {

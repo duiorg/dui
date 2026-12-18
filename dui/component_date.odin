@@ -190,6 +190,32 @@ date_unavailable :: proc(options: Calendar, date: Date) -> bool {
 	return options.unavailable != nil && options.unavailable(date)
 }
 
+// The first day that can be picked from date on, a day at a time in step's direction: within a
+// year, and within date's month if asked.
+@(private = "file")
+calendar_available :: proc(options: Calendar, date: Date, step: int, month_only := false) -> (Date, bool) {
+	CALENDAR_SEARCH_DAYS :: 366
+	day := date
+	for _ in 0 ..< CALENDAR_SEARCH_DAYS {
+		if !date_unavailable(options, day) do return day, true
+
+		next := calendar_clamp(date_add_days(day, step))
+		if next == day || (month_only && next.month != date.month) do break
+		day = next
+	}
+
+	return date, false
+}
+
+// The day nearest date in its month that can be picked, or date if none can.
+@(private = "file")
+calendar_settle :: proc(options: Calendar, date: Date) -> Date {
+	day, ok := calendar_available(options, date, 1, true)
+	if !ok do day, _ = calendar_available(options, date, -1, true)
+
+	return day
+}
+
 // A month grid. Arrows move by day and week, Home and End to the week's ends, Page keys by month (Shift by year).
 calendar :: proc(
 	ui: ^UI,
@@ -229,7 +255,7 @@ calendar_id :: proc(
 		cal_state.focus = value^
 		if !date_valid(cal_state.focus) do cal_state.focus = options.today
 		if !date_valid(cal_state.focus) do cal_state.focus = {2000, 1, 1}
-		cal_state.focus = calendar_clamp(cal_state.focus)
+		cal_state.focus = calendar_settle(options, calendar_clamp(cal_state.focus))
 	}
 
 	if range != nil && cal_state.pending && key_pressed(ui, .Escape) {
@@ -242,35 +268,49 @@ calendar_id :: proc(
 	if ui.focus == calendar_cell_id(id, focus_date) {
 		result.focused = true
 		start_offset := (weekday(focus_date) - locale.first_weekday + 7) % 7
+		// Toward: where to look for a day that can be picked if the one moved to can't.
 		moves := [?]struct {
-			key:  Key,
-			mods: Mods,
-			days: int,
+			key:    Key,
+			mods:   Mods,
+			days:   int,
+			toward: int,
 		} {
-			{key_mirrored(ui, .Right), {}, 1},
-			{key_mirrored(ui, .Left), {}, -1},
-			{.Down, {}, 7},
-			{.Up, {}, -7},
-			{.Home, {}, -start_offset},
-			{.End, {}, 6 - start_offset},
+			{key_mirrored(ui, .Right), {}, 1, 1},
+			{key_mirrored(ui, .Left), {}, -1, -1},
+			{.Down, {}, 7, 1},
+			{.Up, {}, -7, -1},
+			{.Home, {}, -start_offset, 1},
+			{.End, {}, 6 - start_offset, -1},
 		}
+		step := 0
 		for move in moves {
 			if key_pressed(ui, move.key, move.mods) {
 				focus_date = date_add_days(focus_date, move.days)
+				step = move.toward
 			}
 		}
 
 		if key_pressed(ui, .Page_Down) {
 			focus_date = date_add_months(focus_date, 1)
+			step = 1
 		}
 		if key_pressed(ui, .Page_Up) {
 			focus_date = date_add_months(focus_date, -1)
+			step = -1
 		}
 		if key_pressed(ui, .Page_Down, {.Shift}) {
 			focus_date = date_add_months(focus_date, 12)
+			step = 1
 		}
 		if key_pressed(ui, .Page_Up, {.Shift}) {
 			focus_date = date_add_months(focus_date, -12)
+			step = -1
+		}
+		// A day that can't be picked is passed over.
+		if step != 0 {
+			available, ok := calendar_available(options, calendar_clamp(focus_date), step)
+			focus_date = cal_state.focus
+			if ok do focus_date = available
 		}
 
 		if key_pressed(ui, .Enter) || key_pressed(ui, .Space) {
@@ -308,7 +348,7 @@ calendar_id :: proc(
 	first_month := focus_date.year == CALENDAR_FIRST.year && focus_date.month == CALENDAR_FIRST.month
 	last_month := focus_date.year == CALENDAR_LAST.year && focus_date.month == CALENDAR_LAST.month
 	if button(ui, "", {variant = .Ghost, size = .Icon, icon = .Chevron_Left, label = "Previous month", disabled = first_month, key = u64(id) ~ 1}).clicked {
-		cal_state.focus = date_add_months(cal_state.focus, -1)
+		cal_state.focus = calendar_settle(options, date_add_months(cal_state.focus, -1))
 		ui.dirty = true
 	}
 
@@ -320,7 +360,7 @@ calendar_id :: proc(
 	title_a11y.place.level = 2
 
 	if button(ui, "", {variant = .Ghost, size = .Icon, icon = .Chevron_Right, label = "Next month", disabled = last_month, key = u64(id) ~ 2}).clicked {
-		cal_state.focus = date_add_months(cal_state.focus, 1)
+		cal_state.focus = calendar_settle(options, date_add_months(cal_state.focus, 1))
 		ui.dirty = true
 	}
 	leave(ui)
@@ -424,7 +464,7 @@ calendar_id :: proc(
 			align = .Center,
 			justify = .Center,
 			clickable = true,
-			focusable = true,
+			focusable = !unavailable,
 			cursor = cell_cursor,
 			role = .Grid_Cell,
 			hover = {fill = option_style.hover},

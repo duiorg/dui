@@ -1,0 +1,16 @@
+# cards seed=797530477 platform=Windows size=640,500 motion=1 forced=true
+Click role=Button label="Add card" at=56,37 step=12
+Key key=Space burst=1 step=16
+Click role=Button label="Add card" at=70,46 step=18
+App value=135792 step=21
+Click role=Button label="Add card" at=22,39 step=22
+App value=773967 step=24
+Click role=Button label="Sort by name" at=64,61 step=35
+App value=1040615 step=37
+Click role=Button label="Remove Lagoon 4" at=31,75 step=41
+Key key=Enter burst=1 step=44
+Resize by=547,233 burst=1 step=69
+Click role=Button label="Remove Delta 6" at=46,39 step=71
+Click role=Button label="Scroll down" at=39,39 step=78
+Wait ms=2856 burst=1 step=80
+Resize by=766,598 burst=1 step=81

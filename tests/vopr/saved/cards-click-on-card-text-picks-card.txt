@@ -1,0 +1,2 @@
+# cards seed=15 platform=Mac size=640,500 motion=1 forced=false
+Click role=Button label="Lagoon 4" at=33,74

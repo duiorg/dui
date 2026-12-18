@@ -79,7 +79,7 @@ rem_group_add :: #force_inline proc(ui: ^UI, grp: Remembered_Group) -> i32 {
 }
 
 @(private)
-rem_put :: proc(ui: ^UI, id: Id, rect: Rect, grp: Remembered_Group) -> i32 {
+rem_put :: proc(ui: ^UI, id: Id, rect: Rect, grp: Remembered_Group, focusable: b32 = true) -> i32 {
 	gidx := rem_group_add(ui, grp)
 	if idx, ok := ui.rem_index[id]; ok {
 		invariant(
@@ -87,14 +87,15 @@ rem_put :: proc(ui: ^UI, id: Id, rect: Rect, grp: Remembered_Group) -> i32 {
 			"dui: remembered index does not point at its item",
 		)
 		ui.rem_items[idx] = {
-			id    = id,
-			rect  = rect,
-			group = gidx,
+			id        = id,
+			rect      = rect,
+			group     = gidx,
+			focusable = focusable,
 		}
 		return idx
 	}
 	idx := i32(len(ui.rem_items))
-	append(&ui.rem_items, Remembered_Item{id = id, rect = rect, group = gidx})
+	append(&ui.rem_items, Remembered_Item{id = id, rect = rect, group = gidx, focusable = focusable})
 	ui.rem_index[id] = idx
 	return idx
 }

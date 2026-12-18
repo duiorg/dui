@@ -601,7 +601,9 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 		transformed = true
 	}
 
-	alpha_changed := .Disabled in flags && .Has_Disabled_Look not_in bits
+	// Faded once, by the outermost box disabled.
+	parent_disabled := node.parent >= 0 && .Disabled in ui.nodes[node.parent].flags
+	alpha_changed := .Disabled in flags && .Has_Disabled_Look not_in bits && !parent_disabled
 	saved_alpha: f32
 	if alpha_changed {
 		saved_alpha = ui.paint_alpha
@@ -629,14 +631,26 @@ paint_node :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) {
 
 	visible_rect := rect_intersect(rect, clip)
 	visible := visible_rect.w > 0 && visible_rect.h > 0
-	if .Hit in flags && visible {
+	// A look that moves the box still takes the pointer where the box rests, or the box would
+	// leave a pointer at its edge, lose the look, come back, and so on.
+	hit_rect := visible_rect
+	hit_radius := node.radius
+	if .Hit in flags && node.extra_idx >= 0 {
+		extra := &ui.node_extras[node.extra_idx]
+		if extra.look_shift != {} {
+			rest := Rect{rect.x - extra.look_shift.x, rect.y - extra.look_shift.y, rect.w, rect.h}
+			hit_rect = rect_intersect(rect_union(rect, rest), clip)
+		}
+		hit_radius -= extra.look_round
+	}
+	if .Hit in flags && hit_rect.w > 0 && hit_rect.h > 0 {
 		append(
 			&ui.hits,
 			Hit {
 				id = node.id,
-				rect = visible_rect,
+				rect = hit_rect,
 				flags = flags,
-				radius = node.radius,
+				radius = hit_radius,
 				frame = ui.paint_frame,
 			},
 		)
@@ -916,7 +930,9 @@ paint_unseen :: proc(ui: ^UI, node_idx: i32, clip: Rect, parent: Id) -> bool {
 	for at in node_idx ..= end {
 		node := &ui.nodes[at]
 		stops := node.bits & UNSEEN_STOP_BITS != {} || node.flags & UNSEEN_STOP_FLAGS != {}
-		if stops || node.position == .Sticky || node.id == ui.focus {
+		// Where it rests, it may be seen.
+		looked := node.extra_idx >= 0 && ui.node_extras[node.extra_idx].look_shift != {}
+		if stops || looked || node.position == .Sticky || node.id == ui.focus {
 			ui.paint_unseen = {node_idx, at}
 			return false
 		}

@@ -441,6 +441,10 @@ text_check :: proc(run: ^Run, world: ^World) {
 				model.text = strings.clone(text, run.allocator)
 				model.committed = model.marked
 				text_remember(model)
+			} else if text == committed {
+				// What it held put back what it took: committed or dropped, the text is the same,
+				// and if committed, the input method's copy of it goes unused.
+				model.committed = model.marked
 			}
 			model.marked = ""
 		}

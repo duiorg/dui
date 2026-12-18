@@ -7,7 +7,7 @@ import "core:strconv"
 import "core:strings"
 
 // Controls at their edges: a toolbar with a nested group and an accordion with more than 64
-// items, a range slider that assistive technology sets, and a calendar that starts in the first
+// items, a short toolbar with a nested group that fits wide windows, a range slider that assistive technology sets, and a calendar that starts in the first
 // days of year 1.
 CONTROLS := Scenario {
 	name = "controls",
@@ -56,10 +56,12 @@ CONTROLS := Scenario {
 
 TOOLS :: 70
 TOOLS_NESTED :: 4
+EDITS :: 6
 SECTIONS :: 70
 
 Controls_State :: struct {
 	tools: [TOOLS]bool,
+	edits: [EDITS]bool,
 	open:  dui.Accordion_Set,
 	low:   f32,
 	high:  f32,
@@ -89,6 +91,18 @@ controls_app :: proc(ui: ^dui.UI, data: rawptr) {
 				for i in TOOLS_NESTED ..< TOOLS {
 					label := fmt.tprintf("Tool %d", i + 1)
 					dui.toolbar_toggle(ui, label, &state.tools[i], {key = u64(i) + 1})
+				}
+			}
+		}
+
+		if dui.toolbar(ui, {label = "Edit"}) {
+			for i in 0 ..< EDITS / 2 {
+				dui.toolbar_toggle(ui, fmt.tprintf("Edit %d", i + 1), &state.edits[i], {key = u64(i) + 1})
+			}
+			if dui.toolbar(ui, {label = "Style"}) {
+				for i in EDITS / 2 ..< EDITS {
+					label := fmt.tprintf("Edit %d", i + 1)
+					dui.toolbar_toggle(ui, label, &state.edits[i], {key = u64(i) + 1})
 				}
 			}
 		}
@@ -242,6 +256,9 @@ controls_check :: proc(run: ^Run, world: ^World) {
 		)
 	}
 
+	controls_check_spill(run, world, "Tools", "Tool ")
+	controls_check_spill(run, world, "Edit", "Edit ")
+
 	if !model.set do return
 
 	RULE :: "assistive technology sets a range slider"
@@ -263,4 +280,30 @@ controls_check :: proc(run: ^Run, world: ^World) {
 			wanted.value,
 		)
 	}
+}
+
+// The "»" menu takes only the items that don't fit: no room is left for another.
+controls_check_spill :: proc(run: ^Run, world: ^World, label, item_prefix: string) {
+	toolbar, has_toolbar := node_find(world, .Toolbar, label)
+	more_right: f32 = -1
+	widest: f32 = 0
+	for item in nodes_inside(world, .Toolbar, label, .Button) {
+		if item.label == "»" do more_right = item.rect.x + item.rect.w
+		if strings.has_prefix(item.label, item_prefix) do widest = max(widest, item.rect.w)
+	}
+	if !has_toolbar || more_right < 0 do return
+
+	TOOLBAR_INSET :: 4
+	TOOLBAR_GAP :: 4
+	// The next item's label has at most one digit more than the widest shown.
+	DIGIT :: 10
+	free := toolbar.rect.x + toolbar.rect.w - TOOLBAR_INSET - more_right
+	check(
+		run,
+		free < widest + TOOLBAR_GAP + DIGIT,
+		"a toolbar spills only what doesn't fit",
+		"%.1f px free after » in %s",
+		free,
+		label,
+	)
 }

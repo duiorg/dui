@@ -1,0 +1,3 @@
+# cards seed=797539845 platform=Mac size=640,500 motion=1 forced=false
+Click role=Checkbox label="Three columns" at=82,83 step=2
+Click role=Button label="Summit 2" at=20,63 step=29

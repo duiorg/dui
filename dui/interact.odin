@@ -500,10 +500,39 @@ process_pointer :: proc(ui: ^UI) {
 		if ui.focus != 0 do ui.focus_visible = false
 	}
 
+	// As in a browser, a plain click on text to select is the control's that holds it: only a
+	// drag selects.
+	if let_go(ui, .Left) && ui.active != 0 {
+		owner := text_click_owner(ui)
+		if owner != 0 do ui.active = owner
+	}
+
 	if pointer.pressed[.Right] {
 		ui.right_target = chain_first(ui, {.Context_Target})
 		ui.right_click = chain_first(ui, {.Clickable})
 	}
+}
+
+@(private)
+text_click_owner :: proc(ui: ^UI) -> Id {
+	pointer := &ui.pointer
+	pressed := prev_get(ui, ui.active)
+	if pressed.flags & {.Selectable, .Text_Input} != {.Selectable} do return 0
+	if pointer.clicks > 1 || .Shift in ui.mods do return 0
+
+	moved := pointer_pos(ui) - pointer.press_pos
+	if abs(moved.x) > DOUBLE_CLICK_DISTANCE || abs(moved.y) > DOUBLE_CLICK_DISTANCE do return 0
+
+	not_owners: Node_Flags = {.Selectable, .Text_Input, .Region, .Scroll_X, .Scroll_Y}
+	current := pressed.parent
+	for depth := 0; current != 0 && depth < MAX_CHAIN_DEPTH; depth += 1 {
+		previous := prev_get(ui, current) or_break
+		if previous.flags & {.Disabled, .Layer} != {} do return 0
+		if .Clickable in previous.flags && previous.flags & not_owners == {} do return current
+
+		current = previous.parent
+	}
+	return 0
 }
 
 @(private)

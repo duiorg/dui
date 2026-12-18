@@ -265,6 +265,9 @@ Node_Extra :: struct {
 	style:        Text_Style,
 	label:        string,
 	translate:    Vec2,
+	// How far a hover, press or focus look moved it from where it rests, and rounded its corners.
+	look_shift:   Vec2,
+	look_round:   f32,
 	offset:       Vec2,
 	anchor:       Vec2,
 	pivot:        Vec2,
@@ -322,10 +325,11 @@ Remembered_Group :: struct {
 }
 
 Remembered_Item :: struct {
-	id:    Id,
-	rect:  Rect,
-	group: i32,
-	_pad:  i32,
+	id:        Id,
+	rect:      Rect,
+	group:     i32,
+	// Whether anything in it took focus when it was last built.
+	focusable: b32,
 }
 
 Cull_Ctx :: struct {
@@ -747,6 +751,8 @@ UI :: struct {
 	focus_fallback:         Id,
 	out:                    Output,
 	reruns:                 int,
+	// A press waits for the focused field to commit what an input method holds.
+	commit_compose:         bool,
 	layer_order:            u64,
 	pending_focus:          Id,
 	reveal:                 Id,

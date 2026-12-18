@@ -38,6 +38,8 @@ Scroll_State :: struct {
 	page_axis:    int,
 	page_at:      f64,
 	self_focus:   bool,
+	// The first of ui.cull_items culled inside it this build.
+	culled_from:  i32,
 	arrows:       bool,
 	// Where the area was laid out, in the window.
 	laid_at:      Vec2,
@@ -132,6 +134,7 @@ scroll_begin :: proc(
 	scroll_state.bars = bars
 	scroll_state.gutter = gutter.? or_else ui.styles.scrollbar.gutter
 	scroll_state.arrows = scroll_arrows(ui, scroll_state)
+	scroll_state.culled_from = i32(len(ui.cull_items))
 
 	clipped_box := box
 	clipped_box.clip = true
@@ -592,16 +595,14 @@ scroll_finish :: proc(ui: ^UI) {
 		   node.flags & {.Focusable, .Disabled} == {} &&
 		   ui.inert == 0 {
 			inner_focus := false
-			for entry_idx := len(ui.focus_order) - 1; entry_idx >= 0; entry_idx -= 1 {
-				if ui.focus_order[entry_idx].node <= node_idx do break
-
-				inner_focus = true
-				break
-			}
+			focus_count := len(ui.focus_order)
+			if focus_count > 0 && ui.focus_order[focus_count - 1].node > node_idx do inner_focus = true
 			if !inner_focus && !had_self_focus {
 				// What is out of view and not built may have something focusable, as it had when built.
-				for &inner in ui.nodes[node_idx + 1:] {
-					if .Culled not_in inner.flags do continue
+				for item in ui.cull_items[scroll_state.culled_from:] {
+					known := item.rem_idx >= 0 && int(item.rem_idx) < len(ui.rem_items)
+					known &&= ui.rem_items[item.rem_idx].id == item.id
+					if known && !ui.rem_items[item.rem_idx].focusable do continue
 
 					inner_focus = true
 					break
@@ -630,7 +631,11 @@ scroll_finish :: proc(ui: ^UI) {
 		for axis in first_axis ..= 1 {
 			view := previous.rect.h
 			if axis == 0 do view = previous.rect.w
-			if scroll_state.content[axis] <= view + 1 do continue
+			if scroll_state.content[axis] <= view + 1 {
+				// No bar is a hidden one: one that comes back is new, and takes no press at once.
+				if scroll_state.bar_hidden[axis] == 0 do scroll_state.bar_hidden[axis] = ui.time
+				continue
+			}
 
 			tag: u64 = 0
 			if axis == 0 do tag = 0x100

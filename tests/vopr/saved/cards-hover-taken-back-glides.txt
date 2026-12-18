@@ -1,0 +1,8 @@
+# cards seed=797528530 platform=Windows size=640,500 motion=1 forced=false
+Resize by=356,230 step=58
+Click role=Button label="Remove Summit 2" at=25,40 step=70
+Key key=Tab burst=1 step=72
+Move role=Button label="Scroll up" at=35,60 step=94
+App value=600488 step=96
+Wait ms=3165 step=97
+Resize by=654,528 burst=1 step=101

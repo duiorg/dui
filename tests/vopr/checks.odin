@@ -532,6 +532,7 @@ check_twins :: proc(run: ^Run) {
 	slow_nodes := slow_world.harness.out.a11y
 
 	slack := run.scenario.slack
+	bars_apart := bars_active_apart(run)
 	fast_idx, slow_idx := 0, 0
 	for {
 		for fast_idx < len(fast_nodes) && !node_shown(fast_nodes[fast_idx]) do fast_idx += 1
@@ -556,7 +557,7 @@ check_twins :: proc(run: ^Run) {
 		twin_slack = max(slack, 0.6)
 		twin_moves = run.scenario.measures && fast_node.role == .Scroll_Bar
 		twin_bar = fast_node.role == .Scroll_Bar
-		twin_scrolled_apart = run.scenario.sync != nil
+		twin_bar_apart = bars_apart && fast_node.role == .Scroll_Bar
 		guesses := run.scenario.measures || run.scenario.sync != nil
 		twin_scrolled = guesses && fast_node.role == .Scroll_Area
 		differs := plan_compare(plan_of(dui.A11y_Node), &fast_node, &slow_node, "", node_slack)
@@ -624,15 +625,13 @@ check_twins :: proc(run: ^Run) {
 	// The slow copy builds what moves out of view too, so it may ask for more frames, never fewer,
 	// and it draws more frames, so a timer may start up to a frame later in it.
 	slow_wakes := slow_out.next_frame || slow_out.wake_at > 0 && slow_out.wake_at <= fast_out.wake_at + TICK
+	if bars_apart do slow_wakes = true
 	check(
 		run,
 		slow_out.next_frame || !fast_out.next_frame,
 		"fast and slow wake the same",
 		"only the fast copy asks for the next frame",
 	)
-	// Known gap: where the copies are brought together (sync), their bars show for as long as each
-	// learnt its sizes, and wake to hide at their own times.
-	if run.scenario.sync != nil do slow_wakes = true
 	check(
 		run,
 		slow_wakes || fast_out.wake_at == 0,
@@ -660,10 +659,9 @@ twin_moves: bool
 @(private = "file")
 twin_bar: bool
 
-// Known gap: where the copies are brought together (sync), each learns its sizes at its own build,
-// and shows its bars, and lets them take a press, from then.
+// And was last active at another time than its twin, so it hides, and stops taking a press, then.
 @(private = "file")
-twin_scrolled_apart: bool
+twin_bar_apart: bool
 
 // And is scrolled by its own guess at the sizes of what is out of view, as a list that measures
 // its rows is, or one whose copies are brought together: where its content is shows how far.
@@ -679,9 +677,27 @@ node_slack :: proc(path: string) -> f32 {
 	// Known gap: a bar's value and its end are worked out from the frames before, which the slow
 	// copy has more of.
 	if twin_bar && (path == "num" || path == "max") do return -1
-	if twin_bar && twin_scrolled_apart && path == "clickable" do return -1
+	if twin_bar_apart && path == "clickable" do return -1
 	if twin_scrolled && path == "num" do return -1
 	return float_slack(path)
+}
+
+// Known gap: in a list that measures its rows, each copy puts the thumb by its own guess at their
+// sizes, so a press on the track can take the thumb in one copy and page in the other, and each
+// bar is last active at its own time.
+@(private = "file")
+bars_active_apart :: proc(run: ^Run) -> bool {
+	if !run.scenario.measures do return false
+
+	slow_ui := &slow(run).harness.ui
+	for id, entry in fast(run).harness.ui.states {
+		if entry.type != dui.Scroll_State do continue
+
+		fast_state := (^dui.Scroll_State)(entry.data)
+		slow_state := dui.peek_state(slow_ui, id, dui.Scroll_State)
+		if slow_state != nil && slow_state.last_active != fast_state.last_active do return true
+	}
+	return false
 }
 
 @(private = "file")

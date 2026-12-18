@@ -1,0 +1,7 @@
+# text_area seed=797556312 platform=Windows size=360,300 motion=0 forced=false
+Type text="日本" step=141
+Key key=A mods=Ctrl step=153
+Compose text="日本" step=155
+Blur step=156
+Activate step=157
+Type text="日本" step=161

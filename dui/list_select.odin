@@ -305,7 +305,11 @@ list_row_at :: proc(ui: ^UI, list: ^List_Ctx) -> int {
 	best := -1
 	for id, idx in list.ids {
 		row, ok := prev_get(ui, id)
-		if !ok do continue
+		if !ok {
+			// A row new to the list: build again once it is laid out.
+			append(&ui.rect_reads, Rect_Read{id, {}})
+			continue
+		}
 
 		if row.rect.y <= y {
 			best = idx

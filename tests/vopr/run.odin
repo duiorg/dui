@@ -298,9 +298,7 @@ effect_of :: proc(run: ^Run, action: Action) -> (Effect, bool) {
 			effect.has_click = true
 		}
 	case .A11y_Press:
-		// Known gap: the field commits what an input method holds only after the pressed control has
-		// run, so a press by assistive technology acts on the text from before it.
-		if !effect.has_target || composing(world) do return {}, false
+		if !effect.has_target do return {}, false
 
 		if effect.target.clickable && .Disabled not_in effect.target.states {
 			effect.clicks = effect.target

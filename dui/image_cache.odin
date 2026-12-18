@@ -278,6 +278,18 @@ image_cache_arrive :: proc(cache: ^Image_Cache, decoded: ^Decoded) {
 	cache.bytes += cached_bytes(image)
 }
 
+// True while an image drawn before is on its way, or at the size it is drawn at: its frames show
+// no picture there yet, or one about to change. A decode alone doesn't say: one at the drawn size
+// starts only once a frame has drawn the first.
+@(private)
+image_cache_loading :: proc(cache: ^Image_Cache) -> bool {
+	for &image in cache.list {
+		on_its_way := image.state == .Loading || image.upgrading
+		if on_its_way && image.last_frame > 0 do return true
+	}
+	return false
+}
+
 // True while decodes wait to be uploaded.
 image_cache_waiting :: proc(cache: ^Image_Cache) -> bool {
 	return cache.decoder != nil && cache.decoder.started && decode_done_count(cache.decoder) > 0

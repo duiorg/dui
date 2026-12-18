@@ -79,8 +79,9 @@ todo_predict :: proc(run: ^Run, action: Action, effect: Effect) {
 	case "Add":
 		if effect.clicks.role != .Button do break
 
-		// Leaving the field commits what the input method still held.
-		if node.marked != "" && action.kind == .Click {
+		// Leaving the field, or a press by assistive technology, commits what the input method
+		// still held.
+		if node.marked != "" && (action.kind == .Click || action.kind == .A11y_Press) {
 			before := node.value[:node.sel_start]
 			after := node.value[node.sel_end:]
 			model.draft = strings.concatenate({before, node.marked, after})

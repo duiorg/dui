@@ -1,0 +1,31 @@
+# cards seed=17 platform=Mac size=640,500 motion=1 forced=false
+Click role=Button label="Remove Delta 6" at=54,59
+Click role=Button label="Add card" at=51,46
+App value=676984
+A11y_Press role=Checkbox label="Three columns" at=69,36
+Click role=Button label="Remove Canyon 3" at=54,66
+App value=545777
+Click role=Checkbox label="Three columns" at=44,18
+Click role=Button label="Add card" at=26,78
+Key key=Tab
+Key key=Space
+A11y_Press role=Checkbox label="Pinned only" at=21,29
+App value=547768
+Click role=Checkbox label="Three columns" at=68,43
+A11y_Press role=Button label="Add card" at=27,65
+Click role=Button label="Shuffle" at=79,64
+Wait ms=480
+A11y_Press role=Checkbox label="Pinned only" at=61,20
+Click role=Button label="Remove Summit 2" at=24,59
+Resize by=455,203
+Click at=43,146
+Click at=58,23
+Click at=35,102
+App value=279440
+Click role=Button label="Meadow 9" at=83,32
+Click role=Button label="Add card" at=26,61
+Click role=Button label="Shuffle" at=66,51
+Key key=Space
+Click role=Button label="Add card" at=48,84
+App value=414068
+Click role=Checkbox label="Pinned only" at=62,63

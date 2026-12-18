@@ -250,6 +250,10 @@ finish_linked_child :: #force_inline proc(ui: ^UI, parent: i32, new_node_idx: i3
 	if parent >= 0 && .Grid in ui.nodes[parent].flags {
 		advance_grid_column(ui, parent, new_node_idx)
 	}
+	if parent >= 0 && .Disabled in ui.nodes[parent].flags {
+		ui.nodes[new_node_idx].flags += {.Disabled}
+		ui.nodes[new_node_idx].flags -= {.Clickable, .Focus_Disabled}
+	}
 	new_flags := ui.nodes[new_node_idx].flags
 	if .Focusable in new_flags && (.Disabled not_in new_flags || .Focus_Disabled in new_flags) {
 		register_focus(ui, new_node_idx)
@@ -321,7 +325,8 @@ add_node_ptr :: proc(
 	if box.clickable do flags += {.Clickable, .Hit}
 	if box.block_pointer do flags += {.Hit}
 	if box.focusable do flags += {.Focusable, .Hit}
-	if box.disabled {
+	// What a disabled box holds is disabled too, as in a disabled fieldset.
+	if box.disabled || (parent >= 0 && .Disabled in ui.nodes[parent].flags) {
 		flags += {.Disabled}
 		flags -= {.Clickable}
 	}

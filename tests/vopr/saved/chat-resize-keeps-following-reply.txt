@@ -1,0 +1,6 @@
+# chat seed=797556871 platform=Windows size=900,640 motion=0 forced=false
+Key key=D mods=Ctrl step=59
+Key key=D mods=Ctrl step=63
+Resize by=751,848 burst=1 step=71
+Click role=Button label="Commit & push" at=59,54 step=105
+Resize by=1158,275 step=113

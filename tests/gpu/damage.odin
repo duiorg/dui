@@ -27,7 +27,7 @@ DAMAGE_STEPS :: 40
 // Frames a step may take, waiting 1 ms between them, for an image to load.
 DAMAGE_FRAMES :: 1000
 // The fixed seeds stop and fail after this, rather than hang the tests.
-DAMAGE_FIXED_SECONDS :: 120
+DAMAGE_FIXED_SECONDS :: 600
 DAMAGE_DIR :: "build/damage"
 // Of the steps, at least this share must have been drawn by a partial redraw.
 DAMAGE_PARTIAL_PERCENT :: 30

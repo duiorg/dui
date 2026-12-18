@@ -1,0 +1,53 @@
+# virtual_list seed=797567679 platform=Mac size=420,400 motion=0 forced=false
+App value=907432 step=7
+App value=272307 step=13
+App value=435808 step=19
+App value=205145 step=22
+App value=874307 step=33
+App value=712801 step=36
+App value=700675 step=38
+App value=323411 step=40
+App value=9867 step=41
+App value=347578 step=48
+App value=841800 step=53
+App value=899092 step=79
+App value=672331 step=90
+App value=524195 step=92
+App value=960163 step=97
+App value=475587 step=113
+App value=816144 step=114
+App value=707625 step=132
+App value=134923 step=150
+App value=654216 step=162
+App value=293547 step=169
+App value=717593 step=189
+App value=785201 step=194
+Resize by=530,218 step=199
+App value=608656 step=213
+App value=438385 step=216
+App value=449976 step=241
+App value=73729 step=255
+App value=754187 step=262
+App value=385930 step=271
+App value=382896 step=280
+App value=564224 step=292
+App value=689531 step=315
+App value=325089 step=317
+Click role=Scroll_Bar label="" at=79,42 step=319
+App value=44403 step=329
+App value=114562 step=375
+App value=911907 step=388
+App value=878747 step=389
+App value=366606 step=394
+Press role=Button label="Open 87" at=71,61 step=397
+App value=418573 step=402
+Key key=Enter step=403
+App value=200466 step=404
+App value=409083 step=405
+App value=521154 step=406
+Cancel step=408
+Press role=Scroll_Bar label="" at=64,47 step=410
+Move at=134,175 step=411
+Release step=412
+Wait ms=1128 step=413
+Press role=Button label="Top" at=16,49 step=416

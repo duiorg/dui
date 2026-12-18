@@ -85,10 +85,14 @@ Layers_State :: struct {
 
 Layers_Toast :: struct {
 	message:  string,
+	// Its time started between made and made_by: after a wait, the check can't see when.
 	made:     f64,
+	made_by:  f64,
 	duration: f64,
 	// The window lost focus, or the pointer or keyboard was on a toast: its time stood still.
 	paused:   bool,
+	// Its time started: one that doesn't fit waits, its time not started, until room frees.
+	seen:     bool,
 	gone:     bool,
 }
 
@@ -104,6 +108,7 @@ Layers_Model :: struct {
 	tip:        string,
 	tip_at:     f64,
 	checked_at: f64,
+	resized:    bool,
 }
 
 layers_add :: proc(state: ^Layers_State, name: string) {
@@ -341,6 +346,7 @@ layers_predict :: proc(run: ^Run, action: Action, effect: Effect) {
 	clear(&model.making)
 	model.insert = nil
 	model.move = ""
+	model.resized = action.kind == .Resize
 	if layers_toasts_held(run, world) {
 		for &toast in model.toasts do toast.paused = true
 	}
@@ -540,6 +546,7 @@ layers_check :: proc(run: ^Run, world: ^World) {
 	if world.slow do return
 	for &toast in model.making {
 		toast.made = now
+		toast.made_by = now
 		append(&model.toasts, toast)
 		count(run, "toasts made")
 	}
@@ -548,15 +555,26 @@ layers_check :: proc(run: ^Run, world: ^World) {
 		for &toast in model.toasts do toast.paused = true
 	}
 	TIMED :: "a toast shows for its time"
+	stack := 0
+	for node in nodes {
+		if node.role == .Status && layers_toast_in_window(world, node) do stack += 1
+	}
 	for &toast in model.toasts {
 		if toast.gone do continue
 
-		// Known gap: toasts that don't fit in the window are pushed out past its top, where they
-		// still count down unseen. So one counts as shown while it is there at all.
 		shown := false
 		for node in nodes {
-			if node.role == .Status && node.label == toast.message do shown = true
+			if node.role == .Status && node.label == toast.message && layers_toast_in_window(world, node) {
+				shown = true
+			}
 		}
+		// Behind others it waits; with room freed since the last check, it may have come and gone.
+		if !shown && !toast.seen && stack > 0 {
+			toast.made = now
+			continue
+		}
+		if !toast.seen do toast.made_by = now
+		toast.seen = true
 		age := now - toast.made
 		if !shown && (toast.paused || age >= toast.duration) {
 			toast.gone = true
@@ -564,6 +582,11 @@ layers_check :: proc(run: ^Run, world: ^World) {
 			continue
 		}
 		if toast.paused do continue
+		// A window made smaller has room for fewer: the ones that no longer fit wait again.
+		if !shown && model.resized && stack > 0 {
+			toast.paused = true
+			continue
+		}
 		if age < toast.duration - 0.05 {
 			check(
 				run,
@@ -575,18 +598,23 @@ layers_check :: proc(run: ^Run, world: ^World) {
 				toast.duration,
 			)
 			if shown do count(run, "toasts seen before their time")
-		} else if age > toast.duration + 0.05 {
+		} else if now - toast.made_by > toast.duration + 0.05 {
 			check(
 				run,
 				!shown,
 				TIMED,
 				"%q still shows after %.2f s of %.2f",
 				toast.message,
-				age,
+				now - toast.made_by,
 				toast.duration,
 			)
 		}
 	}
+}
+
+layers_toast_in_window :: proc(world: ^World, node: dui.A11y_Node) -> bool {
+	window := dui.Rect{0, 0, world.harness.size.x, world.harness.size.y}
+	return node_shown(node) && dui.rect_intersect(node.rect, window) == node.rect
 }
 
 node_find_any :: proc(world: ^World, role: dui.Role, label: string) -> bool {

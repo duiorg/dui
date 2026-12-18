@@ -191,6 +191,7 @@ try_cull_slow :: proc(ui: ^UI, id: Id, box_width: Size, span: int) -> bool {
 	grp: Remembered_Group
 	rem_idx: i32 = -1
 	from_painted := false
+	painted: i32 = -1
 
 	// Fast streaming cursor hit for consecutive culled rows (zero hash lookups!).
 	found := false
@@ -207,7 +208,7 @@ try_cull_slow :: proc(ui: ^UI, id: Id, box_width: Size, span: int) -> bool {
 	}
 
 	if !found {
-		painted := prev_build(ui, id)
+		painted = prev_build(ui, id)
 		if painted >= 0 {
 			entry := &ui.previous[painted]
 			if .Layer in entry.flags do return false
@@ -278,7 +279,7 @@ try_cull_slow :: proc(ui: ^UI, id: Id, box_width: Size, span: int) -> bool {
 
 	// Painted last frame, so only the frame's record had it: culled, it must outlive that.
 	if from_painted {
-		rem_idx = rem_put(ui, id, orig_rect, grp)
+		rem_idx = rem_put(ui, id, orig_rect, grp, painted_focusable(ui, painted))
 	}
 	ui.last_id = id
 
@@ -345,6 +346,35 @@ try_cull_slow :: proc(ui: ^UI, id: Id, box_width: Size, span: int) -> bool {
 	ui.last_node = new_node_idx
 	if ctx.is_plain_column do cull_streak_start(ui, ctx, new_node_idx, rem_idx, grp)
 	return true
+}
+
+// Whether anything in what was painted at painted took focus. The record is in tree order, with
+// each node's parent on the path to it.
+@(private)
+painted_focusable :: proc(ui: ^UI, painted: i32) -> b32 {
+	entries := ui.previous[:]
+	if entry_focusable(entries[painted].flags) do return true
+
+	path := make([dynamic]Id, 0, 16, context.temp_allocator)
+	append(&path, entries[painted].id)
+	for entry in entries[painted + 1:] {
+		// What a turn showed from behind was not recorded.
+		if entry.id == 0 do continue
+
+		for len(path) > 0 && path[len(path) - 1] != entry.parent do pop(&path)
+		if len(path) == 0 do break
+		if entry_focusable(entry.flags) do return true
+
+		append(&path, entry.id)
+	}
+	return false
+}
+
+// As finish_linked_child puts a node in the focus order; what was culled in it may hold one.
+@(private)
+entry_focusable :: #force_inline proc(flags: Node_Flags) -> bool {
+	if .Culled in flags do return true
+	return .Focusable in flags && (.Disabled not_in flags || .Focus_Disabled in flags)
 }
 
 @(private)
@@ -630,6 +660,9 @@ cull_stale_scrollers :: proc(ui: ^UI) -> map[i32]bool {
 }
 
 @(private)
+CULL_REACH :: 48
+
+@(private)
 check_culled :: proc(ui: ^UI) {
 	zone(.Cull_Check)
 
@@ -673,7 +706,9 @@ check_culled :: proc(ui: ^UI) {
 			continue
 		}
 
+		// A shadow or a turn can bring a box just past the edge into view.
 		clip := ui.current[node_idx].clip
+		clip = {clip.x - CULL_REACH, clip.y - CULL_REACH, clip.w + CULL_REACH * 2, clip.h + CULL_REACH * 2}
 		overlaps_view := rect.y + rect.h > clip.y && rect.y < clip.y + clip.h
 		if !overlaps_view do continue
 

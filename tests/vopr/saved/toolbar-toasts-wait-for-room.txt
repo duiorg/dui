@@ -1,0 +1,8 @@
+# toolbar seed=797494574 platform=Linux size=640,480 motion=0 forced=false
+Resize by=542,202
+Click role=Button label="Delete layer" at=84,56
+Click role=Button label="New layer" at=78,20
+Click role=Button label="Delete layer" at=80,63
+Click role=Button label="Delete layer" at=50,35
+Key key=Enter
+Click role=Button label="Save" at=68,51

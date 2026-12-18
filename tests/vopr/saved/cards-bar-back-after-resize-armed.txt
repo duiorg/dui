@@ -1,0 +1,17 @@
+# cards seed=797534620 platform=Mac size=640,500 motion=1 forced=false
+Click role=Checkbox label="Three columns" at=53,22 burst=1 step=14
+Click role=Button label="Add card" at=28,19 step=18
+App value=493751 burst=1 step=25
+Key key=Enter step=32
+Click role=Checkbox label="Pinned only" at=28,50 step=35
+Click role=Button label="Add card" at=33,27 burst=1 step=40
+Click role=Button label="Add card" at=16,65 burst=1 step=43
+Click role=Button label="Add card" at=83,51 step=55
+Key key=Space burst=1 step=62
+A11y_Press role=Checkbox label="Pinned only" at=83,60 step=64
+Click role=Button label="Sort by name" at=61,64 step=81
+Click role=Button label="Remove Prairie 7" at=38,68 step=117
+Resize by=444,236 burst=1 step=125
+Resize by=798,621 step=128
+Click role=Button label="Remove Lagoon 12" at=39,58 step=129
+Resize by=664,253 step=173

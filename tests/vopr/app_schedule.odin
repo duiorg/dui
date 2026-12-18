@@ -8,7 +8,7 @@ import "core:strings"
 // button and another that opens one on click, a date picker, a date range picker, a time field and
 // a number field with steppers. A server moves dates, closes and reopens tabs. The selected tab
 // shows its own panel, and each field shows the app's value; a day picked in a calendar is the
-// date its picker then shows.
+// date its picker then shows. Weekends can't be picked for the first date.
 SCHEDULE := Scenario {
 	name = "schedule",
 	size = {600, 520},
@@ -129,7 +129,12 @@ schedule_app :: proc(ui: ^dui.UI, data: rawptr) {
 			switch name {
 			case "Day":
 				dui.label(ui, "Date")
-				dui.date_field(ui, &state.date, {label = "Date", picker_label = "Pick a date"})
+				date := dui.Date_Field {
+					label        = "Date",
+					picker_label = "Pick a date",
+					unavailable  = schedule_weekend,
+				}
+				dui.date_field(ui, &state.date, date)
 				dui.label(ui, "Due")
 				dui.date_field(ui, &state.due, {label = "Due", open_on_click = true})
 				dui.date_picker(ui, &state.start, {label = "Start", width = dui.fixed(200)})
@@ -150,6 +155,11 @@ schedule_app :: proc(ui: ^dui.UI, data: rawptr) {
 		}
 		if closed >= 0 do schedule_close(state, closed)
 	}
+}
+
+schedule_weekend :: proc(date: dui.Date) -> bool {
+	weekday := dui.weekday(date)
+	return weekday == 0 || weekday == 6
 }
 
 // Takes a tab out, and its place out of the display order. Tabs keeps the selection right

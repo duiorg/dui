@@ -33,6 +33,7 @@ Memo_Cache :: struct {
 	density:       f32,
 	rtl:           bool,
 	inert:         bool,
+	disabled:      bool,
 	forced_colors: bool,
 	see_through:   bool,
 	// Layout results.
@@ -196,6 +197,13 @@ memo_has_id :: proc(ids: []Id, target: Id) -> bool {
 	return false
 }
 
+// A disabled box disables what it holds as it is built.
+@(private)
+memo_parent_disabled :: proc(ui: ^UI) -> bool {
+	parent := parent_index(ui)
+	return parent >= 0 && .Disabled in ui.nodes[parent].flags
+}
+
 @(private)
 memo_can_hit :: proc(ui: ^UI, cache: ^Memo_Cache, hash, box_hash: u64) -> bool {
 	if !cache.valid || cache.has_live do return false
@@ -205,6 +213,7 @@ memo_can_hit :: proc(ui: ^UI, cache: ^Memo_Cache, hash, box_hash: u64) -> bool {
 	if cache.density != ui.density do return false
 	if cache.rtl != ui.rtl do return false
 	if cache.inert != (ui.inert > 0) do return false
+	if cache.disabled != memo_parent_disabled(ui) do return false
 	if cache.forced_colors != ui.system.forced_colors do return false
 	if cache.see_through != ui.see_through do return false
 	if ui.reveal != 0 && cache.has_focusable do return false
@@ -470,6 +479,7 @@ memo_leave :: proc(ui: ^UI) {
 	cache.density = ui.density
 	cache.rtl = ui.rtl
 	cache.inert = ui.inert > 0
+	cache.disabled = memo_parent_disabled(ui)
 	cache.forced_colors = ui.system.forced_colors
 	cache.see_through = ui.see_through
 	if live {

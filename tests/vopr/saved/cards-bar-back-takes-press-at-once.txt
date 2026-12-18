@@ -1,0 +1,18 @@
+# cards seed=797531941 platform=Mac size=640,500 motion=1 forced=false
+App value=15015 burst=1 step=11
+App value=512455 burst=1 step=25
+Click role=Button label="Remove Canyon 3" at=47,57 step=33
+Key key=Enter burst=1 step=36
+App value=363671 step=45
+Click role=Button label="Add card" at=27,49 step=72
+Key key=Enter step=79
+Click role=Button label="Add card" at=54,18 step=80
+App value=40544 step=107
+App value=809377 step=108
+Click role=Button label="Canyon 11" at=67,57 step=117
+App value=527567 step=119
+Resize by=299,255 step=120
+Resize by=842,485 burst=1 step=123
+Wait ms=80 burst=1 step=130
+App value=346320 step=131
+Resize by=558,594 burst=1 step=132

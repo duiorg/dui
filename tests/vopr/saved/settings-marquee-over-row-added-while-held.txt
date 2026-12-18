@@ -1,0 +1,6 @@
+# settings seed=797554641 platform=Windows size=660,560 motion=0 forced=true
+App value=214780 burst=1 step=180
+App value=364733 step=261
+Press role=Option label="work" at=32,27 burst=1 step=266
+Move at=157,505 step=267
+App value=52123 burst=1 step=271
