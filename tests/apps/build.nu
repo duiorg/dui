@@ -15,7 +15,7 @@ export def build-apps []: nothing -> string {
 	mkdir $dir
 	let tmp = $"($dir)/test-apps.($nu.pid)($exe)"
 	let flags = $env.DUI? | default $"-collection:libs=($libs)" | split row " "
-	let res = ^odin build tests/apps $"-out:($tmp)" -vet -o:speed -use-separate-modules -define:DUI_TEST=true ...$flags | complete
+	let res = ^odin build tests/apps $"-out:($tmp)" -vet -o:minimal -define:DUI_TEST=true ...$flags | complete
 	if $res.exit_code != 0 {
 		print $"build of tests/apps failed:\n($res.stderr)"
 		return ""

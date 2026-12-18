@@ -66,8 +66,60 @@ now :: proc(host: ^Sdl_Host) -> f64 {
 	}
 }
 
+when DUI_TEST {
+	@(private)
+	serve_text_cache: struct {
+		ready:     bool,
+		sdl_ready: bool,
+		key:       string,
+		renderer:  Renderer,
+		fonts:     Font_Set,
+	}
+
+	@(private)
+	serve_font_key :: proc(config: Config, density: f32) -> string {
+		b := strings.builder_make(context.temp_allocator)
+		fmt.sbprintf(
+			&b,
+			"%v|%s|%s|%s|%s|%s|%s",
+			density,
+			config.font,
+			config.font_bold,
+			config.font_mono,
+			config.font_medium,
+			config.font_italic,
+			config.font_bold_italic,
+		)
+		for fb in config.fallbacks {
+			fmt.sbprintf(&b, "|%s", fb)
+		}
+		return strings.to_string(b)
+	}
+
+	@(private)
+	serve_text_shutdown :: proc() {
+		if serve_text_cache.ready {
+			text_destroy(&serve_text_cache.renderer)
+			delete(serve_text_cache.key)
+			serve_text_cache.renderer = {}
+			serve_text_cache.key = ""
+			serve_text_cache.ready = false
+		}
+		if serve_text_cache.sdl_ready {
+			sdl.Quit()
+			serve_text_cache.sdl_ready = false
+		}
+	}
+}
+
 @(private)
 shape_tramp :: proc(user: rawptr, font: Font, size: f32, text: string, rtl: bool, out: ^Shaped) {
+	when DUI_TEST {
+		if serve.on && script_args.no_gpu && serve_text_cache.ready {
+			gpu_shape(&serve_text_cache.renderer, font, size, text, rtl, out)
+			return
+		}
+	}
 	host := (^Sdl_Host)(user)
 	gpu_shape(&host.win.gpu, font, size, text, rtl, out)
 }
@@ -119,9 +171,20 @@ host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 			_ = sdl.SetHintWithPriority(sdl.HINT_VIDEO_DRIVER, "dummy", .OVERRIDE)
 		}
 	}
-	if !sdl.Init({.VIDEO}) {
-		fmt.eprintln("SDL_Init:", sdl.GetError())
-		return false
+	reuse_sdl := false
+	when DUI_TEST {
+		reuse_sdl = serve.on && script_args.no_gpu && serve_text_cache.sdl_ready
+	}
+	if reuse_sdl {
+		sdl.FlushEvents(.FIRST, .LAST)
+	} else {
+		if !sdl.Init({.VIDEO}) {
+			fmt.eprintln("SDL_Init:", sdl.GetError())
+			return false
+		}
+		when DUI_TEST {
+			if serve.on && script_args.no_gpu do serve_text_cache.sdl_ready = true
+		}
 	}
 
 	host.start = sdl.GetTicksNS()
@@ -134,7 +197,7 @@ host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 		script_load(&host.script)
 		if script_args.no_gpu && !script_no_gpu_ok(&host.script, config) {
 			script_free(&host.script)
-			sdl.Quit()
+			if !serve_text_cache.sdl_ready do sdl.Quit()
 			return false
 		}
 		host.use_fake = host.script.active
@@ -220,8 +283,27 @@ host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 		r.density = host.ui.density
 		r.hz = host.win.hz
 		refresh_rate(r)
-		if !text_init(r) do return false
-		host.ui.fonts = load_fonts(r, config)
+		when DUI_TEST {
+			if serve.on {
+				key := serve_font_key(config, host.ui.density)
+				if !serve_text_cache.ready || serve_text_cache.key != key {
+					if serve_text_cache.ready {
+						text_destroy(&serve_text_cache.renderer)
+						delete(serve_text_cache.key)
+					}
+					serve_text_cache.renderer = {}
+					serve_text_cache.renderer.density = host.ui.density
+					if !text_init(&serve_text_cache.renderer) do return false
+					serve_text_cache.fonts = load_fonts(&serve_text_cache.renderer, config)
+					serve_text_cache.key = strings.clone(key)
+					serve_text_cache.ready = true
+				}
+				host.ui.fonts = serve_text_cache.fonts
+			} else {
+				if !text_init(r) do return false
+				host.ui.fonts = load_fonts(r, config)
+			}
+		}
 	} else if !window_gpu_open(&host.win, host_gpu_setup, host) {
 		return false
 	}
@@ -400,12 +482,20 @@ host_close :: proc(host: ^Sdl_Host) {
 	delete(host.windows)
 	when DUI_TRACE do trace_close(host)
 	saved_close(host)
-	when DUI_TEST do if script_args.no_gpu do text_destroy(&host.win.gpu)
+	when DUI_TEST do if script_args.no_gpu && !serve.on do text_destroy(&host.win.gpu)
 	window_close_gpu(host)
 	when DUI_TEST do script_free(&host.script)
-	sdl.Quit()
-	// SDL_Quit drops the event watch that counts clipboard changes.
-	when ODIN_OS != .Darwin && ODIN_OS != .Windows do clip_watching = false
+	keep_sdl := false
+	when DUI_TEST {
+		keep_sdl = serve.on && script_args.no_gpu && serve_text_cache.sdl_ready
+	}
+	if keep_sdl {
+		sdl.FlushEvents(.FIRST, .LAST)
+	} else {
+		sdl.Quit()
+		// SDL_Quit drops the event watch that counts clipboard changes.
+		when ODIN_OS != .Darwin && ODIN_OS != .Windows do clip_watching = false
+	}
 }
 
 @(private)
@@ -816,8 +906,39 @@ frame :: proc(host: ^Sdl_Host) {
 		}
 	}
 	host.win.direct_ok = direct_ok
+	skip_paint := false
+	when DUI_TEST {
+		in_fast_phase :=
+			(host.script.idle && out.next_frame && now(host) + 0.05 < host.script.idle_until) ||
+			now(host) < host.script.wait_until ||
+			len(host.script.queue) > 0
+		skip_paint =
+			host.script.active &&
+			host.win.offscreen &&
+			!script_args.no_gpu &&
+			!host.script.record.on &&
+			host.config.on_rendered == nil &&
+			host.script.pending_shot == "" &&
+			!host.script.needs_each_paint &&
+			in_fast_phase &&
+			sdl.GetTicksNS() >= host.script.hold_until &&
+			host.paints > 0 &&
+			!host.more_frames &&
+			!host.win.gpu.held
+		if skip_paint {
+			for &cmd in commands {
+				if cmd.kind == .Image || cmd.kind == .Svg {
+					skip_paint = false
+					break
+				}
+			}
+		}
+	}
 	render_start := sdl.GetTicksNS()
-	if window_paint(&host.win, out, commands) {
+	if skip_paint {
+		host.win.painted = false
+		host.paint_at = now(host)
+	} else if window_paint(&host.win, out, commands) {
 		host.stats.render_ms = f64(host.rendered_at - render_start) / NS_PER_MS
 		host.stats.present_ms = f64(sdl.GetTicksNS() - host.rendered_at) / NS_PER_MS
 		host.stats.paints += 1

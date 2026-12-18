@@ -16,7 +16,7 @@ const PLATFORMS = [
 	[windows-amd64 [libdui_windows_amd64.lib gpu.vert.dxil gpu.frag.dxil gpu.vert.spv gpu.frag.spv]]
 ]
 
-def main [--version: string, --all] {
+def main [--version: string, --all, --no-zip] {
 	cd ($env.FILE_PWD | path join ..)
 	let shader_time = ls dui/gpu.wgsl | get 0.modified
 	let checked = $PLATFORMS | each {|p|
@@ -41,6 +41,8 @@ def main [--version: string, --all] {
 	mkdir build/dist/dui build/dist/video
 	let changed = ^rsync -a -i --delete --delete-excluded ...$filters dui/ LICENSE build/dist/dui/ | str trim
 	^rsync -a --delete video/ build/dist/video/
+
+	if $no_zip { return }
 
 	if ($have | is-empty) {
 		print "build/dist filled; no zip, as dui/ has no platform's library"

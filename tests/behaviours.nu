@@ -256,7 +256,7 @@ def uses-clipboard [b: record]: nothing -> bool {
 # (e.g. for intrinsic image sizes) even when its script never reads pixels.
 def can-run-headless [b: record, clock: string, allowed: list<string>]: nothing -> bool {
 	if ($b.clock? | default $clock) != "virtual" or (item-os $b) != null or not (servable $b) { return false }
-	if $b.rendered? == true or (uses-clipboard $b) { return false }
+	if $b.rendered? == true { return false }
 	$b.steps | split row ";" | all {|step| ($step | str trim | split row ":" | first) in $allowed }
 }
 
@@ -289,7 +289,12 @@ def app-dir [app: string]: nothing -> string {
 }
 
 def sources-sum [dir: string]: nothing -> string {
-	glob $"($dir)/**/*.{odin,a,lib,txt,json}" | sort | each { open --raw $in | hash md5 } | str join | hash md5
+	let text = glob $"($dir)/**/*.{odin,txt,json}" | sort | each { open --raw $in | hash md5 }
+	let libs = glob $"($dir)/**/*.{a,lib}" | sort | each {|f|
+		let info = (ls $f).0
+		$"($f):($info.size):($info.modified)"
+	}
+	$text ++ $libs | str join | hash md5
 }
 
 const LSREGISTER = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"

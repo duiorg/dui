@@ -54,10 +54,16 @@ import wp_099_select "../behaviours/apps/wp-099-select"
 import wp_099_sliders "../behaviours/apps/wp-099-sliders"
 import wp_194_menu "../behaviours/apps/wp-194-menu"
 import wp_289 "../behaviours/apps/wp-289"
+import "base:runtime"
+import "core:bytes"
+import "core:encoding/endian"
 import "core:fmt"
+import "core:mem"
 import "core:os"
 import "core:path/filepath"
 import "core:strings"
+import "core:sync"
+import "core:thread"
 import sdl "libs:dui/libs/sdl3"
 
 App :: struct {
@@ -131,6 +137,10 @@ main :: proc() {
 		if !compare(os.args[2], os.args[3], os.args[4]) do os.exit(2)
 		return
 	}
+	if len(os.args) == 3 && os.args[1] == "--compare-batch" {
+		if !compare_batch(os.args[2]) do os.exit(2)
+		return
+	}
 
 	name := app_name()
 	for app in APPS {
@@ -143,18 +153,50 @@ main :: proc() {
 	os.exit(2)
 }
 
-// Prints how many pixels of two PNGs differ and their sizes: "COUNT WxH WxH". If any differ, writes
-// diff: the old image faded, with the pixels that differ, or that only one image has, in red.
-compare :: proc(old_path, new_path, diff_path: string) -> bool {
+png_dimensions :: proc(data: []u8) -> (w, h: i32, ok: bool) {
+	if len(data) < 24 do return 0, 0, false
+	w_u32, ok1 := endian.get_u32(data[16:20], .Big)
+	h_u32, ok2 := endian.get_u32(data[20:24], .Big)
+	if !ok1 || !ok2 do return 0, 0, false
+	return i32(w_u32), i32(h_u32), true
+}
+
+compare_result :: proc(old_path, new_path, diff_path: string) -> (line: string, ok: bool) {
+	old_bytes, err1 := os.read_entire_file(old_path, context.allocator)
+	defer delete(old_bytes)
+	new_bytes, err2 := os.read_entire_file(new_path, context.allocator)
+	defer delete(new_bytes)
+	if err1 == nil && err2 == nil && bytes.equal(old_bytes, new_bytes) {
+		if w, h, dims_ok := png_dimensions(old_bytes); dims_ok {
+			return fmt.aprintf("0 %dx%d %dx%d", w, h, w, h), true
+		}
+	}
+
 	old_image := png_load(old_path) or_return
 	defer sdl.DestroySurface(old_image)
 	new_image := png_load(new_path) or_return
 	defer sdl.DestroySurface(new_image)
 
+	if old_image.w == new_image.w && old_image.h == new_image.h {
+		row_bytes := int(old_image.w) * 4
+		same := true
+		for y in 0 ..< old_image.h {
+			old_row := rawptr(uintptr(old_image.pixels) + uintptr(int(y) * int(old_image.pitch)))
+			new_row := rawptr(uintptr(new_image.pixels) + uintptr(int(y) * int(new_image.pitch)))
+			if mem.compare_ptrs(old_row, new_row, row_bytes) != 0 {
+				same = false
+				break
+			}
+		}
+		if same {
+			return fmt.aprintf("0 %dx%d %dx%d", old_image.w, old_image.h, new_image.w, new_image.h), true
+		}
+	}
+
 	width := max(old_image.w, new_image.w)
 	height := max(old_image.h, new_image.h)
 	diff := sdl.CreateSurface(width, height, .RGBA32)
-	if diff == nil do return false
+	if diff == nil do return "", false
 	defer sdl.DestroySurface(diff)
 
 	differ_count := 0
@@ -174,17 +216,79 @@ compare :: proc(old_path, new_path, diff_path: string) -> bool {
 			}
 		}
 	}
-	fmt.printfln(
-		"%d %dx%d %dx%d",
-		differ_count,
-		old_image.w,
-		old_image.h,
-		new_image.w,
-		new_image.h,
-	)
-	if differ_count == 0 do return true
+	res := fmt.aprintf("%d %dx%d %dx%d", differ_count, old_image.w, old_image.h, new_image.w, new_image.h)
+	if differ_count == 0 do return res, true
+	if !sdl.SavePNG(diff, strings.clone_to_cstring(diff_path, context.temp_allocator)) {
+		delete(res)
+		return "", false
+	}
+	return res, true
+}
 
-	return sdl.SavePNG(diff, strings.clone_to_cstring(diff_path, context.temp_allocator))
+// Prints how many pixels of two PNGs differ and their sizes: "COUNT WxH WxH". If any differ, writes
+// diff: the old image faded, with the pixels that differ, or that only one image has, in red.
+compare :: proc(old_path, new_path, diff_path: string) -> bool {
+	res, ok := compare_result(old_path, new_path, diff_path)
+	if !ok do return false
+	defer delete(res)
+	fmt.println(res)
+	return true
+}
+
+compare_batch :: proc(list_path: string) -> bool {
+	data, err := os.read_entire_file(list_path, context.allocator)
+	if err != nil {
+		fmt.eprintfln("can't read %s", list_path)
+		return false
+	}
+	defer delete(data)
+
+	Job :: struct {
+		name, old_path, new_path, diff_path: string,
+		result:                              string,
+		ok:                                  bool,
+	}
+	jobs := make([dynamic]Job)
+	defer delete(jobs)
+	for line in strings.split_lines(string(data)) {
+		if line == "" do continue
+		parts := strings.split(line, "\t")
+		if len(parts) < 4 do continue
+		append(&jobs, Job{name = parts[0], old_path = parts[1], new_path = parts[2], diff_path = parts[3]})
+	}
+
+	Shared :: struct {
+		jobs: []Job,
+		next: int,
+	}
+	shared := Shared{jobs[:], 0}
+	work :: proc(shared: ^Shared) {
+		for {
+			at := sync.atomic_add(&shared.next, 1)
+			if at >= len(shared.jobs) do return
+			job := &shared.jobs[at]
+			job.result, job.ok = compare_result(job.old_path, job.new_path, job.diff_path)
+			free_all(context.temp_allocator)
+		}
+	}
+	workers := make([dynamic]^thread.Thread)
+	defer delete(workers)
+	count := min(len(jobs), max(os.get_processor_core_count(), 1))
+	for _ in 0 ..< count {
+		append(&workers, thread.create_and_start_with_poly_data(&shared, work, runtime.default_context()))
+	}
+	for w in workers {
+		thread.join(w)
+		thread.destroy(w)
+	}
+	for job in jobs {
+		if job.ok {
+			fmt.printfln("%s\tOK\t%s", job.name, job.result)
+		} else {
+			fmt.printfln("%s\tERR\tcan't compare", job.name)
+		}
+	}
+	return true
 }
 
 png_load :: proc(path: string) -> (^sdl.Surface, bool) {

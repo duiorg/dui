@@ -45,8 +45,9 @@ Script :: struct {
 	record:        Record,
 	// The steps ran out and Script_Hooks.done was called; script_run adds more.
 	ended:         bool,
-	fails_seen:    int,
-	aimed:         bool,
+	fails_seen:       int,
+	aimed:            bool,
+	needs_each_paint: bool,
 }
 
 STEP_GAP :: 0.03
@@ -174,6 +175,25 @@ script_add :: proc(script: ^Script, source: string) {
 		step := strings.trim_space(part)
 		if len(step) == 0 do continue
 
+		name := step
+		if colon := strings.index_byte(step, ':'); colon >= 0 do name = step[:colon]
+		switch name {
+		case "expect-hue",
+		     "expect-contrast",
+		     "expect-frames",
+		     "expect-paints",
+		     "expect-frame-ms",
+		     "expect-paint",
+		     "frames",
+		     "paints",
+		     "textures-mark",
+		     "expect-textures",
+		     "record",
+		     "window",
+		     "resizelive",
+		     "gpu":
+			script.needs_each_paint = true
+		}
 		append(&script.steps, strings.clone(step))
 	}
 	script.ended = false
@@ -252,25 +272,31 @@ script_free :: proc(script: ^Script) {
 script_timeout :: proc(host: ^Sdl_Host) -> i32 {
 	script := &host.script
 	current := now(host)
+	mom_wait := momentum_virtual_timeout(current)
+	clamp_mom :: proc(wait, mom: i32) -> i32 {
+		if mom < 0 do return wait
+		if wait < 0 do return mom
+		return min(wait, mom)
+	}
 
 	if len(script.queue) > 0 {
 		if script.queue[0].at <= current do return 0
 
 		until_next := i32((script.queue[0].at - current) * 1000) + 1
-		return min(until_next, 50)
+		return clamp_mom(min(until_next, 50), mom_wait)
 	}
 	if script.ended && script.at >= len(script.steps) do return -1
 	if script.real_until > 0 do return 10
 	if script.record.on do return 0
 	if current < script.wait_until {
 		until_wait := i32((script.wait_until - current) * 1000) + 1
-		return clamp(until_wait, 0, 1000)
+		return clamp_mom(clamp(until_wait, 0, 1000), mom_wait)
 	}
 	if script.idle {
 		// Waiting out the app's timers can skip to them; a poll for a step about to run can't.
-		if !script_args.virtual || !script_busy(host) || script_hooks_busy(host) do return 20
+		if !script_args.virtual || !script_busy(host) || script_hooks_busy(host) do return clamp_mom(20, mom_wait)
 
-		return clamp(i32((script.idle_until - current) * 1000) + 1, 1, 1000)
+		return clamp_mom(clamp(i32((script.idle_until - current) * 1000) + 1, 1, 1000), mom_wait)
 	}
 
 	return 0
@@ -302,7 +328,7 @@ script_waits_outside :: proc(host: ^Sdl_Host) -> bool {
 	if script.record.on || script.real_until > 0 do return true
 	if len(host.windows) > 0 do return true
 
-	return momentum_running() || script_hooks_busy(host)
+	return momentum_real_running() || script_hooks_busy(host)
 }
 
 // The most of one loop's work that counts on the virtual clock while waiting on something outside
@@ -717,6 +743,7 @@ script_step :: proc(host: ^Sdl_Host) {
 	if script.ended && script.at >= len(script.steps) do return
 
 	current := now(host)
+	momentum_virtual_tick(host)
 	// Each frame of a recording is drawn, for the video and to move its clock on.
 	if script.record.on do host.win.painted = false
 

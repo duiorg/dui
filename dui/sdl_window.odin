@@ -779,6 +779,7 @@ window_clipboard :: proc(host: ^Host) {
 // Plain text, else the text of the HTML apps that offer only rich text put there.
 window_clipboard_get :: proc(user: rawptr, allocator: mem.Allocator) -> string {
 	when DUI_TEST {
+		if script_args.no_gpu do return strings.clone(no_gpu_clip, allocator)
 		if clip_scripted do return script_clip_read(true, allocator)
 	}
 
@@ -792,6 +793,12 @@ window_clipboard_set :: proc(user: rawptr, text: string) {
 
 window_clipboard_set_html :: proc(user: rawptr, text, html: string) {
 	when DUI_TEST {
+		if script_args.no_gpu {
+			delete(no_gpu_clip)
+			no_gpu_clip = strings.clone(text)
+			no_gpu_clip_count += 1
+			return
+		}
 		if clip_scripted && script_clip.fail do return
 	}
 
@@ -803,6 +810,9 @@ window_clipboard_files :: proc(user: rawptr, allocator: mem.Allocator) -> []stri
 }
 
 window_clipboard_count :: proc(user: rawptr) -> int {
+	when DUI_TEST {
+		if script_args.no_gpu do return no_gpu_clip_count
+	}
 	return clip_count()
 }
 
