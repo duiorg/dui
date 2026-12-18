@@ -29,7 +29,7 @@ def main [
 	cd ($env.FILE_PWD | path join ..)
 	let os = match $nu.os-info.name { "macos" => "mac", "windows" => "windows", _ => "linux" }
 	let out = if $os == "mac" { "build/behaviours" } else { $"build/($os)/behaviours" }
-	mkdir $"($out)/logs" $"($out)/bin" $"($out)/serve"
+	mkdir $"($out)/logs" $"($out)/serve"
 
 	let files = glob tests/behaviours/*.nu | sort | where { $file == null or ($in | path parse | get stem) == $file }
 	let all = $files | par-each {|f|
@@ -87,8 +87,8 @@ def main [
 	if $bin == "" { exit 1 }
 	if $build_only { return }
 	let dui_sum = sources-sum (if $os == "mac" { "build/dist/dui" } else { "dui" })
-	let apps = $runnable | each { app-of $in } | uniq | each {|app| {app: $app, bin: (named $out $app $bin), sum: (sources-sum (app-dir $app))} }
-	let runnable = $runnable | each {|b| $b | insert key ([($b | reject file | to json -r) $clock ($fresh | into string) $dui_sum ($apps | where app == (app-of $b) | get sum.0)] | str join | hash md5) }
+	let app_sums = $runnable | each { app-of $in } | uniq | reduce -f {} {|app, acc| $acc | insert $app (sources-sum (app-dir $app)) }
+	let runnable = $runnable | each {|b| $b | insert key ([($b | reject file | to json -r) $clock ($fresh | into string) $dui_sum ($app_sums | get (app-of $b))] | str join | hash md5) }
 	let last = if ($"($out)/results.json" | path exists) { open $"($out)/results.json" } else { [] }
 	let runnable = if $changed {
 		let passed = $last | where status == "pass" | each { $"($in.id) ($in.key? | default '')" }
@@ -99,6 +99,20 @@ def main [
 	let runnable = $runnable | sort-by -r {|b| $times | get -o $b.id | default 1000 }
 	let bundled = $runnable | where { $in.bundle? == true } | each { app-of $in } | uniq
 		| each {|app| {app: $app, bin: (bundle $out $app $bin)} }
+	let named_bins = if $os == "mac" {
+		$runnable | where { $in.bundle? != true and (needs-named $in) } | each { app-of $in } | uniq
+		| reduce -f {} {|app, acc| $acc | insert $app (named $out $app $bin) }
+	} else { {} }
+	let bin_for = {|b|
+		let app = app-of $b
+		if $b.bundle? == true {
+			$bundled | where app == $app | get bin.0
+		} else if (needs-named $b) and ($app in $named_bins) {
+			$named_bins | get $app
+		} else {
+			$bin
+		}
+	}
 
 	# Tests that show the window share the OS's front app, focus and Spaces: one in full screen moves
 	# the desktop to its own Space, where others' minimise and restore get lost. So they run one at a
@@ -123,25 +137,23 @@ def main [
 		{threads: 1, jobs: ($window | each {|b| {items: [$b], serve: false} })}
 		{threads: $threads, jobs: (do $plan $rest $threads)}
 	] | append (if ($clip | is-empty) { [] } else { [{threads: 1, jobs: (do $plan $clip 1)}] })
-	let app_bins = $apps | reduce -f {} {|a, acc| $acc | insert $a.app $a.bin }
 	let results = $lanes | enumerate | par-each --threads ($lanes | length) {|lane|
 		$lane.item.jobs | enumerate | par-each --threads $lane.item.threads {|j|
 			let job = $j.item
-			let run = {|| if $job.serve { run-batch $out $job.items $clock $bin $app_bins } else { [(run-one $out $job.items.0 $clock ($app_bins | get (app-of $job.items.0)))] } }
+			let run = {|| if $job.serve { run-batch $out $job.items $clock $bin } else { [(run-one $out $job.items.0 $clock (do $bin_for $job.items.0))] } }
 			if $os == "linux" and $job.items.0.mode == "rendered" { with-display (100 + $lane.index * 1000 + $j.index) $run } else { do $run }
 		} | flatten
 	} | flatten
 	# A bundle's tests share its OS state, like its delivered notifications, so they run in turn.
 	let results = $results | append ($runnable | where { $in.bundle? == true } | each {|b|
-		run-one $out $b $clock ($bundled | where app == (app-of $b) | get bin.0)
+		run-one $out $b $clock (do $bin_for $b)
 	})
 	# A failure gets one more run at the end with nothing beside it, and a pass there counts as flaky:
 	# a busy machine still sometimes beats AppKit or a real-clock limit.
 	let results = $results | each {|r|
 		if $r.status != "fail" { return $r }
 		let b = $runnable | where id == $r.id | first
-		let bin = if $b.bundle? == true { $bundled | where app == (app-of $b) | get bin.0 } else { $apps | where app == (app-of $b) | get bin.0 }
-		let again = run-one $out $b $clock $bin
+		let again = run-one $out $b $clock (do $bin_for $b)
 		if $again.status == "pass" { $again | merge {flaky: $r.fails} | merge ($r | select -o served served_fails) } else { $again }
 	}
 	$bundled | each {|b| unbundle $b.bin } | ignore
@@ -276,12 +288,16 @@ def app-of [b: record]: nothing -> string {
 	$b.app? | default "gallery"
 }
 
-# The program under the app's name, which macOS shows in menus and panels and processes are counted by.
+# Tests that inspect macOS's App menu (About/Hide/Quit <app>) expect the executable name to match the app.
+def needs-named [b: record]: nothing -> bool {
+	$b.steps =~ '(^|;)\s*(menu|expect-menu-item):App\|'
+}
+
 def named [out: string, app: string, bin: string]: nothing -> string {
-	if $nu.os-info.name == windows { return $bin }
-	let link = $"($out)/bin/($app)"
-	^ln -f $bin $link
-	$link
+	mkdir $"($out)/bin"
+	let copy = $"($out)/bin/($app)"
+	^cp -f $bin $copy
+	$copy
 }
 
 def app-dir [app: string]: nothing -> string {
@@ -407,22 +423,21 @@ def batches [items: list, times: record, threads: int]: nothing -> list {
 
 # Runs the tests in one process with --dui-serve. A test that fails there, or isn't reached because
 # one before it crashed or hung, runs again alone, and that result counts.
-def run-batch [out: string, items: list, clock: string, bin: string, app_bins: record]: nothing -> list {
+def run-batch [out: string, items: list, clock: string, bin: string]: nothing -> list {
 	let dir = $"($out)/serve"
 	let lines = $items | each {|b|
 		let state = $"($out)/state/($b.id)"
 		rm -rf $state $"($dir)/($b.id).code"
 		mkdir $state
-		[$"($dir)/($b.id)" $"--app=(app-of $b)" ...(script-args $b $state $clock) $"--dui-do=($b.steps)"] | str join (char tab)
+		[$"($dir)/($b.id)" ...(script-args $b $state $clock) $"--dui-do=($b.steps)"] | str join (char tab)
 	}
 	let batch = $"($dir)/($items.0.id).batch"
 	$lines | str join (char nl) | save -f $batch
 	limited (($items | length) * 60 + 60) $bin $"--app=(app-of $items.0)" $"--dui-serve=($batch)" | ignore
 	$items | each {|b|
 		let base = $"($dir)/($b.id)"
-		let one_bin = $app_bins | get (app-of $b)
 		if not ($"($base).code" | path exists) {
-			return (run-one $out $b $clock $one_bin | insert served "unfinished")
+			return (run-one $out $b $clock $bin | insert served "unfinished")
 		}
 		let code = open --raw $"($base).code" | decode utf-8 | str trim | split row " "
 		let first = {
@@ -431,8 +446,8 @@ def run-batch [out: string, items: list, clock: string, bin: string, app_bins: r
 			exit_code: ($code.0 | into int)
 			ms: ($code.1 | into int)
 		}
-		let r = run-one $out $b $clock $one_bin --served $first
-		if $r.status == "pass" { $r | insert served "pass" } else { run-one $out $b $clock $one_bin | insert served "fail" | insert served_fails $r.fails }
+		let r = run-one $out $b $clock $bin --served $first
+		if $r.status == "pass" { $r | insert served "pass" } else { run-one $out $b $clock $bin | insert served "fail" | insert served_fails $r.fails }
 	}
 }
 
