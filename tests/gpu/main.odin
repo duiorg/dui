@@ -661,6 +661,13 @@ main :: proc() {
 		}
 		defer sdl.Quit()
 
+		if len(os.args) > 1 && os.args[1] == "damage" {
+			os.exit(damage_main(os.args[2:]))
+		}
+		if len(os.args) > 1 && os.args[1] == "stress" {
+			os.exit(stress_main(os.args[2:]))
+		}
+
 		renderer: dui.Renderer
 		if !dui.offscreen_init(&renderer) {
 			fmt.eprintln("gpu test skipped: no GPU device")
@@ -670,15 +677,6 @@ main :: proc() {
 
 		if len(os.args) > 1 && os.args[1] == "digest" {
 			code := digest_main(&renderer, os.args[2:])
-			dui.offscreen_destroy(&renderer)
-			os.exit(code)
-		}
-		if len(os.args) > 1 && os.args[1] == "damage" {
-			dui.offscreen_destroy(&renderer)
-			os.exit(damage_main(os.args[2:]))
-		}
-		if len(os.args) > 1 && os.args[1] == "stress" {
-			code := stress_main(os.args[2:])
 			dui.offscreen_destroy(&renderer)
 			os.exit(code)
 		}

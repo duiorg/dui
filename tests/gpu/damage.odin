@@ -19,10 +19,11 @@ import "core:strings"
 // Lavapipe, Linux's software GPU, draws these much slower, while the stress seeds share its cores.
 when ODIN_OS == .Darwin {
 	DAMAGE_SEEDS :: 24
+	DAMAGE_WORKERS :: 6
 } else {
 	DAMAGE_SEEDS :: 8
+	DAMAGE_WORKERS :: 3
 }
-DAMAGE_WORKERS :: 3
 DAMAGE_STEPS :: 40
 // Frames a step may take, waiting 1 ms between them, for an image to load.
 DAMAGE_FRAMES :: 1000
@@ -501,7 +502,7 @@ damage_paint :: proc(
 		}
 		if !more && !loading do return true, drew
 
-		sdl.Delay(1)
+		if loading do sdl.Delay(1)
 	}
 	return false, drew
 }

@@ -514,38 +514,46 @@ pixels_save :: proc(pixels: []u8, w, h: int, path: string) {
 	_ = sdl.SavePNG(surface, strings.clone_to_cstring(path, context.temp_allocator))
 }
 
-// Draws the screen with a new renderer and compares. False when the pixels differ.
+// Draws the screen with a clean renderer and compares. False when the pixels differ.
 stress_compare :: proc(
 	worn: ^dui.Renderer,
+	fresh: ^dui.Renderer,
+	fresh_fonts: Stress_Fonts,
+	worn_buf: []u8,
+	fresh_buf: []u8,
 	target: dui.Texture,
 	items: []Item,
 	size: int,
-	density: f32,
 	name: string,
 	averaged: bool,
 ) -> bool {
-	worn_pixels, w, h, worn_ok := dui.texture_read(worn, target)
-	fresh: dui.Renderer
-	fonts, opened := stress_renderer_open(&fresh, density)
-	defer dui.offscreen_destroy(&fresh)
-	if !worn_ok || !opened {
+	worn_pixels, w, h, worn_ok := dui.texture_read(worn, target, worn_buf)
+	if !worn_ok {
 		fmt.eprintfln("FAIL stress %s: can't read the pixels", name)
 		return false
 	}
 
-	// Room for the whole screen at once: what the new renderer draws is the truth.
-	fresh.atlas.keep_pages = 16
-	fresh.emoji.keep_pages = 16
 	// Groups draw into textures the size of the worn renderer's, which may be bigger than the new
 	// one would make. Lavapipe, Linux's software GPU, samples colour bitmaps (emoji) a little
 	// differently in targets of another height: seed 16, step 8.
-	for worn_texture in worn.group_textures {
+	for worn_texture, idx in worn.group_textures {
 		texture_size := dui.texture_size(worn, worn_texture)
-		append(&fresh.group_textures, dui.target_create(&fresh, int(texture_size.x), int(texture_size.y)))
+		want := [2]int{int(texture_size.x), int(texture_size.y)}
+		if idx < len(fresh.group_textures) {
+			cur_size := dui.texture_size(fresh, fresh.group_textures[idx])
+			if int(cur_size.x) == want.x && int(cur_size.y) == want.y do continue
+			dui.texture_destroy(fresh, fresh.group_textures[idx])
+			fresh.group_textures[idx] = dui.target_create(fresh, want.x, want.y)
+		} else {
+			append(&fresh.group_textures, dui.target_create(fresh, want.x, want.y))
+		}
 	}
-	commands := stress_commands(&fresh, fonts, items)
-	fresh_target := dui.offscreen_render(&fresh, commands, size, size, PAPER)
-	fresh_pixels, _, _, fresh_ok := dui.texture_read(&fresh, fresh_target)
+	for len(fresh.group_textures) > len(worn.group_textures) {
+		dui.texture_destroy(fresh, pop(&fresh.group_textures))
+	}
+	commands := stress_commands(fresh, fresh_fonts, items)
+	fresh_target := dui.offscreen_render(fresh, commands, size, size, PAPER)
+	fresh_pixels, _, _, fresh_ok := dui.texture_read(fresh, fresh_target, fresh_buf)
 	if !fresh_ok || len(fresh_pixels) != len(worn_pixels) {
 		fmt.eprintfln("FAIL stress %s: can't read the new renderer's pixels", name)
 		return false
@@ -601,6 +609,15 @@ stress_seed :: proc(seed: u64, counts: ^Stress_Counts, verbose := false) -> bool
 	fonts, opened := stress_renderer_open(&worn, density)
 	defer dui.offscreen_destroy(&worn)
 	if !opened do return false
+	fresh: dui.Renderer
+	fresh_fonts, fresh_opened := stress_renderer_open(&fresh, density)
+	defer dui.offscreen_destroy(&fresh)
+	if !fresh_opened do return false
+	// Room for the whole screen at once: what the clean renderer draws is the truth.
+	fresh.atlas.keep_pages = 16
+	fresh.emoji.keep_pages = 16
+	worn_buf := make([]u8, size * size * 4, virtual.arena_allocator(&arena))
+	fresh_buf := make([]u8, size * size * 4, virtual.arena_allocator(&arena))
 	worn.atlas.keep_pages = rng_pick(&rng, []int{1, 1, 1, 2, 3})
 	worn.emoji.keep_pages = rng_pick(&rng, []int{1, 1, 2})
 	worn.atlas.first_size = rng_pick(&rng, []i32{32, 64, 128, 512})
@@ -679,8 +696,8 @@ stress_seed :: proc(seed: u64, counts: ^Stress_Counts, verbose := false) -> bool
 
 		target: dui.Texture
 		done := false
+		commands := stress_commands(&worn, fonts, screens[shown][:])
 		for _ in 0 ..< frames {
-			commands := stress_commands(&worn, fonts, screens[shown][:])
 			target, done = stress_frame(&worn, commands, size, units)
 			counts.frames += 1
 			if !done do counts.unfinished += 1
@@ -716,7 +733,7 @@ stress_seed :: proc(seed: u64, counts: ^Stress_Counts, verbose := false) -> bool
 
 		counts.screens += 1
 		name := fmt.tprintf("%d-%d", seed, step)
-		same := stress_compare(&worn, target, screens[shown][:], size, density, name, overflows)
+		same := stress_compare(&worn, &fresh, fresh_fonts, worn_buf, fresh_buf, target, screens[shown][:], size, name, overflows)
 		free_all(context.temp_allocator)
 		if !same do return false
 	}
