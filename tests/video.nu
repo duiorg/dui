@@ -56,7 +56,7 @@ def main [--save] {
 			{kind: range, name: $"($quality)-range", jobs: 1, range: "2:3", sheet: false}
 			{kind: split, name: $"($quality)-2", jobs: 2, range: "", sheet: false}
 			{kind: split, name: $"($quality)-5", jobs: 5, range: "", sheet: false}
-		] | par-each {|c| $c | insert frames (render $c.name $quality $c.jobs $c.range $c.sheet) }
+		] | each {|c| $c | insert frames (render $c.name $quality $c.jobs $c.range $c.sheet) }
 
 		let whole = $checks | where kind == whole | get 0.frames
 		if ($whole | length) != $want { error make {msg: $"($quality): ($whole | length) frames, not ($want)"} }

@@ -123,11 +123,11 @@ def main [
 		{threads: 1, jobs: ($window | each {|b| {items: [$b], serve: false} })}
 		{threads: $threads, jobs: (do $plan $rest $threads)}
 	] | append (if ($clip | is-empty) { [] } else { [{threads: 1, jobs: (do $plan $clip 1)}] })
+	let app_bins = $apps | reduce -f {} {|a, acc| $acc | insert $a.app $a.bin }
 	let results = $lanes | enumerate | par-each --threads ($lanes | length) {|lane|
 		$lane.item.jobs | enumerate | par-each --threads $lane.item.threads {|j|
 			let job = $j.item
-			let bin = $apps | where app == (app-of $job.items.0) | get bin.0
-			let run = {|| if $job.serve { run-batch $out $job.items $clock $bin } else { [(run-one $out $job.items.0 $clock $bin)] } }
+			let run = {|| if $job.serve { run-batch $out $job.items $clock $bin $app_bins } else { [(run-one $out $job.items.0 $clock ($app_bins | get (app-of $job.items.0)))] } }
 			if $os == "linux" and $job.items.0.mode == "rendered" { with-display (100 + $lane.index * 1000 + $j.index) $run } else { do $run }
 		} | flatten
 	} | flatten
@@ -384,42 +384,45 @@ def servable [b: record]: nothing -> bool {
 	$b.clock? != "real" and $b.steps !~ '(^|;)\s*(relaunch|kill|expect-app|expect-processes|expect-clip-persisted|ax-watch|open-file|open-url|system|panel|panel-pick)(:|;|$)' and $b.steps !~ "[\t\n]"
 }
 
-# Packs each app's tests into batches of about a quarter of a thread's share of the time, longest
-# first, so the batches spread evenly over the threads.
+# Packs servable tests by mode into balanced cross-app batches so each worker process loads
+# system fonts and shaders once instead of once per app.
 def batches [items: list, times: record, threads: int]: nothing -> list {
 	if ($items | is-empty) { return [] }
-	let est = {|b| $times | get -o $b.id | default 1000 }
-	let budget = ($items | each $est | math sum) / $threads / 4
-	$items | group-by { $"(app-of $in)/($in.mode)" } | values | each {|group|
-		$group | reduce -f [] {|b, acc|
+	let est = {|b| $times | get -o $b.id | default 20 }
+	$items | group-by { $in.mode } | values | each {|group|
+		let n = [($group | length) ([$threads 1] | math max)] | math min
+		mut buckets = 0..<$n | each { {items: [], serve: true, est: 0} }
+		for b in ($group | sort-by -r $est) {
 			let ms = do $est $b
-			let last = $acc | last 1
-			if ($last | is-not-empty) and $last.0.est + $ms <= $budget and ($last.0.items | length) < 50 {
-				$acc | drop 1 | append {items: ($last.0.items | append $b), serve: true, est: ($last.0.est + $ms)}
-			} else {
-				$acc | append {items: [$b], serve: true, est: $ms}
-			}
+			let idx = $buckets | enumerate | sort-by { $in.item.est } | get 0.index
+			let cur = $buckets | get $idx
+			$buckets = ($buckets | update $idx {items: ($cur.items | append $b), serve: true, est: ($cur.est + $ms)})
+		}
+		# Group same-app tests together inside each bucket so font configs stay warm.
+		$buckets | where { ($in.items | is-not-empty) } | each {|bk|
+			$bk | update items ($bk.items | sort-by { app-of $in })
 		}
 	} | flatten
 }
 
 # Runs the tests in one process with --dui-serve. A test that fails there, or isn't reached because
 # one before it crashed or hung, runs again alone, and that result counts.
-def run-batch [out: string, items: list, clock: string, bin: string]: nothing -> list {
+def run-batch [out: string, items: list, clock: string, bin: string, app_bins: record]: nothing -> list {
 	let dir = $"($out)/serve"
 	let lines = $items | each {|b|
 		let state = $"($out)/state/($b.id)"
 		rm -rf $state $"($dir)/($b.id).code"
 		mkdir $state
-		[$"($dir)/($b.id)" ...(script-args $b $state $clock) $"--dui-do=($b.steps)"] | str join (char tab)
+		[$"($dir)/($b.id)" $"--app=(app-of $b)" ...(script-args $b $state $clock) $"--dui-do=($b.steps)"] | str join (char tab)
 	}
 	let batch = $"($dir)/($items.0.id).batch"
 	$lines | str join (char nl) | save -f $batch
 	limited (($items | length) * 60 + 60) $bin $"--app=(app-of $items.0)" $"--dui-serve=($batch)" | ignore
 	$items | each {|b|
 		let base = $"($dir)/($b.id)"
+		let one_bin = $app_bins | get (app-of $b)
 		if not ($"($base).code" | path exists) {
-			return (run-one $out $b $clock $bin | insert served "unfinished")
+			return (run-one $out $b $clock $one_bin | insert served "unfinished")
 		}
 		let code = open --raw $"($base).code" | decode utf-8 | str trim | split row " "
 		let first = {
@@ -428,8 +431,8 @@ def run-batch [out: string, items: list, clock: string, bin: string]: nothing ->
 			exit_code: ($code.0 | into int)
 			ms: ($code.1 | into int)
 		}
-		let r = run-one $out $b $clock $bin --served $first
-		if $r.status == "pass" { $r | insert served "pass" } else { run-one $out $b $clock $bin | insert served "fail" | insert served_fails $r.fails }
+		let r = run-one $out $b $clock $one_bin --served $first
+		if $r.status == "pass" { $r | insert served "pass" } else { run-one $out $b $clock $one_bin | insert served "fail" | insert served_fails $r.fails }
 	}
 }
 

@@ -650,7 +650,16 @@ when ODIN_OS == .Darwin {
 }
 
 main :: proc() {
-	if len(os.args) > 1 && os.args[1] == "digest-diff" do os.exit(digest_diff(os.args[2:]))
+	if len(os.args) > 1 {
+		switch os.args[1] {
+		case "digest-diff":
+			os.exit(digest_diff(os.args[2:]))
+		case "damage", "stress", "digest":
+		case:
+			fmt.eprintfln("gpu-tests: unknown command %q", os.args[1])
+			os.exit(2)
+		}
+	}
 	_ = sdl.SetHint(sdl.HINT_MAC_BACKGROUND_APP, "1")
 	stress_workers: []Stress_Worker
 	damage_workers: []Stress_Worker

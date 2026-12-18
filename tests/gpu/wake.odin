@@ -23,11 +23,11 @@ wake_poll_skips_when_false :: proc() {
 		size = {160, 120},
 		hidden = true,
 		quit_on_close = true,
-		poll_every = 0.002,
+		poll_every = 0.01,
 		poll = proc(ui: ^dui.UI, data: rawptr) -> bool {
 			s := (^Poll_State)(data)
 			// SDL's window-creation events can come late: start once they stop causing builds.
-			if s.quiet_polls < 4 {
+			if s.quiet_polls < 10 {
 				s.quiet_polls += 1
 				if s.builds != s.builds_seen do s.quiet_polls = 0
 				s.builds_seen = s.builds
@@ -92,7 +92,7 @@ wake_tick :: proc "c" (user: rawptr, timer: sdl.TimerID, interval: u32) -> u32 {
 }
 
 tick_later :: proc(event: sdl.EventType) {
-	if sdl.AddTimer(15, wake_tick, rawptr(uintptr(event))) == 0 {
+	if sdl.AddTimer(50, wake_tick, rawptr(uintptr(event))) == 0 {
 		expect(false, "start wake timer")
 		ev := sdl.Event {
 			type = .QUIT,
@@ -229,7 +229,7 @@ extra_window_wakes :: proc() {
 		title = "dui extra window wakes",
 		size = {160, 120},
 		hidden = true,
-		poll_every = 0.004,
+		poll_every = 0.01,
 		gpu_setup = proc(ui: ^dui.UI, renderer: ^dui.Renderer, data: rawptr) {
 			win := container_of(renderer, dui.Window, "gpu")
 			s := (^State)(data)

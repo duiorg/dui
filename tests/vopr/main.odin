@@ -248,7 +248,8 @@ worker_main :: proc() {
 				append(&line_buf, b)
 				continue
 			}
-			line := string(line_buf[:])
+			line := strings.trim_right(string(line_buf[:]), "\r")
+			if line == "quit" do return
 			if line != "" {
 				args := strings.split(line, "\t", context.allocator)
 				sync.atomic_add(&progress, 1)
@@ -468,12 +469,17 @@ Persistent_Worker :: struct {
 	alive:   bool,
 }
 
+worker_spawn_lock: sync.Mutex
+
 worker_start :: proc(w: ^Persistent_Worker) -> bool {
 	if w.self == "" {
 		self, err := os.get_executable_path(context.allocator)
 		if err != nil do return false
 		w.self = self
 	}
+	sync.mutex_lock(&worker_spawn_lock)
+	defer sync.mutex_unlock(&worker_spawn_lock)
+
 	errors, err0 := os.create_temp_file("", "vopr-stderr-*")
 	if err0 != nil do return false
 	in_r, in_w, err1 := os.pipe()
@@ -514,6 +520,7 @@ worker_start :: proc(w: ^Persistent_Worker) -> bool {
 worker_close :: proc(w: ^Persistent_Worker) -> (state: os.Process_State, stderr: []u8) {
 	if !w.alive do return
 	w.alive = false
+	_, _ = os.write_string(w.in_w, "quit\n")
 	os.close(w.in_w)
 	os.close(w.out_r)
 	state, _ = os.process_wait(w.process)
@@ -569,7 +576,7 @@ worker_exec :: proc(w: ^Persistent_Worker, args: []string) -> Child_Result {
 	for {
 		for idx := 0; idx < len(w.buf); idx += 1 {
 			if w.buf[idx] != '\n' do continue
-			line := string(w.buf[:idx])
+			line := strings.trim_right(string(w.buf[:idx]), "\r")
 			done := line == "done"
 			if !done do worker_parse_line(&result, line)
 			rem := len(w.buf) - idx - 1

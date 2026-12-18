@@ -91,7 +91,7 @@ depends = ["deps"]
 sources = ["dui/**/*.odin", "dui/libdui_darwin_arm64.a", "tests/*.odin"]
 outputs = ["build/tests"]
 shell = "nu -c"
-run = "mkdir build; odin build tests -build-mode:test -vet -define:DUI_ASSERTS=true -out:build/tests"
+run = "mkdir build; odin build tests -build-mode:test -vet -define:DUI_ASSERTS=true -o:speed -use-separate-modules -out:build/tests"
 
 [tasks."test:unit"]
 hide = true
