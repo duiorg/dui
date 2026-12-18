@@ -414,6 +414,8 @@ draw_timeline :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 		keys = .Page,
 	) {
 		scroll_id := dui.current_id(ui)
+		scroll_state := dui.scroll_state(ui, scroll_id)
+		before_selection := scroll_state.offset.y
 		if dui.column(ui, {width = dui.grow(max = COL_MAX), gap = 20, select_text = true}) {
 			column_width := dui.width(ui)
 			for message in thread.messages {
@@ -438,18 +440,13 @@ draw_timeline :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 		}
 		end := dui.leaf(ui, {width = dui.fixed(1), height = dui.fixed(1)})
 
-		if scroll_state := dui.scroll_state(ui, scroll_id); scroll_state != nil {
-			max_y := scroll_state.content.y - scroll_state.view.y
-			// A selection dragged past the top scrolls up too, with the button held: a resize
-			// that moves the offset up leaves it stuck.
-			scrolled_up := ui.pointer.down[.Left] && scroll_state.offset.y < thread.seen_y - 0.5
-			if scroll_state.pending.y < 0 || scroll_state.drag || scrolled_up {
-				thread.stick = false
-			}
-			thread.seen_y = scroll_state.offset.y
-			if scroll_state.offset.y >= max_y - 2 && scroll_state.pending.y >= 0 {
-				thread.stick = true
-			}
+		max_y := scroll_state.content.y - scroll_state.view.y
+		scrolled_up := ui.pointer.down[.Left] && scroll_state.offset.y < before_selection - 0.5
+		if scroll_state.pending.y < 0 || scroll_state.drag || scrolled_up {
+			thread.stick = false
+		}
+		if scroll_state.offset.y >= max_y - 2 && scroll_state.pending.y >= 0 {
+			thread.stick = true
 		}
 		if thread.stick {
 			ui.reveal = end.id

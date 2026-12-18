@@ -1,0 +1,25 @@
+# chat seed=797655495 platform=Linux size=900,640 motion=0 forced=false
+Click role=Button label="fast-t3code" at=73,18 step=109
+Click role=Button label="msg 68" at=84,31 burst=1 step=110
+Click role=Button label="Stop" at=45,68 step=113
+Click role=Button label="Local" at=43,72 burst=1 step=114
+Wait ms=83 burst=1 step=115
+Wait ms=100 burst=1 step=116
+Wait ms=48 burst=1 step=117
+Click role=Button label="Settings" at=54,52 step=118
+Click role=Button label="Investigate websocket reconnect flakiness" at=60,49 burst=1 step=120
+Click role=Button label="Port sidebar to raylib" at=56,55 step=121
+Click role=Button label="Add keyboard shortcuts for thread navigation" at=38,48 step=122
+Wheel role=Text_Area label="Message" at=73,82 by=0,-266 value=1 step=126
+Wait ms=62 burst=1 step=158
+Wait ms=83 burst=1 step=159
+Click role=Button label="Send" at=75,77 burst=1 step=160
+Wait ms=54 burst=1 step=163
+Wait ms=88 step=164
+Type text="e\u0301" burst=1 step=165
+Click role=Text_Area label="Message" at=80,59 step=166
+Resize by=761,413 step=167
+Click role=Button label="Commit & push" at=22,35 step=168
+Click role=Button label="Send" at=36,73 burst=1 step=169
+Press role=Scroll_Area label="Conversation" at=63,81 burst=1 step=170
+Resize by=1254,332 burst=1 step=171

@@ -238,7 +238,7 @@ list_sync :: proc(run: ^Run) {
 		found := make([dynamic]dui.A11y_Node, context.temp_allocator)
 		for node in world.harness.out.a11y {
 			if node.role == .Scroll_Area do list = node.id
-			if node.role != .Static_Text && node.role != .Group do continue
+			if node.role != .Static_Text && node.role != .Group && node.role != .Button do continue
 			if node_shown(node) && node.label != "" && min(node.rect.w, node.rect.h) > PIXEL * 2 {
 				append(&found, node)
 			}

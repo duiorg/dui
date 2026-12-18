@@ -193,7 +193,7 @@ def main [] {
 		let file = $".cache/($source.url | path basename)"
 		if not ($file | path exists) or (open --raw $file | hash sha256) != $source.sum {
 			print $"fetching ($source.url)"
-			^curl -fsSL --retry 3 -o $"($file).part" $source.url
+			^curl -fsSL --retry 3 --retry-all-errors -o $"($file).part" $source.url
 			mv -f $"($file).part" $file
 		}
 		let got = open --raw $file | hash sha256

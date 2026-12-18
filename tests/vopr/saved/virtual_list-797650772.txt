@@ -1,0 +1,48 @@
+# virtual_list seed=797650772 platform=Linux size=420,400 motion=0 forced=false
+App value=439667 burst=1 step=7
+App value=874795 burst=1 step=9
+App value=395938 burst=1 step=13
+App value=722777 step=19
+App value=362732 step=31
+App value=799108 step=32
+App value=387692 burst=1 step=38
+App value=124028 step=39
+App value=699680 burst=1 step=46
+Key key=Tab step=47
+App value=881191 burst=1 step=58
+App value=863674 burst=1 step=60
+Wheel role=Button label="Open 102" at=22,52 by=0,310 step=61
+App value=919339 step=63
+App value=255155 burst=1 step=68
+App value=210992 burst=1 step=72
+App value=220804 burst=1 step=82
+App value=9834 step=86
+App value=904928 burst=1 step=88
+App value=933887 burst=1 step=106
+App value=725689 burst=1 step=108
+App value=670050 burst=1 step=111
+App value=513428 burst=1 step=113
+Resize by=311,482 burst=1 step=122
+App value=56601 burst=1 step=129
+A11y_Press role=Button label="Top" at=43,53 step=144
+App value=368393 burst=1 step=154
+App value=73714 burst=1 step=158
+App value=567696 burst=1 step=166
+App value=889003 step=169
+Resize by=425,516 burst=1 step=170
+App value=340968 burst=1 step=174
+App value=939838 burst=1 step=175
+App value=494375 burst=1 step=181
+App value=49351 step=182
+Press role=Button label="Open 199" at=70,19 burst=1 step=185
+Cancel burst=1 step=194
+Key key=Down step=196
+App value=528743 burst=1 step=197
+App value=130257 burst=1 step=198
+App value=1039833 step=199
+App value=762441 step=203
+App value=879333 burst=1 step=204
+Key key=Page_Up burst=1 step=206
+Press role=Scroll_Bar label="" at=65,16 burst=1 step=207
+Move role=Scroll_Bar label="" at=73,17 step=211
+Move role=Button label="Open 20" at=65,54 step=212

@@ -328,11 +328,10 @@ chat_sync :: proc(run: ^Run) {
 	same_stick := fast_thread.stick == slow_thread.stick
 	if same_size && same_stick && !at_end && !bar_behind do return
 
-	slow_thread.stick = fast_thread.stick
-
 	count(run, "sizes caught up")
 	fast(run).harness.ui.full_next = true
 	world_frame(run, fast(run))
+	slow_thread.stick = fast_thread.stick
 	scroll_follow(run)
 }
 

@@ -1,0 +1,6 @@
+# table seed=797646871 platform=Linux size=620,460 motion=0 forced=false
+App value=7195 step=124
+Resize by=705,347 step=131
+Press at=321,98 step=134
+Release at=89,52 step=142
+Click role=Row label="kilo 10" at=36,19 step=147

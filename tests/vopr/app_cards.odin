@@ -89,7 +89,7 @@ Cards_State :: struct {
 Cards_Model :: struct {
 	picked:  string,
 	blocked: bool,
-	// The card picked before a click the veil held back.
+	missed:  bool,
 	before:  string,
 	removed: string,
 }
@@ -425,11 +425,18 @@ cards_predict :: proc(run: ^Run, action: Action, effect: Effect) {
 		if state.busy_until < world.harness.time + 0.1 do return
 
 		model.blocked = true
+		count(run, "picks blocked")
+	} else if pointer {
+		// A turned card can leave part of its clipped accessibility bounds empty.
+		ui := &world.harness.ui
+		local := dui.local_point(ui, clicked.id, effect.pos)
+		model.missed = !rect_has(dui.rect_of(ui, clicked.id), local)
+	}
+	if model.blocked || model.missed {
 		// The slow copy has the cards out of view too.
 		for card in cards_shown(slow(run)) {
 			if .Selected in card.states do model.before = strings.clone(card.label)
 		}
-		count(run, "picks blocked")
 		return
 	}
 	model.picked = strings.clone(clicked.label)
@@ -447,7 +454,7 @@ cards_check :: proc(run: ^Run, world: ^World) {
 	if model.picked != "" {
 		wanted = model.picked
 		has_wanted = true
-	} else if model.blocked {
+	} else if model.blocked || model.missed {
 		wanted = model.before
 		has_wanted = true
 	}

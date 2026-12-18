@@ -1,0 +1,22 @@
+# cards seed=797655983 platform=Mac size=640,500 motion=1 forced=false
+Click role=Checkbox label="Three columns" at=34,25 burst=1 step=4
+App value=813480 step=17
+Click role=Button label="Shuffle" at=30,77 step=19
+Click role=Button label="Add card" at=44,82 step=26
+App value=949290 step=28
+A11y_Press role=Checkbox label="Three columns" at=53,35 step=31
+A11y_Press role=Button label="Add card" at=34,51 step=40
+App value=856661 step=49
+A11y_Press role=Button label="Add card" at=34,75 step=56
+App value=28097 step=62
+Click role=Button label="Add card" at=46,22 step=65
+Click role=Button label="Sort by name" at=19,33 step=67
+Click role=Checkbox label="Three columns" at=44,21 burst=1 step=68
+Click role=Button label="Add card" at=52,17 step=73
+Click role=Checkbox label="Three columns" at=61,45 step=100
+Resize by=554,283 step=108
+Click role=Button label="Shuffle" at=39,25 step=123
+Wheel at=480,193 by=0,-95 step=124
+Key key=Enter step=132
+Wait ms=2400 step=146
+Click role=Button label="Lagoon 12" at=19,82 step=147

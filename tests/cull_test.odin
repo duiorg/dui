@@ -312,3 +312,37 @@ cull_sideways_scroll_brings_cards_back :: proc(t: ^testing.T) {
 		}
 	}
 }
+
+@(test)
+cull_remeasured_row_keeps_scroll_offset :: proc(t: ^testing.T) {
+	moved := false
+	harness: dt.Harness
+	dt.start(&harness, proc(ui: ^dui.UI, data: rawptr) {
+		moved := (^bool)(data)^
+		if dui.scroll(ui, {width = dui.grow(), height = dui.fixed(200), role = .Scroll_Area, label = "List"}) {
+			if dui.column(ui, {width = dui.grow()}) {
+				rows := [2]dui.Box {
+					{key = 1, width = dui.grow(), height = dui.fixed(20)},
+					{key = 2, width = dui.grow(), height = dui.fixed(800)},
+				}
+				if moved {
+					rows[0].height = dui.fixed(40)
+					rows[1].height = dui.fixed(780)
+					rows[0], rows[1] = rows[1], rows[0]
+				}
+				for row in rows {
+					if dui.box(ui, row) {}
+				}
+			}
+		}
+	}, &moved)
+	defer dt.stop(&harness)
+
+	area := dt.find(&harness, .Scroll_Area, "List")
+	dt.wheel(&harness, dt.center(area), {0, -1000})
+	scroll := dui.scroll_state(&harness.ui, area.id)
+	testing.expect_value(t, scroll.offset.y, 620)
+	moved = true
+	dt.advance(&harness, 0.1)
+	testing.expect_value(t, scroll.offset.y, 620)
+}
