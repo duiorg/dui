@@ -79,16 +79,16 @@ def main [
 		| where {|item| ($filters | is-empty) or ($filters | any {|filter| $item.id | str starts-with $filter }) }
 		| where {|item|
 			let steps = $item.steps? | default ""
-			$using == null
-				or ($steps
-					| split row ";"
-					| any {|step|
-						let name = $step
-							| str trim
-							| split row ":"
-							| first
-						$name == $using
-					})
+			let uses = $steps
+				| split row ";"
+				| any {|step|
+					let name = $step
+						| str trim
+						| split row ":"
+						| first
+					$name == $using
+				}
+			$using == null or $uses
 		}
 	let picked = if $shard == null {
 		$picked
@@ -760,9 +760,11 @@ def run-one [out: string, item: record, clock: string, bin: string, --served: re
 # Steps about the process itself, which a shared process can't give each test: it quits, relaunches
 # or is counted, or keeps OS state past the test (AX observers, panels, opened documents).
 def servable [item: record]: nothing -> bool {
-	$item.clock? != "real"
+	(
+		$item.clock? != "real"
 		and $item.steps !~ '(^|;)\s*(relaunch|kill|expect-app|expect-processes|expect-clip-persisted|ax-watch|open-file|open-url|system|panel|panel-pick)(:|;|$)'
 		and $item.steps !~ "[\t\n]"
+	)
 }
 
 # Packs servable tests by mode into balanced cross-app batches so each worker process loads

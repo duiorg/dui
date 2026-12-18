@@ -37,7 +37,7 @@ export def build-apps []: nothing -> string {
 	let dui_flags = $env.DUI? | default $"-collection:libs=($libs)"
 	let flags = $dui_flags | split row " "
 	let odin_flags = [
-		"-out:($temp_bin)"
+		$"-out:($temp_bin)"
 		"-vet"
 		"-o:speed"
 		"-use-separate-modules"

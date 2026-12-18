@@ -9,7 +9,7 @@
 # What an app needs in dui/ to build on each platform. Windows takes the SPIR-V shaders too, for
 # Vulkan.
 const PLATFORMS = [
-	[name files]
+	[name files];
 	[macos-arm64 [libdui_darwin_arm64.a gpu.metal]]
 	[linux-amd64 [libdui_linux_amd64.a gpu.vert.spv gpu.frag.spv]]
 	[linux-arm64 [libdui_linux_arm64.a gpu.vert.spv gpu.frag.spv]]
@@ -22,9 +22,11 @@ def main [--version: string, --all, --no-zip] {
 	let checked = $PLATFORMS | each {|platform|
 		let missing = $platform.files | where { not ($"dui/($in)" | path exists) }
 		let stale = $platform.files | where {
-			($in | str ends-with .spv)
+			(
+				($in | str ends-with .spv)
 				and ($in not-in $missing)
 				and ((ls $"dui/($in)").0.modified < $shader_time)
+			)
 		}
 		let why = if ($missing | is-not-empty) {
 			let names = $missing | each { $'dui/($in)' } | str join ', '
