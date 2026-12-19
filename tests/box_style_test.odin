@@ -157,3 +157,33 @@ box_border_above_children :: proc(t: ^testing.T) {
 	testing.expect_value(t, rects[0].color, BS_RED)
 	testing.expect_value(t, rects[0].border, BS_INK)
 }
+
+// No label or other cold field, so the box has no Node_Extra.
+bs_plain_border_above_app :: proc(ui: ^dui.UI, _: rawptr) {
+	box := dui.Box {
+		width        = dui.fixed(100),
+		height       = dui.fixed(60),
+		fill         = BS_RED,
+		border       = BS_INK,
+		border_width = 3,
+		border_above = true,
+	}
+	if dui.box(ui, box) {
+		_ = dui.leaf(ui, {width = dui.fixed(20), height = dui.fixed(20), fill = BS_CHILD})
+	}
+}
+
+@(test)
+box_border_above_without_extras :: proc(t: ^testing.T) {
+	harness: dt.Harness
+	dt.start(&harness, bs_plain_border_above_app, nil)
+	defer dt.stop(&harness)
+
+	rects := bs_rects(&harness)
+	testing.expect_value(t, len(rects), 3)
+	if len(rects) != 3 do return
+
+	testing.expect_value(t, rects[0].color, BS_RED)
+	testing.expect_value(t, rects[1].color, BS_CHILD)
+	testing.expect_value(t, rects[2].border, BS_INK)
+}
