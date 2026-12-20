@@ -1,0 +1,4 @@
+# random seed=797701133 platform=Linux size=420,360 motion=1 forced=false
+App text="add 6 -1 range_slider" burst=1 step=87
+A11y_Press role=Slider label="Maximum" at=79,51 step=138
+Resize by=469,283 step=148

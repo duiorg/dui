@@ -1,0 +1,6 @@
+# random seed=797705895 platform=Mac size=420,360 motion=1 forced=false
+App text="add 4 -1 popover" step=45
+Click role=Button label="Label" at=39,31 step=55
+Key key=Space step=62
+App text="add 6 4 text_area" step=63
+Key key=Enter step=67

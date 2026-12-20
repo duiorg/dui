@@ -1,0 +1,4 @@
+# random seed=151 platform=Linux size=420,360 motion=1 forced=false
+App text="add 0 -1 long" burst=1 step=1
+App text="add 1 0 tabs" burst=1 step=3
+App text="set 1 options.order.2 15" step=74

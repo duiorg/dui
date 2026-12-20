@@ -112,6 +112,11 @@ command_hash :: proc(start: u64, command: ^dui.Command) -> u64 {
 
 // Runs a frame nothing asked for; the strings of the one before live until the next.
 check_idle :: proc(run: ^Run, world: ^World, name: string) {
+	if run.scenario.solo {
+		solo_idle(run, world, name)
+		return
+	}
+
 	before := shown_of(world)
 	// Known gap: a list keeps the focused row built by its index, so with rows added or taken out
 	// above it, focus out of view is lost, and comes back if the row does within a few frames.
@@ -892,6 +897,11 @@ check_unseen_move :: proc(run: ^Run, world: ^World) {
 	due := harness.out.wake_at > 0 && harness.time + WAKE_SLACK >= harness.out.wake_at
 	due ||= harness.out.next_frame
 	unseen := !due && dui.pointer_move_unseen(&harness.ui)
+	if unseen && run.scenario.solo {
+		solo_idle(run, world, "a skipped pointer move changes nothing")
+		return
+	}
+
 	before := shown_of(world)
 	world_frame(run, world)
 	if unseen {

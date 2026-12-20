@@ -1,0 +1,6 @@
+# random seed=1 platform=Mac size=420,360 motion=1 forced=false
+App text="add 0 -1 box" burst=1
+App text="add 1 0 text" burst=1
+App text="set 0 box.padding.left -200" burst=1
+App text="set 0 box.padding.top -200"
+Wait ms=50

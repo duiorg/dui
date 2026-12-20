@@ -1,0 +1,6 @@
+# random seed=1 platform=Mac size=420,360 motion=1 forced=false
+App text="add 0 -1 color_well"
+Click role=Button label="" at=50,50
+Wait ms=300
+App text="set 0 options.disabled true"
+Click role=Slider label="Hue" at=74,50

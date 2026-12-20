@@ -1,0 +1,9 @@
+# random seed=261 platform=Linux size=420,360 motion=1 forced=false
+App text="add 0 -1 long" burst=1 step=1
+App text="add 1 0 radio_group" burst=1 step=3
+App text="add 3 -1 reorder" burst=1 step=11
+App text="add 6 3 reorder_item" burst=1 step=19
+App text="add 7 6 scroll" burst=1 step=20
+App text="add 8 7 tween" burst=1 step=23
+Press role=Radio label="Two" at=52,50 step=34
+App text="set 1 options.disabled true" burst=1 step=39

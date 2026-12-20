@@ -1,0 +1,4 @@
+# random seed=330 platform=Mac size=420,360 motion=1 forced=false
+App text="add 13 -1 column" burst=1 step=80
+App text="add 14 13 search_field" burst=1 step=101
+App text="set 13 box.fill_min 1e-30" step=128

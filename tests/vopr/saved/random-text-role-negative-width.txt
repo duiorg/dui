@@ -1,0 +1,5 @@
+# random seed=797693378 platform=Windows size=420,360 motion=1 forced=false
+App text="add 0 -1 text" burst=1 step=1
+App text="set 0 options.role_name Two words" burst=1 step=3
+App text="set 0 options.width.kind Fixed" burst=1 step=99
+App text="set 0 options.width.value -200" step=100

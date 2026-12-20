@@ -79,12 +79,16 @@ world_frame :: proc(run: ^Run, world: ^World) {
 		for message in harness.out.announce {
 			append(&world.announced, strings.clone(message.text, run.allocator))
 		}
-		check_output(run, world)
+		if !run.scenario.solo do check_output(run, world)
 		if run.failed do return
 		catching_up := ui.reruns > 0 && harness.out.next_frame
 		if !harness.out.rerun && !catching_up do break
 	}
 	harness.frames += 1
+	if run.scenario.solo {
+		solo_settles(run, world)
+		return
+	}
 
 	check(
 		run,

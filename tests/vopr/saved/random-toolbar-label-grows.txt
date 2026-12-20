@@ -1,0 +1,12 @@
+# random seed=797694241 platform=Mac size=420,360 motion=1 forced=false
+App text="add 0 -1 toolbar" burst=1 step=1
+App text="add 2 0 toolbar_button" burst=1 step=11
+App text="add 4 0 toolbar_button" burst=1 step=33
+App text="set 4 options.icon Chevron_Left" burst=1 step=35
+App text="add 5 0 toolbar_toggle" burst=1 step=48
+App text="add 20 0 toolbar_button" burst=1 step=368
+App text="set 20 options.icon Chevron_Up" burst=1 step=369
+App text="set 22 options.disabled.1 true" step=386
+App text="add 23 0 toolbar_toggle" burst=1 step=387
+App text="set 23 options.icon Grip" burst=1 step=389
+App text="set 23 label Two words" step=390

@@ -1,0 +1,5 @@
+# random seed=1 platform=Mac size=420,360 motion=1 forced=false
+App text="add 0 -1 breadcrumb" burst=1
+App text="set 0 labels.0 a name that is too long to fit in most of the places it goes" burst=1
+App text="set 0 labels.1 a name that is too long to fit in most of the places it goes"
+Wait ms=50

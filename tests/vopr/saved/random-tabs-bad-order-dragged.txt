@@ -1,0 +1,8 @@
+# random seed=1 platform=Mac size=420,360 motion=1 forced=false
+App text="add 0 -1 rows" burst=1
+App text="add 2 0 tabs" burst=1
+App text="set 2 options.closed.to 3" burst=1
+App text="set 2 options.order.1 1" burst=1
+App text="set 2 options.order.2 15"
+Press role=Tab label="Two" at=48,25 burst=1
+Move role=Button label="Close Three" at=31,24

@@ -30,4 +30,5 @@ SCENARIOS := []^Scenario {
 	&RICH,
 	&TABS,
 	&PICKERS,
+	&RANDOM,
 }

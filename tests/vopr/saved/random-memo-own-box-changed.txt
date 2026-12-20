@@ -1,0 +1,8 @@
+# random seed=797701374 platform=Linux size=420,360 motion=1 forced=false
+App text="add 16 -1 reorder" burst=1 step=152
+App text="add 17 16 reorder_item" burst=1 step=154
+App text="add 29 17 memo" burst=1 step=307
+App text="add 30 29 kbd" burst=1 step=317
+Type text="1" step=338
+App text="set 29 box.gradient.count 2" burst=1 step=339
+App text="set 29 box.gradient.stops.1.color.3 255" step=350

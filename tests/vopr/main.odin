@@ -59,6 +59,9 @@ main :: proc() {
 		child_record(args[1:])
 	case "--replay":
 		child_replay(args[1:])
+	case "--pictures":
+		shot_path = strings.trim_suffix(args[1], ".txt")
+		child_replay(args[1:])
 	case "soak":
 		os.exit(soak(args[1:]))
 	case "digest":
@@ -66,7 +69,7 @@ main :: proc() {
 	case "--digest", "--digest-builds", "--digest-text":
 		digest_child(args)
 	case:
-		os.exit(one(args))
+		os.exit(seed_or_file_run(args))
 	}
 }
 
@@ -139,7 +142,8 @@ seed_run :: proc(
 	defer free(run)
 	run_start(run, config, record)
 	report_and_exit(run)
-	for _ in 0 ..< steps {
+	// Edits built together with the next one take no step of their own.
+	for taken := 0; taken < steps; {
 		sync.atomic_add(&progress, 1)
 		action := action_next(run)
 		// The label lives in the frame that showed it.
@@ -148,6 +152,7 @@ seed_run :: proc(
 		append(actions, action)
 		if verbose do say("%4d  %s", run.step, action_string(action))
 		run_step(run, action)
+		if !run.unbuilt do taken += 1
 		report_and_exit(run)
 	}
 	run.record = nil
@@ -364,6 +369,8 @@ Child_Result :: struct {
 	detail:  string,
 	counts:  map[string]int,
 	digest:  string,
+	// Files with what it showed before and after the frame that broke a rule.
+	shots:   [dynamic]string,
 }
 
 child_run :: proc(args: []string) -> Child_Result {
@@ -400,6 +407,8 @@ child_run :: proc(args: []string) -> Child_Result {
 			result.detail = rest
 		case "digest":
 			result.digest = rest
+		case "picture":
+			append(&result.shots, rest)
 		case "count":
 			name_at := strings.index_byte(rest, ' ')
 			amount, _ := strconv.parse_int(rest[:name_at])
@@ -435,7 +444,9 @@ process_run :: proc(
 	out_read, out_write := os.pipe() or_return
 	defer os.close(out_read)
 
-	process, start_err := os.process_start({command = command, stdout = out_write, stderr = errors})
+	process, start_err := os.process_start(
+		{command = command, stdout = out_write, stderr = errors},
+	)
 	os.close(out_write)
 	if start_err != nil do return {}, nil, nil, start_err
 
@@ -666,7 +677,7 @@ saved_jobs :: proc() -> [dynamic]Job {
 	for file in saved {
 		if strings.has_suffix(file.name, ".txt") do append(&files, file)
 	}
-	slice.sort_by(files[:], proc(a, b: os.File_Info) -> bool { return a.size > b.size })
+	slice.sort_by(files[:], proc(a, b: os.File_Info) -> bool {return a.size > b.size})
 	groups := make([][dynamic]string, (len(files) + SAVED_CHUNK - 1) / SAVED_CHUNK)
 	for file, i in files {
 		append(&groups[i % len(groups)], file.fullpath)
@@ -699,7 +710,9 @@ fixed_run :: proc() -> int {
 	jobs := a11y_off_jobs()
 	off_count := len(jobs)
 	for scenario in SCENARIOS {
-		for first := 1; first <= SEEDS; first += CHUNK {
+		seeds := SEEDS
+		if scenario.seeds > 0 do seeds = scenario.seeds
+		for first := 1; first <= seeds; first += CHUNK {
 			// Once an app is enough to tell whether anything but the seed decides what happens.
 			job := job_seeds(scenario, first, CHUNK, scenario_steps(scenario), first == 1)
 			append(&jobs, job)
@@ -713,6 +726,11 @@ fixed_run :: proc() -> int {
 	}
 
 	failures := 0
+	widgets_init()
+	for name in widgets_missing() {
+		failures += 1
+		fmt.printfln("FAIL dui.%s has no line in tests/vopr/random_widgets.odin", name)
+	}
 	totals: map[^Scenario]map[string]int
 	all_jobs: [dynamic]Job
 	for len(jobs) > 0 {
@@ -798,16 +816,16 @@ failure_report :: proc(job: Job) {
 // New seeds handed out to the cores as each comes free, each app in turn, until time is up.
 soak :: proc(args: []string) -> int {
 	Soak :: struct {
-		mutex:      sync.Mutex,
-		reporting:  sync.Mutex,
-		only:       ^Scenario,
-		seconds:    f64,
-		started:    time.Tick,
-		printed:    time.Tick,
-		next_seed:  int,
-		next_app:   int,
-		failures:   int,
-		totals:     map[string]int,
+		mutex:     sync.Mutex,
+		reporting: sync.Mutex,
+		only:      ^Scenario,
+		seconds:   f64,
+		started:   time.Tick,
+		printed:   time.Tick,
+		next_seed: int,
+		next_app:  int,
+		failures:  int,
+		totals:    map[string]int,
 	}
 	soak_state := Soak {
 		started = time.tick_now(),
@@ -878,7 +896,11 @@ soak :: proc(args: []string) -> int {
 	}
 	workers := make([dynamic]^thread.Thread)
 	for _ in 0 ..< worker_count() {
-		worker := thread.create_and_start_with_poly_data(&soak_state, work, runtime.default_context())
+		worker := thread.create_and_start_with_poly_data(
+			&soak_state,
+			work,
+			runtime.default_context(),
+		)
 		append(&workers, worker)
 	}
 	for worker in workers {
@@ -890,14 +912,15 @@ soak :: proc(args: []string) -> int {
 	return 0
 }
 
-one :: proc(args: []string) -> int {
+seed_or_file_run :: proc(args: []string) -> int {
 	if strings.has_suffix(args[0], ".txt") {
-		result := child_run({"--replay", args[0]})
+		result := child_run({"--pictures", args[0]})
 		if result.ok {
 			fmt.println("passes")
 			return 0
 		}
 		fmt.printfln("FAIL %s\n     %s", result.failure, result.detail)
+		for shot in result.shots do fmt.printfln("     %s", shot)
 		return 1
 	}
 
@@ -907,8 +930,10 @@ one :: proc(args: []string) -> int {
 		for known in SCENARIOS do fmt.eprintfln("  %s", known.name)
 		return 2
 	}
+
 	seed := int(time.time_to_unix(time.now())) % 1_000_000_000
 	if len(args) > 1 do seed = int_arg(args[1])
+
 	steps := scenario_steps(scenario)
 	if len(args) > 2 do steps = int_arg(args[2])
 
@@ -992,5 +1017,6 @@ reduce :: proc(scenario: ^Scenario, failed: Child_Result, steps: int) {
 	fmt.printfln("     reduced from %d to %d actions, in %s:", recorded, len(kept), path)
 	for line in kept do fmt.printfln("       %s", line)
 	fmt.printfln("     %s", last.detail)
+	for shot in child_run({"--pictures", path}).shots do fmt.printfln("     %s", shot)
 	fmt.printfln("     once fixed, keep it: move that file to %s", SAVED_DIR)
 }

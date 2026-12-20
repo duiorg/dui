@@ -1,0 +1,5 @@
+# random seed=797693452 platform=Linux size=420,360 motion=1 forced=false
+App text="add 12 -1 grid" burst=1 step=188
+App text="add 13 12 scroll" burst=1 step=201
+App text="set 13 box.padding.bottom -1e+08" burst=1 step=203
+App text="add 14 13 card" burst=1 step=207

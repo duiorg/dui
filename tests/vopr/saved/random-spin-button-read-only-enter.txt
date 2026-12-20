@@ -1,0 +1,7 @@
+# random seed=797698976 platform=Windows size=420,360 motion=1 forced=false
+App text="add 0 -1 spin_button" burst=1 step=1
+Click role=Spin_Button label="" at=59,16 value=2 step=31
+App text="set 0 options.min 0.001" burst=1 step=32
+App text="set 0 options.read_only true" step=35
+Click role=Menu_Item label="Select All" at=36,77 step=36
+Key key=Enter step=57

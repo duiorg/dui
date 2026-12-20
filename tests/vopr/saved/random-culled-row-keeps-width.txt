@@ -1,0 +1,5 @@
+# random seed=797703385 platform=Mac size=420,360 motion=1 forced=false
+App text="add 7 -1 long" burst=1 step=86
+App text="set 7 box.dir Row" burst=1 step=87
+App text="set 7 box.width.kind Fixed" burst=1 step=90
+App text="set 7 box.width.value 900" burst=1 step=91

@@ -1,0 +1,5 @@
+# random seed=797700813 platform=Mac size=420,360 motion=1 forced=false
+App text="add 1 -1 column" burst=1 step=22
+App text="add 3 1 kbd" burst=1 step=80
+App text="set 1 box.columns.0.kind Fixed" burst=1 step=107
+App text="set 1 box.columns.0.value -1e+08" burst=1 step=108

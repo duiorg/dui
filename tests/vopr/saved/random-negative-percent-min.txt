@@ -1,0 +1,4 @@
+# random seed=797693958 platform=Windows size=420,360 motion=1 forced=true
+App text="add 8 -1 floating_panel" step=56
+App text="set 8 options.width.min -200" step=59
+App text="set 8 options.width.kind Percent" burst=1 step=75

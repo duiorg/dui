@@ -265,3 +265,25 @@ text_divider_icon_styles :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, seen, [4]bool{true, true, true, true})
 }
+
+// The card is as wide as its toolbar, so the buttons fit with no room to spare.
+toolbar_fitting_app :: proc(ui: ^dui.UI, _: rawptr) {
+	if dui.card(ui) {
+		if dui.toolbar(ui) {
+			dui.toolbar_button(ui, "Cut")
+			dui.toolbar_button(ui, "Copy")
+		}
+	}
+}
+
+@(test)
+toolbar_that_fits_exactly_keeps_its_buttons :: proc(t: ^testing.T) {
+	harness: dt.Harness
+	dt.start(&harness, toolbar_fitting_app, nil, {420, 360})
+	defer dt.stop(&harness)
+
+	for _ in 0 ..< 3 do dt.frame(&harness)
+	testing.expect(t, dt.has(&harness, dui.Role.Button, "Cut"))
+	testing.expect(t, dt.has(&harness, dui.Role.Button, "Copy"))
+	testing.expect(t, !dt.has(&harness, dui.Role.Button, "»"))
+}

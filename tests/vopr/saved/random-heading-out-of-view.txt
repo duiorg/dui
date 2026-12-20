@@ -1,0 +1,5 @@
+# random seed=1 platform=Mac size=420,360 motion=1 forced=false
+App text="add 0 -1 long" burst=1
+App text="add 1 -1 rich_text" burst=1
+App text="add 2 -1 heading"
+Wait ms=50

@@ -1,0 +1,5 @@
+# random seed=1 platform=Mac size=420,360 motion=1 forced=false
+App text="add 5 -1 memo" burst=1
+App text="add 8 5 toolbar" burst=1
+App text="add 10 8 toolbar_toggle"
+Wait ms=50

@@ -1,0 +1,6 @@
+# random seed=18 platform=Windows size=420,360 motion=1 forced=false
+App text="add 0 -1 long" burst=1 step=1
+App text="set 0 at 0" burst=1 step=2
+App text="add 2 0 memo" burst=1 step=11
+App text="set 2 box.width.kind Percent" burst=1 step=12
+App text="add 5 2 long" step=127

@@ -1,0 +1,7 @@
+# random seed=797693889 platform=Mac size=420,360 motion=1 forced=false
+App text="add 6 -1 toolbar" burst=1 step=33
+App text="add 7 6 toolbar_toggle" burst=1 step=35
+App text="add 11 6 toolbar_separator" step=82
+App text="set 6 options.vertical true" burst=1 step=87
+App text="set 6 options.window true" step=88
+App text="reset 6 options" step=89

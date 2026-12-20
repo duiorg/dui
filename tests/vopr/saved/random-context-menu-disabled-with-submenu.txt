@@ -1,0 +1,9 @@
+# random seed=9990 platform=Mac size=420,360 motion=1 forced=false
+App text="add 0 -1 context_menu" burst=1 step=1
+App text="add 4 0 submenu" burst=1 step=6
+Click role=Button label="Label" at=45,25 step=48
+Key key=Menu step=65
+Click role=Menu_Item label="Label" at=17,78 step=66
+App text="set 0 options.disabled true" step=70
+App text="reset 0 options.disabled" step=74
+Key key=Menu step=79

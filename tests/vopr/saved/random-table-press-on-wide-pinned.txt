@@ -1,0 +1,9 @@
+# random seed=797705241 platform=Linux size=420,360 motion=1 forced=false
+App text="add 7 -1 table" burst=1 step=96
+App text="set 7 columns.0.width 900" burst=1 step=128
+App text="set 7 columns.0.pinned true" burst=1 step=129
+App text="set 7 options.mode Cells" step=150
+Click role=Grid_Cell label="cell" at=65,59 step=157
+Click role=Grid_Cell label="cell" at=57,74 value=2 step=181
+Press role=Grid_Cell label="cell" at=64,21 burst=1 step=183
+Wheel role=Grid_Cell label="cell" nth=2 at=61,34 by=0,71 value=1 step=184

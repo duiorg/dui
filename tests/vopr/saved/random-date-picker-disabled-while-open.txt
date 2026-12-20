@@ -1,0 +1,8 @@
+# random seed=1 platform=Mac size=420,360 motion=1 forced=false
+App text="add 0 -1 date_range_picker" burst=1
+App text="set 0 options.placeholder a"
+Click role=Button label="a" at=50,50
+Wait ms=300
+Click role=Grid_Cell label="14" at=50,50
+App text="set 0 options.disabled true"
+Click role=Grid_Cell label="22" at=50,50

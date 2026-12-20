@@ -1,0 +1,5 @@
+# random seed=797700061 platform=Windows size=420,360 motion=1 forced=false
+App text="add 0 -1 long" burst=1 step=1
+App text="add 28 -1 row" burst=1 step=360
+App text="set 28 box.width.kind Fixed" burst=1 step=363
+App text="set 28 box.width.value -200" burst=1 step=364

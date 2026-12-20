@@ -1,0 +1,10 @@
+# random seed=797694311 platform=Mac size=420,360 motion=1 forced=false
+App text="add 5 -1 toolbar" burst=1 step=39
+App text="add 6 5 toolbar_toggle" burst=1 step=46
+App text="add 7 5 toolbar_toggle" burst=1 step=50
+App text="add 8 5 toolbar_toggle" burst=1 step=53
+App text="add 9 5 toolbar_toggle" burst=1 step=55
+App text="set 9 options.icon Close" burst=1 step=57
+App text="add 10 5 toolbar_toggle" burst=1 step=62
+App text="add 24 5 toolbar_toggle" burst=1 step=165
+App text="set 24 options.disabled true" step=166

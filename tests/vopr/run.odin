@@ -29,6 +29,11 @@ Scenario :: struct {
 	size:     [2]int,
 	// Steps of one seed in the fixed run; 0 is STEPS.
 	steps:    int,
+	// Seeds in the fixed run; 0 is SEEDS.
+	seeds:    int,
+	// One copy runs, not two (solo.odin), and App actions in a burst are built together with the
+	// one after them.
+	solo:     bool,
 	// How fast animations run; 0 is off.
 	motion:   int,
 	// How often each kind of action comes up, before the seed skews it.
@@ -78,6 +83,12 @@ Run :: struct {
 	press:     dui.Id,
 	down:      bool,
 	blurred:   bool,
+	// In a solo run: the last action was an edit that no frame has shown yet.
+	unbuilt:   bool,
+	// The app has passed a value no real one would, so only a crash or a hang counts.
+	extreme:   bool,
+	// Frames in a row that dui gave up on.
+	gave_up:   int,
 	failed:    bool,
 	failure:   string,
 	detail:    string,
@@ -124,18 +135,23 @@ run_start :: proc(run: ^Run, config: Config, record: ^os.File = nil) {
 	run.swarm = swarm_pick(run)
 	current_run = run
 
-	for &world, i in run.worlds {
+	for &world, i in worlds_live(run) {
 		world_start(run, &world, i == 1)
 	}
 	if run.scenario.model != nil {
 		context.allocator = run.allocator
 		run.model = run.scenario.model(run)
 	}
-	check_step(run)
+	if !run.scenario.solo do check_step(run)
+}
+
+worlds_live :: proc(run: ^Run) -> []World {
+	if run.scenario.solo do return run.worlds[:1]
+	return run.worlds[:]
 }
 
 run_stop :: proc(run: ^Run) {
-	for &world in run.worlds {
+	for &world in worlds_live(run) {
 		world_stop(&world)
 	}
 	virtual.arena_destroy(&run.arena)
@@ -152,6 +168,12 @@ run_step :: proc(run: ^Run, action: Action) {
 		_, _ = os.write_string(run.record, line)
 	}
 	run.last = action
+	if run.scenario.solo {
+		solo_step(run, action)
+		run.step += 1
+		free_all(context.temp_allocator)
+		return
+	}
 
 	if action.kind == .Click {
 		// Far enough from the last one not to be a double click.
@@ -216,6 +238,11 @@ frames_even :: proc(run: ^Run) {
 
 // Lets go of everything and waits: whatever was going on must come to rest by itself.
 run_settle :: proc(run: ^Run) {
+	if run.scenario.solo {
+		solo_end(run)
+		return
+	}
+
 	run_step(run, {kind = .Cancel})
 	run_step(run, {kind = .Activate})
 	run_step(run, {kind = .Wait, ms = 12_000})
@@ -311,7 +338,6 @@ effect_of :: proc(run: ^Run, action: Action) -> (Effect, bool) {
 	return effect, true
 }
 
-@(private = "file")
 effect_done :: proc(run: ^Run, action: Action, effect: Effect) {
 	#partial switch action.kind {
 	case .Move, .Click:
@@ -375,10 +401,12 @@ perform :: proc(run: ^Run, world: ^World, action: Action, effect: Effect) {
 	case .Click:
 		dui.input_pointer_move(ui, pos)
 		between(run, world, action.burst)
-		dui.input_pointer_button(ui, .Left, true, pos)
+		button := dui.Mouse_Button.Left
+		if action.value == RIGHT_BUTTON do button = .Right
+		dui.input_pointer_button(ui, button, true, pos)
 		between(run, world, action.burst)
 		world_tick(world)
-		dui.input_pointer_button(ui, .Left, false, pos)
+		dui.input_pointer_button(ui, button, false, pos)
 	case .Key:
 		world_tick(world)
 		dui.input_key(ui, action.key, action.mods)

@@ -1,0 +1,7 @@
+# random seed=1 platform=Mac size=420,360 motion=1 forced=false
+App text="add 1 -1 box" burst=1
+App text="add 3 1 color_well"
+Click role=Button label="" at=20,45
+Press role=Slider label="Hue" at=24,33
+App text="set 3 options.disabled true"
+Release at=221,145

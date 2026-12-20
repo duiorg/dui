@@ -1,0 +1,4 @@
+# random seed=1 platform=Mac size=420,360 motion=1 forced=false
+App text="add 0 -1 gap" burst=1
+App text="set 0 size -40"
+Wait ms=50
