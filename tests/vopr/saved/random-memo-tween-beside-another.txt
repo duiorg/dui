@@ -1,0 +1,9 @@
+# random seed=797901218 platform=Windows size=420,360 motion=1 forced=false
+App text="add 6 -1 date_picker" burst=1 step=19
+App text="set 6 options.label Two words" burst=1 step=31
+App text="add 11 -1 memo" burst=1 step=93
+App text="add 19 11 tween" burst=1 step=196
+App text="set 19 color.2 136" burst=1 step=199
+App text="set 19 color.3 255" step=260
+App text="reset 19 color" step=261
+Move role=Button label="Two words" at=30,68 step=263

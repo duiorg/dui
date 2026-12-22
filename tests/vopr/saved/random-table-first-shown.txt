@@ -1,0 +1,6 @@
+# random seed=797902386 platform=Windows size=420,360 motion=1 forced=false
+App text="add 7 -1 card" burst=1 step=54
+App text="set 7 box.fill_min 900" burst=1 step=60
+App text="add 8 7 table" burst=1 step=77
+App text="set 8 columns.1.width 13.3" burst=1 step=83
+App text="set 8 options.mode Cells" step=84

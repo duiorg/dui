@@ -1,0 +1,4 @@
+# random seed=797900519 platform=Mac size=420,360 motion=1 forced=false
+App text="add 0 -1 long" burst=1 step=1
+App text="add 9 0 breadcrumb" burst=1 step=102
+App text="set 9 labels.0 Two words" burst=1 step=182

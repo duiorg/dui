@@ -1,0 +1,7 @@
+# random seed=797940968 platform=Mac size=420,360 motion=1 forced=false
+App text="add 4 -1 long" burst=1 step=27
+App text="set 4 box.border.3 255" burst=1 step=35
+App text="set 4 box.border_width 2" burst=1 step=36
+App text="set 4 box.justify Between" step=181
+App text="set 4 box.width.min 260" step=239
+App text="reset 4 box.width" step=240

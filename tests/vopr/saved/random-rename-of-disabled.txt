@@ -1,0 +1,9 @@
+# random seed=797923942 platform=Mac size=420,360 motion=1 forced=false
+App text="add 0 -1 long" burst=1 step=1
+App text="add 1 0 listbox_multi" burst=1 step=3
+App text="set 1 options.renamable true" burst=1 step=10
+App text="add 2 1 option" burst=1 step=12
+App text="add 4 1 option" burst=1 step=19
+Click role=Option label="Label" at=39,63 step=54
+Click role=Option label="Label" at=33,73 step=57
+App text="set 2 options.disabled true" step=58

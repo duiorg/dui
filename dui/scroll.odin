@@ -631,7 +631,8 @@ scroll_finish :: proc(ui: ^UI) {
 		for axis in first_axis ..= 1 {
 			view := previous.rect.h
 			if axis == 0 do view = previous.rect.w
-			if scroll_state.content[axis] <= view + 1 {
+			// By the size bars_stale goes by, which isn't snapped to pixels.
+			if scroll_state.content[axis] <= scroll_state.view[axis] + 1 {
 				// No bar is a hidden one: one that comes back is new, and takes no press at once.
 				if scroll_state.bar_hidden[axis] == 0 do scroll_state.bar_hidden[axis] = ui.time
 				continue
@@ -1623,9 +1624,14 @@ after_layout :: proc(ui: ^UI) {
 		}
 	}
 
+	from_layer := .Layer in node.flags
 	parent_idx := node.parent
 	for parent_idx >= 0 {
+		// A layer goes where its anchor is: scrolling what it was declared in only moves it along.
+		if from_layer do break
+
 		parent := &ui.nodes[parent_idx]
+		from_layer = .Layer in parent.flags
 		if .Scroll_X in parent.flags {
 			scroll_state := scroll_state(ui, parent.id)
 			if scroll_state != nil {

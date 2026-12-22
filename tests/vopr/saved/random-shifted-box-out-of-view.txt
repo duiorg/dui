@@ -1,0 +1,8 @@
+# random seed=797900794 platform=Mac size=420,360 motion=1 forced=false
+App text="add 2 -1 listbox_multi" burst=1 step=8
+App text="add 4 2 option_row" burst=1 step=19
+App text="add 9 4 memo" burst=1 step=77
+App text="set 9 box.translate.1 900" burst=1 step=79
+App text="add 11 9 memo" burst=1 step=98
+App text="set 11 box.transform.rotate 900" burst=1 step=103
+App text="add 13 11 field" burst=1 step=177

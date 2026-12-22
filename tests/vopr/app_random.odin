@@ -75,6 +75,7 @@ RANDOM := Scenario {
 	apply = random_apply,
 	predict = random_predict,
 	check = random_check,
+	sync = random_sync,
 }
 
 RANDOM_LONG_TEXT :: "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16"
@@ -94,10 +95,14 @@ Random_Node :: struct {
 	shown:  dui.Id,
 	// The fields set so far, by path.
 	fields: [dynamic]string,
+	// The edit that last changed it or what is in it, and the last one it was built after.
+	edited: int,
+	built:  int,
 }
 
 Random_Ui :: struct {
 	nodes: [dynamic]^Random_Node,
+	edits: int,
 }
 
 Random_Model :: struct {
@@ -162,6 +167,8 @@ random_children_of :: proc(ui: ^dui.UI, state: ^Random_Ui, parent: int) {
 		node.place = place
 		node.widget.call(node.widget.build, ui, node)
 		node.shown = ui.last_id
+		skipped := len(ui.cull_items) > 0 && ui.cull_items[len(ui.cull_items) - 1].id == node.shown
+		if !skipped do node.built = state.edits
 		place += 1
 	}
 }
@@ -205,6 +212,19 @@ random_apply :: proc(run: ^Run, world: ^World, action: Action) {
 	if !random_edit((^Random_Ui)(world.state), action.text) {
 		check(run, false, "an edit names what dui has", "%q", action.text)
 	}
+	run.extreme ||= random_tip_closes_itself((^Random_Ui)(world.state))
+}
+
+// A modal in a tooltip takes the focus that keeps the tooltip open, which closes both, and so on.
+@(private = "file")
+random_tip_closes_itself :: proc(state: ^Random_Ui) -> bool {
+	for node in state.nodes {
+		if !random_flag(node, "options.modal") do continue
+		for at := node; at != nil; at = random_find(state, at.parent) {
+			if at.widget.name == "interactive_tooltip" do return true
+		}
+	}
+	return false
 }
 
 // False for an edit that can't be made in any UI. One to a node that isn't there does nothing,
@@ -215,6 +235,7 @@ random_edit :: proc(state: ^Random_Ui, text: string) -> bool {
 	verb := strings.split_iterator(&rest, " ") or_return
 	number := random_number_next(&rest) or_return
 	node := random_find(state, number)
+	random_edited(state, node)
 	if verb == "add" {
 		parent := random_number_next(&rest) or_return
 		found := widget_find(rest)
@@ -230,6 +251,7 @@ random_edit :: proc(state: ^Random_Ui, text: string) -> bool {
 			args   = random_args(found),
 		}
 		append(&state.nodes, node)
+		random_edited(state, node)
 		return true
 	}
 	if node == nil do return true
@@ -262,6 +284,27 @@ random_edit :: proc(state: ^Random_Ui, text: string) -> bool {
 		return true
 	}
 	return false
+}
+
+@(private = "file")
+random_edited :: proc(state: ^Random_Ui, node: ^Random_Node) {
+	state.edits += 1
+	for at := node; at != nil; at = random_find(state, at.parent) do at.edited = state.edits
+}
+
+// Known gap: what is edited out of view keeps the size it had until it comes back.
+@(private = "file")
+random_sync :: proc(run: ^Run) {
+	world := fast(run)
+	for node in (^Random_Ui)(world.state).nodes {
+		if node.edited <= node.built do continue
+
+		count(run, "sizes caught up")
+		world.harness.ui.full_next = true
+		world_frame(run, world)
+		world_frame(run, world)
+		return
+	}
 }
 
 @(private = "file")

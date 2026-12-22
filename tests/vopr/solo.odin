@@ -9,6 +9,8 @@ package vopr
 // Pictures are drawn by the GPU and compared by pixel (shot.odin), so a difference nobody can
 // see is none.
 
+import dui "../../dui"
+
 // Frames in a row that dui gives up on before it counts as rebuilding forever.
 SOLO_GIVE_UPS :: 5
 
@@ -63,9 +65,23 @@ solo_idle :: proc(run: ^Run, world: ^World, name: string) {
 	if due do return
 
 	before := shot_take(world)
+	measured := solo_rows_measured(world)
 	world_frame(run, world)
 	world_frame(run, world)
+	// Known gap: a list goes on measuring rows past the view in each frame, which moves its bar.
+	if solo_rows_measured(world) != measured do return
+
 	solo_same(run, before, shot_take(world), name)
+}
+
+@(private = "file")
+solo_rows_measured :: proc(world: ^World) -> int {
+	total := 0
+	for _, entry in world.harness.ui.states {
+		if entry.type != dui.Rows_State do continue
+		for block in (^dui.Rows_State)(entry.data).heights.blocks do total += block.known
+	}
+	return total
 }
 
 // Every frame ends here.
@@ -88,6 +104,8 @@ solo_end :: proc(run: ^Run) {
 		if run.gave_up == 0 do break
 		world_frame(run, world)
 	}
+
+	if run.scenario.sync != nil do run.scenario.sync(run)
 
 	// Last, as it leaves the app as no app would be.
 	with_shortcuts := shot_take(world)

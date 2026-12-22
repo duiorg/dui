@@ -1,0 +1,9 @@
+# random seed=797909348 platform=Mac size=420,360 motion=1 forced=false
+App text="add 0 -1 long" burst=1 step=1
+App text="add 2 0 row" burst=1 step=4
+App text="add 3 2 memo" burst=1 step=10
+App text="add 5 3 layer" burst=1 step=15
+App text="add 6 5 search_field" step=30
+App text="add 10 0 date_picker" step=142
+A11y_Press role=Button label="3/9/2026" at=17,68 step=144
+App text="set 5 options.dismissable true" step=149

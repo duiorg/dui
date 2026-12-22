@@ -1,0 +1,11 @@
+# random seed=797938014 platform=Mac size=420,360 motion=1 forced=false
+App text="add 3 -1 scroll" burst=1 step=9
+App text="add 4 3 listbox_multi" burst=1 step=14
+App text="add 5 4 option_row" burst=1 step=20
+App text="add 8 5 text_area" burst=1 step=29
+App text="add 9 5 search_field" burst=1 step=30
+Click role=Option label="Label" at=30,18 step=94
+Click role=Search_Field label="Search" at=17,61 step=100
+Key key=Menu step=101
+App text="set 5 options.disabled true" step=104
+App text="set 9 options.disabled true" step=105

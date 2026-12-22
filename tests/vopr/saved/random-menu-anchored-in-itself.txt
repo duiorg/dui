@@ -1,0 +1,9 @@
+# random seed=797905415 platform=Linux size=420,360 motion=1 forced=false
+App text="add 3 -1 menu" burst=1 step=41
+App text="add 4 3 menu_item_begin" burst=1 step=42
+App text="add 6 4 dialog" burst=1 step=47
+A11y_Press role=Button label="Label" at=39,26 step=61
+Click role=Button label="Label" nth=1 at=77,69 step=80
+App text="add 8 6 card" burst=1 step=91
+Key key=Left step=140
+App text="set 3 options.anchor @8" step=141

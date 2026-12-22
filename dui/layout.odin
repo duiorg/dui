@@ -309,7 +309,7 @@ measure_w_fresh :: #force_no_inline proc(ui: ^UI, node_idx: i32) {
 	min_size = clamp(min_size + padding, 0, pref)
 	// A scroller clips what it holds, as CSS's overflow does: squeezed, it stays inside its
 	// parent with its bar in view rather than pushing both past the window's edge.
-	if .Scroll_X in node.flags || .Scroll_Y in node.flags do min_size = padding
+	if .Scroll_X in node.flags || .Scroll_Y in node.flags do min_size = clamp(padding, 0, pref)
 
 	if .Has_Bounds not_in node.bits {
 		switch node.width_kind {
@@ -2020,6 +2020,7 @@ layout_layer :: proc(ui: ^UI, layer: Layer) {
 			anchor_rect = node_rect(&ui.nodes[anchor_idx])
 		} else if previous, ok := prev_get(ui, anchor.to); ok {
 			anchor_rect = previous.rect
+			append(&ui.rect_reads, Rect_Read{anchor.to, previous.rect})
 		}
 	}
 

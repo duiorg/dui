@@ -38,7 +38,7 @@ def main [--d3d12] {
 	} else {
 		[]
 	}
-	let gpu = [odin run tests/gpu -vet -out:build/windows/gpu-tests.exe] | append $gpu_flags
+	let gpu = [odin run tests/gpu -vet -define:DUI_ASSERTS=true -out:build/windows/gpu-tests.exe] | append $gpu_flags
 	let d3d12_steps = if $d3d12 {
 		[{name: d3d12, cmd: [odin run tests/d3d12 -vet -out:build/windows/d3d12.exe]}]
 	} else {
@@ -47,7 +47,7 @@ def main [--d3d12] {
 	let steps = [
 		[name cmd];
 		[unit $unit]
-		[vopr [odin run tests/vopr -collection:libs=. -vet -o:minimal -out:build/windows/vopr.exe]]
+		[vopr [odin run tests/vopr -collection:libs=. -vet -define:DUI_ASSERTS=true -o:minimal -out:build/windows/vopr.exe]]
 		[gpu $gpu]
 		[e2e [$nu.current-exe tests/e2e.nu]]
 	] | append $d3d12_steps

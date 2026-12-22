@@ -1,0 +1,10 @@
+# random seed=797931967 platform=Windows size=420,360 motion=1 forced=true
+App text="add 0 -1 long" burst=1 step=1
+App text="add 1 0 long" burst=1 step=3
+App text="set 1 box.height.max 2" burst=1 step=7
+App text="add 8 1 long" burst=1 step=51
+App text="set 8 count 2" step=134
+App text="add 14 -1 layer" burst=1 step=166
+App text="set 14 options.anchor.to @8" burst=1 step=169
+App text="add 16 14 date_picker" step=180
+App text="set 1 count 1" step=233

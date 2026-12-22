@@ -1,0 +1,7 @@
+# random seed=797902923 platform=Linux size=420,360 motion=1 forced=false
+App text="add 0 -1 long" burst=1 step=1
+App text="add 3 -1 grid" burst=1 step=8
+Move at=89,184 step=136
+App text="add 7 3 card" burst=1 step=138
+App text="set 0 count 1" step=234
+Move at=56,49 step=235

@@ -11,8 +11,7 @@ Memo_Frame :: struct {
 	cache:             ^Memo_Cache,
 	node_idx:          i32,
 	layers_before:     int,
-	next_frame_before: bool,
-	wake_at_before:    f64,
+	wakes_before:      int,
 	has_gpu_before:    bool,
 	box_motion_before: i32,
 	stops_before:      int,
@@ -263,7 +262,7 @@ memo_end :: #force_inline proc(
 memo :: proc(ui: ^UI, hash: u64, box: Box = {}, loc := #caller_location) -> bool {
 	b := box
 	id := make_id(ui, loc, b.key)
-	if try_cull_fast(ui, id, b.position, b.width, b.span) do return false
+	if try_cull(ui, id, b) do return false
 
 	// Nested memo inside a recording outer memo acts as a plain box so the outer memo captures it.
 	if len(ui.memo_stack) > 0 {
@@ -355,8 +354,7 @@ memo :: proc(ui: ^UI, hash: u64, box: Box = {}, loc := #caller_location) -> bool
 			cache = cache,
 			node_idx = node_idx,
 			layers_before = len(ui.layers),
-			next_frame_before = ui.next_frame,
-			wake_at_before = ui.wake_at,
+			wakes_before = ui.wakes,
 			has_gpu_before = ui.has_gpu_region,
 			box_motion_before = ui.box_motion_count,
 			stops_before = len(ui.focus_order),
@@ -389,8 +387,7 @@ memo_leave :: proc(ui: ^UI) {
 		cache.has_live ||
 		lit ||
 		len(ui.layers) != mf.layers_before ||
-		(ui.next_frame && !mf.next_frame_before) ||
-		ui.wake_at != mf.wake_at_before ||
+		ui.wakes != mf.wakes_before ||
 		(ui.has_gpu_region && !mf.has_gpu_before) ||
 		ui.box_motion_count != mf.box_motion_before
 

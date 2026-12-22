@@ -71,6 +71,8 @@ cull_push :: #force_inline proc(ui: ^UI, node_idx: i32) {
 
 @(private)
 try_cull :: #force_inline proc(ui: ^UI, id: Id, box: Box) -> bool {
+	// Shown elsewhere than where its parent lays it out, which is all a skipped one leaves.
+	if box.translate != {} do return false
 	return try_cull_fast(ui, id, box.position, box.width, box.span)
 }
 
@@ -261,9 +263,11 @@ try_cull_slow :: proc(ui: ^UI, id: Id, box_width: Size, span: int) -> bool {
 
 	clip := grp.clip
 	margin := max(clip.h, 200)
-	near_y := rect.y + rect.h >= clip.y - margin && rect.y <= clip.y + clip.h + margin
-	near_x := rect.x + rect.w >= clip.x - margin && rect.x <= clip.x + clip.w + margin
-	if near_y && near_x do return false
+	near := Rect{clip.x - margin, clip.y - margin, clip.w + margin * 2, clip.h + margin * 2}
+	if rects_touch(rect, near) do return false
+	// What sticks out of it may show where it doesn't.
+	moved := Vec2{rect.x - orig_rect.x, rect.y - orig_rect.y}
+	if from_painted && painted_near(ui, painted, near, moved) do return false
 
 	// The control with focus and the one held down stay built, as in rows.
 	if holds(ui, id, ui.focus, &ui.focus_ancestors) do return false
@@ -280,7 +284,8 @@ try_cull_slow :: proc(ui: ^UI, id: Id, box_width: Size, span: int) -> bool {
 	width.value = size_value(width.value)
 	if width.kind == .Fit do width = fixed(rect.w)
 	// Beside others in a row, it would be squeezed to nothing without what is in it.
-	if width.kind == .Grow && !ctx.is_plain_column && !ctx.is_grid do width.min = max(width.min, rect.w)
+	in_row := !ctx.is_grid && ui.nodes[ctx.parent_idx].dir == .Row
+	if width.kind == .Grow && in_row do width.min = max(width.min, rect.w)
 
 	// Painted last frame, so only the frame's record had it: culled, it must outlive that.
 	if from_painted {
@@ -373,6 +378,36 @@ painted_focusable :: proc(ui: ^UI, painted: i32) -> b32 {
 		append(&path, entry.id)
 	}
 	return false
+}
+
+// Whether anything in what was painted at painted is near the view, now that it moved.
+@(private)
+painted_near :: proc(ui: ^UI, painted: i32, near: Rect, moved: Vec2) -> bool {
+	entries := ui.previous[:]
+	path := make([dynamic]Id, 0, 16, context.temp_allocator)
+	append(&path, entries[painted].id)
+	for entry in entries[painted + 1:] {
+		if entry.id == 0 do continue
+
+		for len(path) > 0 && path[len(path) - 1] != entry.parent do pop(&path)
+		if len(path) == 0 do break
+
+		append(&path, entry.id)
+		// Cut off by a scroll area in it, it shows no further than that.
+		if entry.clip != entries[painted].clip do continue
+		if entry.rect.w <= 0 || entry.rect.h <= 0 do continue
+
+		rect := entry.rect
+		rect.x += moved.x
+		rect.y += moved.y
+		if rects_touch(rect, near) do return true
+	}
+	return false
+}
+
+@(private)
+rects_touch :: #force_inline proc(a, b: Rect) -> bool {
+	return a.x + a.w >= b.x && a.x <= b.x + b.w && a.y + a.h >= b.y && a.y <= b.y + b.h
 }
 
 // As finish_linked_child puts a node in the focus order; what was culled in it may hold one.
@@ -759,8 +794,10 @@ check_culled :: proc(ui: ^UI) {
 				align,
 				ui.rtl,
 			)
-			item_visible := rect_intersect(item_rect, clip)
-			if item_visible.w > 0 && item_visible.h > 0 {
+			// One that was empty as last seen counts too: it may hold something by now.
+			in_view_x := item_rect.x + item_rect.w > clip.x && item_rect.x < clip.x + clip.w
+			in_view_y := item_rect.y + item_rect.h > clip.y && item_rect.y < clip.y + clip.h
+			if in_view_x && in_view_y {
 				ui.uncull[item.id] = true
 				ui.dirty = true
 			}

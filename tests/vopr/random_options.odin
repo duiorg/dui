@@ -78,9 +78,11 @@ option_extreme :: proc(text: string) -> bool {
 
 	_, _ = strings.split_iterator(&rest, " ")
 	path := strings.split_iterator(&rest, " ") or_else ""
-	number := strconv.parse_f64(rest) or_return
 	// A box that moves off the pointer loses its hover and comes back, over and over, as on the web.
 	hover_moves := strings.contains(path, ".hover.trans")
+	if hover_moves && rest == "true" do return true
+
+	number := strconv.parse_f64(rest) or_return
 	if hover_moves && number != 0 do return true
 	// A matrix of numbers at random is no transform.
 	if strings.contains(path, ".mat.") && number != 0 && number != 1 do return true

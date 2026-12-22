@@ -2392,6 +2392,10 @@ field_can :: proc(edit: ^Edit_Ctx) -> Text_Menu {
 field_menu :: proc(ui: ^UI, open: ^Field_Open) -> bool {
 	edit := &open.edit
 	edit_state := edit.state
+	// The field's ring, drawn before this, goes by it.
+	was_open := edit_state.menu_open
+	defer if edit_state.menu_open != was_open do ui.dirty = true
+
 	edit_state.menu_open = false
 	if open.options.no_context_menu || open.options.disabled {
 		return false

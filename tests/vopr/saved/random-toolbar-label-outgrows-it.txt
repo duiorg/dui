@@ -1,0 +1,5 @@
+# random seed=797917561 platform=Mac size=420,360 motion=1 forced=false
+App text="add 3 -1 toolbar" burst=1 step=36
+App text="add 10 3 toolbar_button" burst=1 step=78
+App text="reset 2 label" step=88
+App text="set 10 label a name that is too long to fit in most of the places it goes" step=89

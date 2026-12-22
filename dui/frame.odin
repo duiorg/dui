@@ -394,10 +394,19 @@ frame_end :: proc(ui: ^UI) -> ^Output {
 	if ui.widths_stale do ui.dirty = true
 	clear(&ui.width_reads)
 	for read in ui.rect_reads {
-		previous := prev_get(ui, read.id) or_continue
-		if previous.rect != read.rect do ui.dirty = true
+		// Gone since, it has no rect.
+		if prev_get(ui, read.id).rect != read.rect do ui.dirty = true
 	}
 	clear(&ui.rect_reads)
+	for read in ui.toolbar_reads {
+		previous := prev_get(ui, read.id) or_continue
+		// One out of view may be skipped in the next build and back in the one after.
+		seen := rect_intersect(previous.rect, previous.clip)
+		if seen.w <= 0 || seen.h <= 0 do continue
+
+		if abs(previous.rect.w - read.width) > 0.01 do ui.dirty = true
+	}
+	clear(&ui.toolbar_reads)
 	for text_id in ui.cut_texts {
 		previous := prev_get(ui, text_id) or_continue
 		has_tip := .Hit in previous.flags
@@ -441,6 +450,12 @@ frame_end :: proc(ui: ^UI) -> ^Output {
 			opened      = layer.opened,
 		}
 		append(&ui.open_layers, open_layer)
+	}
+	// The next build closes these.
+	newest := newest_layer(ui)
+	for layer in ui.open_layers {
+		menu_unfocused := layer.menu && layer.dismissable && !ui.window_focused
+		if menu_unfocused || layer_yields(ui, layer, newest) do ui.dirty = true
 	}
 
 	edit_target_update(ui)

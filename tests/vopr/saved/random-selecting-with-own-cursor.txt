@@ -1,0 +1,9 @@
+# random seed=797920594 platform=Mac size=420,360 motion=1 forced=false
+App text="add 0 -1 long" burst=1 step=1
+App text="set 0 box.select_text true" step=25
+App text="add 3 0 tree" burst=1 step=37
+Press role=Tree label="" at=16,34 step=690
+App text="set 0 box.cursor Grab" step=694
+App text="add 128 -1 toggle_switch" burst=1 step=695
+Move at=471,191 step=702
+App text="raise 0" step=703

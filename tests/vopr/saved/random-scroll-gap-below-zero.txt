@@ -1,0 +1,8 @@
+# random seed=797935302 platform=Mac size=420,360 motion=1 forced=false
+App text="add 0 -1 button_box" burst=1 step=1
+App text="add 2 0 scroll" burst=1 step=14
+App text="set 2 box.gap -1e+08" burst=1 step=16
+App text="set 2 box.dir Row" burst=1 step=17
+App text="add 3 2 divider" burst=1 step=21
+App text="add 6 2 gpu_box" burst=1 step=64
+App text="set 2 box.padding.left 1" burst=1 step=180

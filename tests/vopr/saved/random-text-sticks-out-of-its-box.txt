@@ -1,0 +1,9 @@
+# random seed=797931338 platform=Mac size=420,360 motion=1 forced=false
+App text="add 13 -1 memo" burst=1 step=185
+App text="set 13 box.justify End" burst=1 step=193
+App text="set 13 box.height.kind Fixed" burst=1 step=204
+App text="add 14 -1 text" burst=1 step=211
+App text="set 14 options.size 260" burst=1 step=222
+App text="add 16 13 column" burst=1 step=235
+App text="add 20 16 long" burst=1 step=301
+App text="raise 13" step=440

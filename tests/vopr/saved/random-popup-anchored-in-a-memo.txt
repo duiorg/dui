@@ -1,0 +1,6 @@
+# random seed=797937309 platform=Linux size=420,360 motion=1 forced=false
+App text="add 0 -1 field_begin" burst=1 step=1
+App text="add 2 0 memo" burst=1 step=13
+App text="add 3 2 muted" burst=1 step=18
+App text="add 5 -1 layer" step=25
+App text="set 5 options.anchor.to @3" burst=1 step=28

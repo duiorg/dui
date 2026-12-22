@@ -1,0 +1,9 @@
+# random seed=797905133 platform=Mac size=420,360 motion=1 forced=false
+App text="add 0 -1 memo" burst=1 step=1
+App text="add 1 0 rows" burst=1 step=19
+App text="add 5 1 layer" burst=1 step=58
+App text="set 5 options.menu true" burst=1 step=59
+App text="add 6 5 menu" burst=1 step=79
+Blur step=331
+App text="set 5 options.dismissable true" step=332
+App text="set 5 open true" step=335

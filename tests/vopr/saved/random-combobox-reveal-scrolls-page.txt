@@ -1,0 +1,8 @@
+# random seed=797925544 platform=Linux size=420,360 motion=1 forced=false
+App text="add 1 -1 rows" burst=1 step=5
+App text="add 9 -1 table" burst=1 step=141
+Resize by=312,207 burst=1 step=156
+App text="add 10 1 enter" burst=1 step=157
+App text="add 11 10 combobox" burst=1 step=207
+A11y_Press role=Button label="Show  options" at=64,46 step=244
+Key key=Up step=248

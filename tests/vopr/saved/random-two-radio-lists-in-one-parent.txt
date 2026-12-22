@@ -1,0 +1,5 @@
+# random seed=797911733 platform=Mac size=420,360 motion=1 forced=false
+App text="add 3 -1 rows" burst=1 step=15
+App text="set 3 options.row_role Radio" step=18
+App text="add 4 -1 rows" burst=1 step=21
+App text="set 4 options.role Radio" burst=1 step=76

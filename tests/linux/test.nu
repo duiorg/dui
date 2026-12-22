@@ -4,8 +4,8 @@
 def main [] {
 	prepare
 	^odin test tests -vet -out:build/linux/tests
-	^odin run tests/vopr -collection:libs=. -vet -o:minimal -out:build/linux/vopr
-	^odin run tests/gpu -vet -out:build/linux/gpu-tests
+	^odin run tests/vopr -collection:libs=. -vet -define:DUI_ASSERTS=true -o:minimal -out:build/linux/vopr
+	^odin run tests/gpu -vet -define:DUI_ASSERTS=true -out:build/linux/gpu-tests
 	^nu tests/e2e.nu
 }
 
