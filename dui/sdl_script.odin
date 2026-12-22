@@ -1113,6 +1113,9 @@ script_step :: proc(host: ^Sdl_Host) {
 			out_println("FAIL unknown platform", arg)
 			script.fails += 1
 		}
+		for extra in host.windows {
+			extra.ui.host.platform = host.ui.host.platform
+		}
 		wake_frame(host)
 
 	case "quit":

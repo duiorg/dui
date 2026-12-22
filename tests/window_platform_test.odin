@@ -195,3 +195,63 @@ window_visibility_events_and_focus :: proc(t: ^testing.T) {
 		testing.expect(t, harness.ui.window_visible)
 	}
 }
+
+@(test)
+window_close_quits_only_with_the_last :: proc(t: ^testing.T) {
+	harness: dt.Harness
+	dt.start(&harness, wp_empty_app)
+	defer dt.stop(&harness)
+
+	Case :: struct {
+		platform:      dui.Platform,
+		quit_on_close: bool,
+		extra:         bool,
+		open_windows:  int,
+		quits:         bool,
+	}
+	cases := [?]Case {
+		{.Mac, false, false, 1, false},
+		{.Mac, false, true, 1, false},
+		{.Mac, true, false, 1, true},
+		{.Mac, true, false, 2, false},
+		{.Mac, true, true, 1, true},
+		{.Linux, false, false, 1, true},
+		{.Linux, false, false, 2, false},
+		{.Linux, false, true, 1, true},
+		{.Windows, false, true, 2, false},
+		// An app with its own loop doesn't count its windows.
+		{.Linux, false, false, 0, true},
+		{.Linux, false, true, 0, false},
+	}
+
+	win := new(dui.Window)
+	defer free(win)
+
+	event: sdl.Event
+	event.type = .WINDOW_CLOSE_REQUESTED
+	for test_case in cases {
+		harness.ui.host.platform = test_case.platform
+		win^ = {
+			ui            = &harness.ui,
+			quit_on_close = test_case.quit_on_close,
+			extra         = test_case.extra,
+			open_windows  = test_case.open_windows,
+		}
+
+		changes := dui.window_event(win, &event)
+		testing.expectf(t, (.Quit in changes) == test_case.quits, "%v", test_case)
+		testing.expectf(t, win.closed == !test_case.quits, "%v", test_case)
+	}
+
+	// An app that watches quit_requested is asked first, and the window stays.
+	_ = dui.quit_requested(&harness.ui)
+	win^ = {
+		ui            = &harness.ui,
+		quit_on_close = true,
+		open_windows  = 1,
+	}
+	harness.ui.host.platform = .Mac
+	testing.expect(t, .Quit not_in dui.window_event(win, &event))
+	testing.expect(t, !win.closed)
+	testing.expect(t, dui.quit_requested(&harness.ui))
+}

@@ -367,7 +367,7 @@ export def items [] {
 			id: "SY-291"
 			rule: "Closing a dirty document prompts Save, Don't Save or Cancel as a sheet"
 			app: "sy-214-doc"
-			steps: "click:@textbox:Notes;paste:x;platform:mac;key:cmd+w;expect:Save changes?;expect:Don't Save;expect:Cancel;click:@button:Cancel;expect-not:Save changes?;platform:linux;window:close;expect:Save changes?;expect:Don't Save;click:@button:Cancel;expect-not:Save changes?;expect-app:running"
+			steps: "click:@textbox:Notes;paste:x;platform:mac;key:cmd+w;expect:Save changes?;expect:Don't Save;expect:Cancel;click:@button:Cancel;expect-not:Save changes?;window:close;wait:300;expect-app:running;expect:Save changes?;click:@button:Cancel;expect-not:Save changes?;platform:linux;window:close;expect:Save changes?;expect:Don't Save;click:@button:Cancel;expect-not:Save changes?;expect-app:running"
 			needs: "dui has no close interception; the sheet wording is the expected text"
 		}
 		{

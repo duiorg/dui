@@ -135,6 +135,12 @@ export def items [] {
 			steps: 'platform:mac;window:close;wait:300;expect-app:running'
 		}
 		{
+			id: "SY-339"
+			rule: "Closing the first of two windows leaves the other open, and closing that one too quits on Linux and Windows"
+			app: "sy-108"
+			steps: 'idle;window:new;idle;window:close|first;wait:300;expect-app:running;platform:linux;window:close;wait:300;expect-app:quit'
+		}
+		{
 			id: "SY-128"
 			only: "mac"
 			rule: "Clicking the Dock icon with no windows reopens one (applicationShouldHandleReopen)"

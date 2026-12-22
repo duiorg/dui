@@ -2372,3 +2372,4 @@ Testable behaviours for system settings, window lifecycle, menus, clipboard, fil
 - **SY-336** An app that watches quit_requested is asked on Cmd-Q instead of quitting, and quits when it calls quit. — AppKit applicationShouldTerminate
 - **SY-337** The Quit menu item, Dock > Quit and logout ask an app that watches quit_requested too. — AppKit applicationShouldTerminate
 - **SY-338** Images on the clipboard read and write through dui: PNG and TIFF from other apps, PNG from the app. — AppKit NSPasteboard
+- **SY-339** Closing the first of two windows leaves the other open, and closing that one too quits on Linux and Windows. — HIG Windows; robustness
