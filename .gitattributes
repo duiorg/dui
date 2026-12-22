@@ -1,0 +1,2 @@
+# git apply needs the LF endings of the sources they patch, also when checked out on Windows.
+*.patch -text

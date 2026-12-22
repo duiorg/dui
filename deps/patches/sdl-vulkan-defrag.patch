@@ -1,0 +1,121 @@
+Backports for SDL 3.4.18; drop them once the SDL we build has all three. On a long-lived device the
+Vulkan backend moves resources out of fragmented memory, and it could move one a command buffer was
+still writing, so frames drew with stale or missing contents. From SDL's release-3.4.x:
+  00268e7b87 GPU: refcount memory when Vulkan resources are used in write operations
+  9326474231 GPU: Barrier on original resources after defrag copy
+  5599870b26 Prevent a potential texture free during defragmentation
+
+--- a/src/gpu/vulkan/SDL_gpu_vulkan.c
++++ b/src/gpu/vulkan/SDL_gpu_vulkan.c
+@@ -7955,6 +7955,7 @@
+         vulkanCommandBuffer->colorAttachmentSubresources[vulkanCommandBuffer->colorAttachmentSubresourceCount] = subresource;
+         vulkanCommandBuffer->colorAttachmentSubresourceCount += 1;
+         VULKAN_INTERNAL_TrackTexture(vulkanCommandBuffer, subresource->parent);
++        VULKAN_INTERNAL_TrackTextureTransfer(vulkanCommandBuffer, subresource->parent);
+         totalColorAttachmentCount += 1;
+         clearCount += 1;
+ 
+@@ -7972,6 +7973,7 @@
+             vulkanCommandBuffer->resolveAttachmentSubresources[vulkanCommandBuffer->resolveAttachmentSubresourceCount] = resolveSubresource;
+             vulkanCommandBuffer->resolveAttachmentSubresourceCount += 1;
+             VULKAN_INTERNAL_TrackTexture(vulkanCommandBuffer, resolveSubresource->parent);
++            VULKAN_INTERNAL_TrackTextureTransfer(vulkanCommandBuffer, resolveSubresource->parent);
+             totalColorAttachmentCount += 1;
+             clearCount += 1;
+         }
+@@ -7990,6 +7992,7 @@
+ 
+         vulkanCommandBuffer->depthStencilAttachmentSubresource = subresource;
+         VULKAN_INTERNAL_TrackTexture(vulkanCommandBuffer, subresource->parent);
++        VULKAN_INTERNAL_TrackTextureTransfer(vulkanCommandBuffer, subresource->parent);
+         clearCount += 1;
+     }
+ 
+@@ -8310,6 +8313,9 @@
+         VULKAN_INTERNAL_TrackTexture(
+             vulkanCommandBuffer,
+             subresource->parent);
++        VULKAN_INTERNAL_TrackTextureTransfer(
++            vulkanCommandBuffer,
++            subresource->parent);
+     }
+ 
+     for (i = 0; i < numStorageBufferBindings; i += 1) {
+@@ -8325,6 +8331,9 @@
+         vulkanCommandBuffer->readWriteComputeStorageBufferBindings[i] = buffer->buffer;
+ 
+         VULKAN_INTERNAL_TrackBuffer(
++            vulkanCommandBuffer,
++            buffer);
++        VULKAN_INTERNAL_TrackBufferTransfer(
+             vulkanCommandBuffer,
+             buffer);
+     }
+@@ -11022,6 +11031,7 @@
+     renderer->defragInProgress = 1;
+     commandBuffer->isDefrag = 1;
+ 
++    SDL_LockMutex(renderer->disposeLock);
+     SDL_LockMutex(renderer->allocatorLock);
+     SDL_LockRWLockForWriting(renderer->defragLock);
+ 
+@@ -11038,6 +11048,7 @@
+         // Nothing is available to defrag, but it's not an error
+         SDL_UnlockRWLock(renderer->defragLock);
+         SDL_UnlockMutex(renderer->allocatorLock);
++        SDL_UnlockMutex(renderer->disposeLock);
+         return true;
+     }
+ 
+@@ -11068,6 +11079,7 @@
+             if (newBuffer == NULL) {
+                 SDL_UnlockRWLock(renderer->defragLock);
+                 SDL_UnlockMutex(renderer->allocatorLock);
++                SDL_UnlockMutex(renderer->disposeLock);
+                 SDL_LogError(SDL_LOG_CATEGORY_GPU, "%s", "Failed to allocate defrag buffer!");
+                 return false;
+             }
+@@ -11104,6 +11116,13 @@
+                     commandBuffer,
+                     VULKAN_BUFFER_USAGE_MODE_COPY_DESTINATION,
+                     newBuffer);
++
++                // Need to transition the old buffer in case it is read by a separate command buffer.
++                VULKAN_INTERNAL_BufferTransitionToDefaultUsage(
++                    renderer,
++                    commandBuffer,
++                    VULKAN_BUFFER_USAGE_MODE_COPY_SOURCE,
++                    currentRegion->vulkanBuffer);
+ 
+                 VULKAN_INTERNAL_TrackBuffer(commandBuffer, currentRegion->vulkanBuffer);
+                 VULKAN_INTERNAL_TrackBuffer(commandBuffer, newBuffer);
+@@ -11134,6 +11153,7 @@
+             if (newTexture == NULL) {
+                 SDL_UnlockRWLock(renderer->defragLock);
+                 SDL_UnlockMutex(renderer->allocatorLock);
++                SDL_UnlockMutex(renderer->disposeLock);
+                 SDL_LogError(SDL_LOG_CATEGORY_GPU, "%s", "Failed to allocate defrag buffer!");
+                 return false;
+             }
+@@ -11197,6 +11217,13 @@
+                 VULKAN_TEXTURE_USAGE_MODE_COPY_DESTINATION,
+                 newTexture);
+ 
++            // Need to transition the old texture in case it is read by a separate command buffer.
++            VULKAN_INTERNAL_TextureTransitionToDefaultUsage(
++                renderer,
++                commandBuffer,
++                VULKAN_TEXTURE_USAGE_MODE_COPY_SOURCE,
++                currentRegion->vulkanTexture);
++
+             // re-point original container to new texture
+             newTexture->container = currentRegion->vulkanTexture->container;
+             newTexture->containerIndex = currentRegion->vulkanTexture->containerIndex;
+@@ -11211,6 +11238,7 @@
+ 
+     SDL_UnlockRWLock(renderer->defragLock);
+     SDL_UnlockMutex(renderer->allocatorLock);
++    SDL_UnlockMutex(renderer->disposeLock);
+ 
+     return true;
+ }

@@ -79,12 +79,16 @@ def publish [out: string, shared: string] {
 	}
 }
 
-# A copy of SDL with patches/ applied, for Linux: they only touch its X11 backend.
+# A copy of SDL with patches/ applied, for Linux and Windows: they only touch its X11 and Vulkan
+# backends. git applies them as Windows has no patch; the ceiling keeps it from taking the paths as
+# this repo's.
 def patched-sdl [src: string]: nothing -> string {
 	let dir = $env.PWD | path join $"($cache)/sdl3-src"
 	rm -rf $dir
 	cp -r $src $dir
-	for patch in (glob patches/sdl-*.patch | sort) { ^patch -s -p1 -d $dir -i $patch }
+	with-env {GIT_CEILING_DIRECTORIES: ($dir | path dirname)} {
+		for patch in (glob patches/sdl-*.patch | sort) { ^git -C $dir apply $patch }
+	}
 	$dir
 }
 
@@ -269,10 +273,10 @@ def main [] {
 	} else {
 		"cc"
 	}
-	let sdl_src = if $nu.os-info.name == linux {
-		patched-sdl $"($src)/SDL3-3.4.18"
-	} else {
+	let sdl_src = if $mac {
 		$"($src)/SDL3-3.4.18"
+	} else {
+		patched-sdl $"($src)/SDL3-3.4.18"
 	}
 	let jobs = [
 		{||
