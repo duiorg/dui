@@ -5,8 +5,12 @@ export def --env use-lavapipe [tools: string = 'C:\tools'] {
 	load-env {
 		SDL_GPU_DRIVER: vulkan
 		SDL_VULKAN_LIBRARY: ($tools | path join vulkan x64 vulkan-1.dll)
-		# Under Arm's x64 emulation, code lavapipe compiles for the CPU's reported features hits
-		# illegal instructions; SSE 4.1 runs.
-		GALLIUM_OVERRIDE_CPU_CAPS: sse4.1
+	}
+
+	# Under Arm's x64 emulation, code lavapipe compiles for the CPU's reported features hits
+	# illegal instructions; SSE 4.1 runs.
+	let alt_arch = $env.PROCESSOR_ARCHITEW6432? | default ""
+	if $env.PROCESSOR_ARCHITECTURE == ARM64 or $alt_arch == ARM64 {
+		load-env {GALLIUM_OVERRIDE_CPU_CAPS: sse4.1}
 	}
 }
