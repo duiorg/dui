@@ -1,7 +1,7 @@
 # Runs in the Windows VM's desktop session (tests/windows/vm.nu starts it through desktop.nu):
 # builds the deps and the SPIR-V shaders, then runs the unit, vopr, GPU and e2e tests, each even if one
 # before failed. They draw with Vulkan on lavapipe (lavapipe.nu), or with --d3d12 with Direct3D 12
-# on WARP 1.0.23 (warp.nu, x64 machines only), which also runs tests/d3d12.
+# on WARP 1.0.23 (warp.nu, x64 machines only), which runs tests/d3d12 instead of vopr.
 #   nu tests/windows/test.nu behaviours [filters]   tests/behaviours.nu, in build/windows/behaviours
 #   nu tests/windows/test.nu examples               tests/examples.nu, in build/windows/examples
 #   nu tests/windows/test.nu os [groups]            os.nu, the OS integration checks
@@ -44,13 +44,18 @@ def main [--d3d12] {
 	} else {
 		[]
 	}
+	# VOPR never draws, so once, with Vulkan, is enough.
+	let vopr_steps = if $d3d12 {
+		[]
+	} else {
+		[{name: vopr, cmd: [odin run tests/vopr -collection:libs=. -vet -define:DUI_ASSERTS=true -o:minimal -out:build/windows/vopr.exe]}]
+	}
 	let steps = [
 		[name cmd];
 		[unit $unit]
-		[vopr [odin run tests/vopr -collection:libs=. -vet -define:DUI_ASSERTS=true -o:minimal -out:build/windows/vopr.exe]]
 		[gpu $gpu]
 		[e2e [$nu.current-exe tests/e2e.nu]]
-	] | append $d3d12_steps
+	] | append $vopr_steps | append $d3d12_steps
 	let results = $steps | each {|step|
 		print $"== ($step.name)"
 		let passed = try {
