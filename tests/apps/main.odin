@@ -49,6 +49,7 @@ import tk_001 "../behaviours/apps/tk-001"
 import tk_081 "../behaviours/apps/tk-081"
 import tp_001 "../behaviours/apps/tp-001"
 import tp_106 "../behaviours/apps/tp-106"
+import tp_210 "../behaviours/apps/tp-210"
 import wp_001 "../behaviours/apps/wp-001"
 import wp_099_select "../behaviours/apps/wp-099-select"
 import wp_099_sliders "../behaviours/apps/wp-099-sliders"
@@ -117,6 +118,7 @@ APPS := [?]App {
 	{"tk-081", tk_081.main},
 	{"tp-001", tp_001.main},
 	{"tp-106", tp_106.main},
+	{"tp-210", tp_210.main},
 	{"transforms", transforms.main},
 	{"wp-001", wp_001.main},
 	{"wp-099-select", wp_099_select.main},

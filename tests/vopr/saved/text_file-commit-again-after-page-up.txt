@@ -1,0 +1,5 @@
+# text_file seed=496 platform=Mac size=360,400 motion=0 forced=false
+Compose text="日本" step=51
+Click role=Text_Area label="Notes" at=82,68 step=52
+Key key=Page_Up step=53
+Type text="日本" burst=1 step=54

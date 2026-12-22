@@ -637,6 +637,8 @@ UI :: struct {
 	box_motion_count:       i32,
 	shapes:                 map[u64]^Shape_Entry,
 	shape_free:             [dynamic]^Shape_Entry,
+	// Goes up when shapes are dropped, as what was measured with them may no longer hold.
+	shape_epoch:            u64,
 	shape_fast:             []Shape_Fast_Slot,
 	layout_memos:           Layout_Memos,
 	rich_memos:             Rich_Memos,

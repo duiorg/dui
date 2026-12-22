@@ -81,6 +81,8 @@ TEXT_TYPED := []string {
 
 Text_State :: struct {
 	text: strings.Builder,
+	// How TEXT_FILE's area looks, which the app changes.
+	look: int,
 }
 
 Text_Expect :: enum {
@@ -109,6 +111,8 @@ Text_Model :: struct {
 	marked:       string,
 	// What was just committed by leaving it.
 	committed:    string,
+	// The last text typed was that again, which the field ignores.
+	ignored:      bool,
 	clip:         string,
 	// It holds what was highlighted, which only the layout can tell.
 	clip_bidi:    bool,
@@ -121,6 +125,10 @@ Text_Model :: struct {
 	// Every text there has been; undo goes back in it and redo forward.
 	history:      [dynamic]string,
 	at:           int,
+	// The app edits what is there, as TEXT_FILE's does.
+	file:         bool,
+	// The area is right-to-left, so any text in it has two directions.
+	rtl:          bool,
 }
 
 text_app :: proc(ui: ^dui.UI, data: rawptr) {
@@ -203,6 +211,7 @@ text_generate :: proc(run: ^Run) -> (Action, bool) {
 }
 
 text_bidi :: proc(model: ^Text_Model) -> bool {
+	if model.rtl do return true
 	for char in model.text {
 		if char >= 0x590 && char < 0x600 do return true
 	}
@@ -286,6 +295,7 @@ text_back :: proc(text: string, from: int) -> int {
 text_predict :: proc(run: ^Run, action: Action, effect: Effect) {
 	model := (^Text_Model)(run.model)
 	model.expect = .Same
+	model.ignored = false
 	node, focused := node_focused(fast(run))
 	model.focused = focused && node.role == .Text_Area
 	if !model.focused && action.kind != .App {
@@ -299,6 +309,7 @@ text_predict :: proc(run: ^Run, action: Action, effect: Effect) {
 	case .Type:
 		if action.text == model.committed {
 			model.committed = ""
+			model.ignored = true
 			model.expect = .Adopt
 			break
 		}
@@ -314,6 +325,10 @@ text_predict :: proc(run: ^Run, action: Action, effect: Effect) {
 	case .App:
 		model.expect = .Caret
 		text := TEXT_SET[action.value % len(TEXT_SET)]
+		if model.file {
+			text = strings.clone(text_file_write(model.text, action.value), run.allocator)
+			if text_file_looks(action.value) do model.rtl = text_file_rtl(action.value)
+		}
 		if text == model.text do break
 
 		model.text = text
@@ -411,7 +426,10 @@ text_key :: proc(run: ^Run, model: ^Text_Model, action: Action) {
 				model.expect = .Repaste
 				break
 			}
-			text_replace(run, model, lo, hi, model.clip)
+			// Pasted text comes in with plain newlines.
+			pasted, _ := strings.replace_all(model.clip, "\r\n", "\n", run.allocator)
+			pasted, _ = strings.replace_all(pasted, "\r", "\n", run.allocator)
+			text_replace(run, model, lo, hi, pasted)
 			count(run, "pasted")
 		case .Z:
 			model.expect = .Undo
@@ -578,6 +596,8 @@ text_check_caret :: proc(run: ^Run, world: ^World, node: dui.A11y_Node) {
 	}
 
 	model := (^Text_Model)(run.model)
+	if model.ignored do return
+
 	ime := world.harness.out.ime
 	if !ime.active || !model.focused || .Focused not_in node.states do return
 

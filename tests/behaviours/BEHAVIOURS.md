@@ -470,6 +470,13 @@ Testable behaviours for pointer, selection, clipboard, IME and system text servi
 - **TP-208** Touch (win/linux touchscreen): tap places the caret, double-tap selects a word, long-press shows handles and a magnifier; handles drag-extend with auto-scroll. (manual) — mygo touch_text.go; Flutter
 - **TP-209** Pen/stylus press is treated as a primary click. — Win32
 
+### Very long texts
+
+- **TP-210** Typing, Enter and undo work at the start, middle and end of a very long text, with the caret in view. — editors
+- **TP-211** Deleting, undoing and pasting over all of a very long text. — editors
+- **TP-212** Composing in a very long text shows the marked text at the caret, and cancels or commits it. — editors
+- **TP-213** A very long text the app changes, replaces or wraps differently is laid out again, and typing goes on. — editors
+
 ## Focus, keyboard routing and overlays
 
 Testable behaviours for focus, key routing and overlays; macOS primary, `win/linux:` differences inline. Sources: mygo (`ui/input.go`, `scope.go`, `focusgroup.go`, tests), WAI-ARIA APG, HTML spec, CSS Selectors 4, Apple HIG, WCAG 2.2.

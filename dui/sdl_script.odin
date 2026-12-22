@@ -1300,9 +1300,12 @@ check_sel :: proc(host: ^Sdl_Host, arg: string) {
 	case "row-start", "row-end":
 		// A caret at the start or end of its visual row, wherever the font wraps it.
 		view, is_field := find_field(host, parts[0])
-		if !is_field || lo != hi || len(view.draw.text_layout.lines) == 0 do break
+		if !is_field || lo != hi || line_count(view.draw.text_layout) == 0 do break
 		text_layout := view.draw.text_layout
-		line := text_layout.lines[line_of_affine(text_layout, view.draw.head, view.draw.upstream)]
+		line := line_at(
+			text_layout,
+			line_of_affine(text_layout, view.draw.head, view.draw.upstream),
+		)
 		row_lo, row_hi := line.start, line.end
 		got = fmt.tprintf("%d,%d in row %d..%d", lo, hi, row_lo, row_hi)
 		ok = lo == (parts[1] == "row-start" ? row_lo : row_hi)

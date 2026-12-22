@@ -4,6 +4,7 @@ SCENARIOS := []^Scenario {
 	&TODO,
 	&VIRTUAL_LIST,
 	&TEXT_AREA,
+	&TEXT_FILE,
 	&ACTIONS,
 	&SPLITTER,
 	&DRAG_DROP,

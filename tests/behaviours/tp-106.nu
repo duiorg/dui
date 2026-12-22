@@ -1,4 +1,4 @@
-# TP-106..TP-209: linux clipboard keys, Edit menu, undo, caret, IME, placeholder, password, search and touch.
+# TP-106..TP-213: linux clipboard keys, Edit menu, undo, caret, IME, placeholder, password, search, touch and very long texts.
 # Most steps run tests/behaviours/apps/tp-106: Name, Other, Long, Right, Hint, Limited, Upper, Locked, Off, Secret, Notes, Log.
 
 export def items [] {
@@ -553,6 +553,30 @@ export def items [] {
 			rule: "A pen or stylus press is treated as a primary click"
 			app: "tp-106"
 			steps: (['idle' 'pen:@textbox:Name~-4' 'expect-sel:@textbox:Name|16,16' 'wait:800' 'pen:@textbox:Name^-2' 'expect-sel:@textbox:Name|0,0'] | str join ';')
+		}
+		{
+			id: "TP-210"
+			rule: "Typing, Enter and undo work at the start, middle and end of a very long text, with the caret in view"
+			app: "tp-210"
+			steps: (['idle' 'click:@textarea:File' 'key:top' 'type:A' 'expect:text "first: Aline 0"' 'key:enter' 'expect:text "lines: 20001"' 'expect-caret-row:@textarea:File|1' 'expect-caret-in-view:@textarea:File' 'key:bottom' 'type:Z' 'expect:text "last: line 19999Z"' 'expect-caret-in-view:@textarea:File' 'key:up' 'key:up' 'key:enter' 'expect:text "lines: 20002"' 'expect-caret-in-view:@textarea:File' 'key:mod+z' 'key:mod+z' 'key:mod+z' 'key:mod+z' 'expect:text "lines: 20000"' 'expect:text "first: line 0"' 'expect:text "last: line 19999"'] | str join ';')
+		}
+		{
+			id: "TP-211"
+			rule: "Deleting, undoing and pasting over all of a very long text"
+			app: "tp-210"
+			steps: (['idle' 'click:@textarea:File' 'key:mod+a' 'key:backspace' 'expect:text "lines: 1"' 'expect-caret-row:@textarea:File|0' 'key:mod+z' 'expect:text "lines: 20000"' 'expect:text "last: line 19999"' 'key:mod+a' 'paste:one' 'expect:text "lines: 1"' 'expect:text "last: one"' 'expect-caret-row:@textarea:File|0' 'key:mod+z' 'expect:text "lines: 20000"'] | str join ';')
+		}
+		{
+			id: "TP-212"
+			rule: "Composing in a very long text shows the marked text at the caret, and cancels or commits it"
+			app: "tp-210"
+			steps: (['idle' 'click:@textarea:File' 'key:bottom' 'compose:にほ' 'expect-marked:@textarea:File|にほ' 'expect-caret-in-view:@textarea:File' 'expect:text "last: line 19999"' 'compose:' 'expect-marked:@textarea:File|none' 'expect:text "last: line 19999"' 'compose:日' 'type:日本' 'expect:text "last: line 19999日本"' 'key:mod+z' 'expect:text "last: line 19999"'] | str join ';')
+		}
+		{
+			id: "TP-213"
+			rule: "A very long text the app changes, replaces or wraps differently is laid out again, and typing goes on"
+			app: "tp-210"
+			steps: (['idle' 'click:@textarea:File' 'key:top' 'key:mod+j' 'expect:text "first: from the app"' 'expect:text "lines: 20001"' 'key:bottom' 'type:!' 'expect:text "last: line 19999!"' 'expect-caret-row:@textarea:File|20000' 'key:mod+l' 'idle' 'key:bottom' 'type:?' 'expect:text "last: line 19999!?"' 'expect-caret-in-view:@textarea:File' 'key:mod+l' 'idle' 'key:bottom' 'key:up' 'expect-caret-row:@textarea:File|19999' 'key:mod+r' 'expect:text "lines: 20000"' 'expect:text "first: line 0"'] | str join ';')
 		}
 	]
 }
