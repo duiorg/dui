@@ -80,7 +80,7 @@ main :: proc() {
 		}
 	}
 
-	device := sdl.CreateGPUDevice({.DXIL}, true, nil)
+	device := sdl.CreateGPUDevice({.DXIL}, false, nil)
 	if device == nil do fail("SDL_CreateGPUDevice")
 	name := sdl.GetStringProperty(
 		sdl.GetGPUDeviceProperties(device),
