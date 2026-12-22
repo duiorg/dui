@@ -158,8 +158,12 @@ when ODIN_OS == .Darwin {
 	}
 }
 
+// Kept from one seed to the next for their compiled shaders; each seed restarts them.
+stress_worn: dui.Renderer
+stress_fresh: dui.Renderer
+
 stress_renderer_open :: proc(renderer: ^dui.Renderer, density: f32) -> (Stress_Fonts, bool) {
-	if !dui.offscreen_init(renderer, density) do return {}, false
+	if !dui.offscreen_restart(renderer, density) do return {}, false
 
 	fonts: Stress_Fonts
 	fonts.fonts[0] = dui.font_load(renderer, INTER)
@@ -605,13 +609,11 @@ stress_seed :: proc(seed: u64, counts: ^Stress_Counts, verbose := false) -> bool
 	density := rng_pick(&rng, densities[:])
 	size := int(STRESS_SIZE * density)
 
-	worn: dui.Renderer
-	fonts, opened := stress_renderer_open(&worn, density)
-	defer dui.offscreen_destroy(&worn)
+	worn := &stress_worn
+	fonts, opened := stress_renderer_open(worn, density)
 	if !opened do return false
-	fresh: dui.Renderer
-	fresh_fonts, fresh_opened := stress_renderer_open(&fresh, density)
-	defer dui.offscreen_destroy(&fresh)
+	fresh := &stress_fresh
+	fresh_fonts, fresh_opened := stress_renderer_open(fresh, density)
 	if !fresh_opened do return false
 	// Room for the whole screen at once: what the clean renderer draws is the truth.
 	fresh.atlas.keep_pages = 16
@@ -696,9 +698,9 @@ stress_seed :: proc(seed: u64, counts: ^Stress_Counts, verbose := false) -> bool
 
 		target: dui.Texture
 		done := false
-		commands := stress_commands(&worn, fonts, screens[shown][:])
+		commands := stress_commands(worn, fonts, screens[shown][:])
 		for _ in 0 ..< frames {
-			target, done = stress_frame(&worn, commands, size, units)
+			target, done = stress_frame(worn, commands, size, units)
 			counts.frames += 1
 			if !done do counts.unfinished += 1
 			if worn.atlas.full_frame == worn.frame || worn.emoji.full_frame == worn.frame {
@@ -706,7 +708,7 @@ stress_seed :: proc(seed: u64, counts: ^Stress_Counts, verbose := false) -> bool
 			}
 			if done do break
 
-			dui.offscreen_submit(&worn)
+			dui.offscreen_submit(worn)
 		}
 		counts.evictions += int(worn.atlas.gen + worn.emoji.gen) - evicted
 
@@ -733,7 +735,7 @@ stress_seed :: proc(seed: u64, counts: ^Stress_Counts, verbose := false) -> bool
 
 		counts.screens += 1
 		name := fmt.tprintf("%d-%d", seed, step)
-		same := stress_compare(&worn, &fresh, fresh_fonts, worn_buf, fresh_buf, target, screens[shown][:], size, name, overflows)
+		same := stress_compare(worn, fresh, fresh_fonts, worn_buf, fresh_buf, target, screens[shown][:], size, name, overflows)
 		free_all(context.temp_allocator)
 		if !same do return false
 	}
@@ -834,6 +836,9 @@ stress_report :: proc(seeds, failed: int, counts: Stress_Counts) {
 
 // The stress command line. Returns the exit code.
 stress_main :: proc(args: []string) -> int {
+	defer dui.offscreen_destroy(&stress_worn)
+	defer dui.offscreen_destroy(&stress_fresh)
+
 	counts: Stress_Counts
 	if len(args) == 2 && args[0] == "seed" {
 		seed, ok := strconv.parse_u64(args[1])
