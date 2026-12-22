@@ -29,7 +29,7 @@ main :: proc() {
 }
 ```
 
-`app` takes a pointer to your state, or nothing: `dui.run(config, app)` with `app :: proc(ui: ^dui.UI)`. Containers are `if` blocks that close themselves. Ids come from the call site; inside loops, pass `key`. Off-screen boxes skip their body.
+`app` takes a pointer to your state, or nothing: `dui.run(config, app)` with `app :: proc(ui: ^dui.UI)`. Containers are `if` blocks that close themselves. Ids come from the call site; inside loops, pass `key`. Off-screen boxes skip their body, so keep one dialog after a list, not one inside each row.
 
 A container closes when its `if` ends, so `if !dui.column(ui, {}) { return }` closes the column at once and what follows lands outside it. Always put the children inside `if dui.column(...) { }`.
 
