@@ -1544,9 +1544,17 @@ place_fresh :: #force_no_inline proc(ui: ^UI, node_idx: i32) {
 	padding_top := node.pad.top
 	inner_w := max(0, node.w - padding_left - node.pad.right)
 	inner_h := max(0, node.h - padding_top - node.pad.bottom)
+	scrolls := .Scroll_X in node.flags || .Scroll_Y in node.flags
+	// A scroll area's content is laid out from 0 and moved after, so that its size doesn't round
+	// otherwise with where the area is.
+	origin: Vec2
+	if scrolls {
+		origin = {node.x, node.y}
+		node.x = 0
+		node.y = 0
+	}
 	content_x := node.x + padding_left
 	content_y := node.y + padding_top
-	scrolls := .Scroll_X in node.flags || .Scroll_Y in node.flags
 
 	if .Grid in node.flags {
 		ex := node_extra(ui, node)
@@ -1747,7 +1755,11 @@ place_fresh :: #force_no_inline proc(ui: ^UI, node_idx: i32) {
 
 			right = max(right, child.x + child.w - content_x)
 			bottom = max(bottom, child.y + child.h - content_y)
+			child.x += origin.x
+			child.y += origin.y
 		}
+		node.x = origin.x
+		node.y = origin.y
 		ex := node_extra_mut(ui, node)
 		ex.content_w = max(right + padding_left + node.pad.right, 0)
 		ex.content_h = max(bottom + padding_top + node.pad.bottom, 0)

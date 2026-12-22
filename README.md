@@ -81,7 +81,7 @@ A container closes when its `if` ends, so `if !dui.column(ui, {}) { return }` cl
   - `gap(ui, size, cross)` is `size` along the parent and `cross` across it (square by default). Wrapping rows and grids take `gap` and `row_gap`.
   - `reorder` on a `wrap` row or a grid finds the slot under the pointer in 2D.
   - `reorder(ui, &result, box, {threshold = 6, free = true, cancel_outside = true})`: drag start distance (4 px by default), a preview that follows the pointer outside the list, and a drop outside that cancels.
-  - `rows(ui, count, {estimate = 40})` is a scroll area that builds only the rows near its view, so its cost doesn't grow with `count`: build row `i` in `for i in dui.rows_next(ui, &list) { }`. Rows can be any height. `rows_reveal(ui, list.id, i)` scrolls to a row; rows holding focus, a press or a text selection stay built.
+  - `rows(ui, count, {estimate = 40})` is a scroll area that builds only the rows near its view, so its cost doesn't grow with `count`: build row `i` in `for i in dui.rows_next(ui, &list) { }`. Rows can be any height. `rows_reveal(ui, list.id, i)` scrolls to a row; rows holding focus, a press or a text selection stay built. When rows can be added, removed or moved, pass `row_keys`, a unique `u64` for each row, so that focus and other state stay with their row; without them a row is known by its index.
   - `scroll(..., smooth = 0)` overrides `Scrollbar_Style.smooth` for that scroll.
   - `Scrollbar_Style.gutter`, or `scroll(..., gutter = .Overlay)` for one scroll, sets the space always-shown vertical bars take: `.Auto` only when content overflows, `.Overlay` none (the bar paints over the content and only its thumb takes presses), `.Stable` always, so the layout never shifts.
 

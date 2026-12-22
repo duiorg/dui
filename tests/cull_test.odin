@@ -346,3 +346,74 @@ cull_remeasured_row_keeps_scroll_offset :: proc(t: ^testing.T) {
 	dt.advance(&harness, 0.1)
 	testing.expect_value(t, scroll.offset.y, 620)
 }
+
+Cull_Sized :: struct {
+	memo:   bool,
+	height: f32,
+	builds: int,
+}
+
+cull_sized_app :: proc(ui: ^dui.UI, data: rawptr) {
+	state := (^Cull_Sized)(data)
+	area := dui.Box {
+		width  = dui.grow(),
+		height = dui.fixed(300),
+		role   = .Scroll_Area,
+		label  = "List",
+	}
+	if dui.scroll(ui, area) {
+		for row_idx in 0 ..< 200 {
+			height: f32 = 40
+			if row_idx == 150 do height = state.height
+
+			box := dui.Box {
+				key   = u64(row_idx),
+				width = dui.grow(),
+			}
+			if state.memo {
+				if dui.memo(ui, u64(height), box) {
+					state.builds += 1
+					if dui.box(ui, {height = dui.fixed(height)}) {}
+				}
+			} else {
+				box.height = dui.fixed(height)
+				if dui.box(ui, box) do state.builds += 1
+			}
+		}
+	}
+}
+
+// A new fixed height or memo hash tells of a new size out of view, at the cost of building one row.
+@(test)
+cull_follows_sizes_the_app_tells_of :: proc(t: ^testing.T) {
+	for memo in ([]bool{false, true}) {
+		state := Cull_Sized {
+			memo   = memo,
+			height = 40,
+		}
+		harness: dt.Harness
+		dt.start(&harness, cull_sized_app, &state)
+		defer dt.stop(&harness)
+
+		dt.advance(&harness, 0.5)
+		area := dt.find(&harness, .Scroll_Area, "List")
+		scroll := dui.scroll_state(&harness.ui, area.id)
+		testing.expect_value(t, scroll.content.y, 200 * 40)
+
+		state.builds = 0
+		dt.frame(&harness)
+		builds_before := state.builds
+
+		for height in ([]f32{500, 10}) {
+			state.height = height
+			dt.frame(&harness)
+			testing.expect_value(t, scroll.content.y, 199 * 40 + height)
+
+			state.builds = 0
+			dt.frame(&harness)
+			testing.expect(t, state.builds <= builds_before + 1, "only the row that changed is built")
+			dt.frame(&harness)
+			testing.expect_value(t, scroll.content.y, 199 * 40 + height)
+		}
+	}
+}

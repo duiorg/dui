@@ -603,6 +603,8 @@ fix_focus :: proc(ui: ^UI) {
 				ui.focus_dropped = gone
 				ui.focus_dropped_frame = ui.frame
 				ui.focus_fallback = near
+				// What is beside it now may be out of view, and is to stay built from here on.
+				ui.full_next = !ui.no_cull
 			} else {
 				ui.focus_orphan = 3
 			}
@@ -879,6 +881,8 @@ remember_neighbors :: proc(ui: ^UI) {
 	}
 
 	ui.focus_neighbors = {}
+	sides_before := ui.focus_sides
+	ui.focus_sides = {}
 	if ui.focus == 0 do return
 
 	focus_idx := -1
@@ -891,6 +895,28 @@ remember_neighbors :: proc(ui: ^UI) {
 	if focus_idx < 0 do return
 
 	focus_entry := ui.focus_order[focus_idx]
+	#reverse for entry in ui.focus_order[:focus_idx] {
+		if entry.tab && entry.trap == focus_entry.trap {
+			ui.focus_sides[0] = entry.id
+			break
+		}
+	}
+	for entry in ui.focus_order[focus_idx + 1:] {
+		if entry.tab && entry.trap == focus_entry.trap {
+			ui.focus_sides[1] = entry.id
+			break
+		}
+	}
+	// One beside it went away, and the next may be out of view.
+	if ui.focus == ui.focus_before && !ui.no_cull {
+		for side in sides_before {
+			if side != 0 && !in_focus_order(ui, side) {
+				ui.full_next = true
+				ui.dirty = true
+			}
+		}
+	}
+
 	for layer in ui.layers {
 		if node_inside(ui, focus_entry.node, layer.node) do return
 	}

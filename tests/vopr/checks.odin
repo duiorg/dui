@@ -118,11 +118,8 @@ check_idle :: proc(run: ^Run, world: ^World, name: string) {
 	}
 
 	before := shown_of(world)
-	// Known gap: a list keeps the focused row built by its index, so with rows added or taken out
-	// above it, focus out of view is lost, and comes back if the row does within a few frames.
-	returning := run.scenario.measures && world.harness.ui.focus_dropped != 0
 	world_frame(run, world)
-	if !run.failed && !returning do check_same_shown(run, world, before, name)
+	if !run.failed do check_same_shown(run, world, before, name)
 }
 
 check_same_shown :: proc(run: ^Run, world: ^World, before: Shown, name: string) {
@@ -910,9 +907,9 @@ check_unseen_move :: proc(run: ^Run, world: ^World) {
 	}
 }
 
-// Known gap: when the focused control goes away, dui looks for the nearest stop among the ones
-// built, so culling and memo can change which neighbour gets focus. The slow copy follows the
-// fast one there, and they go on from the same place.
+// Known gap: the tab stops beside the focused control stay built with it, but when they go away at
+// the same time, the nearest left may be out of view, and dui takes one that is built. The slow
+// copy follows the fast one there, and they go on from the same place.
 focus_follow :: proc(run: ^Run, focus_before: dui.Id) {
 	if run.failed do return
 

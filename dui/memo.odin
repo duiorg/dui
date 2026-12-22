@@ -244,6 +244,16 @@ memo_can_hit :: proc(ui: ^UI, cache: ^Memo_Cache, hash, box_hash: u64) -> bool {
 	return true
 }
 
+// Out of view a changed hash still says that the size may have changed.
+@(private)
+memo_try_cull :: proc(ui: ^UI, id: Id, hash: u64, box: Box) -> bool {
+	if box.translate != {} do return false
+	if cache, ok := ui.memos[id]; ok && cache.hash != hash do return false
+
+	version := mix(hash, cull_version(box.height))
+	return try_cull_fast(ui, id, box.position, box.width, box.span, version)
+}
+
 @(private)
 memo_end :: #force_inline proc(
 	ui: ^UI,
@@ -262,7 +272,7 @@ memo_end :: #force_inline proc(
 memo :: proc(ui: ^UI, hash: u64, box: Box = {}, loc := #caller_location) -> bool {
 	b := box
 	id := make_id(ui, loc, b.key)
-	if try_cull(ui, id, b) do return false
+	if memo_try_cull(ui, id, hash, b) do return false
 
 	// Nested memo inside a recording outer memo acts as a plain box so the outer memo captures it.
 	if len(ui.memo_stack) > 0 {

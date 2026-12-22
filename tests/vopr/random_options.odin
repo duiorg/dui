@@ -29,6 +29,7 @@ OPTION_SKIPPED := []string {
 	"id",
 	// An app's names for its rows, which must differ.
 	"keys",
+	"row_keys",
 	// Flags dui keeps for itself.
 	"extra",
 	"ease",

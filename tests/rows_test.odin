@@ -470,8 +470,11 @@ rows_keep_the_focused_row :: proc(t: ^testing.T) {
 	testing.expect_value(t, dt.focused(&harness).label, "Button 2")
 
 	rows_jump(&harness, &state, 20_000)
-	testing.expect_value(t, state.built[0], 2)
-	testing.expect(t, state.built[1] > 400, "the rest are near the view")
+	// With the rows beside it, which focus would go to.
+	testing.expect_value(t, state.built[0], 1)
+	testing.expect_value(t, state.built[1], 2)
+	testing.expect_value(t, state.built[2], 3)
+	testing.expect(t, state.built[3] > 400, "the rest are near the view")
 	testing.expect_value(t, dt.focused(&harness).label, "Button 2")
 	rows_cover(t, &harness, &state)
 
@@ -1299,7 +1302,7 @@ rows_field_keeps_its_text :: proc(t: ^testing.T) {
 	testing.expect_value(t, dt.find(&harness, .Text_Field, "Note").value, "abcd")
 	testing.expect_value(t, dt.focused(&harness).label, "Note")
 
-	dt.click_on(&harness, .Button, "After")
+	dui.blur(&harness.ui)
 	rows_case_jump(&harness, &state, 20_000)
 	testing.expect(t, !dt.has(&harness, .Text_Field, "Note"), "the row is gone without focus")
 	rows_case_jump(&harness, &state, 0)

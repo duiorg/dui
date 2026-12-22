@@ -1,0 +1,7 @@
+# settings seed=797558077 platform=Windows size=660,560 motion=0 forced=false
+Resize by=285,338 step=151
+Wheel role=Button label="Show City options" at=54,47 by=0,-302 step=239
+Click role=Option label="work" at=33,83 step=243
+Key key=End burst=1 step=245
+Click role=Scroll_Bar label="" at=32,41 step=246
+Wheel at=169,112 by=0,-289 step=258

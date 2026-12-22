@@ -333,6 +333,8 @@ Remembered_Item :: struct {
 	group:     i32,
 	// Whether anything in it took focus when it was last built.
 	focusable: b32,
+	// What the app said of its size when it was culled, by cull_version.
+	version:   u64,
 }
 
 Cull_Ctx :: struct {
@@ -868,6 +870,9 @@ UI :: struct {
 	tab_start:              Id,
 	roving_every:           Id,
 	focus_neighbors:        [8]Id,
+	// The tab stops just before and after the focused one, which stay built as it does, so that
+	// the nearest is known when it goes away.
+	focus_sides:            [2]Id,
 	focus_orphan:           u8,
 	orphan_visible:         bool,
 	system:                 System_Settings,

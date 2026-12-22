@@ -128,7 +128,10 @@ list_app :: proc(ui: ^dui.UI, data: rawptr) {
 			if dui.button(ui, "Top").clicked do to = 0
 			if dui.button(ui, "Bottom").clicked do to = len(state.rows) - 1
 		}
+		row_keys := make([]u64, len(state.rows), context.temp_allocator)
+		for row, i in state.rows do row_keys[i] = u64(row.id)
 		options := dui.Rows {
+			row_keys = row_keys,
 			gap      = LIST_GAP,
 			estimate = 40,
 			role     = .Scroll_Area,

@@ -1,5 +1,7 @@
 package dui
 
+import "core:slice"
+
 // What a control is inside of, as last built, kept for a frame: every box out of view asks.
 @(private)
 Ancestors :: struct {
@@ -28,6 +30,32 @@ holds :: proc(ui: ^UI, id: Id, target: Id, ancestors: ^Ancestors) -> bool {
 		if ancestor_id == id do return true
 	}
 	return false
+}
+
+// Whether id holds the focused control or a tab stop beside it.
+@(private)
+holds_focus :: proc(ui: ^UI, id: Id) -> bool {
+	if ui.focus == 0 || id == 0 do return false
+
+	ancestors := &ui.focus_ancestors
+	if ancestors.of != ui.focus {
+		clear(&ancestors.ids)
+		ancestors.of = ui.focus
+		targets := [3]Id{ui.focus, ui.focus_sides[0], ui.focus_sides[1]}
+		for target in targets {
+			ancestor_id := target
+			for _ in 0 ..< MAX_CHAIN_DEPTH {
+				if ancestor_id == 0 || slice.contains(ancestors.ids[:], ancestor_id) do break
+
+				append(&ancestors.ids, ancestor_id)
+				at := prev_find(ui, ancestor_id)
+				if at < 0 do break
+
+				ancestor_id = ui.previous[at].parent
+			}
+		}
+	}
+	return slice.contains(ancestors.ids[:], id)
 }
 
 @(private)
@@ -69,11 +97,19 @@ cull_push :: #force_inline proc(ui: ^UI, node_idx: i32) {
 	append(&ui.cull_stack, ctx)
 }
 
+// What the app says of a box's size without building it. A culled one is built again when that
+// changes, as the size it had is no longer right.
+@(private)
+cull_version :: #force_inline proc(height: Size) -> u64 {
+	if height.kind != .Fixed do return 0
+	return u64(transmute(u32)height.value) | 1 << 32
+}
+
 @(private)
 try_cull :: #force_inline proc(ui: ^UI, id: Id, box: Box) -> bool {
 	// Shown elsewhere than where its parent lays it out, which is all a skipped one leaves.
 	if box.translate != {} do return false
-	return try_cull_fast(ui, id, box.position, box.width, box.span)
+	return try_cull_fast(ui, id, box.position, box.width, box.span, cull_version(box.height))
 }
 
 // Inlined, as most boxes are turned away by its first check.
@@ -84,19 +120,20 @@ try_cull_fast :: #force_inline proc(
 	position: Position,
 	box_width: Size,
 	span: int,
+	version: u64 = 0,
 ) -> bool {
 	if ui.cull_disabled || ui.no_cull || position == .Absolute || position == .Sticky {
 		return false
 	}
-	if try_cull_streak(ui, id, box_width) do return true
+	if try_cull_streak(ui, id, box_width, version) do return true
 
-	return try_cull_slow(ui, id, box_width, span)
+	return try_cull_slow(ui, id, box_width, span, version)
 }
 
 // try_cull_slow's answer for the item after the one it last put in a column's spacer, when
 // nothing came between: the same parent, group and width, so only what is the item's own is checked.
 @(private)
-try_cull_streak :: #force_inline proc(ui: ^UI, id: Id, box_width: Size) -> bool #no_bounds_check {
+try_cull_streak :: #force_inline proc(ui: ^UI, id: Id, box_width: Size, version: u64) -> bool #no_bounds_check {
 	streak := &ui.cull_streak
 	if streak.build != ui.seen_frame || streak.spacer != ui.last_node do return false
 	if int(streak.spacer) != len(ui.nodes) - 1 || int(streak.depth) != len(ui.cull_stack) {
@@ -106,7 +143,7 @@ try_cull_streak :: #force_inline proc(ui: ^UI, id: Id, box_width: Size) -> bool 
 	cursor := ui.rem_cursor
 	if int(cursor) >= len(ui.rem_items) do return false
 	item := ui.rem_items[cursor]
-	if item.id != id || item.group != streak.group do return false
+	if item.id != id || item.group != streak.group || item.version != version do return false
 
 	same_width :=
 		box_width.kind == streak.width.kind &&
@@ -147,7 +184,7 @@ try_cull_streak :: #force_inline proc(ui: ^UI, id: Id, box_width: Size) -> bool 
 // Out of line, so that try_cull_streak saves no registers when nothing is focused, held or gliding.
 @(private)
 cull_kept :: #force_no_inline proc(ui: ^UI, id: Id) -> bool {
-	if holds(ui, id, ui.focus, &ui.focus_ancestors) do return true
+	if holds_focus(ui, id) do return true
 	if holds(ui, id, ui.active, &ui.active_ancestors) do return true
 	return box_gliding(ui, id)
 }
@@ -181,7 +218,7 @@ cull_streak_start :: proc(ui: ^UI, ctx: ^Cull_Ctx, spacer_idx: i32, rem_idx: i32
 }
 
 @(private)
-try_cull_slow :: proc(ui: ^UI, id: Id, box_width: Size, span: int) -> bool {
+try_cull_slow :: proc(ui: ^UI, id: Id, box_width: Size, span: int, version: u64) -> bool {
 	invariant(len(ui.cull_stack) > 0, "dui: culling ran outside a container")
 	ctx := &ui.cull_stack[len(ui.cull_stack) - 1]
 	// Pulled over one another, what they take together says nothing of where each one is.
@@ -241,6 +278,8 @@ try_cull_slow :: proc(ui: ^UI, id: Id, box_width: Size, span: int) -> bool {
 		}
 	}
 
+	if rem_idx >= 0 && ui.rem_items[rem_idx].version != version do return false
+
 	if !ctx.parent_checked {
 		ctx.parent_checked = true
 		parent_id := ui.nodes[ctx.parent_idx].id
@@ -269,8 +308,8 @@ try_cull_slow :: proc(ui: ^UI, id: Id, box_width: Size, span: int) -> bool {
 	moved := Vec2{rect.x - orig_rect.x, rect.y - orig_rect.y}
 	if from_painted && painted_near(ui, painted, near, moved) do return false
 
-	// The control with focus and the one held down stay built, as in rows.
-	if holds(ui, id, ui.focus, &ui.focus_ancestors) do return false
+	// The control with focus, the stops beside it and the one held down stay built, as in rows.
+	if holds_focus(ui, id) do return false
 	if holds(ui, id, ui.active, &ui.active_ancestors) do return false
 	// One gliding to a new look goes on to it, as it would where it could be seen.
 	if box_gliding(ui, id) do return false
@@ -289,7 +328,7 @@ try_cull_slow :: proc(ui: ^UI, id: Id, box_width: Size, span: int) -> bool {
 
 	// Painted last frame, so only the frame's record had it: culled, it must outlive that.
 	if from_painted {
-		rem_idx = rem_put(ui, id, orig_rect, grp, painted_focusable(ui, painted))
+		rem_idx = rem_put(ui, id, orig_rect, grp, painted_focusable(ui, painted), version)
 	}
 	ui.last_id = id
 
