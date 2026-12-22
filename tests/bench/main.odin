@@ -28,6 +28,14 @@ Scene :: enum {
 	Grid,
 	Cells,
 	Canvas,
+	Dashboard,
+	Numbers,
+	Document,
+	Shadows,
+	Log,
+	Diff,
+	Code,
+	Form,
 }
 
 Action :: enum {
@@ -86,6 +94,21 @@ CASES := [?]Case {
 	{"cells change", .Cells, .Change, 3000, false, 0},
 	{"canvas move", .Canvas, .Move_Blank, 1000, false, 0},
 	{"canvas same", .Canvas, .Same, 1000, false, 0},
+	{"dashboard change", .Dashboard, .Change, 12, false, 0},
+	{"dashboard change", .Dashboard, .Change, 1200, true, 0},
+	{"numbers change", .Numbers, .Change, 600, false, 0},
+	{"document resize", .Document, .Change, 40, false, 0},
+	{"document resize", .Document, .Change, 400, true, 0},
+	{"shadows move", .Shadows, .Change, 600, false, 0},
+	{"log scroll", .Log, .Scroll, 100000, false, 0},
+	{"diff same", .Diff, .Same, DIFF_LINES, false, 0},
+	{"diff scroll", .Diff, .Scroll, DIFF_LINES, false, 0},
+	{"code type", .Code, .Type, 1000, false, 0},
+	{"code type", .Code, .Type, 10000, false, 0},
+	{"code type", .Code, .Type, 100000, false, 0},
+	{"form type", .Form, .Type, 10, false, 0},
+	{"form scroll", .Form, .Scroll, 100, false, 0},
+	{"form type", .Form, .Type, 100, true, 0},
 }
 
 Phase :: enum {
@@ -146,6 +169,7 @@ State :: struct {
 	paints_same:  int,
 	paints_read:  int,
 	results:      [dynamic]Result,
+	usual:        Usual,
 }
 
 // The scene
@@ -251,6 +275,22 @@ app :: proc(ui: ^dui.UI, state: ^State) {
 			cells(ui, state, shown)
 		case .Canvas:
 			canvas(ui, state, shown)
+		case .Dashboard:
+			dashboard(ui, state, shown.count)
+		case .Numbers:
+			numbers(ui, state, shown.count)
+		case .Document:
+			document(ui, state, shown.count)
+		case .Shadows:
+			shadows(ui, state, shown.count)
+		case .Log:
+			log(ui, shown.count)
+		case .Diff:
+			diff(ui, state)
+		case .Code:
+			code(ui, state, shown.count)
+		case .Form:
+			form(ui, state, shown.count)
 		}
 	}
 }
@@ -651,6 +691,7 @@ main :: proc() {
 	state: State
 	chosen: [dynamic]Case
 	most := 0
+	most_sections := 0
 	for entry in CASES {
 		// As the row reads, so "change 20000" picks one.
 		row_name := fmt.tprintf("%s %d", entry.name, entry.count)
@@ -658,11 +699,14 @@ main :: proc() {
 		if filter != "" && !strings.contains(row_name, filter) do continue
 		append(&chosen, entry)
 		most = max(most, entry.count)
+		if entry.scene == .Form do most_sections = max(most_sections, entry.count)
 	}
 	state.cases = chosen[:]
 	for label_idx in 0 ..< most {
 		append(&state.labels, fmt.aprintf("Row %d", label_idx))
 	}
+
+	usual_init(&state.usual, most_sections)
 
 	if quick {
 		quick_run(&state)
