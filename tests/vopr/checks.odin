@@ -1017,3 +1017,70 @@ a11y_full_hash :: proc(nodes: []dui.A11y_Node) -> u64 {
 	plan_hash(plan_of([]dui.A11y_Node), &nodes, &buffer, raw_ids = true)
 	return xxhash.XXH3_64_with_seed(buffer[:], 7)
 }
+
+// A text area that a wheel is over and that can scroll its way.
+Wheel_Text :: struct {
+	id:   dui.Id,
+	by:   f32,
+	// How far down its box the text starts, before the wheel.
+	from: f32,
+}
+
+WHEEL_GESTURE :: 0.3
+
+// A text taller than its area is a scroll area too, so a wheel over it scrolls it before what it
+// is in, focused or not. Works in any app: which text is under the pointer and how much of it is
+// out of view come from what dui put on screen.
+wheel_expect :: proc(run: ^Run, action: Action, effect: Effect) {
+	run.wheel = {}
+	if action.kind != .Wheel do return
+
+	ui := &fast(run).harness.ui
+	starts_at := fast(run).harness.time + TICK
+	goes_on := starts_at < run.wheel_until
+	run.wheel_until = starts_at + WHEEL_GESTURE
+	// With the button down, the text goes where the caret does.
+	if goes_on || run.down || abs(action.by.y) <= 2 * abs(action.by.x) do return
+
+	top: dui.Hit
+	#reverse for hit in ui.prev_hits {
+		// In a turned box: what is under the pointer is dui's to say.
+		if hit.frame > 0 do return
+		if !dui.rect_contains(hit.rect, effect.pos) do continue
+
+		top = hit
+		break
+	}
+	node, found := node_by_id(fast(run), top.id)
+	if !found || node.role != .Text_Area || len(node.lines) == 0 do return
+
+	built, _ := dui.prev_get(ui, node.id)
+	first := node.lines[0].rect
+	last := node.lines[len(node.lines) - 1].rect
+	above := built.rect.y - first.y
+	below := last.y + last.h - built.rect.y - built.rect.h
+	by := f32(action.by.y)
+	if (by > 0 && above > 1) || (by < 0 && below > 1) {
+		run.wheel = {node.id, by, first.y - built.rect.y}
+	}
+}
+
+wheel_check :: proc(run: ^Run) {
+	if run.failed || run.wheel.id == 0 do return
+
+	node, found := node_by_id(fast(run), run.wheel.id)
+	if !found || len(node.lines) == 0 do return
+
+	count(run, "texts scrolled")
+	built, _ := dui.prev_get(&fast(run).harness.ui, node.id)
+	moved := node.lines[0].rect.y - built.rect.y - run.wheel.from
+	check(
+		run,
+		moved * run.wheel.by > 0,
+		"a wheel over a text scrolls it first",
+		"%q moved by %v for a wheel of %v",
+		node.label,
+		moved,
+		run.wheel.by,
+	)
+}

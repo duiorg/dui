@@ -114,6 +114,8 @@ Edit_State :: struct {
 	goal_x:      f32,
 	has_goal:    bool,
 	scroll:      Vec2,
+	// How far down a text area's text can go, as last built; 0 when it all shows.
+	scroll_max:  f32,
 	compose:     [dynamic]u8,
 	compose_at:  int,
 	undo:        [dynamic]Undo_Step,
@@ -3224,14 +3226,10 @@ field_core :: proc(
 		}
 	}
 
-	wheel_here :=
-		ui.wheel_target == 0 && multiline && pointer_over(ui, id) && ui.pointer.wheel.y != 0
-	if wheel_here && has_previous {
-		new_scroll := clamp(
-			edit_state.scroll.y - ui.pointer.wheel.y,
-			0,
-			max(0, text_layout.height - inner_h),
-		)
+	edit_state.scroll_max = 0
+	if multiline do edit_state.scroll_max = max(0, text_layout.height - inner_h)
+	if ui.wheel_target == id && ui.pointer.wheel.y != 0 && has_previous {
+		new_scroll := clamp(edit_state.scroll.y - ui.pointer.wheel.y, 0, edit_state.scroll_max)
 		if new_scroll != edit_state.scroll.y {
 			edit_state.scroll.y = new_scroll
 			edit_state.view_at_end = new_scroll >= text_layout.height - inner_h - 1

@@ -1275,6 +1275,18 @@ wheel_target_under :: proc(ui: ^UI, wheel: Vec2, outside: Id = 0) -> Id {
 		}
 		previous := prev_get(ui, id)
 		if .Region in previous.flags do return id
+		if .Text_Input in previous.flags {
+			// A text area with more text than it shows scrolls as an area does.
+			edit_state := peek_state(ui, sub_id(id, EDIT_STATE_TAG), Edit_State)
+			if edit_state == nil || edit_state.scroll_max <= 0.5 do continue
+
+			if first == 0 do first = id
+
+			can_scroll_up := wheel.y > 0 && edit_state.scroll.y > 0
+			can_scroll_down := wheel.y < 0 && edit_state.scroll.y < edit_state.scroll_max
+			if can_scroll_up || can_scroll_down do return id
+			continue
+		}
 		if .Scroll_Y not_in previous.flags do continue
 
 		scroll_state := scroll_state(ui, id)

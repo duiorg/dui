@@ -2,6 +2,7 @@ package dui_tests
 
 import dui "../dui"
 import dt "../dui/testing"
+import "core:strings"
 import "core:testing"
 
 Sk_App :: struct {
@@ -382,4 +383,111 @@ scroll_area_squeezed_stays_in_window :: proc(t: ^testing.T) {
 	testing.expect_value(t, area.x + area.w, 800)
 	bar, bar_drawn := dt.drawn(&harness, .Scroll_Bar, "")
 	testing.expect(t, bar_drawn && bar.x + bar.w <= 800, "the bar is in the window")
+}
+
+Area_App :: struct {
+	text:    strings.Builder,
+	area:    dui.Id,
+	text_id: dui.Id,
+}
+
+AREA_NOTES :: "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12"
+
+// A panel that scrolls, with a text area whose text is taller than it, as an inspector has.
+area_app :: proc(ui: ^dui.UI, data: rawptr) {
+	state := (^Area_App)(data)
+	if dui.scroll(
+		ui,
+		{width = dui.fixed(240), height = dui.fixed(200), role = .Scroll_Area, label = "Panel"},
+	) {
+		state.area = dui.current_node(ui).id
+		dui.leaf(ui, {width = dui.grow(), height = dui.fixed(40)})
+		notes := dui.text_area(ui, &state.text, {label = "Notes", rows = 3, max_rows = 4})
+		state.text_id = notes.id
+		dui.leaf(ui, {width = dui.grow(), height = dui.fixed(600)})
+	}
+}
+
+@(private)
+area_scrolls :: proc(harness: ^dt.Harness, state: ^Area_App) -> (panel, notes: f32) {
+	ui := &harness.ui
+	edit_id := dui.sub_id(state.text_id, dui.EDIT_STATE_TAG)
+	panel = dui.scroll_state(ui, state.area).offset.y
+	notes = dui.peek_state(ui, edit_id, dui.Edit_State).scroll.y
+	return panel, notes
+}
+
+@(private)
+area_start :: proc(harness: ^dt.Harness, state: ^Area_App, text: string) {
+	state.text = strings.builder_make()
+	strings.write_string(&state.text, text)
+	dt.start(harness, area_app, state)
+	harness.ui.styles.scrollbar.smooth = 0
+}
+
+@(private)
+area_stop :: proc(harness: ^dt.Harness, state: ^Area_App) {
+	dt.stop(harness)
+	strings.builder_destroy(&state.text)
+}
+
+@(test)
+text_area_in_scroll_takes_wheel :: proc(t: ^testing.T) {
+	for focused in ([]bool{false, true}) {
+		state: Area_App
+		harness: dt.Harness
+		area_start(&harness, &state, AREA_NOTES)
+		defer area_stop(&harness, &state)
+
+		if focused {
+			dt.click_on(&harness, .Text_Area, "Notes")
+			testing.expect_value(t, dt.focused(&harness).label, "Notes")
+			dt.key(&harness, .Up, {.Cmd})
+		}
+		at := dt.center(dt.find(&harness, .Text_Area, "Notes"))
+		_, before := area_scrolls(&harness, &state)
+		testing.expect_value(t, before, 0)
+
+		dt.wheel(&harness, at, {0, -20})
+		panel, notes := area_scrolls(&harness, &state)
+		testing.expectf(t, notes == 20, "the text scrolls, focused %v: at %v", focused, notes)
+		testing.expectf(t, panel == 0, "the panel stays, focused %v: at %v", focused, panel)
+
+		// The gesture that brought it to its end goes no further.
+		dt.wheel(&harness, at, {0, -10000})
+		dt.wheel(&harness, at, {0, -30})
+		end: f32
+		panel, end = area_scrolls(&harness, &state)
+		testing.expect(t, end > 20, "the text goes to its end")
+		testing.expect_value(t, panel, 0)
+
+		// The next one moves the panel, and keeps to it with the text under the pointer.
+		dt.advance(&harness, 0.5)
+		dt.wheel(&harness, at, {0, -10})
+		dt.wheel(&harness, at, {0, 4})
+		panel, notes = area_scrolls(&harness, &state)
+		testing.expect_value(t, panel, 6)
+		testing.expect_value(t, notes, end)
+
+		dt.advance(&harness, 0.5)
+		dt.wheel(&harness, at, {0, 15})
+		panel, notes = area_scrolls(&harness, &state)
+		testing.expect_value(t, panel, 6)
+		testing.expect_value(t, notes, end - 15)
+	}
+}
+
+@(test)
+text_area_that_fits_leaves_wheel_to_scroll :: proc(t: ^testing.T) {
+	state: Area_App
+	harness: dt.Harness
+	area_start(&harness, &state, "short")
+	defer area_stop(&harness, &state)
+
+	at := dt.center(dt.find(&harness, .Text_Area, "Notes"))
+	dt.wheel(&harness, at, {0, 10})
+	dt.wheel(&harness, at, {0, -20})
+	panel, notes := area_scrolls(&harness, &state)
+	testing.expect_value(t, panel, 20)
+	testing.expect_value(t, notes, 0)
 }

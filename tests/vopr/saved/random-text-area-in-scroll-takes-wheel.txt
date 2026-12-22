@@ -1,0 +1,6 @@
+# random seed=65 platform=Mac size=420,360 motion=1 forced=false
+App text="add 0 -1 scroll" burst=1 step=1
+App text="add 1 0 text_area" burst=1 step=4
+App text="set 1 text 1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16" burst=1 step=5
+App text="add 2 0 long" burst=1 step=7
+Wheel role=Text_Area label="" at=53,58 by=0,-147 value=1 step=17

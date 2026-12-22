@@ -77,6 +77,8 @@ RANDOM := Scenario {
 	check = random_check,
 }
 
+RANDOM_LONG_TEXT :: "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16"
+
 // With this value a Click is one of the right button.
 RIGHT_BUTTON :: 2
 
@@ -385,7 +387,22 @@ random_start :: proc(run: ^Run, model: ^Random_Model) {
 		page := random_node(model, &plan, nil, widget_find("long"))
 		random_queue(model, "set %d at %d", page.number, rng_pick(rng, []int{0, 2, 15, 20, 39}))
 	}
+	if model.salt % 8 == 0 do random_panel(run, model, &plan)
 	for _ in 0 ..< rng_range(rng, 1, 12) do random_add(run, model, &plan)
+}
+
+// A panel that scrolls, with a text in it that scrolls too, as an inspector has. Picked one by one,
+// a text longer than its area hardly ever ends up in a scroll area that has somewhere to go.
+@(private = "file")
+random_panel :: proc(run: ^Run, model: ^Random_Model, plan: ^Random_Ui) {
+	rng := &run.rng
+	panel := random_node(model, plan, nil, widget_find("scroll"))
+	random_queue(model, "set %d box.height.kind Fixed", panel.number)
+	random_queue(model, "set %d box.height.value %d", panel.number, rng_range(rng, 120, 340))
+	area := random_node(model, plan, panel, widget_find("text_area"))
+	random_queue(model, "set %d text %s", area.number, RANDOM_LONG_TEXT)
+	random_queue(model, "set %d options.rows %d", area.number, rng_range(rng, 1, 5))
+	random_node(model, plan, panel, widget_find("long"))
 }
 
 @(private = "file")

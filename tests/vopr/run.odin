@@ -89,6 +89,10 @@ Run :: struct {
 	extreme:   bool,
 	// Frames in a row that dui gave up on.
 	gave_up:   int,
+	// The text the last action's wheel must scroll, if any.
+	wheel:     Wheel_Text,
+	// Until then a wheel goes on with the gesture before it.
+	wheel_until: f64,
 	failed:    bool,
 	failure:   string,
 	detail:    string,
@@ -190,9 +194,11 @@ run_step :: proc(run: ^Run, action: Action) {
 			context.allocator = run.allocator
 			run.scenario.predict(run, action, effect)
 		}
+		wheel_expect(run, action, effect)
 		for &world in run.worlds {
 			perform(run, &world, action, effect)
 		}
+		wheel_check(run)
 		if action.kind == .Wait do wait_past_due(run)
 		focus_follow(run, focus_before)
 		if run.scenario.measures do frames_even(run)
