@@ -149,3 +149,26 @@ layer_reach_under_scissor :: proc(renderer: ^dui.Renderer) {
 	expect_pixel(texels, texels_w, 24, 32, RED, "within reach of the scissor")
 	expect_pixel(texels, texels_w, 8, 32, CLEAR, "past the reach")
 }
+
+// The GPU's own time adds up as frames finish. Only Metal tells.
+gpu_time_counted :: proc(renderer: ^dui.Renderer) {
+	target := dui.target_create(renderer, 512, 512)
+	defer dui.texture_destroy(renderer, target)
+
+	batch: dui.Batch
+	dui.batch_init(&batch, context.allocator)
+	defer dui.batch_destroy(&batch)
+
+	dui.record_begin(renderer, &batch)
+	dui.push_rect(renderer, {0, 0, 512, 512}, {255, 0, 0, 255})
+	dui.record_end(renderer, &batch)
+
+	before := renderer.sched.gpu_ms
+	for _ in 0 ..< 3 {
+		dui.draw_batch(renderer, &batch, target)
+		_, _, _, ok := dui.texture_read(renderer, target)
+		expect(ok, "read")
+	}
+	spent := renderer.sched.gpu_ms - before
+	expect(spent > 0 && spent < 1000, fmt.tprint("gpu time", spent))
+}

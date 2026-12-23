@@ -479,6 +479,10 @@ poll_completed :: proc(renderer: ^Renderer) {
 		oldest := renderer.in_flight[0]
 		if msg(UInt, oldest.command_buffer, "status") < 4 do break
 
+		started := msg(f64, oldest.command_buffer, "GPUStartTime")
+		ended := msg(f64, oldest.command_buffer, "GPUEndTime")
+		renderer.sched.gpu_ms += max(ended - started, 0) * 1000
+
 		renderer.completed = oldest.serial
 		release(oldest.command_buffer)
 		ordered_remove(&renderer.in_flight, 0)
