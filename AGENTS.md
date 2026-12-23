@@ -19,7 +19,7 @@ Keep tests fast and leave CPU headroom for the user's machine.
 
 ### 3. Do NOT run locally unless explicitly asked
 - `mise run vopr` (soaks) and `mise run stress` (GPU fuzzing) — bug-hunting only; when asked, bound duration and cap workers (`VOPR_WORKERS=4`).
-- `mise run test:linux`, `mise run test:windows`, `mise run e2e:behaviours:linux` — heavy Docker/UTM VMs; Blacksmith CI runs Linux and Windows automatically on push/PR.
+- `mise run test:linux`, `mise run test:windows`, `mise run e2e:behaviours:linux` — heavy Docker/UTM VMs; Blacksmith CI runs Linux and Windows automatically on push/PR. Nothing runs macOS but you: do tier 2 before every merge.
 - `mise run e2e:behaviours` (full rendered) and `mise run e2e:behaviours:vm` (8 GB Tart VM) — only on explicit request or final pre-merge check.
 - `mise run e2e:a11y` — opens a visible window on the user's desktop.
 - `mise run bench` (full) — requires a quiet machine.

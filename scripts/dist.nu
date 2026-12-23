@@ -4,7 +4,7 @@
 # A zip that lacks a platform names the ones it has: build/dui-<version>-macos-arm64.zip. The
 # version is --version, or the tag at HEAD; without either the name has none.
 #   scripts/dist.nu                  what mise run dist runs
-#   scripts/dist.nu --version v1.2.0 --all   fail unless every platform is there, as CI does
+#   scripts/dist.nu --version v1.2.0 --all   fail unless every platform is there, as scripts/release.nu does
 
 # What an app needs in dui/ to build on each platform. Windows takes the SPIR-V shaders too, for
 # Vulkan.

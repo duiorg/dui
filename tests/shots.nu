@@ -12,9 +12,6 @@ export def shots-compare [apps: string, out: string, names: list<string>]: nothi
 		return 0
 	}
 
-	# CI's Mac may draw text and edges unlike the Mac that approved them: report, don't fail, for now.
-	let ci = $env.CI? | default ""
-	let report_only = $os == macos and ($ci | is-not-empty)
 	let differ = $"($out)/differ"
 	rm -rf $differ
 	mkdir $differ
@@ -88,12 +85,7 @@ export def shots-compare [apps: string, out: string, names: list<string>]: nothi
 	}
 	let problems = $problems | sort-by name
 	for problem in $problems {
-		let status = if $report_only {
-			"differs"
-		} else {
-			"FAIL"
-		}
-		print $"($status) shot ($problem.name): ($problem.why)"
+		print $"FAIL shot ($problem.name): ($problem.why)"
 		$problem.files | each { print $"  ($in)" } | ignore
 	}
 	if ($problems | is-empty) {
@@ -101,10 +93,6 @@ export def shots-compare [apps: string, out: string, names: list<string>]: nothi
 		return 0
 	}
 	print $"shots: ($problems | length) don't match ($approved); `mise run e2e:approve [NAME...]` approves them"
-	if $report_only {
-		print "shots: on CI's Mac, so not failing yet"
-		return 0
-	}
 	$problems | length
 }
 

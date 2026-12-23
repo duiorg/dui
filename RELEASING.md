@@ -4,12 +4,13 @@ A release is one zip, `dui-<tag>.zip`: `dui/` with the library and shaders of ev
 
 ## Cut one
 
+On a Mac, on `main`, pushed and with CI green for its last commit:
+
 ```sh
-git tag v1.2.0
-git push origin v1.2.0
+mise run release v1.2.0             # --dry-run stops once the zip is built and checked
 ```
 
-CI (`.github/workflows/ci.yml`) builds and tests each platform, merges their libraries into the zip (`scripts/dist.nu --all`), builds `examples/todo` against it on Linux (`scripts/check-zip.nu`) and attaches it, and each platform's `libdui_*` library alone, to the tag's GitHub Release, creating the release if there isn't one. Every CI run also keeps its zip as the `dui-zip` artifact: `gh run download <run> -n dui-zip`.
+CI (`.github/workflows/ci.yml`) builds and tests Linux and Windows only. `scripts/release.nu` does the rest here: it runs the macOS tests, builds the macOS library, takes the others from that commit's CI run, zips them all, builds `examples/todo` against the zip, then pushes the tag and publishes the GitHub Release with the zip and each platform's `libdui_*` library alone.
 
 ## Build one on this Mac
 

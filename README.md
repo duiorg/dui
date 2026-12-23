@@ -158,6 +158,6 @@ mise run e2e:behaviours  # runs eligible behaviours without a GPU, renders the r
 mise run web:t3        # T3 example in the browser on port 8080
 ```
 
-A shot that differs from its approved image fails e2e with the count of pixels, and its old, new and diff images go to `build/e2e/differ`. Only macOS has approved shots so far; on CI's Mac they are reported, not failed.
+A shot that differs from its approved image fails e2e with the count of pixels, and its old, new and diff images go to `build/e2e/differ`. Only macOS has approved shots so far.
 
 Build with `-define:DUI_TEST=true` to script the SDL host, then run e.g. `app --dui-do='click:@Save;expect:text "Saved";shot:out.png'`; steps are in `dui/sdl_script.odin`. Add `--dui-clock=virtual` to skip the waits instead of sleeping them, as the test runners do. Build with `-define:DUI_TRACE=true` to write per-frame timings to `trace.tsv`.

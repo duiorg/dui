@@ -27,7 +27,7 @@ Only virtual-clock scripts with steps in [the shared list](../../dui/sdl_script_
 
 The result for each executed item records its `mode`. Switching modes or changing `--fresh` invalidates that item's `--changed` result. Use `--headless-only --list` to see the eligible IDs. To check a change to the shared list, run the same selection with and without `--rendered` and compare the `ok` lines per ID.
 
-CI checks a sample from the gallery on all three platforms. Linux and Windows also run the sample rendered and compare assertions. To run the full suite on Windows, select **Run the full Windows behaviour suite** when starting CI manually. This uses the default mix of headless and rendered tests.
+CI checks a sample from the gallery on Linux and Windows, headless and rendered, and compares assertions. On macOS run `mise run e2e:behaviours:fast` yourself. To run the full suite on Windows, select **Run the full Windows behaviour suite** when starting CI manually. This uses the default mix of headless and rendered tests.
 
 ## Format
 

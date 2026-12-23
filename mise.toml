@@ -16,6 +16,15 @@ description = "Copy dui and video into build/dist, and zip dui with the platform
 depends = ["deps"]
 run = "scripts/dist.nu"
 
+[tasks.release]
+description = "Test macOS here, zip its library with the Linux and Windows ones CI built, tag and publish: mise run release v1.2.0"
+usage = """
+arg "<tag>"
+flag "--dry-run" help="stop once the zip is built and checked"
+"""
+shell = "nu -c"
+run = 'if ($env.usage_dry_run? | default "false") == "true" { scripts/release.nu $env.usage_tag --dry-run } else { scripts/release.nu $env.usage_tag }'
+
 [tasks."dist:local"]
 hide = true
 depends = ["deps"]

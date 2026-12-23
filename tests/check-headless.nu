@@ -1,10 +1,10 @@
-# A small set using the gallery. The caller has
-# already built the platform libraries and shaders (and the dist on macOS).
+# A small set using the gallery, headless and rendered, as CI runs it on Linux and Windows. The
+# caller has already built the platform libraries and shaders (and the dist on macOS).
 use std/assert
 use windows/lavapipe.nu use-lavapipe
 use script-results.nu script-complete
 
-def main [--headless-only] {
+def main [] {
 	cd ($env.FILE_PWD | path join ..)
 	let os = $nu.os-info.name
 	if $os == windows {
@@ -35,7 +35,6 @@ def main [--headless-only] {
 	^nu tests/behaviours.nu --threads 1 --headless-only ...$ids
 	print $"Headless behaviours took ((date now) - $fast_start)"
 	let fast = assertions $out $ids headless
-	if $headless_only { return }
 
 	let rendered_start = date now
 	^nu tests/behaviours.nu --threads 1 --headless-only --rendered ...$ids
