@@ -1,11 +1,13 @@
 package vopr
 
 import dui "../../dui"
+import dt "../../dui/testing"
 import "base:intrinsics"
 import "core:fmt"
 import "core:hash/xxhash"
 import "core:slice"
 import "core:strings"
+import "core:unicode/utf8"
 
 // What a user or a screen reader gets: enough to tell whether two frames are the same, and what
 // differs if not.
@@ -846,6 +848,16 @@ paint_edge :: proc(command: dui.Command, edge: f32) -> f32 {
 	return max(edge, (command.rect.h - command.size) / 4)
 }
 
+// A command's rect, worked out for rich text, which is drawn without saying how large it is.
+@(private = "file")
+text_bounds :: proc(command: dui.Command) -> dui.Rect {
+	if command.kind != .Text || command.rect.w > 0 do return command.rect
+
+	width := command.size * dt.FAKE_GLYPH_WIDTH * f32(utf8.rune_count(command.text))
+	height := command.size * (dt.FAKE_ASCENT + dt.FAKE_DESCENT)
+	return {command.rect.x, command.rect.y, width, height}
+}
+
 // The commands that reach the window, past the clips around them. A transform may bring anything
 // into view, so what is inside one always counts.
 @(private = "file")
@@ -875,7 +887,7 @@ paint_shown :: proc(world: ^World, seen_rects: ^[dynamic]dui.Rect = nil) -> []du
 			if transforms == 0 && dui.rect_intersect(bounds, clip).w <= 0 do continue
 			if transforms == 0 && dui.rect_intersect(bounds, clip).h <= 0 do continue
 		case:
-			seen = dui.rect_intersect(command.rect, clip)
+			seen = dui.rect_intersect(text_bounds(command), clip)
 			if transforms == 0 && (seen.w <= 0 || seen.h <= 0) do continue
 		}
 		// An opacity group with nothing left in it shows nothing, as one culled whole.
