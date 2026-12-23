@@ -693,6 +693,8 @@ main :: proc() {
 		stress_workers = stress_fixed_start()
 		damage_workers = damage_fixed_start()
 		draw_into_target(&renderer)
+		layers_scaled_and_kept(&renderer)
+		layer_reach_under_scissor(&renderer)
 		glyphs_draw(&renderer)
 		glyphs_retry_after_budget(&renderer)
 		pass_keeps_order(&renderer)

@@ -73,6 +73,8 @@ Pass_Info :: struct {
 	storage:     [2]^Mtl_Buffer,
 	// Where draws land, in the target's pixels; empty: the whole target.
 	scissor:     [4]f32,
+	// The pass's corner of its texture that it clears, draws and stores; zero: all of it.
+	area:        [2]u32,
 }
 
 // Shared memory a command buffer writes into as it is recorded: instances or upload data. It
@@ -161,6 +163,8 @@ Gpu_Backend :: struct {
 	pass:                  Obj,
 	pass_info:             Pass_Info,
 	pass_stack:            [dynamic]Pass_Info,
+	// pass_info's pass was closed under a layer and not reopened, as another pass follows.
+	parked:                bool,
 	// The command buffer being recorded; those before it went to the GPU, and every one up to
 	// `completed` is done.
 	serial:                u64,
@@ -889,8 +893,11 @@ begin_pass :: proc(
 	load: UInt,
 	clear_color: sdl.FColor,
 	level: u32 = 0,
+	area: [2]u32 = {},
 ) -> Obj {
 	descriptor := renderer.pass_desc
+	msg(nil, descriptor, "setRenderTargetWidth:", UInt(area.x))
+	msg(nil, descriptor, "setRenderTargetHeight:", UInt(area.y))
 	attachments := msg(Obj, descriptor, "colorAttachments")
 	attachment := msg(Obj, attachments, "objectAtIndexedSubscript:", UInt(0))
 	msg(nil, attachment, "setTexture:", texture)
@@ -1631,7 +1638,14 @@ pass_open :: proc(renderer: ^Renderer, info: Pass_Info, load: UInt, clear_color 
 	info := info
 	info.bound_fast = false
 	renderer.pass_info = info
-	renderer.pass = begin_pass(renderer, renderer.command_buffer, info.texture, load, clear_color)
+	renderer.pass = begin_pass(
+		renderer,
+		renderer.command_buffer,
+		info.texture,
+		load,
+		clear_color,
+		area = info.area,
+	)
 	if renderer.pass == nil do return
 
 	pass := renderer.pass
@@ -1827,40 +1841,80 @@ gpu_layer_texture :: proc(renderer: ^Renderer, depth: int, w, h: i32) -> u32 {
 	return handle
 }
 
-gpu_layer_begin :: proc(renderer: ^Renderer, depth: int, rect: [4]f32) {
-	if renderer.pass == nil || depth < 0 || depth >= LAYER_DEPTH || renderer.layers[depth] == 0 {
+// Reopens a parked pass.
+@(private)
+pass_unpark :: proc(renderer: ^Renderer) {
+	if !renderer.parked do return
+
+	renderer.parked = false
+	pass_open(renderer, renderer.pass_info, 1)
+}
+
+gpu_layer_begin :: proc(
+	renderer: ^Renderer,
+	texture: u32,
+	rect: [4]f32,
+	layer_scale: f32 = 1,
+	reach: f32 = 0,
+) {
+	if renderer.pass == nil && !renderer.parked do return
+	if texture == 0 || int(texture) >= len(renderer.textures) {
+		pass_unpark(renderer)
 		return
 	}
 
-	layer := renderer.textures[renderer.layers[depth]]
+	layer := renderer.textures[texture]
 	invariant(len(renderer.pass_stack) < LAYER_DEPTH, "dui: more layers open than LAYER_DEPTH")
-	end_pass(renderer.pass)
+	if !renderer.parked do end_pass(renderer.pass)
+	renderer.parked = false
 	append(&renderer.pass_stack, renderer.pass_info)
 
 	info := renderer.pass_info
 	info.texture = layer.texture
 	info.replace = false
 	info.scissor = {}
-	// Only what lands inside the pass's scissor is needed: the same area in the layer, a pixel
-	// wider for the filtering of the composite.
+	// Only what lands inside the pass's scissor is needed: the same area in the layer, wider by the
+	// reach of what reads it and a pixel for the filtering of the composite.
 	if scissor := renderer.pass_info.scissor; scissor[2] > 0 {
 		view := renderer.pass_info.view
 		scale := view[4] if view[4] > 0 else 1
-		x0 := math.floor((scissor[0] - view[5]) / scale - rect[0]) - 1
-		y0 := math.floor((scissor[1] - view[6]) / scale - rect[1]) - 1
-		x1 := math.ceil((scissor[0] + scissor[2] - view[5]) / scale - rect[0]) + 1
-		y1 := math.ceil((scissor[1] + scissor[3] - view[6]) / scale - rect[1]) + 1
+		grow := math.ceil(reach * layer_scale) + 1
+		x0 := math.floor(((scissor[0] - view[5]) / scale - rect[0]) * layer_scale) - grow
+		y0 := math.floor(((scissor[1] - view[6]) / scale - rect[1]) * layer_scale) - grow
+		x1 := math.ceil(((scissor[0] + scissor[2] - view[5]) / scale - rect[0]) * layer_scale)
+		y1 := math.ceil(((scissor[1] + scissor[3] - view[6]) / scale - rect[1]) * layer_scale)
+		x1 += grow
+		y1 += grow
 		info.scissor = {x0, y0, max(x1 - x0, 1), max(y1 - y0, 1)}
 	}
-	info.view = {f32(layer.w), f32(layer.h), 0, 0, 1, -rect[0], -rect[1], 0}
+	// Blurs read a little past the layer's rect: those texels are cleared too.
+	info.area = {
+		min(layer.w, u32(math.ceil(rect[2] * layer_scale)) + LAYER_PAD),
+		min(layer.h, u32(math.ceil(rect[3] * layer_scale)) + LAYER_PAD),
+	}
+	info.view = {
+		f32(info.area.x),
+		f32(info.area.y),
+		0,
+		0,
+		layer_scale,
+		-rect[0] * layer_scale,
+		-rect[1] * layer_scale,
+		0,
+	}
 	pass_open(renderer, info, 2)
 }
 
-gpu_layer_end :: proc(renderer: ^Renderer) {
+// reopen false leaves the pass under the layer parked, for a pass that follows straight away: it
+// saves loading and storing its whole target.
+gpu_layer_end :: proc(renderer: ^Renderer, reopen := true) {
 	if renderer.pass == nil || len(renderer.pass_stack) == 0 do return
 
 	end_pass(renderer.pass)
-	pass_open(renderer, pop(&renderer.pass_stack), 1)
+	renderer.pass = nil
+	renderer.pass_info = pop(&renderer.pass_stack)
+	renderer.parked = true
+	if reopen do pass_unpark(renderer)
 }
 
 Mtl_Origin :: struct {
@@ -1869,16 +1923,24 @@ Mtl_Origin :: struct {
 
 // Copies the open pass's pixels under rect (in its instances' space) into the layer texture of
 // depth from its origin; what falls outside the target is left clear.
-gpu_backdrop_copy :: proc(renderer: ^Renderer, depth: int, rect: [4]f32) {
-	if renderer.pass == nil || depth < 0 || depth >= LAYER_DEPTH || renderer.layers[depth] == 0 {
+gpu_backdrop_copy :: proc(renderer: ^Renderer, depth: int, rect: [4]f32, reopen := true) {
+	if renderer.pass == nil && !renderer.parked do return
+	if depth < 0 || depth >= LAYER_DEPTH || renderer.layers[depth] == 0 {
+		pass_unpark(renderer)
 		return
 	}
 
 	info := renderer.pass_info
 	copy := backdrop_region(info.view, rect, renderer.textures[renderer.layers[depth]])
 	layer := renderer.textures[renderer.layers[depth]]
-	end_pass(renderer.pass)
-	end_pass(begin_pass(renderer, renderer.command_buffer, layer.texture, 2, {}))
+	if !renderer.parked do end_pass(renderer.pass)
+	renderer.pass = nil
+	renderer.parked = true
+	area := [2]u32 {
+		min(layer.w, u32(max(rect[2], 0)) + LAYER_PAD),
+		min(layer.h, u32(max(rect[3], 0)) + LAYER_PAD),
+	}
+	end_pass(begin_pass(renderer, renderer.command_buffer, layer.texture, 2, {}, area = area))
 
 	if copy.w > 0 && copy.h > 0 {
 		pool := objc_autoreleasePoolPush()
@@ -1900,7 +1962,7 @@ gpu_backdrop_copy :: proc(renderer: ^Renderer, depth: int, rect: [4]f32) {
 		msg(nil, blit, "endEncoding")
 		objc_autoreleasePoolPop(pool)
 	}
-	pass_open(renderer, info, 1)
+	if reopen do pass_unpark(renderer)
 }
 
 gpu_draw :: proc(renderer: ^Renderer, first, count: i32, textures: [^]u32, texture_count: i32) {
@@ -2095,6 +2157,7 @@ gpu_pass_replace :: proc(renderer: ^Renderer, replace: bool) {
 }
 
 gpu_pass_end :: proc(renderer: ^Renderer) {
+	renderer.parked = false
 	for renderer.pass != nil && len(renderer.pass_stack) > 0 {
 		gpu_layer_end(renderer)
 	}

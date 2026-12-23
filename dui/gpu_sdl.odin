@@ -1016,12 +1016,16 @@ gpu_layer_texture :: proc(renderer: ^Renderer, depth: int, w, h: i32) -> u32 {
 	return handle
 }
 
-gpu_layer_begin :: proc(renderer: ^Renderer, depth: int, rect: [4]f32) {
-	if renderer.pass == nil || depth < 0 || depth >= LAYER_DEPTH || renderer.layers[depth] == 0 {
-		return
-	}
+gpu_layer_begin :: proc(
+	renderer: ^Renderer,
+	texture: u32,
+	rect: [4]f32,
+	layer_scale: f32 = 1,
+	reach: f32 = 0,
+) {
+	if renderer.pass == nil || texture == 0 || int(texture) >= len(renderer.textures) do return
 
-	layer := renderer.textures[renderer.layers[depth]]
+	layer := renderer.textures[texture]
 	invariant(len(renderer.pass_stack) < LAYER_DEPTH, "dui: more layers open than LAYER_DEPTH")
 	sdl.EndGPURenderPass(renderer.pass)
 	append(&renderer.pass_stack, renderer.pass_info)
@@ -1030,11 +1034,20 @@ gpu_layer_begin :: proc(renderer: ^Renderer, depth: int, rect: [4]f32) {
 	info.texture = layer.texture
 	info.pipeline = renderer.pipeline
 	info.scissor = {}
-	info.view = {f32(layer.w), f32(layer.h), 0, 0, 1, -rect[0], -rect[1], 0}
+	info.view = {
+		f32(layer.w),
+		f32(layer.h),
+		0,
+		0,
+		layer_scale,
+		-rect[0] * layer_scale,
+		-rect[1] * layer_scale,
+		0,
+	}
 	pass_open(renderer, info, .CLEAR)
 }
 
-gpu_layer_end :: proc(renderer: ^Renderer) {
+gpu_layer_end :: proc(renderer: ^Renderer, reopen := true) {
 	if renderer.pass == nil || len(renderer.pass_stack) == 0 do return
 
 	sdl.EndGPURenderPass(renderer.pass)
@@ -1046,7 +1059,7 @@ gpu_copy_texture :: proc(renderer: ^Renderer, texture: u32, rect, clip: [4]f32, 
 
 // Copies the open pass's pixels under rect (in its instances' space) into the layer texture of
 // depth from its origin; what falls outside the target is left clear.
-gpu_backdrop_copy :: proc(renderer: ^Renderer, depth: int, rect: [4]f32) {
+gpu_backdrop_copy :: proc(renderer: ^Renderer, depth: int, rect: [4]f32, reopen := true) {
 	if renderer.pass == nil || depth < 0 || depth >= LAYER_DEPTH || renderer.layers[depth] == 0 {
 		return
 	}
