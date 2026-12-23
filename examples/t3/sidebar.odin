@@ -141,7 +141,9 @@ draw_thread_row :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 			{size = 13, color = text_color, nowrap = true, ellipsis = true, width = dui.grow()},
 		)
 		if thread.status != .Running {
-			dui.text(ui, rel_time(thread.updated), {size = 11.5, color = C_FAINT, nowrap = true})
+			updated := rel_time(thread.updated)
+			dui.a11y_info(ui).description = updated
+			dui.text(ui, updated, {size = 11.5, color = C_FAINT, nowrap = true})
 		}
 	}
 	if dui.interact(ui, ui.last_id).clicked {

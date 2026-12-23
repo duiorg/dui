@@ -217,6 +217,8 @@ draw_diff_panel :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 								width = dui.grow(),
 							},
 						)
+						changed := fmt.tprintf("+%d −%d", diff_file.adds, diff_file.dels)
+						dui.a11y_info(ui).description = changed
 						dui.text(
 							ui,
 							fmt.tprintf("+%d", diff_file.adds),

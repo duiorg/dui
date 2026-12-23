@@ -281,11 +281,14 @@ draw_work :: proc(ui: ^dui.UI, message: ^Message) {
 		if hovered do label_color = C_TEXT
 
 		dui.text(ui, label, {size = 13, color = label_color, nowrap = true})
+		dui.a11y_info(ui).description = label
 		if has_work {
+			summary := work_summary(message)
+			dui.a11y_info(ui).description = fmt.tprintf("%s, %s", label, summary)
 			dui.text(ui, "·", {size = 13, color = C_FAINT})
 			dui.text(
 				ui,
-				work_summary(message),
+				summary,
 				{size = 13, color = C_MUTED, nowrap = true, ellipsis = true, width = dui.grow()},
 			)
 		}
@@ -525,6 +528,7 @@ draw_header :: proc(ui: ^dui.UI, state: ^State, thread: ^Thread) {
 
 			dui.text(ui, "Diff", {size = 13, color = diff_color, nowrap = true})
 			if len(thread.diffs) > 0 {
+				dui.a11y_info(ui).description = fmt.tprintf("+%d −%d", adds, dels)
 				dui.text(
 					ui,
 					fmt.tprintf("+%d", adds),

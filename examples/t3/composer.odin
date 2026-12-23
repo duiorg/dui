@@ -227,6 +227,7 @@ draw_below :: proc(ui: ^dui.UI, state: ^State) {
 			if dui.here(ui).hovered do branch_color = C_TEXT
 
 			glyph(ui, .Branch, 12, branch_color)
+			dui.a11y_info(ui).description = "main"
 			dui.text(ui, "main", {size = 13, color = branch_color, nowrap = true})
 			dui.icon(ui, .Chevron_Down, 11, C_MUTED)
 		}
