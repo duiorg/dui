@@ -1026,6 +1026,76 @@ check_rest :: proc(run: ^Run, world: ^World) {
 	}
 }
 
+QUIET_SECONDS :: 3
+// How often what may go on forever draws: a caret that blinks, and a spinner that steps.
+CARET_RATE :: 2
+SPINNER_RATE :: 12
+
+// An app left alone asks for no more frames, or it drains the battery. Only a caret and a spinner
+// on screen may go on, at their own pace, and in a window at the back only the spinner.
+check_quiet :: proc(run: ^Run) {
+	RULE :: "an app left alone goes idle"
+	if run.extreme || run.lasts do return
+
+	world := fast(run)
+	harness := &world.harness
+	for in_front in ([]bool{true, false}) {
+		if !in_front {
+			dui.input_window_focus(&harness.ui, false)
+			world_frame(run, world)
+		}
+
+		// What losing the window closes fades out first.
+		counts_from := harness.time + 1
+		until := counts_from + QUIET_SECONDS
+		frames := 0
+		for !run.failed {
+			next := harness.out.wake_at
+			if harness.out.next_frame do next = harness.time + TICK
+			if next <= harness.time || next > until do break
+
+			harness.time = next
+			world_frame(run, world)
+			if next > counts_from do frames += 1
+		}
+		if run.failed do return
+
+		harness.time = until
+		if !harness.out.next_frame && harness.out.wake_at == 0 do continue
+
+		rate := quiet_rate(world, in_front)
+		check(run, rate > 0, RULE, "%d frames in %d s, window in front: %v", frames, QUIET_SECONDS, in_front)
+		// One more at each end.
+		most := rate * QUIET_SECONDS + 2
+		check(run, frames <= most, RULE, "%d frames in %d s, and %d are enough", frames, QUIET_SECONDS, most)
+		count(run, "kept awake by a caret or a spinner")
+	}
+}
+
+@(private = "file")
+quiet_rate :: proc(world: ^World, in_front: bool) -> int {
+	rate := 0
+	focused, _ := node_focused(world)
+	#partial switch focused.role {
+	case .Text_Field, .Text_Area, .Password_Field, .Search_Field, .Combobox, .Spin_Button:
+		if in_front && node_shown(focused) do rate += CARET_RATE
+	}
+
+	// The accessibility tree leaves out one behind a dialog or in an option, which still shows.
+	ui := &world.harness.ui
+	for node in ui.nodes {
+		if node.a11y_idx < 0 do continue
+
+		info := ui.node_a11ys[node.a11y_idx]
+		if info.role != .Progress_Bar || .Busy not_in info.states do continue
+
+		built, _ := dui.prev_get(ui, node.id)
+		seen := dui.rect_intersect(built.rect, built.clip)
+		if seen.w > 0 && seen.h > 0 do return rate + SPINNER_RATE
+	}
+	return rate
+}
+
 // Every field of every node, following strings and slices, so a field added later counts too.
 a11y_full_hash :: proc(nodes: []dui.A11y_Node) -> u64 {
 	@(static) buffer: [dynamic]u8

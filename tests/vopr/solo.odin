@@ -5,6 +5,7 @@ package vopr
 //   it doesn't crash or hang
 //   it doesn't go on rebuilding forever
 //   when nothing happens, the picture stays the same
+//   left alone, it goes idle
 //   with culling and memo off, the last picture is the same
 // Pictures are drawn by the GPU and compared by pixel (shot.odin), so a difference nobody can
 // see is none.
@@ -121,6 +122,7 @@ solo_end :: proc(run: ^Run) {
 	}
 
 	if run.scenario.sync != nil do run.scenario.sync(run)
+	if !run.failed do check_quiet(run)
 
 	// Last, as it leaves the app as no app would be.
 	with_shortcuts := shot_take(world)

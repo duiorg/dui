@@ -86,6 +86,8 @@ Run :: struct {
 	unbuilt:   bool,
 	// The app has passed a value no real one would, so only a crash or a hang counts.
 	extreme:   bool,
+	// The app has asked for something that goes on for longer than a run waits at its end.
+	lasts:     bool,
 	// Frames in a row that dui gave up on.
 	gave_up:   int,
 	// The text the last action's wheel must scroll, if any.
@@ -256,6 +258,7 @@ run_settle :: proc(run: ^Run) {
 	for &world in run.worlds {
 		check_rest(run, &world)
 	}
+	if !run.failed do check_quiet(run)
 }
 
 // What an action comes down to on the screen as it is.

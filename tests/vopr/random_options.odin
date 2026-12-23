@@ -99,6 +99,23 @@ option_extreme :: proc(text: string) -> bool {
 	return true
 }
 
+// Whether an edit in words makes an animation or a timer last for seconds.
+option_lasts :: proc(text: string) -> bool {
+	rest := text
+	verb := strings.split_iterator(&rest, " ") or_else ""
+	if verb != "set" do return false
+
+	_, _ = strings.split_iterator(&rest, " ")
+	path := strings.split_iterator(&rest, " ") or_else ""
+	number := strconv.parse_f64(rest) or_return
+	if number <= 1 do return false
+
+	for name in ([]string{"duration", "delay", "smooth"}) {
+		if strings.has_suffix(path, name) do return true
+	}
+	return false
+}
+
 option_info :: proc(info: ^runtime.Type_Info) -> ^runtime.Type_Info {
 	return runtime.type_info_base(info)
 }
