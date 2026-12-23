@@ -352,3 +352,29 @@ menu_shortcut_follows_platform :: proc(t: ^testing.T) {
 		dt.stop(&harness)
 	}
 }
+
+// A menu placed by another box still belongs to the button that opens it.
+@(test)
+menu_anchored_elsewhere_marks_its_button :: proc(t: ^testing.T) {
+	app :: proc(ui: ^dui.UI, data: rawptr) {
+		if dui.row(ui, {role = .Group, label = "Bar", width = dui.fixed(300)}) {
+			bar := dui.current_id(ui)
+			trigger := dui.menu_button(ui, "Options")
+			if dui.menu(ui, trigger, {anchor = bar}) {
+				_ = dui.menu_item(ui, "Rename")
+			}
+		}
+	}
+
+	harness: dt.Harness
+	dt.start(&harness, app, nil, {400, 300}, .Windows)
+	defer dt.stop(&harness)
+
+	button := dt.find(&harness, .Button, "Options")
+	testing.expect(t, .Has_Popup in button.states, "the button says it opens something")
+	testing.expect(t, .Has_Popup not_in dt.find(&harness, .Group, "Bar").states, "the box doesn't")
+
+	dt.a11y(&harness, button.id, .Press)
+	dt.frame(&harness)
+	testing.expect(t, .Expanded in dt.find(&harness, .Button, "Options").states, "and that it is open")
+}
