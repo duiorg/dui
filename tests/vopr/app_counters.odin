@@ -10,7 +10,6 @@ import "core:strings"
 DYNAMIC_COUNTERS := Scenario {
 	name = "dynamic_counters",
 	size = {460, 380},
-	slack = PIXEL,
 	weights = COUNTER_WEIGHTS,
 	app = counters_app,
 	create = proc(config: Config) -> rawptr {
@@ -32,7 +31,6 @@ DYNAMIC_COUNTERS := Scenario {
 RETAINED_COUNTERS := Scenario {
 	name = "retained_counters",
 	size = {460, 380},
-	slack = PIXEL,
 	weights = COUNTER_WEIGHTS,
 	app = counters_app,
 	create = proc(config: Config) -> rawptr {

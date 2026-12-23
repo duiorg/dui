@@ -380,8 +380,14 @@ Cull_Item :: struct {
 	rem_idx: i32,
 }
 
+// The widths a cell's own content asks for, before its column stretches or squeezes it.
+@(private)
+Cell_Width :: struct {
+	pref, min: f32,
+}
+
 Grid_Run :: struct {
-	columns:        []f32,
+	columns:        []Cell_Width,
 	rows_height:    f32,
 	pending_height: f32,
 	pending:        i32,
@@ -646,6 +652,8 @@ UI :: struct {
 	rich_memos:             Rich_Memos,
 	memos:                  map[Id]^Memo_Cache,
 	memo_stack:             [dynamic]Memo_Frame,
+	// The memoized parts recorded or replayed in this build; in the frame's temp memory.
+	memo_nodes:             [dynamic]i32,
 	pointer:                Pointer,
 	pending:                [dynamic]Event,
 	events:                 [dynamic]Event,
@@ -824,8 +832,16 @@ UI :: struct {
 	uncull:                 map[Id]bool,
 	// By parent, the last time leaving its children out gave it another width (cull_flip).
 	cull_flips:             map[Id]Cull_Flip,
+	// The columns each grid was last built with, hashed.
+	grid_shapes:            map[Id]u64,
+	grid_shapes_max:        int,
+	// Of the cells of grids with columns, as last built.
+	cell_widths:            map[Id]Cell_Width,
+	cell_widths_max:        int,
 	recull:                 bool,
 	cull_items:             [dynamic]Cull_Item,
+	// The build before's.
+	prev_cull_items:        [dynamic]Cull_Item,
 	grid_runs:              [dynamic]Grid_Run,
 	rem_items:              [dynamic]Remembered_Item,
 	rem_groups:             [dynamic]Remembered_Group,
@@ -845,6 +861,7 @@ UI :: struct {
 	no_cull:                bool,
 	cull_disabled:          bool,
 	full_next:              bool,
+	remeasure:              Remeasure,
 	sel_regions:            [dynamic]Sel_Frame,
 	sel_items:              [dynamic]i32,
 	sel_pins:               [dynamic]Id,
@@ -873,6 +890,7 @@ UI :: struct {
 	// The tab stops just before and after the focused one, which stay built as it does, so that
 	// the nearest is known when it goes away.
 	focus_sides:            [2]Id,
+	focus_search:           Focus_Search,
 	focus_orphan:           u8,
 	orphan_visible:         bool,
 	system:                 System_Settings,
@@ -976,7 +994,15 @@ ui_init :: proc(ui: ^UI, host: Host, allocator := context.allocator) {
 	ui.cull_stack = make([dynamic]Cull_Ctx, 0, 64, allocator)
 	ui.uncull = make(map[Id]bool, 64, allocator)
 	ui.cull_flips = make(map[Id]Cull_Flip, 0, allocator)
+	ui.grid_shapes = make(map[Id]u64, 0, allocator)
+	ui.cell_widths = make(map[Id]Cell_Width, 0, allocator)
 	ui.cull_items = make([dynamic]Cull_Item, 0, 1024, allocator)
+	ui.prev_cull_items = make([dynamic]Cull_Item, 0, 0, allocator)
+	ui.focus_search.before = make([dynamic]Id, 0, 0, allocator)
+	ui.focus_search.ancestors = make([dynamic]Id, 0, 0, allocator)
+	ui.focus_search.rows = make([dynamic]Id, 0, 0, allocator)
+	ui.focus_search.stops = make([dynamic]Id, 0, 0, allocator)
+	ui.focus_search.unbuilt = make([dynamic]Id, 0, 0, allocator)
 	ui.grid_runs = make([dynamic]Grid_Run, 0, 16, allocator)
 	ui.rem_items = make([dynamic]Remembered_Item, 0, 256, allocator)
 	ui.rem_groups = make([dynamic]Remembered_Group, 0, 16, allocator)
@@ -1063,7 +1089,15 @@ ui_destroy :: proc(ui: ^UI) {
 	delete(ui.cull_stack)
 	delete(ui.uncull)
 	delete(ui.cull_flips)
+	delete(ui.grid_shapes)
+	delete(ui.cell_widths)
 	delete(ui.cull_items)
+	delete(ui.prev_cull_items)
+	delete(ui.focus_search.before)
+	delete(ui.focus_search.ancestors)
+	delete(ui.focus_search.rows)
+	delete(ui.focus_search.stops)
+	delete(ui.focus_search.unbuilt)
 	delete(ui.grid_runs)
 	delete(ui.rem_items)
 	delete(ui.rem_groups)

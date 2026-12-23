@@ -1,0 +1,15 @@
+# random seed=20406 platform=Mac size=420,360 motion=1 forced=false
+App text="add 7 -1 card" burst=1 step=25
+App text="add 12 7 context_menu" burst=1 step=100
+App text="add 14 12 submenu" burst=1 step=106
+App text="add 35 -1 combobox" burst=1 step=219
+App text="set 35 options.label &&x" step=220
+Click role=Combobox label="&&x" at=36,70 value=2 step=265
+App text="set 0 options.placeholder \n" step=266
+App text="set 0 options.width.kind Fixed" burst=1 step=267
+App text="set 0 options.width.value 1" burst=1 step=268
+App text="set 0 options.width.min 0" burst=1 step=269
+App text="set 0 options.width.max 4" step=270
+App text="reset 0 options.placeholder" step=271
+App text="reset 0 options.width" step=272
+Key key=Escape step=273

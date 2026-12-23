@@ -308,8 +308,8 @@ chat_predict :: proc(run: ^Run, action: Action, effect: Effect) {
 	if effect.has_click do chat_click(run, model, effect.clicks)
 }
 
-// Messages that change or wrap anew out of view keep the size they had until they come back, so the
-// fast copy builds them all before the two are compared.
+// Messages that change or wrap anew out of view keep the size they had until the UI is at rest, so
+// the fast copy builds them all before the two are compared.
 chat_sync :: proc(run: ^Run) {
 	areas: [2]dui.Scroll_State
 	for &world, i in run.worlds {
@@ -329,6 +329,7 @@ chat_sync :: proc(run: ^Run) {
 	if same_size && same_stick && !at_end && !bar_behind do return
 
 	count(run, "sizes caught up")
+	if !same_size do sizes_check_due(run)
 	fast(run).harness.ui.full_next = true
 	world_frame(run, fast(run))
 	slow_thread.stick = fast_thread.stick

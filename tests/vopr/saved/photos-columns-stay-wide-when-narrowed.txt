@@ -1,0 +1,4 @@
+# photos seed=1 platform=Mac size=460,360 motion=0 forced=false
+App value=378932 step=3
+Resize by=639,359 step=4
+Resize by=507,261 step=5

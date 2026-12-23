@@ -226,3 +226,80 @@ memo_keeps_option_positions :: proc(t: ^testing.T) {
 	testing.expect_value(t, option.pos, 2)
 	testing.expect_value(t, option.size, 2)
 }
+
+Memo_Pixel_App :: struct {
+	gap: f32,
+}
+
+memo_pixel_row :: proc(ui: ^dui.UI, i: int) {
+	box := dui.Box {
+		key    = u64(i + 1),
+		dir    = .Row,
+		width  = dui.grow(),
+		height = dui.fixed(40),
+		align  = .Center,
+	}
+	if dui.memo(ui, 1, box) do dui.text(ui, fmt.tprintf("Row %d", i), {size = 13})
+}
+
+memo_pixel_app :: proc(ui: ^dui.UI, data: rawptr) {
+	state := (^Memo_Pixel_App)(data)
+	if dui.column(ui, {width = dui.grow()}) {
+		dui.gap(ui, state.gap)
+		memo_pixel_row(ui, 100)
+	}
+	box := dui.Box {
+		width  = dui.grow(),
+		height = dui.fixed(300),
+		role   = .Scroll_Area,
+		label  = "List",
+	}
+	if dui.scroll(ui, box) {
+		for i in 0 ..< 40 do memo_pixel_row(ui, i)
+	}
+}
+
+// Replayed where it moved to, a part looks as it does when built there.
+@(test)
+memo_moved_by_part_of_a_pixel_looks_as_built :: proc(t: ^testing.T) {
+	text_y :: proc(harness: ^dt.Harness, label: string) -> f32 {
+		for command in harness.out.commands {
+			if command.kind == .Text && command.text == label do return command.rect.y
+		}
+		return -1
+	}
+	for density in ([]f32{1, 1.5, 2}) {
+		state := Memo_Pixel_App {
+			gap = 20,
+		}
+		harness: dt.Harness
+		dt.start(&harness, memo_pixel_app, &state)
+		defer dt.stop(&harness)
+		harness.ui.density = density
+		dt.frame(&harness)
+
+		for tenth in 0 ..< 20 {
+			state.gap = 20 + f32(tenth) / 10
+			dt.frame(&harness)
+			replayed := text_y(&harness, "Row 100")
+			dui.memo_clear(&harness.ui)
+			dt.frame(&harness)
+			testing.expect(t, abs(replayed - text_y(&harness, "Row 100")) < 0.01, "row 100 moved")
+		}
+
+		// Scrolled, text keeps its place in its row.
+		list := dt.find(&harness, .Scroll_Area, "List")
+		first_y := text_y(&harness, "Row 6") - text_y(&harness, "Row 5")
+		for _ in 0 ..< 60 {
+			dt.tick(&harness)
+			dui.input_wheel(&harness.ui, {0, -0.7}, dt.center(list), true)
+			dt.frame(&harness)
+			replayed := text_y(&harness, "Row 5")
+			apart := text_y(&harness, "Row 6") - replayed
+			testing.expect(t, abs(apart - first_y) < 0.01, "rows 5 and 6 moved apart")
+			dui.memo_clear(&harness.ui)
+			dt.frame(&harness)
+			testing.expect(t, abs(replayed - text_y(&harness, "Row 5")) < 0.01, "row 5 moved")
+		}
+	}
+}

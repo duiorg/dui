@@ -39,8 +39,7 @@ Scenario :: struct {
 	// How often each kind of action comes up, before the seed skews it.
 	weights:  [Action_Kind]int,
 	keys:     []dui.Key,
-	// How far the two copies may differ. A memoized part replays on whole pixels, so text centred
-	// in it can sit one off from where a new build puts it.
+	// How far the two copies may differ, where each works out by its own guesses where things are.
 	slack:    f32,
 	// Holds a rows list, whose bar shifts a little as it goes on measuring rows past the view.
 	measures: bool,

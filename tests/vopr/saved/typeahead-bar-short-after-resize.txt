@@ -1,0 +1,3 @@
+# typeahead seed=51 platform=Windows size=520,460 motion=0 forced=false
+Resize by=326,451 burst=1 step=61
+Resize by=325,377 burst=1 step=119

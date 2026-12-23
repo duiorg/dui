@@ -11,8 +11,6 @@ TYPEAHEAD := Scenario {
 	name = "typeahead",
 	size = {520, 460},
 	steps = 500,
-	// The fruit list builds only the rows in view; the rest replay on whole pixels.
-	slack = PIXEL,
 	weights = #partial{
 		.Wait = 6,
 		.Move = 1,

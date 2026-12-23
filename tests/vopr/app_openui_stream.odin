@@ -11,7 +11,6 @@ import "core:strings"
 OPENUI_STREAM := Scenario {
 	name = "openui_stream",
 	size = {400, 340},
-	slack = PIXEL,
 	weights = #partial{
 		.Wait = 1,
 		.Move = 2,

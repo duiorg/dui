@@ -127,3 +127,65 @@ focus_goes_to_the_row_beside_when_out_of_view :: proc(t: ^testing.T) {
 		testing.expect_value(t, dt.focused(&harness).label, "Btn 1")
 	}
 }
+
+// The rows beside the focused one go away with it, so the one to take focus was not built.
+@(test)
+focus_goes_past_rows_gone_together :: proc(t: ^testing.T) {
+	Case :: struct {
+		plain:    bool,
+		count:    int,
+		from, to: int,
+		focused:  string,
+	}
+	cases := []Case {
+		{true, 1000, 2, 4, "Btn 1"},
+		{false, 1000, 2, 4, "Btn 1"},
+		{false, 10_000, 2, 4, "Btn 1"},
+		{true, 1000, 0, 5, "Btn 6"},
+		{false, 1000, 0, 5, "Btn 6"},
+		{false, 10_000, 0, 5, "Btn 6"},
+	}
+	for test_case in cases {
+		state := Focus_Gone_App {
+			plain = test_case.plain,
+		}
+		harness: dt.Harness
+		focus_gone_start(&harness, &state, test_case.count)
+		defer focus_gone_stop(&harness, &state)
+
+		remove_range(&state.keys, test_case.from, test_case.to + 1)
+		dt.frame(&harness)
+		testing.expectf(
+			t,
+			dt.focused(&harness).label == test_case.focused,
+			"%v: focus went to %q",
+			test_case,
+			dt.focused(&harness).label,
+		)
+	}
+}
+
+focus_beside_list_app :: proc(ui: ^dui.UI, data: rawptr) {
+	dui.button(ui, "Above")
+	focus_gone_app(ui, data)
+}
+
+// The stop beside the focused button is the first row of a list scrolled away from it.
+@(test)
+focus_beside_a_scrolled_list_comes_to_rest :: proc(t: ^testing.T) {
+	state: Focus_Gone_App
+	for key in 0 ..< 1000 do append(&state.keys, u64(key))
+	defer delete(state.keys)
+	harness: dt.Harness
+	dt.start(&harness, focus_beside_list_app, &state)
+	defer dt.stop(&harness)
+
+	dt.click_on(&harness, .Button, "Above")
+	area := dt.find(&harness, .Scroll_Area, "List")
+	dt.wheel(&harness, dt.center(area), {0, -6000})
+	dt.advance(&harness, 2)
+	builds := harness.runs
+	dt.frame(&harness)
+	testing.expect_value(t, harness.runs - builds, 1)
+	testing.expect(t, !harness.out.next_frame, "at rest nothing is asked for")
+}

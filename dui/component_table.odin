@@ -515,7 +515,7 @@ table :: proc(
 
 	scroll_x: f32
 	if scroll := scroll_state(ui, body_id); scroll != nil {
-		scroll_x = scroll.offset.x
+		scroll_x = snap_point(ui, scroll.offset).x
 	}
 	table_ctx.scroll_x = scroll_x
 	table_pick_columns(&table_ctx)

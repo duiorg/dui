@@ -8,7 +8,6 @@ import "core:fmt"
 SCROLL_AXES := Scenario {
 	name = "scroll_axes",
 	size = {420, 360},
-	slack = PIXEL,
 	weights = #partial{
 		.Wait = 2,
 		.Move = 3,

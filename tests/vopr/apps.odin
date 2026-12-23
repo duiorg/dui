@@ -15,6 +15,7 @@ SCENARIOS := []^Scenario {
 	&RUNTIME_TREE,
 	&ANIMATION,
 	&IMAGES,
+	&PHOTOS,
 	&CHAT,
 	&FILE_DIALOG,
 	&JOBS,

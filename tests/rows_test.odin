@@ -1368,3 +1368,27 @@ rows_count_to_zero_and_back :: proc(t: ^testing.T) {
 	end, _ := rows_rect(&harness, 999)
 	testing.expect_value(t, end.y + end.h, ROWS_VIEW)
 }
+
+// Nothing bounds its height: it is as tall as all its rows, at once and not a few rows at a time.
+@(test)
+rows_as_tall_as_its_content_comes_to_rest :: proc(t: ^testing.T) {
+	app :: proc(ui: ^dui.UI, data: rawptr) {
+		builds := (^int)(data)
+		if dui.scroll(ui, {width = dui.grow(), height = dui.grow(), role = .Scroll_Area, label = "Page"}) {
+			if list, ok := dui.rows(ui, 1000, {role = .Group, label = "List"}); ok {
+				for row in dui.rows_next(ui, &list) do dui.text(ui, fmt.tprintf("Row %d", row))
+			}
+		}
+		builds^ += 1
+	}
+	builds := 0
+	harness: dt.Harness
+	dt.start(&harness, app, &builds)
+	defer dt.stop(&harness)
+
+	for _ in 0 ..< 4 do dt.frame(&harness)
+	page := dt.find(&harness, .Scroll_Area, "Page")
+	row_h := dt.find(&harness, .Static_Text, "Row 0").rect.h
+	testing.expect_value(t, dui.scroll_state(&harness.ui, page.id).content.y, row_h * 1000)
+	testing.expectf(t, builds < 12, "%d builds", builds)
+}

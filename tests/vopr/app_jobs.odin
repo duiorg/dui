@@ -10,7 +10,6 @@ import "core:strings"
 JOBS := Scenario {
 	name = "jobs",
 	size = {440, 360},
-	slack = PIXEL,
 	weights = #partial{
 		.Wait = 1,
 		.Move = 2,

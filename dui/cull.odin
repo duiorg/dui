@@ -94,7 +94,57 @@ cull_push :: #force_inline proc(ui: ^UI, node_idx: i32) {
 		ctx.scroll_offset = ui.node_extras[node.extra_idx].scroll if node.extra_idx >= 0 else {}
 		ctx.in_rows = .Rows in node.flags
 	}
+	if ctx.is_grid && grid_reshaped(ui, node) {
+		ctx.parent_checked = true
+		ctx.parent_ok = false
+	}
 	append(&ui.cull_stack, ctx)
+}
+
+@(private)
+GRID_SHAPES_MIN :: 256
+
+// Whether a grid has other columns than when last built. The cells it left out have a size from
+// those, which would go into the new ones, so all are built once.
+@(private)
+grid_reshaped :: proc(ui: ^UI, node: ^Node) -> bool {
+	if node.extra_idx < 0 do return false
+	columns := ui.node_extras[node.extra_idx].columns
+	if len(columns) == 0 do return false
+
+	cell_widths_trim(ui)
+	shape := hash_string(string(slice.to_bytes(columns)))
+	old, seen := ui.grid_shapes[node.id]
+	if seen && old == shape do return false
+
+	if !seen && len(ui.grid_shapes) >= max(ui.grid_shapes_max, GRID_SHAPES_MIN) {
+		for id in ui.grid_shapes {
+			if _, known := remembered_get(ui, id, prev_find(ui, id)); !known {
+				delete_key(&ui.grid_shapes, id)
+			}
+		}
+		ui.grid_shapes_max = len(ui.grid_shapes) * 2
+	}
+	ui.grid_shapes[node.id] = shape
+	// The next build leaves the far ones out again.
+	if seen do ui.recull = true
+	return true
+}
+
+@(private)
+CELL_WIDTHS_MIN :: 4096
+
+// Forgets the cells that are gone, once they may be half of all.
+@(private)
+cell_widths_trim :: proc(ui: ^UI) {
+	if len(ui.cell_widths) <= max(ui.cell_widths_max, CELL_WIDTHS_MIN) do return
+
+	for id in ui.cell_widths {
+		if _, known := remembered_get(ui, id, prev_find(ui, id)); !known {
+			delete_key(&ui.cell_widths, id)
+		}
+	}
+	ui.cell_widths_max = len(ui.cell_widths) * 2
 }
 
 // What the app says of a box's size without building it. A culled one is built again when that
@@ -112,6 +162,69 @@ try_cull :: #force_inline proc(ui: ^UI, id: Id, box: Box) -> bool {
 	return try_cull_fast(ui, id, box.position, box.width, box.span, cull_version(box.height))
 }
 
+// What is out of view and not built may have changed size, which only building it tells. So once
+// the UI is at rest, and now and then while it goes on by itself, everything is built once.
+@(private)
+Remeasure :: struct {
+	// When it is due; 0 is never.
+	at:      f64,
+	wait:    f64,
+	// In this build, which came out with a scroll area's content at another size.
+	running: bool,
+	changed: bool,
+}
+
+@(private)
+REMEASURE_WAIT :: 0.25
+// How much longer it waits for each node it takes, as when text keeps coming out of view.
+@(private)
+REMEASURE_NODE_WAIT :: 0.00002
+// A caret that blinks makes it due over and over, so it waits longer each time nothing changed.
+@(private)
+REMEASURE_WAIT_MAX :: 30
+// The time without a frame after which a frame is news again.
+@(private)
+REMEASURE_NEWS :: 1
+
+@(private)
+remeasure_begin :: proc(ui: ^UI, acted: bool) {
+	remeasure := &ui.remeasure
+	busy := acted || ui.time < ui.scroll_busy_until || ui.pointer.down != {} || ui.drag.active
+	if busy || ui.time - ui.previous_time > REMEASURE_NEWS || remeasure.wait == 0 {
+		remeasure.wait = REMEASURE_WAIT
+	}
+
+	switch {
+	case busy || remeasure.at == 0:
+		remeasure.at = ui.time + remeasure.wait
+	case ui.time >= remeasure.at:
+		remeasure.at = 0
+		remeasure.running = len(ui.prev_cull_items) > 0
+		remeasure.changed = false
+	}
+}
+
+// Whether the frame asked for next is only to build what is out of view, which any frame may ask.
+wakes_to_remeasure :: proc(ui: ^UI) -> bool {
+	return ui.remeasure.at > 0 && ui.wake_at == ui.remeasure.at + WAKE_LATE
+}
+
+@(private)
+remeasure_end :: proc(ui: ^UI) {
+	remeasure := &ui.remeasure
+	if remeasure.running {
+		remeasure.running = false
+		// The next build leaves them out again.
+		ui.recull = true
+		if remeasure.changed {
+			remeasure.wait = REMEASURE_WAIT + f64(len(ui.nodes)) * REMEASURE_NODE_WAIT
+		} else {
+			remeasure.wait = min(remeasure.wait * 2, REMEASURE_WAIT_MAX)
+		}
+	}
+	if remeasure.at > 0 && len(ui.cull_items) > 0 do wake(ui, remeasure.at)
+}
+
 // Inlined, as most boxes are turned away by its first check.
 @(private)
 try_cull_fast :: #force_inline proc(
@@ -122,9 +235,8 @@ try_cull_fast :: #force_inline proc(
 	span: int,
 	version: u64 = 0,
 ) -> bool {
-	if ui.cull_disabled || ui.no_cull || position == .Absolute || position == .Sticky {
-		return false
-	}
+	if ui.cull_disabled || ui.no_cull || ui.remeasure.running do return false
+	if position == .Absolute || position == .Sticky do return false
 	if try_cull_streak(ui, id, box_width, version) do return true
 
 	return try_cull_slow(ui, id, box_width, span, version)
@@ -321,7 +433,21 @@ try_cull_slow :: proc(ui: ^UI, id: Id, box_width: Size, span: int, version: u64)
 
 	width := box_width
 	width.value = size_value(width.value)
-	if width.kind == .Fit do width = fixed(rect.w)
+	cell: Cell_Width
+	is_cell := false
+	if ctx.is_grid && (width.kind == .Fit || width.kind == .Grow) {
+		cell, is_cell = ui.cell_widths[id]
+	}
+	if is_cell {
+		// Its column's width was not its own.
+		width = Size {
+			kind  = .Grow,
+			value = 1,
+			min   = cell.min,
+		}
+	} else if width.kind == .Fit {
+		width = fixed(rect.w)
+	}
 	// Beside others in a row, it would be squeezed to nothing without what is in it.
 	in_row := !ctx.is_grid && ui.nodes[ctx.parent_idx].dir == .Row
 	if width.kind == .Grow && in_row do width.min = max(width.min, rect.w)
@@ -556,7 +682,7 @@ merge_grid_cell :: proc(
 			i32(len(ui.cull_items)),
 			0,
 		)
-		append(&ui.grid_runs, Grid_Run{columns = make([]f32, column_count, ui.temp)})
+		append(&ui.grid_runs, Grid_Run{columns = make([]Cell_Width, column_count, ui.temp)})
 		node_extra(ui, &ui.nodes[spacer_idx]).grid_run = i32(len(ui.grid_runs))
 	}
 
@@ -571,13 +697,15 @@ merge_grid_cell :: proc(
 	run := &ui.grid_runs[spacer_ex.grid_run - 1]
 	invariant(len(run.columns) == int(column_count), "dui: grid run column count differs from the grid's")
 
-	item_width, _ := apply_size(width, 0, 0)
+	item_width := culled_cell_width(ui, id, width)
 	column := parent_ex.grid_column
 	invariant(
 		column >= 0 && column < column_count,
 		"dui: grid column is past the last column",
 	)
-	run.columns[column] = max(run.columns[column], item_width)
+	run_column := &run.columns[column]
+	run_column.pref = max(run_column.pref, item_width.pref)
+	run_column.min = max(run_column.min, item_width.min)
 	run.pending += 1
 	run.pending_height = max(run.pending_height, rect.h)
 	spacer_ex.cull_count += 1
@@ -601,6 +729,15 @@ merge_grid_cell :: proc(
 	spacer.height_kind = .Fixed
 	spacer.height_val = grid_run_height(run, row_gap)
 	return spacer_idx, true
+}
+
+@(private)
+culled_cell_width :: proc(ui: ^UI, id: Id, width: Size) -> Cell_Width {
+	if width.kind == .Grow {
+		if cell, ok := ui.cell_widths[id]; ok do return cell
+	}
+	pref, smallest := apply_size(width, 0, 0)
+	return {pref, smallest}
 }
 
 @(private)

@@ -1,0 +1,11 @@
+# random seed=1473 platform=Mac size=420,360 motion=1 forced=false
+App text="add 0 -1 long" burst=1 step=1
+App text="set 0 at 20" burst=1 step=2
+App text="add 1 0 grid" burst=1 step=3
+App text="set 1 box.fill_min 100" burst=1 step=4
+App text="add 3 1 long" burst=1 step=17
+App text="add 6 1 long" burst=1 step=96
+App text="raise 3" step=135
+App text="add 7 3 grid" burst=1 step=138
+Resize by=377,448 step=143
+App text="set 6 box.columns.1.kind Fit" step=182

@@ -297,7 +297,7 @@ run = 'scripts/web.nu t3; npx -y wrangler@latest deploy -c scripts/wrangler.json
 description = "Write the public API of dui to api/darwin.api"
 depends = ["deps"]
 shell = "nu -c"
-run = 'mkdir build api; odin run scripts/api -vet -out:build/api -- dui | save -f api/darwin.api'
+run = 'mkdir build api; let listing = odin run scripts/api -vet -out:build/api-list -- dui; $listing | save -f api/darwin.api'
 
 [tasks.format]
 description = "Format the Odin sources"

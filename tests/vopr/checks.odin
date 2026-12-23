@@ -645,7 +645,10 @@ check_twins :: proc(run: ^Run) {
 	// The slow copy builds what moves out of view too, so it may ask for more frames, never fewer,
 	// and it draws more frames, so a timer may start up to a frame later in it.
 	slow_wakes := slow_out.next_frame || slow_out.wake_at > 0 && slow_out.wake_at <= fast_out.wake_at + TICK
-	if bars_apart do slow_wakes = true
+	// The bar of a list that measures its rows is pressed and paged by each copy's own guess too.
+	if bars_apart || run.scenario.measures do slow_wakes = true
+	// Nothing is out of view and not built in the slow copy.
+	when REMEASURES do slow_wakes ||= dui.wakes_to_remeasure(fast_ui)
 	check(
 		run,
 		slow_out.next_frame || !fast_out.next_frame,
@@ -784,11 +787,11 @@ check_twin_paint :: proc(run: ^Run, fast_world, slow_world: ^World) {
 		twin_gliding = run.scenario.glides && moving(slow_world)
 		differs := plan_compare(plan_of(dui.Command), &fast_command, &slow_command, "", command_slack)
 		same := differs == ""
-		if !same && sliver(fast_seen[fast_idx], edge) {
+		if !same && sliver(fast_seen[fast_idx], paint_edge(fast_command, edge)) {
 			fast_idx += 1
 			continue
 		}
-		if !same && sliver(slow_seen[slow_idx], edge) {
+		if !same && sliver(slow_seen[slow_idx], paint_edge(slow_command, edge)) {
 			slow_idx += 1
 			continue
 		}
@@ -811,8 +814,14 @@ check_twin_paint :: proc(run: ^Run, fast_world, slow_world: ^World) {
 		fast_idx += 1
 		slow_idx += 1
 	}
-	for fast_idx < len(fast_commands) && sliver(fast_seen[fast_idx], edge) do fast_idx += 1
-	for slow_idx < len(slow_commands) && sliver(slow_seen[slow_idx], edge) do slow_idx += 1
+	for fast_idx < len(fast_commands) {
+		if !sliver(fast_seen[fast_idx], paint_edge(fast_commands[fast_idx], edge)) do break
+		fast_idx += 1
+	}
+	for slow_idx < len(slow_commands) {
+		if !sliver(slow_seen[slow_idx], paint_edge(slow_commands[slow_idx], edge)) do break
+		slow_idx += 1
+	}
 	check(
 		run,
 		fast_idx == len(fast_commands) && slow_idx == len(slow_commands),
@@ -827,6 +836,14 @@ check_twin_paint :: proc(run: ^Run, fast_world, slow_world: ^World) {
 			for command in fast_commands[fast_idx:] do fmt.println("fast only", command.kind, command.rect)
 		}
 	}
+}
+
+// A line of text starts at its glyphs and is as tall as the line, so there is nothing in its last
+// rows of pixels.
+@(private = "file")
+paint_edge :: proc(command: dui.Command, edge: f32) -> f32 {
+	if command.kind != .Text do return edge
+	return max(edge, (command.rect.h - command.size) / 4)
 }
 
 // The commands that reach the window, past the clips around them. A transform may bring anything
@@ -907,9 +924,8 @@ check_unseen_move :: proc(run: ^Run, world: ^World) {
 	}
 }
 
-// Known gap: the tab stops beside the focused control stay built with it, but when they go away at
-// the same time, the nearest left may be out of view, and dui takes one that is built. The slow
-// copy follows the fast one there, and they go on from the same place.
+// Focus that moved on from a control that is gone may scroll to where it went by another way in each
+// copy, so they go on from the same place.
 focus_follow :: proc(run: ^Run, focus_before: dui.Id) {
 	if run.failed do return
 
@@ -919,14 +935,7 @@ focus_follow :: proc(run: ^Run, focus_before: dui.Id) {
 	if !still do _, still = node_by_id(slow(run), focus_before)
 	dropped := fast_ui.focus_dropped != 0 || slow_ui.focus_dropped != 0
 	if still && !dropped do return
-	if fast_ui.focus != slow_ui.focus {
-		count(run, "focus neighbours differ")
-		dui.set_focus(slow_ui, fast_ui.focus, fast_ui.focus_visible)
-		slow_ui.focus_by_key = false
-		slow_ui.focus_dropped = 0
-		world_frame(run, slow(run))
-	}
-	scroll_follow(run)
+	if fast_ui.focus == slow_ui.focus do scroll_follow(run)
 }
 
 // Focus goes back to a control that is gone for no more than a few frames, so the copies must
@@ -942,8 +951,11 @@ focus_age_follow :: proc(run: ^Run) {
 	slow_ui.focus_dropped_frame = slow_ui.frame - min(age, slow_ui.frame)
 }
 
-// Known gap: a part that changes out of view keeps the size it had until it comes back, so the fast
-// copy builds everything once where that shows.
+// tests/same.nu builds these tests against an older dui too.
+REMEASURES :: intrinsics.type_has_field(dui.UI, "remeasure")
+
+// A part that changes out of view keeps the size it had until everything is built once, soon after
+// the UI comes to rest. Until then the fast copy does it at once where that shows.
 sizes_follow :: proc(run: ^Run) {
 	fast_ui := &fast(run).harness.ui
 	slow_ui := &slow(run).harness.ui
@@ -955,10 +967,18 @@ sizes_follow :: proc(run: ^Run) {
 		if to == nil || near(from.content.y, to.content.y, 0.1) do continue
 
 		count(run, "sizes caught up")
+		sizes_check_due(run)
 		fast_ui.full_next = true
 		world_frame(run, fast(run))
 		scroll_follow(run)
 		return
+	}
+}
+
+sizes_check_due :: proc(run: ^Run) {
+	when REMEASURES {
+		due := fast(run).harness.ui.remeasure.at > 0
+		check(run, due, "what is out of view is measured again", "a size is off with no build due")
 	}
 }
 

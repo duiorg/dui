@@ -1,0 +1,6 @@
+# text_file seed=3059 platform=Linux size=360,400 motion=0 forced=false
+Click role=Text_Area label="Notes" at=65,20 step=1
+Key key=Delete burst=1 step=2
+Key key=A mods=Ctrl step=3
+Key key=C mods=Ctrl step=4
+Key key=V mods=Ctrl step=5

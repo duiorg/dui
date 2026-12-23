@@ -71,7 +71,22 @@ solo_idle :: proc(run: ^Run, world: ^World, name: string) {
 	// Known gap: a list goes on measuring rows past the view in each frame, which moves its bar.
 	if solo_rows_measured(world) != measured do return
 
-	solo_same(run, before, shot_take(world), name)
+	after := shot_take(world)
+	when REMEASURES {
+		// What changed size out of view may show it by any frame until all is measured at rest. From
+		// then on nothing may change.
+		if after.hash != before.hash && world.harness.ui.remeasure.at > 0 {
+			count(run, "sizes caught up")
+			// Not by world_wait, which comes back here.
+			world.harness.time = max(world.harness.time, world.harness.ui.remeasure.at + TICK)
+			world_frame(run, world)
+			world_frame(run, world)
+			before = shot_take(world)
+			world_frame(run, world)
+			after = shot_take(world)
+		}
+	}
+	solo_same(run, before, after, name)
 }
 
 @(private = "file")

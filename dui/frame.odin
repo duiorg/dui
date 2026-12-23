@@ -84,6 +84,7 @@ shrink_frame_buffers :: proc(ui: ^UI) {
 
 frame_begin :: proc(ui: ^UI, size: Vec2, time: f64) {
 	assert(!ui.in_frame, "dui: begin called twice")
+	starts := !ui.out.rerun
 	shrink_frame_buffers(ui)
 	ui.frame += 1
 	ui.previous_time = ui.time
@@ -92,6 +93,7 @@ frame_begin :: proc(ui: ^UI, size: Vec2, time: f64) {
 	ui.in_frame = true
 	arena_free_all(&ui.arena)
 	ui.scroll_nodes = make([dynamic]i32, 0, 8, ui.temp)
+	ui.memo_nodes = make([dynamic]i32, 0, 8, ui.temp)
 	ui.prev_same = make([dynamic][2]int, 0, 4, ui.temp)
 	ui.str_cur = nil
 	ui.str_rem = 0
@@ -130,7 +132,13 @@ frame_begin :: proc(ui: ^UI, size: Vec2, time: f64) {
 	ui.cursor_region = 0
 	ui.cursor_items = nil
 	ui.cursor_held = false
+	ui.cull_items, ui.prev_cull_items = ui.prev_cull_items, ui.cull_items
 	clear(&ui.cull_items)
+	ui.focus_search.row = 0
+	// Replayed, a part has no nodes to tell where in it the control that is gone was.
+	if ui.focus_search.waits {
+		for ancestor in ui.focus_search.ancestors do memo_invalidate(ui, ancestor)
+	}
 	ui.rem_cursor = 0
 	clear(&ui.grid_runs)
 	clear(&ui.sel_regions)
@@ -161,6 +169,7 @@ frame_begin :: proc(ui: ^UI, size: Vec2, time: f64) {
 	acted.wheel = {}
 	ui.dirty = len(ui.events) > 0 || pointer_acted(acted) || ui.keys_changed
 	ui.keys_changed = false
+	if starts do remeasure_begin(ui, ui.dirty)
 	shell_frame_begin(ui)
 	if ui.dirty || pointer.raw_moved {
 		ui.reruns = 0
@@ -372,6 +381,7 @@ frame_end :: proc(ui: ^UI) -> ^Output {
 	if ui.system.forced_colors {
 		forced_colors_commands(ui)
 	}
+	remeasure_end(ui)
 	check_culled(ui)
 	disabled_under_pointer := chain_disabled(ui)
 	prev_swap(ui)
@@ -576,6 +586,7 @@ in_focus_order :: proc(ui: ^UI, id: Id) -> bool {
 fix_focus :: proc(ui: ^UI) {
 	lost := false
 	defer remember_neighbors(ui)
+	focus_search_end(ui)
 	// A focused node gone for a frame or two and back gets focus back from the neighbour that held it.
 	if ui.focus_dropped != 0 {
 		// Space held on the new one is the user's, and moving on would lose it.
@@ -598,18 +609,10 @@ fix_focus :: proc(ui: ^UI) {
 		ui.dirty = true
 		lost = true
 		if ui.focus_restore == 0 {
-			if near := nearest_stop(ui, gone); near != 0 {
-				set_focus(ui, near, by_key || ui.keyboard_mode)
-				ui.focus_dropped = gone
-				ui.focus_dropped_frame = ui.frame
-				ui.focus_fallback = near
-				// What is beside it now may be out of view, and is to stay built from here on.
-				ui.full_next = !ui.no_cull
-			} else {
-				ui.focus_orphan = 3
-			}
+			focus_search_start(ui, gone, by_key || ui.keyboard_mode)
 		}
 	}
+	if !ui.focus_search.waits do ui.focus_search.list = 0
 	if ui.focus == 0 && ui.focus_restore != 0 {
 		restored := false
 		for entry in ui.focus_order {
@@ -771,7 +774,7 @@ carry_events :: proc(ui: ^UI) {
 	}
 
 	// A key pressed on a control that went away isn't for the neighbour that got its focus.
-	dropped := ui.focus_dropped != 0 && ui.focus_dropped_frame == ui.frame
+	dropped := ui.focus_dropped != 0 && ui.focus_dropped_frame == ui.frame || ui.focus_search.waits
 	carried := make([dynamic]Event, 0, len(ui.held) + len(ui.events), ui.temp)
 	for event in ui.held {
 		if dropped && event.kind == .Key && event.key != .Tab do continue
@@ -876,7 +879,7 @@ pick_cursor :: proc(ui: ^UI) -> Cursor {
 // The tab stops around the focus, where focus goes if the focused node goes away.
 @(private)
 remember_neighbors :: proc(ui: ^UI) {
-	if ui.focus == 0 && ui.focus_orphan > 0 {
+	if ui.focus == 0 && (ui.focus_orphan > 0 || ui.focus_search.waits) {
 		return
 	}
 
@@ -896,13 +899,13 @@ remember_neighbors :: proc(ui: ^UI) {
 
 	focus_entry := ui.focus_order[focus_idx]
 	#reverse for entry in ui.focus_order[:focus_idx] {
-		if entry.tab && entry.trap == focus_entry.trap {
+		if entry.tab && entry.trap == focus_entry.trap && !focus_hidden(ui, entry.id) {
 			ui.focus_sides[0] = entry.id
 			break
 		}
 	}
 	for entry in ui.focus_order[focus_idx + 1:] {
-		if entry.tab && entry.trap == focus_entry.trap {
+		if entry.tab && entry.trap == focus_entry.trap && !focus_hidden(ui, entry.id) {
 			ui.focus_sides[1] = entry.id
 			break
 		}

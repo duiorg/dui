@@ -126,8 +126,8 @@ tree_rng :: proc(value: int) -> Rng {
 	return {u64(value) * 0x9e3779b97f4a7c15}
 }
 
-// Known gap: a box out of view keeps the size it last had there, so what changes inside one moves
-// its neighbours only once it is back in view. Changes here go where boxes are built.
+// A box out of view keeps the size it last had there until the UI is at rest, so what changes inside
+// one moves its neighbours only then. Changes here go where boxes are built.
 tree_allow :: proc(run: ^Run, action: Action, effect: Effect) -> bool {
 	if action.kind != .App do return true
 

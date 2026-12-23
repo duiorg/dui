@@ -9,7 +9,6 @@ import "core:strings"
 IMAGES := Scenario {
 	name = "images",
 	size = {460, 360},
-	slack = PIXEL,
 	weights = #partial{
 		.Wait = 2,
 		.Move = 2,

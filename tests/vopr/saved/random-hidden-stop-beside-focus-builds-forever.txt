@@ -1,0 +1,6 @@
+# random seed=1102 platform=Linux size=420,360 motion=1 forced=false
+App text="add 0 -1 long" burst=1 step=1
+App text="add 1 -1 select" burst=1 step=3
+App text="add 2 0 enter" burst=1 step=6
+App text="add 4 2 rows" burst=1 step=20
+Key key=Tab step=36

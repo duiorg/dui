@@ -1,0 +1,12 @@
+# photos seed=5 platform=Windows size=460,360 motion=0 forced=false
+Click role=Scroll_Bar label="" at=80,55 step=1
+Wheel role=Scroll_Bar label="" at=74,79 by=0,-384 value=1 step=5
+Wheel role=Scroll_Area label="" at=36,51 by=0,-377 step=9
+Wheel at=594,60 by=0,-334 step=11
+Wheel role=Scroll_Area label="" at=17,78 by=0,-263 step=45
+App value=126954 step=49
+Wheel at=450,158 by=0,-361 value=1 step=82
+App value=165180 step=86
+Resize by=392,270 burst=1 step=87
+Wheel at=143,92 by=0,184 step=88
+App value=661576 step=89

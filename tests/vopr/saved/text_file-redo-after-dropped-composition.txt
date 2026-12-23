@@ -1,0 +1,7 @@
+# text_file seed=10176 platform=Windows size=360,400 motion=0 forced=true
+Type text="two words" step=7
+Key key=Z mods=Ctrl step=8
+Key key=A mods=Ctrl step=9
+Compose text="日本" step=11
+Key key=Escape step=12
+Key key=Z mods=Shift+Ctrl step=16

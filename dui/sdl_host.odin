@@ -813,6 +813,7 @@ host_rendered :: proc(win: ^Window) {
 skip_check :: proc(host: ^Sdl_Host, hash: u64, cursor: Cursor, wake_at: f64, passes: int) {
 	out := host.out
 	wakes_sooner := out.wake_at != 0 && (wake_at == 0 || out.wake_at < wake_at - 1e-6)
+	if wakes_to_remeasure(&host.ui) do wakes_sooner = false
 	what: string
 	switch {
 	case passes > 1:

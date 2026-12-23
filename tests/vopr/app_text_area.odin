@@ -456,9 +456,11 @@ text_check :: proc(run: ^Run, world: ^World) {
 		if node.marked == "" {
 			parts := lo != hi && text_bidi(model)
 			if parts || (text == committed && text != model.text) {
+				// Dropped, it changed nothing, so what was undone can still be redone.
+				changed := text != model.text
 				model.text = strings.clone(text, run.allocator)
 				model.committed = model.marked
-				text_remember(model)
+				if changed do text_remember(model)
 			} else if text == committed {
 				// What it held put back what it took: committed or dropped, the text is the same,
 				// and if committed, the input method's copy of it goes unused.
@@ -468,7 +470,9 @@ text_check :: proc(run: ^Run, world: ^World) {
 		}
 		model.expect = .Caret
 	case .Repaste:
-		kept := len(text) == len(model.text)
+		// What went back in has plain newlines.
+		plain, _ := strings.replace_all(model.text, "\r\n", "\n", run.allocator)
+		kept := len(text) >= len(plain) && len(text) <= len(model.text)
 		check(
 			run,
 			kept,

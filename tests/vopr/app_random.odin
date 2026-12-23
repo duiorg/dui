@@ -292,7 +292,7 @@ random_edited :: proc(state: ^Random_Ui, node: ^Random_Node) {
 	for at := node; at != nil; at = random_find(state, at.parent) do at.edited = state.edits
 }
 
-// Known gap: what is edited out of view keeps the size it had until it comes back.
+// What is edited out of view keeps the size it had until the UI is at rest.
 @(private = "file")
 random_sync :: proc(run: ^Run) {
 	world := fast(run)
@@ -300,6 +300,8 @@ random_sync :: proc(run: ^Run) {
 		if node.edited <= node.built do continue
 
 		count(run, "sizes caught up")
+		// Else it is in what isn't open.
+		if len(world.harness.ui.cull_items) > 0 do sizes_check_due(run)
 		world.harness.ui.full_next = true
 		world_frame(run, world)
 		world_frame(run, world)

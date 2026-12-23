@@ -417,3 +417,160 @@ cull_follows_sizes_the_app_tells_of :: proc(t: ^testing.T) {
 		}
 	}
 }
+
+Cull_Grown_App :: struct {
+	lines: int,
+	tail:  int,
+	blink: bool,
+}
+
+// A chat of 200 messages, the first of which goes on getting lines.
+cull_grown_app :: proc(ui: ^dui.UI, data: rawptr) {
+	state := (^Cull_Grown_App)(data)
+	box := dui.Box {
+		width  = dui.grow(),
+		height = dui.fixed(300),
+		role   = .Scroll_Area,
+		label  = "List",
+	}
+	if dui.scroll(ui, box) {
+		for message in 0 ..< 200 {
+			lines := 1
+			if message == 0 do lines = state.lines
+			if message == 199 do lines = state.tail
+			if dui.column(ui, {key = u64(message), width = dui.grow()}) {
+				for line in 0 ..< lines {
+					dui.text(ui, fmt.tprintf("Message %d, line %d", message, line), {key = u64(line)})
+				}
+			}
+		}
+	}
+	if state.blink do dui.wake(ui, ui.time + 0.5)
+}
+
+@(test)
+culled_content_that_grew_is_measured_at_rest :: proc(t: ^testing.T) {
+	state := Cull_Grown_App {
+		lines = 1,
+		tail  = 1,
+	}
+	harness: dt.Harness
+	dt.start(&harness, cull_grown_app, &state)
+	defer dt.stop(&harness)
+
+	dt.advance(&harness, 1)
+	list := dt.find(&harness, .Scroll_Area, "List")
+	scroll := dui.scroll_state(&harness.ui, list.id)
+	line_h := scroll.content.y / 200
+
+	// Below the view.
+	state.tail = 50
+	dt.frame(&harness)
+	dt.advance(&harness, 0.5)
+	testing.expect_value(t, scroll.content.y, 249 * line_h)
+	testing.expect(t, dui.culled_count(&harness.ui) > 100, "it is left out again")
+
+	// Above it, where what is in view stays in its place.
+	dt.wheel(&harness, dt.center(list), {0, -1500})
+	dt.advance(&harness, 1)
+	shown := dt.find(&harness, .Static_Text, "Message 80, line 0").rect
+	testing.expect(t, shown.h > 0, "message 80 is in view")
+	state.lines = 30
+	dt.frame(&harness)
+	dt.advance(&harness, 1)
+	testing.expect_value(t, scroll.content.y, 278 * line_h)
+	testing.expect_value(t, dt.find(&harness, .Static_Text, "Message 80, line 0").rect, shown)
+}
+
+@(test)
+culled_content_is_not_measured_forever :: proc(t: ^testing.T) {
+	state := Cull_Grown_App {
+		lines = 1,
+		tail  = 1,
+	}
+	harness: dt.Harness
+	dt.start(&harness, cull_grown_app, &state)
+	defer dt.stop(&harness)
+
+	dt.frame(&harness)
+	for _ in 0 ..< 3 {
+		if harness.out.wake_at == 0 do break
+
+		harness.time = harness.out.wake_at
+		dt.frame(&harness)
+	}
+	testing.expect_value(t, harness.out.wake_at, 0)
+	testing.expect(t, !harness.out.next_frame, "at rest nothing is asked for")
+
+	// A caret that blinks for a minute brings 120 frames of its own, and few more.
+	state.blink = true
+	dt.frame(&harness)
+	before := harness.frames
+	dt.advance(&harness, 60)
+	testing.expectf(t, harness.frames - before < 135, "%d frames in a minute", harness.frames - before)
+}
+
+// Two tall cells, one below the other and then side by side.
+cull_grid_app :: proc(ui: ^dui.UI, data: rawptr) {
+	side_by_side := (^bool)(data)^
+	one := []dui.Size{dui.grow()}
+	two := []dui.Size{dui.grow(), dui.grow()}
+	if dui.grid(ui, {width = dui.grow(), columns = two if side_by_side else one}) {
+		for cell in 0 ..< 6 {
+			if dui.column(ui, {key = u64(cell), height = dui.fixed(1000)}) {
+				dui.text(ui, fmt.tprintf("Cell %d", cell))
+			}
+		}
+	}
+}
+
+@(test)
+culled_cell_shows_when_columns_change :: proc(t: ^testing.T) {
+	side_by_side := false
+	harness: dt.Harness
+	dt.start(&harness, cull_grid_app, &side_by_side)
+	defer dt.stop(&harness)
+
+	for _ in 0 ..< 3 do dt.frame(&harness)
+	testing.expect(t, dui.culled_count(&harness.ui) > 0, "the last cells are left out")
+	side_by_side = true
+	dt.frame(&harness)
+	shown := false
+	for command in harness.out.commands {
+		if command.kind == .Text && command.text == "Cell 1" do shown = true
+	}
+	testing.expect(t, shown, "the second cell is in view")
+}
+
+cull_narrow_app :: proc(ui: ^dui.UI, data: rawptr) {
+	if dui.scroll(ui, {width = dui.grow(), height = dui.grow()}) {
+		if dui.grid(ui, {width = dui.grow(), columns = {dui.grow(), dui.grow()}}) {
+			for cell in 0 ..< 60 {
+				box := dui.Box {
+					key    = u64(cell),
+					height = dui.fixed(100),
+					role   = .Group,
+					label  = fmt.tprintf("Cell %d", cell),
+				}
+				if dui.column(ui, box) do dui.text(ui, "Cell")
+			}
+		}
+	}
+}
+
+// Cells left out of view don't hold the columns at the width they had.
+@(test)
+culled_cells_let_columns_get_narrower :: proc(t: ^testing.T) {
+	harness: dt.Harness
+	dt.start(&harness, cull_narrow_app, nil, {600, 400})
+	defer dt.stop(&harness)
+
+	for _ in 0 ..< 3 do dt.frame(&harness)
+	testing.expect(t, dui.culled_count(&harness.ui) > 0, "the last cells are left out")
+	testing.expect_value(t, dt.find(&harness, .Group, "Cell 1").rect.w, 300)
+
+	// Shorter too, so that cells just seen go out of view as the columns change.
+	harness.size = {400, 200}
+	for _ in 0 ..< 3 do dt.frame(&harness)
+	testing.expect_value(t, dt.find(&harness, .Group, "Cell 1").rect.w, 200)
+}
