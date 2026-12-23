@@ -988,6 +988,11 @@ fn fs(v: Varyings) -> @location(0) vec4f {
 			let in_lo = select(vec2f(1.0), clamp(uv / px + 0.5, vec2f(0.0), vec2f(1.0)), lo < vec2f(0.0));
 			let in_hi = select(vec2f(1.0), clamp((1.0 - uv) / px + 0.5, vec2f(0.0), vec2f(1.0)), hi > vec2f(1.0));
 			fill *= in_lo.x * in_lo.y * in_hi.x * in_hi.y;
+			// Color functions (CSS filter) of the image alone: the effect record at color0's bytes.
+			if ((v.extra.x & 4u) != 0u) {
+				let b = vec4u(round(v.color0 * 255.0));
+				fill = layer_effects(b.x | (b.y << 8u) | (b.z << 16u) | (b.w << 24u), fill, vec2f(0.0), 1.0);
+			}
 		} else if (fill_kind == 4u) {
 			let b = vec4u(round(v.color0 * 255.0));
 			fill = css_paint(b.x | (b.y << 8u) | (b.z << 16u) | (b.w << 24u), pos - v.rect.xy, v.rect.zw);
