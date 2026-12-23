@@ -209,6 +209,7 @@ random_args :: proc(widget: ^Widget) -> rawptr {
 random_apply :: proc(run: ^Run, world: ^World, action: Action) {
 	run.extreme ||= option_extreme(action.text)
 	run.lasts ||= option_lasts(action.text)
+	run.unheard ||= strings.has_suffix(action.text, "clickable true")
 	context.allocator = mem.dynamic_arena_allocator(&world.app_arena)
 	if !random_edit((^Random_Ui)(world.state), action.text) {
 		check(run, false, "an edit names what dui has", "%q", action.text)

@@ -42,8 +42,10 @@ solo_step :: proc(run: ^Run, action: Action) {
 		run.scenario.predict(run, action, effect)
 	}
 	wheel_expect(run, action, effect)
+	click_expect(run, action, effect)
 	perform(run, world, action, effect)
 	wheel_check(run)
+	click_check(run)
 	effect_done(run, action, effect)
 	// Not after an edit, which changes what this compares.
 	if run.scenario.check != nil do run.scenario.check(run, world)

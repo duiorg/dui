@@ -88,10 +88,14 @@ Run :: struct {
 	extreme:   bool,
 	// The app has asked for something that goes on for longer than a run waits at its end.
 	lasts:     bool,
+	// The app has made a box clickable without asking whether it was clicked.
+	unheard:   bool,
 	// Frames in a row that dui gave up on.
 	gave_up:   int,
 	// The text the last action's wheel must scroll, if any.
 	wheel:     Wheel_Text,
+	// The control the last action clicks, if any.
+	click:     Click_Due,
 	// Until then a wheel goes on with the gesture before it.
 	wheel_until: f64,
 	failed:    bool,
@@ -198,10 +202,12 @@ run_step :: proc(run: ^Run, action: Action) {
 			run.scenario.predict(run, action, effect)
 		}
 		wheel_expect(run, action, effect)
+		click_expect(run, action, effect)
 		for &world in run.worlds {
 			perform(run, &world, action, effect)
 		}
 		wheel_check(run)
+		click_check(run)
 		if action.kind == .Wait do wait_past_due(run)
 		focus_follow(run, focus_before)
 		if run.scenario.measures do frames_even(run)

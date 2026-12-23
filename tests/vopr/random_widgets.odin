@@ -100,7 +100,7 @@ widgets_init :: proc() {
 	widget("scroll", .Page, .Page, "", proc(ui: UI, node: Node, args: ^struct {box: dui.Box, horizontal: bool, keys: dui.Scroll_Keys, smooth: Maybe(f32), contain, follow: bool, bars: dui.Scroll_Bars, gutter: Maybe(dui.Scrollbar_Gutter)}) {if dui.scroll(ui, args.box, args.horizontal, args.keys, args.smooth, args.contain, args.follow, args.bars, args.gutter) do body(ui, node)})
 	widget("rows", .Page, .Page, "count=12 at=1", proc(ui: UI, node: Node, args: ^struct {count, at: int, options: dui.Rows}) {if list, ok := dui.rows(ui, min(args.count, 100_000), args.options); ok do for row in dui.rows_next(ui, &list) {if row == args.at do body(ui, node);dui.text(ui, fmt.tprint("Row", row))}})
 	widget("presence", .Page, .Page, "open=true", proc(ui: UI, node: Node, args: ^struct {open: bool, options: dui.Presence}) {if dui.presence(ui, args.open, args.options) do body(ui, node)})
-	widget("button_box", .Page, .Page, "", proc(ui: UI, node: Node, args: ^struct {options: dui.Button}) {if dui.button_box_begin(ui, args.options) do body(ui, node)})
+	widget("button_box", .Page, .Page, "", proc(ui: UI, node: Node, args: ^struct {options: dui.Button}) {if dui.button_box_begin(ui, args.options) do body(ui, node);dui.interact(ui, ui.last_id)})
 	widget("region", .Page, .None, "", proc(ui: UI, node: Node, args: ^Boxed) {dui.region_plain(ui, args.box, random_draw)})
 	widget("region_bare", .Page, .None, "", proc(ui: UI, node: Node, args: ^Boxed) {dui.region_bare(ui, args.box)})
 	widget("region_typed", .Page, .None, "", proc(ui: UI, node: Node, args: ^Boxed) {dui.region_typed(ui, args.box, random_draw_box, &args.box)})

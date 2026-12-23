@@ -1026,6 +1026,88 @@ check_rest :: proc(run: ^Run, world: ^World) {
 	}
 }
 
+// tests/same.nu builds these tests against an older dui too.
+CLICKS_TOLD :: intrinsics.type_has_field(dui.UI, "click_told")
+
+// Works out before a step whether a control must be told it was clicked. Holds in any app, as dui
+// says what it put on screen and what it told.
+click_expect :: proc(run: ^Run, action: Action, effect: Effect) {
+	run.click = {}
+	when CLICKS_TOLD {
+		for &world in worlds_live(run) do world.harness.ui.click_told = 0
+
+		if !effect.has_click || action.value == RIGHT_BUTTON do return
+		if run.extreme || run.unheard do return
+
+		clicked := effect.clicks
+		#partial switch clicked.role {
+		case .Button, .Link, .Checkbox, .Switch, .Radio, .Tab:
+		case:
+			return
+		}
+		// They step while held down, from the press on.
+		if clicked.label == "Increase" || clicked.label == "Decrease" do return
+
+		// Letting go of what is dragged drops it, and what opens or closes meanwhile can end a press.
+		ui := &fast(run).harness.ui
+		press_over := ui.drag.active || ui.pointer.long_fired || ui.active != clicked.id
+		if action.kind == .Release && press_over do return
+
+		by_pointer := action.kind == .Click || action.kind == .Release
+		// A menu opens on the press, and may then lie under the release.
+		if by_pointer && .Has_Popup in clicked.states do return
+		if by_pointer && click_covered(fast(run), clicked.id, effect.pos) do return
+
+		run.click = {clicked.id, clicked.role, strings.clone(clicked.label, run.allocator)}
+	}
+}
+
+// A click on a control that takes one reaches the app, whichever way it comes.
+click_check :: proc(run: ^Run) {
+	when CLICKS_TOLD {
+		if run.failed || run.click.id == 0 do return
+
+		count(run, "clicks told")
+		for &world in worlds_live(run) {
+			if world.harness.ui.click_told == run.click.id do continue
+
+			// The app may take a control away in the frame of the click.
+			_, still_there := node_by_id(&world, run.click.id)
+			check(run, !still_there, "a click reaches its control", "%v %q", run.click.role, run.click.label)
+		}
+	}
+}
+
+// Whether something else takes a click there: an open popup, which it closes, or what lies on top.
+@(private = "file")
+click_covered :: proc(world: ^World, id: dui.Id, pos: dui.Vec2) -> bool {
+	ui := &world.harness.ui
+	for layer in ui.open_layers {
+		if (layer.dismissable || layer.modal) && !built_inside(ui, id, layer.id) do return true
+	}
+
+	// A turned box leaves corners of its bounds empty.
+	if !rect_has(dui.rect_of(ui, id), dui.local_point(ui, id, pos)) do return true
+
+	// Nothing at all there is no excuse: what is on screen can be clicked.
+	#reverse for hit in ui.prev_hits {
+		// In a turned box: what is under the pointer is dui's to say.
+		if hit.frame > 0 do return true
+		if dui.rect_contains(hit.rect, pos) do return hit.id != id
+	}
+	return false
+}
+
+@(private = "file")
+built_inside :: proc(ui: ^dui.UI, id, holder: dui.Id) -> bool {
+	at := id
+	for at != 0 && at != holder {
+		built, _ := dui.prev_get(ui, at)
+		at = built.parent
+	}
+	return at != 0
+}
+
 QUIET_SECONDS :: 3
 // How often what may go on forever draws: a caret that blinks, and a spinner that steps.
 CARET_RATE :: 2
@@ -1111,6 +1193,13 @@ Wheel_Text :: struct {
 	by:   f32,
 	// How far down its box the text starts, before the wheel.
 	from: f32,
+}
+
+// A control that the last step must have clicked.
+Click_Due :: struct {
+	id:    dui.Id,
+	role:  dui.Role,
+	label: string,
 }
 
 WHEEL_GESTURE :: 0.3

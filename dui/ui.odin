@@ -718,6 +718,8 @@ UI :: struct {
 	// so, as they do for a pointer click.
 	a11y_clicked:           Id,
 	key_clicked:            Id,
+	// The last one whose interact call said it was clicked, for tests.
+	click_told:             Id,
 	// Widths the app laid out by, which a later build takes back if they changed.
 	width_reads:            [dynamic]Width_Read,
 	// Rects placed by, as for width_reads.
