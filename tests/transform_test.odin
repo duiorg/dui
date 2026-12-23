@@ -249,6 +249,56 @@ transform_backface_hidden_not_drawn_or_hit :: proc(t: ^testing.T) {
 	testing.expect(t, !tr_hovered(&harness, "Card"), "nor takes the pointer")
 }
 
+// The side of a card that faces away can't be reached by keyboard or screen reader either.
+@(test)
+transform_backface_hidden_takes_no_focus :: proc(t: ^testing.T) {
+	Flip_App :: struct {
+		flipped: bool,
+		deletes: int,
+	}
+	flip_app :: proc(ui: ^dui.UI, data: rawptr) {
+		app := (^Flip_App)(data)
+		front: f32 = 0
+		if app.flipped do front = math.PI
+
+		if dui.box(ui, {width = dui.fixed(200), height = dui.fixed(100)}) {
+			face := dui.Box {
+				position = .Absolute,
+				transform = {rotate_y = front, perspective = 500, backface_hidden = true},
+			}
+			if dui.box(ui, face) {
+				if dui.button(ui, "Flip").clicked do app.flipped = true
+			}
+			face.transform.rotate_y = front - math.PI
+			if dui.box(ui, face) {
+				if dui.button(ui, "Delete").clicked do app.deletes += 1
+			}
+		}
+		dui.button(ui, "After")
+	}
+
+	app: Flip_App
+	harness: dt.Harness
+	dt.start(&harness, flip_app, &app, {400, 400}, .Windows)
+	defer dt.stop(&harness)
+
+	testing.expect(t, !dt.has(&harness, .Button, "Delete"), "the back isn't read out")
+	dt.key(&harness, .Tab)
+	testing.expect_value(t, dt.focused(&harness).label, "Flip")
+	dt.key(&harness, .Tab)
+	testing.expect_value(t, dt.focused(&harness).label, "After")
+
+	dt.click_on(&harness, .Button, "Flip")
+	dt.frame(&harness)
+	testing.expect(t, !dt.has(&harness, .Button, "Flip"), "nor the front once it is turned")
+	dt.click_on(&harness, .Button, "Delete")
+	testing.expect_value(t, app.deletes, 1)
+	dt.key(&harness, .Tab, {.Shift})
+	dt.key(&harness, .Tab)
+	dt.key(&harness, .Enter)
+	testing.expect(t, dt.focused(&harness).label != "Flip", "focus never goes to the hidden side")
+}
+
 @(test)
 transform_commands_and_a11y :: proc(t: ^testing.T) {
 	app := Tr_App {

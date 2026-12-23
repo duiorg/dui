@@ -163,6 +163,8 @@ Node_Bit :: enum u8 {
 	Select_Text,
 	Has_Bounds,
 	Has_Transform,
+	// Its hidden back faces the viewer, so what is inside is inert.
+	Turned_Away,
 	Has_Transition,
 	Has_Shadow,
 	Has_Gradient,
