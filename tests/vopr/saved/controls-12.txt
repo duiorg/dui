@@ -1,4 +1,4 @@
 # controls seed=12 platform=Windows size=720,520 motion=0 forced=false
-Click role=Button label="Section 14" at=77,61
+Click role=Button label="Section 10" at=77,61
 Key key=End
 Click role=Button label="Section 70" at=71,49

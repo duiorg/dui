@@ -29,13 +29,13 @@ App value=19158
 App value=98275
 App value=679343
 Wait ms=19
-Wheel role=Button label="Leaf 26" at=32,28 by=0,55 value=1
+Wheel role=Button label="Leaf 26" at=32,28 by=0,55 value=1 gone=1
 App value=648851
 App value=240304
 Wait ms=30
-Wheel role=Button label="Leaf 36" at=16,76 by=131,0 value=1
+Wheel role=Button label="Leaf 36" at=16,76 by=131,0 value=1 gone=1
 App value=440831
-Wheel role=Button label="Leaf 25" at=74,48 by=23,0 value=1
+Wheel role=Button label="Leaf 25" at=74,48 by=23,0 value=1 gone=1
 App value=552896
 App value=935360
 App value=650033

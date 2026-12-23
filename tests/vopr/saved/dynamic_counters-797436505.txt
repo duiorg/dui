@@ -9,10 +9,10 @@ Key_Down key=Space
 App value=39949
 App value=281452
 Wait ms=216
-Click role=Button label="Remove 13" at=44,49 burst=1
-Click role=Button label="Count 10" at=66,32
-Click role=Button label="Count 9" at=82,53 burst=1
-Click role=Button label="Remove 10" at=63,81 burst=1
+Click role=Button label="Remove 13" at=44,49 burst=1 gone=1
+Click role=Button label="Count 10" at=66,32 gone=1
+Click role=Button label="Count 9" at=82,53 burst=1 gone=1
+Click role=Button label="Remove 10" at=63,81 burst=1 gone=1
 Resize by=261,214 burst=1
 Cancel burst=1
 Key_Down key=Space
@@ -23,31 +23,31 @@ Wait ms=184
 App value=436290
 Key_Up key=Space
 Press role=Button label="New card" at=84,58 burst=1
-Move role=Button label="Count 11" at=38,64
+Move role=Button label="Count 11" at=38,64 gone=1
 App value=457240
 Release
-Press role=Button label="Remove 14" at=21,52
-Move role=Button label="Remove 15" at=81,61
-Move role=Button label="Count 15" at=36,70
+Press role=Button label="Remove 14" at=21,52 gone=1
+Move role=Button label="Remove 15" at=81,61 gone=1
+Move role=Button label="Count 15" at=36,70 gone=1
 App value=382550
 App value=284770
 Move role=Button label="New card" at=69,58
 Release
-Click role=Button label="Count 14" at=55,61
-Click role=Button label="Remove 14" at=84,21 burst=1
+Click role=Button label="Count 14" at=55,61 gone=1
+Click role=Button label="Remove 14" at=84,21 burst=1 gone=1
 Cancel
 Blur burst=1
 Wait ms=2527 burst=1
-Click role=Button label="Remove 15" at=34,59 burst=1
+Click role=Button label="Remove 15" at=34,59 burst=1 gone=1
 Key_Down key=Space
 App value=738569
 App value=726425
 Key_Up key=Space
-Click role=Button label="Count 16" at=30,60 burst=1
+Click role=Button label="Count 16" at=30,60 burst=1 gone=1
 Key_Down key=Space
 Key_Up key=Space
 Resize by=602,472 burst=1
-Click role=Button label="Remove 16" at=60,73
+Click role=Button label="Remove 16" at=60,73 gone=1
 Key_Down key=Space
 App value=743444
 App value=451401
@@ -72,14 +72,14 @@ App value=131132
 Wait ms=70
 App value=848921
 Key_Up key=Space
-Click role=Button label="Remove 22" at=65,49 burst=1
+Click role=Button label="Remove 22" at=65,49 burst=1 gone=1
 Wait ms=2396 burst=1
-Move role=Button label="Remove 23" at=69,24
+Move role=Button label="Remove 23" at=69,24 gone=1
 Click role=Button label="New card" at=39,53 burst=1
 App value=420778 burst=1
-Press role=Button label="Count 23" at=80,30 burst=1
+Press role=Button label="Count 23" at=80,30 burst=1 gone=1
 Wait ms=8
-Move role=Button label="Remove 23" at=48,73
+Move role=Button label="Remove 23" at=48,73 gone=1
 App value=523153
 App value=815865
 Cancel burst=1

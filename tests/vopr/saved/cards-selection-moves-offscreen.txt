@@ -114,7 +114,7 @@ Key key=Enter burst=1
 Wheel role=Checkbox label="Dim others" at=32,81 by=0,381
 Click role=Button label="Tundra 5" at=27,30
 App value=92154 burst=1
-Click role=Button label="Summit 26" at=23,42
+Click role=Button label="Summit 26" at=23,42 gone=1
 App value=144640
 App value=973236
 App value=231195 burst=1
@@ -157,7 +157,7 @@ Wait ms=67
 App value=921312
 Blur burst=1
 App value=243093
-Wheel role=Button label="Prairie 23" at=28,78 by=0,-381 value=1
+Wheel role=Button label="Prairie 23" at=28,78 by=0,-381 value=1 gone=1
 App value=748522
 Key key=Escape burst=1
 Blur burst=1

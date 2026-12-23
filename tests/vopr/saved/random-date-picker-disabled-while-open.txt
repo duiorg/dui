@@ -5,4 +5,4 @@ Click role=Button label="a" at=50,50
 Wait ms=300
 Click role=Grid_Cell label="14" at=50,50
 App text="set 0 options.disabled true"
-Click role=Grid_Cell label="22" at=50,50
+Click role=Grid_Cell label="22" at=50,50 gone=1

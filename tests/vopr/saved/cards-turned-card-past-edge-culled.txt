@@ -57,7 +57,7 @@ Press role=Button label="Shuffle" at=61,54 step=138
 Release step=139
 Click role=Checkbox label="Three columns" at=49,17 step=140
 Click role=Button label="Shuffle" at=53,26 burst=1 step=141
-Click role=Button label="Summit 17" at=53,59 burst=1 step=143
+Click role=Button label="Summit 17" at=53,59 burst=1 gone=1 step=143
 Press role=Checkbox label="Pinned only" at=24,55 burst=1 step=144
 Release step=145
 Click role=Button label="Sort by name" at=34,49 step=150

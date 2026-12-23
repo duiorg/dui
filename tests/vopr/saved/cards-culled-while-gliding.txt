@@ -39,7 +39,7 @@ A11y_Press role=Button label="Meadow 1" at=25,46
 Click role=Button label="Remove Lagoon 4" at=72,23 burst=1
 Resize by=486,226
 Click role=Button label="Shuffle" at=50,23
-Click role=Button label="Remove Harbor 8" at=27,43
+Click role=Button label="Remove Harbor 8" at=27,43 gone=1
 Wheel role=Button label="Lagoon 4" at=53,82 by=0,363 value=1
 App value=273967
 App value=114582
@@ -48,7 +48,7 @@ Click role=Button label="Add card" at=32,48
 Move role=Button label="Summit 2" at=20,57
 Click role=Button label="Remove Lagoon 4" at=54,18 burst=1
 Key key=Tab mods=Shift burst=1
-Click role=Button label="Canyon 11" at=24,68
+Click role=Button label="Canyon 11" at=24,68 gone=1
 Click role=Checkbox label="Three columns" at=56,41 burst=1
 Click role=Button label="Add card" at=56,23 burst=1
 Click role=Button label="Summit 10" at=68,56

@@ -27,8 +27,8 @@ Type text="Z"
 App value=1036950
 App value=101055
 Click at=335,305
-Move role=Text_Field label="for 👨\u200d👩\u200d👧 3-2" at=65,21
-Move role=Button label="and then some more of it 3-3" at=38,28
+Move role=Text_Field label="for 👨\u200d👩\u200d👧 3-2" at=65,21 gone=1
+Move role=Button label="and then some more of it 3-3" at=38,28 gone=1
 App value=250894
 App value=951108
 Release role=Button label="Ask again" at=18,27

@@ -7,13 +7,13 @@ Blur
 Activate
 Type text="a"
 Click role=Scroll_Area label="Conversation" at=50,56
-Move role=Button label="Work log" nth=1 at=39,36
+Move role=Button label="Work log" nth=1 at=39,36 gone=1
 Move at=375,93
-Click role=Button label="Stop" at=49,59
+Click role=Button label="Stop" at=49,59 gone=1
 Key key=N mods=Ctrl
 Click role=Button label="Build" at=34,41
 Click role=Button label="t3code" at=57,73
-A11y_Press role=Button label="Scroll down" at=45,58
+A11y_Press role=Button label="Scroll down" at=45,58 gone=1
 Click role=Button label="Hide sidebar" at=83,26
 Key key=B mods=Ctrl
 Wait ms=3003
@@ -38,8 +38,8 @@ Blur
 Click role=Button label="Send" at=81,39
 Click role=Button label="Build" at=79,31
 Wait ms=1268
-Click role=Button label="Supervised" at=38,42
-Click role=Button label="Show sidebar" at=38,49
+Click role=Button label="Supervised" at=38,42 gone=1
+Click role=Button label="Show sidebar" at=38,49 gone=1
 Click role=Button label="Claude Opus 5.5" at=41,16
 Key key=N mods=Ctrl
 A11y_Press role=Button label="Full access" at=36,65
@@ -59,18 +59,18 @@ Wait ms=592
 A11y_Press role=Button label="Local" at=68,76
 A11y_Press role=Button label="Diff" at=65,59
 Click role=Button label="Add project" at=47,72
-Click role=Button label="Stop" at=66,44
-A11y_Press role=Button label="Clear search" at=79,75
+Click role=Button label="Stop" at=66,44 gone=1
+A11y_Press role=Button label="Clear search" at=79,75 gone=1
 Key key=B mods=Ctrl
-Click role=Button label="Close changes" at=44,24
+Click role=Button label="Close changes" at=44,24 gone=1
 Wheel role=Button label="Build" at=40,78 by=0,246 value=1
 Wheel role=Button label="Worktree" at=38,29 by=0,-106
 Key key=B mods=Ctrl
 A11y_Press role=Button label="Add project" at=62,70
-Click role=Button label="New thread" nth=4 at=82,76
+Click role=Button label="New thread" nth=4 at=82,76 gone=1
 Click role=Button label="Add project" at=58,82
-Move role=Button label="msg 83 b" at=82,55
-Wheel role=Button label="Full access" at=16,31 by=0,-243
+Move role=Button label="msg 83 b" at=82,55 gone=1
+Wheel role=Button label="Full access" at=16,31 by=0,-243 gone=1
 Click role=Button label="t3code" at=40,57
 Wheel role=Button label="Add project" at=43,63 by=0,-105 value=1
 Blur
@@ -88,7 +88,7 @@ A11y_Press role=Button label="Work log" at=25,17
 Click role=Button label="Claude Opus 5.5" at=26,31
 Click role=Menu_Item label="Claude Sonnet 5.5" at=78,59
 Key key=B mods=Ctrl
-Wheel role=Button label="é" at=16,40 by=0,-257 value=1
+Wheel role=Button label="é" at=16,40 by=0,-257 value=1 gone=1
 Wait ms=72
 Click role=Button label="Settings" at=79,79
 Wheel at=262,242 by=0,-277
@@ -96,9 +96,9 @@ Click at=603,579
 Click role=Button label="New thread" at=42,77
 Click role=Button label="New thread" nth=2 at=82,36
 Type text="msg 355 "
-Click role=Button label="Full access" at=31,34
+Click role=Button label="Full access" at=31,34 gone=1
 Click role=Button label="Diff" at=65,57
-Click role=Button label="Close changes" at=50,81
+Click role=Button label="Close changes" at=50,81 gone=1
 Click at=286,79
 Click role=Button label="Branch" at=28,35
 Move at=487,612
@@ -120,8 +120,8 @@ Wait ms=1356
 Click role=Text_Area label="Message" at=18,46
 Type text="msg 378 "
 Key key=D mods=Ctrl
-Click role=Button label="Plan" at=32,31
-A11y_Press role=Button label="msg 355 msg 378" at=81,75
+Click role=Button label="Plan" at=32,31 gone=1
+A11y_Press role=Button label="msg 355 msg 378" at=81,75 gone=1
 Key key=Enter
 Wait ms=2751
 Type text="msg 411 "
@@ -134,7 +134,7 @@ Key key=N mods=Ctrl
 Key key=Enter
 Click role=Button label="Stop" at=63,30
 Click role=Button label="Scroll down" at=33,59
-Click role=Button label="msg 355 msg 378" at=55,59
+Click role=Button label="msg 355 msg 378" at=55,59 gone=1
 Click role=Scroll_Bar label="" at=53,64
 A11y_Press role=Button label="Scroll down" nth=1 at=29,51
 Click role=Button label="Stop" at=48,45

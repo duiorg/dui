@@ -58,10 +58,12 @@ main :: proc() {
 	case "--record":
 		child_record(args[1:])
 	case "--replay":
-		child_replay(args[1:])
+		child_replay(args[1:], saved = true)
+	case "--replay-reduced":
+		child_replay(args[1:], saved = false)
 	case "--pictures":
 		shot_path = strings.trim_suffix(args[1], ".txt")
-		child_replay(args[1:])
+		child_replay(args[1:], saved = true)
 	case "soak":
 		os.exit(soak(args[1:]))
 	case "digest":
@@ -168,9 +170,10 @@ seed_run :: proc(
 	return trace
 }
 
-actions_run :: proc(config: Config, actions: []Action) -> u64 {
+actions_run :: proc(config: Config, actions: []Action, saved := false) -> u64 {
 	run := new(Run)
 	defer free(run)
+	run.saved = saved
 	run_start(run, config)
 	report_and_exit(run)
 	for action in actions {
@@ -198,15 +201,16 @@ child_record :: proc(args: []string) {
 	seed_run(config, int_arg(args[2]), &actions, nil, file)
 }
 
-// Each file in turn, until one fails.
-child_replay :: proc(paths: []string) {
+// Each file in turn, until one fails. While a scenario is being reduced, a step may have lost its
+// control along with the steps before it.
+child_replay :: proc(paths: []string, saved: bool) {
 	watchdog_start()
 	for path in paths {
 		say("file %s", path)
 		config, actions, ok := scenario_read(path)
 		if !ok do os.exit(2)
 
-		actions_run(config, actions[:])
+		actions_run(config, actions[:], saved)
 		delete(actions)
 		free_all(context.temp_allocator)
 	}
@@ -265,7 +269,7 @@ worker_main :: proc() {
 				case "--a11y-off":
 					a11y_off_child(args[1:])
 				case "--replay":
-					child_replay(args[1:])
+					child_replay(args[1:], saved = true)
 				case "--digest", "--digest-builds", "--digest-text":
 					digest_child(args)
 				}
@@ -978,7 +982,7 @@ reduce :: proc(scenario: ^Scenario, failed: Child_Result, steps: int) {
 	fails := proc(header, trial: string, actions: []string, rule: string) -> (Child_Result, bool) {
 		text := strings.concatenate({header, "\n", strings.join(actions, "\n"), "\n"})
 		_ = os.write_entire_file(trial, transmute([]u8)text)
-		result := child_run({"--replay", trial})
+		result := child_run({"--replay-reduced", trial})
 		return result, !result.ok && result.failure == rule
 	}
 	if _, same := fails(header, trial, kept[:], failed.failure); !same {

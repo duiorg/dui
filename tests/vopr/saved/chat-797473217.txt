@@ -9,7 +9,7 @@ Click role=Button label="acme-api" at=23,34
 Key key=N mods=Ctrl
 Type text="msg 65 "
 Key key=Enter
-Click role=Group label="Close sidebar" at=24,30
+Click role=Group label="Close sidebar" at=24,30 gone=1
 Resize by=1207,605
 Click role=Button label="Glyph atlas for HiDPI text" at=61,65 burst=1
 Wait ms=64

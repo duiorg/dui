@@ -1,6 +1,6 @@
 # chat seed=797435205 platform=Windows size=900,640 motion=0
 Wait ms=66
-Click role=Button label="New thread" nth=1 at=29,38
+Click role=Button label="New thread" nth=1 at=29,38 gone=1
 Click role=Button label="Glyph atlas for HiDPI text" at=31,73
 Wait ms=113
 Type text="msg 10 "

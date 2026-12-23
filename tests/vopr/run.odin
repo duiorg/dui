@@ -96,6 +96,8 @@ Run :: struct {
 	failure:   string,
 	detail:    string,
 	record:    ^os.File,
+	// A saved scenario: each step must find its control, or it no longer tests what it was kept for.
+	saved:     bool,
 	arena:     virtual.Arena,
 	allocator: mem.Allocator,
 	last:      Action,
@@ -274,6 +276,13 @@ effect_of :: proc(run: ^Run, action: Action) -> (Effect, bool) {
 	world := fast(run)
 	if action.role != .None {
 		node, ok := node_find(world, action.role, action.label, action.nth)
+		may_miss := !run.saved || action.gone
+		check(
+			run,
+			ok || may_miss,
+			"a saved step finds its control",
+			"it isn't on screen; point the step at another, or add gone=1 if that is right",
+		)
 		if !ok do return {}, false
 
 		effect.target = node

@@ -2,16 +2,16 @@
 Type text="call mum"
 Key key=Enter
 Wait ms=3078
-A11y_Press role=Button label="Delete" nth=1 at=25,29
+A11y_Press role=Button label="Delete" nth=1 at=25,29 gone=1
 Resize by=304,437 burst=1
 Move role=Button label="Add" at=53,43 burst=1
 Click role=Text_Field label="New todo" at=41,58
 Type text="call mum"
 Type text="b" burst=1
 Type text="b" burst=1
-Move role=Checkbox label="1" at=69,27 burst=1
-Move role=Checkbox label="call mumcall mumcall mum" at=77,69 burst=1
-Move role=Checkbox label="call mumcall mumcall mum" at=31,34
+Move role=Checkbox label="1" at=69,27 burst=1 gone=1
+Move role=Checkbox label="call mumcall mumcall mum" at=77,69 burst=1 gone=1
+Move role=Checkbox label="call mumcall mumcall mum" at=31,34 gone=1
 Key key=End burst=1
 Wait ms=480 burst=1
 Type text="a" burst=1
@@ -20,7 +20,7 @@ Type text=" " burst=1
 Key key=Enter
 Type text="milk"
 Type text="a"
-Move role=Checkbox label="aaZ" at=72,79 burst=1
+Move role=Checkbox label="aaZ" at=72,79 burst=1 gone=1
 Type text="a" burst=1
 Type text="Z" burst=1
 Resize by=534,287 burst=1

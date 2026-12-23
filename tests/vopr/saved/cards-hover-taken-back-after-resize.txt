@@ -11,6 +11,6 @@ Click role=Button label="Remove Lagoon 4" at=31,75 step=41
 Key key=Enter burst=1 step=44
 Resize by=547,233 burst=1 step=69
 Click role=Button label="Remove Delta 6" at=46,39 step=71
-Click role=Button label="Scroll down" at=39,39 step=78
+Click role=Button label="Scroll down" at=39,39 gone=1 step=78
 Wait ms=2856 burst=1 step=80
 Resize by=766,598 burst=1 step=81

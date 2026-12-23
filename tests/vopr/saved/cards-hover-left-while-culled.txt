@@ -17,12 +17,12 @@ Key key=Enter burst=1
 Click role=Button label="Shuffle" at=82,71
 App value=134199
 App value=511461
-Click role=Button label="Tundra 13" at=73,54
+Click role=Button label="Tundra 13" at=73,54 gone=1
 Click role=Button label="Sort by name" at=45,84
 App value=14329 burst=1
 App value=567831
 App value=729013
 Move role=Button label="Remove Summit 1" at=77,48
-Click role=Button label="Remove Delta 14" at=25,17
+Click role=Button label="Remove Delta 14" at=25,17 gone=1
 Resize by=373,232
 Resize by=626,464

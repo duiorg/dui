@@ -51,6 +51,9 @@ Action :: struct {
 	value: int,
 	// The events come in one burst, with no frame in between.
 	burst: bool,
+	// In a saved scenario: the control is known not to be on screen, as when only the bug left it
+	// there. The step still counts, and a click still waits.
+	gone:  bool,
 	// Which step it was, from 1, in the run that recorded it, which decides the checks after it,
 	// so that taking out steps before it leaves them as they were; 0 goes by where it is now.
 	step:  int,
@@ -78,6 +81,7 @@ action_write :: proc(out: ^strings.Builder, action: Action) {
 	if action.ms != 0 do fmt.sbprintf(out, " ms=%d", action.ms)
 	if action.value != 0 do fmt.sbprintf(out, " value=%d", action.value)
 	if action.burst do strings.write_string(out, " burst=1")
+	if action.gone do strings.write_string(out, " gone=1")
 	if action.step != 0 do fmt.sbprintf(out, " step=%d", action.step)
 }
 
@@ -144,6 +148,8 @@ action_parse :: proc(line: string, allocator := context.allocator) -> (Action, b
 			action.value, ok = strconv.parse_int(value)
 		case "burst":
 			action.burst = value == "1"
+		case "gone":
+			action.gone = value == "1"
 		case "step":
 			action.step, ok = strconv.parse_int(value)
 		case:

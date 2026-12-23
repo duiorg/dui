@@ -39,5 +39,5 @@ App value=290755
 App value=827701
 App value=197156
 Key_Up key=Space
-Click role=Button label="Count 30" at=24,66
+Click role=Button label="Count 30" at=24,66 gone=1
 Press role=Button label="New card" at=82,16
