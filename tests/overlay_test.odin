@@ -523,3 +523,38 @@ tooltip_shown :: proc(harness: ^dt.Harness) -> bool {
 	_, shown := dt.drawn(harness, .Tooltip, "Opens a dialog")
 	return shown
 }
+
+// A dialog hides the window from a screen reader, but not a toast shown over it.
+@(test)
+toast_over_a_dialog_is_read :: proc(t: ^testing.T) {
+	State :: struct {
+		open:  bool,
+		saved: bool,
+	}
+	app :: proc(ui: ^dui.UI, data: rawptr) {
+		state := (^State)(data)
+		dui.text(ui, "Behind")
+		if dui.dialog(ui, &state.open, {title = "Settings"}) {
+			if dui.button(ui, "Save").clicked && !state.saved {
+				state.saved = true
+				dui.toast(ui, "All saved")
+			}
+		}
+		dui.toasts(ui)
+	}
+
+	state := State {
+		open = true,
+	}
+	harness: dt.Harness
+	dt.start(&harness, app, &state)
+	defer dt.stop(&harness)
+
+	dt.click_on(&harness, .Button, "Save")
+	dt.frame(&harness)
+
+	testing.expect(t, state.saved)
+	testing.expect(t, dt.has(&harness, .Status, "All saved"), "the toast is read out")
+	testing.expect(t, dt.has(&harness, .Button, "Save"), "and so is the dialog")
+	testing.expect(t, !dt.has(&harness, .Static_Text, "Behind"), "what is behind it isn't")
+}

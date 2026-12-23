@@ -99,7 +99,7 @@ a11y_off_build :: proc(run: ^Run, world: ^World) -> bool {
 
 	want := recorded[build_idx]
 	check(run, output == want.output, "the tree left out changes nothing else", "build %d", build_idx)
-	built := tree_built(ui)
+	built := a11y_tree_built(ui)
 	if built {
 		same := a11y_full_hash(out.a11y) == want.tree_hash
 		check(run, same, "the tree comes out the same", "build %d", build_idx)
@@ -142,8 +142,7 @@ tree_off :: proc(ui: ^dui.UI) -> bool {
 	}
 }
 
-@(private = "file")
-tree_built :: proc(ui: ^dui.UI) -> bool {
+a11y_tree_built :: proc(ui: ^dui.UI) -> bool {
 	when #exists("../../dui/a11y_off.odin") {
 		return !ui.a11y_off || ui.a11y_frame == ui.frame
 	} else {

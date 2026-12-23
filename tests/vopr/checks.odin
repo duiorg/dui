@@ -7,6 +7,7 @@ import "core:fmt"
 import "core:hash/xxhash"
 import "core:slice"
 import "core:strings"
+import "core:unicode"
 import "core:unicode/utf8"
 
 // What a user or a screen reader gets: enough to tell whether two frames are the same, and what
@@ -368,6 +369,7 @@ check_step :: proc(run: ^Run) {
 	check_selection_shown(run, world)
 	check_char_boxes(run, world)
 	if run.failed do return
+	check_text_read(run, world)
 
 	step := run.step
 	if run.last.step > 0 do step = run.last.step - 1
@@ -1118,6 +1120,195 @@ built_inside :: proc(ui: ^dui.UI, id, holder: dui.Id) -> bool {
 		at = built.parent
 	}
 	return at != 0
+}
+
+// What is drawn as text can be read out too: it is in the accessibility tree, in the place where it
+// shows. And a text that is read out as shown is drawn there. Not for the random app, whose options
+// squeeze boxes to nothing and give buttons names that aren't their text.
+check_text_read :: proc(run: ^Run, world: ^World) {
+	RULE :: "what is drawn is read out"
+	ui := &world.harness.ui
+	// What is dragged is drawn at the pointer.
+	if !a11y_tree_built(ui) || ui.drag.active do return
+
+	nodes := world.harness.out.a11y
+	readable := make([]string, len(nodes), context.temp_allocator)
+	for node, node_idx in nodes {
+		all := []string{node.label, node.value, node.placeholder, node.shortcut, node.description}
+		readable[node_idx] = letters_only(strings.join(all, "\n", context.temp_allocator))
+	}
+
+	seen_rects := make([dynamic]dui.Rect, context.temp_allocator)
+	commands := paint_shown(world, &seen_rects)
+	drawn := make([dynamic]Drawn_Text, context.temp_allocator)
+	transforms := 0
+	for command, command_idx in commands {
+		#partial switch command.kind {
+		case .Transform_Begin:
+			transforms += 1
+		case .Transform_End:
+			transforms -= 1
+		}
+		// Where it shows inside a turned box isn't its rect.
+		if transforms > 0 do return
+		if command.kind != .Text do continue
+
+		seen := seen_rects[command_idx]
+		whole := seen.h >= command.rect.h * 0.8 && seen.w >= command.rect.h / 2
+		append(&drawn, Drawn_Text{letters_only(command.text), command.text, seen, whole})
+	}
+
+	// The controls with text in them, and whether any of it is in their name.
+	named := make([]bool, len(nodes), context.temp_allocator)
+	unnamed := make([]string, len(nodes), context.temp_allocator)
+	for text in drawn {
+		centre := dui.Vec2{text.rect.x + text.rect.w / 2, text.rect.y + text.rect.h / 2}
+		control := -1
+		read := false
+		for node, node_idx in nodes {
+			place := rect_grown(node.rect, 4)
+			// Out of a box too narrow for it, text runs on beside it.
+			if node.rect.w > 0 do place.w += TEXT_SPILL
+			if !rects_overlap(place, text.rect) do continue
+			if node.role in NAMED_BY_CONTENT && rect_has(node.rect, centre) do control = node_idx
+			// Text not committed yet is drawn in the middle of the value.
+			read ||= node.marked != "" || strings.contains(readable[node_idx], text.letters)
+		}
+		says, bidi := text_kind(text.letters)
+		if !says do continue
+
+		// Lines in two directions are drawn in pieces that aren't in reading order.
+		if read || !text.whole || bidi {
+			if read do count(run, "texts read")
+			if control >= 0 do named[control] = true
+			continue
+		}
+		if text_left_out(ui, text.rect, text.letters) do continue
+
+		if control >= 0 {
+			unnamed[control] = text.shown
+			continue
+		}
+		check(run, false, RULE, "%q at %v isn't in the accessibility tree", text.shown, text.rect)
+		return
+	}
+	for text, control in unnamed {
+		if text == "" || named[control] do continue
+		node := nodes[control]
+		check(run, false, RULE, "%v %q shows %q but doesn't say it", node.role, node.label, text)
+		return
+	}
+
+	for node, node_idx in nodes {
+		if node.role != .Static_Text && node.role != .Heading do continue
+		wanted := readable[node_idx]
+		says, bidi := text_kind(wanted)
+		// Of what is cut off, there may be no whole letter in view.
+		if !says || bidi || min(node.rect.w, node.rect.h) < TEXT_SEEN do continue
+
+		found := false
+		for text in drawn {
+			if text.letters == "" || !rects_overlap(rect_grown(node.rect, 4), text.rect) do continue
+			found ||= strings.contains(wanted, text.letters)
+		}
+		count(run, "names drawn")
+		check(run, found, RULE, "%v %q at %v isn't drawn", node.role, node.label, node.rect)
+		if run.failed do return
+	}
+}
+
+// How much of a text must be in view for a letter of it to show, in pixels.
+@(private = "file")
+TEXT_SEEN :: 20
+
+// How far beside its box a text may start, in pixels.
+@(private = "file")
+TEXT_SPILL :: 16
+
+@(private = "file")
+Drawn_Text :: struct {
+	letters: string,
+	shown:   string,
+	// The part of it in view, and whether that is nearly all.
+	rect:    dui.Rect,
+	whole:   bool,
+}
+
+// Roles whose name is what they hold, unless the app gives them one.
+@(private = "file")
+NAMED_BY_CONTENT :: bit_set[dui.Role] {
+	.Button,
+	.Link,
+	.Checkbox,
+	.Switch,
+	.Radio,
+	.Tab,
+	.Option,
+	.Menu_Item,
+	.Menu_Item_Radio,
+	.Tree_Item,
+	.Combobox,
+}
+
+// Whether the text there is in a part the app hides from assistive technology, or behind a modal layer.
+@(private = "file")
+text_left_out :: proc(ui: ^dui.UI, at: dui.Rect, letters: string) -> bool {
+	// Beside the modal layer only those opened after it are read out, like a toast.
+	modal := ui.a11y_modal
+	opened: u64
+	for layer in ui.layers {
+		if layer.node == modal do opened = layer.opened
+	}
+
+	hidden := make([]bool, len(ui.nodes), context.temp_allocator)
+	behind := make([]bool, len(ui.nodes), context.temp_allocator)
+	in_layer := modal <= 0
+	if modal > 0 {
+		slice.fill(behind, true)
+		for layer in ui.layers {
+			if layer.node != modal && layer.opened <= opened do continue
+			root := ui.nodes[layer.node]
+			slice.fill(behind[layer.node:root.end + 1], false)
+			in_layer ||= rects_overlap({root.x, root.y, root.w, root.h}, at)
+		}
+	}
+	if !in_layer do return true
+
+	for node, node_idx in ui.nodes {
+		hidden[node_idx] = .Hidden_A11y in node.flags
+		if node.parent >= 0 do hidden[node_idx] ||= hidden[node.parent]
+		if node.text_idx < 0 || !hidden[node_idx] && !behind[node_idx] do continue
+
+		rect := dui.Rect{node.x, node.y, node.w, node.h}
+		text := letters_only(ui.node_texts[node.text_idx].text)
+		if rects_overlap(rect_grown(rect, 4), at) && strings.contains(text, letters) do return true
+	}
+	return false
+}
+
+// text without what falls away or is added where a line ends.
+@(private = "file")
+letters_only :: proc(text: string) -> string {
+	out := strings.builder_make(context.temp_allocator)
+	for char in text {
+		switch char {
+		case ' ', '\n', '\t', '\u00a0', '…':
+			continue
+		}
+		strings.write_rune(&out, char)
+	}
+	return strings.to_string(out)
+}
+
+// Whether text has a letter or a digit, and whether any letter is one that may run right to left.
+@(private = "file")
+text_kind :: proc(text: string) -> (says, bidi: bool) {
+	for char in text {
+		if !unicode.is_letter(char) && !unicode.is_digit(char) do continue
+		says = true
+		bidi ||= char >= 0x80
+	}
+	return says, bidi
 }
 
 QUIET_SECONDS :: 3
