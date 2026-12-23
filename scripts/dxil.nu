@@ -27,7 +27,7 @@ def main [--check] {
 	let hash = $text + $own | hash md5
 	if $check {
 		if (open --raw $stamp | str trim) != $hash {
-			print -e "the DXIL shaders are stale: run scripts/dxil.nu"
+			print -e "the DXIL shaders are stale: run mise run shader"
 			exit 1
 		}
 		return

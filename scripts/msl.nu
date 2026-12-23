@@ -62,7 +62,7 @@ def main [--check] {
 		rm -rf $tmp
 	}
 	if $stale {
-		print -e "dui/gpu.metal is stale: run scripts/msl.nu"
+		print -e "dui/gpu.metal is stale: run mise run shader"
 		exit 1
 	}
 }

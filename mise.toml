@@ -206,6 +206,10 @@ hide = true
 run = ["scripts/msl.nu --check", "scripts/dxil.nu --check"]
 
 [tasks.shader]
+description = "After a change to dui/gpu.wgsl: update the committed Metal and Direct3D 12 shaders"
+depends = ["shader:metal", "shader:d3d12"]
+
+[tasks."shader:metal"]
 description = "Translate dui/gpu.wgsl into dui/gpu.metal"
 sources = ["dui/gpu.wgsl", "scripts/msl.nu"]
 outputs = ["dui/gpu.metal"]

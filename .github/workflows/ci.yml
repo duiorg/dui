@@ -40,6 +40,11 @@ jobs:
       # LIBS_CACHE to build/linux/libs).
       - name: Build the Linux image
         run: nu tests/linux/linux.nu
+      # Committed, so nothing else notices when gpu.wgsl changes without them.
+      - name: The Metal and Direct3D 12 shaders are current
+        run: |
+          nu tests/linux/linux.nu nu scripts/msl.nu --check
+          nu tests/linux/linux.nu nu scripts/dxil.nu --check
       - name: Deps hash
         id: deps
         shell: nu {0}
