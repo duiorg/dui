@@ -182,6 +182,9 @@ host_open :: proc(host: ^Sdl_Host, config: Config) -> bool {
 			fmt.eprintln("SDL_Init:", sdl.GetError())
 			return false
 		}
+		// macOS sends one for each step as it adjusts the screen's brightness, some hundred in a
+		// row, and nothing here depends on it, while every event draws a frame.
+		sdl.SetEventEnabled(.WINDOW_HDR_STATE_CHANGED, false)
 		when DUI_TEST {
 			if serve.on && script_args.no_gpu do serve_text_cache.sdl_ready = true
 		}

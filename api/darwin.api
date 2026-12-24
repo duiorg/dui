@@ -263,6 +263,7 @@ dui.Batch.current: dui.Draw_Command
 dui.Batch.fast_enabled: bool
 dui.Batch.fast_quads: [dynamic]dui.Fast_Quad
 dui.Batch.instances: [dynamic]dui.Instance
+dui.Batch.reach: f32
 dui.Batch.space: dui.Space
 dui.Bidi_Class :: enum u8
 dui.Bidi_Class.AL = 2
@@ -815,6 +816,9 @@ dui.Draw_Command.fast: bool
 dui.Draw_Command.first: int
 dui.Draw_Command.layer: i32
 dui.Draw_Command.layer_rect: [4]f32
+dui.Draw_Command.layer_scale: f32
+dui.Draw_Command.reach: f32
+dui.Draw_Command.target: u32
 dui.Draw_Command.textures: [15]u32
 dui.Draw_Command.used: int
 dui.Draw_Frame :: struct
@@ -1214,6 +1218,7 @@ dui.Gpu_Backend.layer_transaction: bool
 dui.Gpu_Backend.layer_trimmed: bool
 dui.Gpu_Backend.leases: [dynamic]dui.Lease
 dui.Gpu_Backend.metal_view: MetalView
+dui.Gpu_Backend.parked: bool
 dui.Gpu_Backend.pass: ^Object
 dui.Gpu_Backend.pass_desc: ^Object
 dui.Gpu_Backend.pass_info: dui.Pass_Info
@@ -2056,30 +2061,31 @@ dui.Node.y: f32
 dui.Node_Bit :: enum u8
 dui.Node_Bit.Border_Above = 3
 dui.Node_Bit.Clip = 1
-dui.Node_Bit.Has_Border_Sides = 14
+dui.Node_Bit.Has_Border_Sides = 15
 dui.Node_Bit.Has_Bounds = 6
-dui.Node_Bit.Has_Disabled_Look = 17
-dui.Node_Bit.Has_Draw = 16
-dui.Node_Bit.Has_Focus_Look = 18
-dui.Node_Bit.Has_Gradient = 10
-dui.Node_Bit.Has_Image = 12
-dui.Node_Bit.Has_Label = 22
-dui.Node_Bit.Has_Material = 20
-dui.Node_Bit.Has_Opacity = 15
-dui.Node_Bit.Has_Pos_Trans = 24
-dui.Node_Bit.Has_Scroll = 21
-dui.Node_Bit.Has_Shadow = 9
-dui.Node_Bit.Has_Size_Trans = 23
-dui.Node_Bit.Has_Svg = 13
-dui.Node_Bit.Has_Tint = 11
+dui.Node_Bit.Has_Disabled_Look = 18
+dui.Node_Bit.Has_Draw = 17
+dui.Node_Bit.Has_Focus_Look = 19
+dui.Node_Bit.Has_Gradient = 11
+dui.Node_Bit.Has_Image = 13
+dui.Node_Bit.Has_Label = 23
+dui.Node_Bit.Has_Material = 21
+dui.Node_Bit.Has_Opacity = 16
+dui.Node_Bit.Has_Pos_Trans = 25
+dui.Node_Bit.Has_Scroll = 22
+dui.Node_Bit.Has_Shadow = 10
+dui.Node_Bit.Has_Size_Trans = 24
+dui.Node_Bit.Has_Svg = 14
+dui.Node_Bit.Has_Tint = 12
 dui.Node_Bit.Has_Transform = 7
-dui.Node_Bit.Has_Transition = 8
-dui.Node_Bit.Has_Translate = 19
-dui.Node_Bit.Memo_Hit = 25
-dui.Node_Bit.Memo_Record = 26
+dui.Node_Bit.Has_Transition = 9
+dui.Node_Bit.Has_Translate = 20
+dui.Node_Bit.Memo_Hit = 26
+dui.Node_Bit.Memo_Record = 27
 dui.Node_Bit.Select_Text = 5
 dui.Node_Bit.Selectable = 4
 dui.Node_Bit.Truncation_Tip = 2
+dui.Node_Bit.Turned_Away = 8
 dui.Node_Bit.Wrap = 0
 dui.Node_Bits :: bit_set[dui.Node_Bit; u32]
 dui.Node_Extra :: struct
@@ -2232,6 +2238,7 @@ dui.Pad.left: f32
 dui.Pad.right: f32
 dui.Pad.top: f32
 dui.Pass_Info :: struct
+dui.Pass_Info.area: [2]u32
 dui.Pass_Info.bound_fast: bool
 dui.Pass_Info.fast_offset: u32
 dui.Pass_Info.fast_vertex: ^dui.Mtl_Buffer
@@ -2879,6 +2886,7 @@ dui.Scheduler.extra: f64
 dui.Scheduler.fixed: f64
 dui.Scheduler.force_granted: bool
 dui.Scheduler.forced: bool
+dui.Scheduler.gpu_ms: f64
 dui.Scheduler.history: [8]f64
 dui.Scheduler.last_busy: bool
 dui.Scheduler.last_spent: f64
@@ -3965,6 +3973,7 @@ dui.UI.auto_scroll: dui.Id
 dui.UI.auto_scroll_hold: dui.Id
 dui.UI.auto_scroll_speed: [2]f32
 dui.UI.autofocus_req: dui.Id
+dui.UI.awaited_at: f64
 dui.UI.box_motion_count: i32
 dui.UI.carry_a11y: bool
 dui.UI.carry_changed: bool
@@ -3972,6 +3981,7 @@ dui.UI.cell_widths: map[dui.Id]dui.Cell_Width
 dui.UI.cell_widths_max: int
 dui.UI.chain: [dynamic]dui.Id
 dui.UI.check_skips: bool
+dui.UI.click_told: dui.Id
 dui.UI.clip_watch: dui.Clip_Watch
 dui.UI.clipboard_buffer: [dynamic]u8
 dui.UI.close_menus: bool
@@ -4408,7 +4418,7 @@ dui.batch_destroy :: proc(batch: ^dui.Batch)
 dui.batch_ensure_fast :: proc(batch: ^dui.Batch)
 dui.batch_ensure_slow :: proc(batch: ^dui.Batch)
 dui.batch_init :: proc(batch: ^dui.Batch, allocator: Allocator)
-dui.batch_layer :: proc(batch: ^dui.Batch, layer: i32, rect: [4]f32 = {})
+dui.batch_layer :: proc(batch: ^dui.Batch, layer: i32, rect: [4]f32 = {}, scale: f32 = 1, target: u32 = 0)
 dui.batch_push :: proc(batch: ^dui.Batch, instance: dui.Instance)
 dui.batch_rotated :: proc(batch: ^dui.Batch) -> bool
 dui.batch_slot :: proc(batch: ^dui.Batch, texture: u32) -> u8

@@ -364,3 +364,38 @@ settle_popup_closes_the_one_before :: proc(t: ^testing.T) {
 	testing.expect_value(t, open, [2]bool{false, true})
 	settle_expect_still(t, &harness)
 }
+
+Settle_Timer_App :: struct {
+	text:   strings.Builder,
+	due_at: f64,
+}
+
+@(test)
+settle_ignores_caret_blink_and_remeasure :: proc(t: ^testing.T) {
+	app :: proc(ui: ^dui.UI, data: rawptr) {
+		state := (^Settle_Timer_App)(data)
+		dui.field(ui, &state.text, {label = "Name"})
+		if dui.scroll(ui, {width = dui.grow(), height = dui.fixed(100)}) {
+			for i in 0 ..< 200 {
+				if dui.column(ui, {key = u64(i), width = dui.grow()}) do dui.text(ui, "Row")
+			}
+		}
+		if state.due_at > ui.time do dui.wake(ui, state.due_at)
+	}
+	state: Settle_Timer_App
+	defer strings.builder_destroy(&state.text)
+	harness: dt.Harness
+	dt.start(&harness, app, &state)
+	defer dt.stop(&harness)
+
+	dt.click(&harness, dt.center(dt.find(&harness, .Text_Field, "Name")))
+	dt.advance(&harness, 2)
+	testing.expect(t, harness.ui.wake_at > 0, "the caret goes on blinking")
+	testing.expect_value(t, harness.ui.awaited_at, 0)
+
+	// Due after the blink, which is what wakes the UI first.
+	state.due_at = harness.time + 5
+	dt.frame(&harness)
+	testing.expect(t, harness.ui.wake_at < state.due_at, "the blink comes sooner")
+	testing.expect(t, harness.ui.awaited_at >= state.due_at, "the app's timer is waited for")
+}

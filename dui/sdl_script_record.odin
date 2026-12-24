@@ -75,7 +75,9 @@ script_app_step :: proc(host: ^Sdl_Host, command, arg: string) -> bool {
 }
 
 script_busy :: proc(host: ^Sdl_Host) -> bool {
-	if host.out.wake_at > 0 || host.out.next_frame || momentum_running() do return true
+	if host.ui.awaited_at > 0 || host.out.next_frame || momentum_running() do return true
+	// The host asks for frames of its own.
+	if host.out.wake_at != host.ui.wake_at do return true
 	if script_hooks.busy != nil do return script_hooks.busy(&host.ui, host.data)
 	return false
 }
