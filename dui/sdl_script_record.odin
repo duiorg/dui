@@ -245,8 +245,10 @@ record_stop :: proc(script: ^Script) {
 
 	base := strings.trim_suffix(record.path, ".mp4")
 	sheet := fmt.tprintf("%s-sheet.png", base)
+	// Without -nostdin, ffmpeg sets up the terminal it inherits, and macOS stops it for good when the
+	// app runs in the background there.
 	sheet_command := fmt.ctprintf(
-		"ffmpeg -loglevel error -y -i %s -vf \"select=not(mod(n\\,%d)),scale=480:-2,tile=4x3\" -frames:v 1 -fps_mode vfr %s",
+		"ffmpeg -nostdin -loglevel error -y -i %s -vf \"select=not(mod(n\\,%d)),scale=480:-2,tile=4x3\" -frames:v 1 -fps_mode vfr %s",
 		sh_quote(record.path),
 		max(record.frames / RECORD_SHEET_FRAMES, 1),
 		sh_quote(sheet),

@@ -158,6 +158,8 @@ Steps are separated by `;`. Targets are `@label` or `@role:label` (exact label, 
 | `permission:files=deny\|allow` `state:clear` | answer for the user (a test can't answer the OS prompt); forget saved state |
 
 The test window stays hidden unless a step needs a real one (window state, position, menus, Dock, `app:`); it is then shown without activating the app.
+
+On macOS a hidden run makes no OS window at all unless a step drives or reads AppKit (`script_step_native` in `dui/sdl_script_app.odin`: native accessibility, menus, panels and drags): SDL runs on its dummy driver, nothing connects to the window server, and frames are painted by Metal into a texture at scale 2. Such a step given later, by `script_run`, fails and says so.
 | `expect-state:@label\|word` / `expect-not-state:` | a dump state, or `hovered` `held` (press captured) `armed` (held with the pointer over it) `focus-visible` `dimmed` `underlined` |
 | `expect-attr:@label\|name=value` / `expect-attr-cmp:` | attribute of dui's tree (`role value expanded expandable checked parent count posinset setsize offscreen activedescendant`...); `expect-attr-cmp` also takes `!=` `~` `!~` `>` `<`, plus `Actions` and the native text queries `LineForIndex(n)` `RangeForLine(n)` `StringForRange(a,b)` `BoundsForRange(a,b).h` `ComposedRange(n)` |
 | `expect-ax-attr:target\|AXName=value` | macOS AX attribute of `window`, `app` or `@label`, read in-process from AccessKit; `*` globs, `none` for no value |
