@@ -4726,7 +4726,6 @@ dui.offscreen_frame :: proc(renderer: ^dui.Renderer)
 dui.offscreen_init :: proc(renderer: ^dui.Renderer, density: f32 = 1) -> bool
 dui.offscreen_present :: proc(renderer: ^dui.Renderer, target: u32)
 dui.offscreen_render :: proc(renderer: ^dui.Renderer, commands: []dui.Command, w: int, h: int, clear: [4]u8 = Color{}) -> u32
-dui.offscreen_restart :: proc(renderer: ^dui.Renderer, density: f32 = 1) -> bool
 dui.offscreen_show :: proc(renderer: ^dui.Renderer, window: ^Window) -> bool
 dui.offscreen_submit :: proc(renderer: ^dui.Renderer)
 dui.offscreen_ui :: proc(ui: ^dui.UI, renderer: ^dui.Renderer)

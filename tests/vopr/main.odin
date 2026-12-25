@@ -3,6 +3,7 @@
 // and the app's state must match a model. `mise run vopr` runs new seeds until stopped, and
 // `mise run test:vopr` a fixed set.
 //   vopr                        the fixed seeds, as `mise run test` does
+//   vopr --pixels               draw and compare the final frames of a few solo seeds
 //   vopr soak [seconds] [app]   new seeds until time is up, or forever
 //   vopr APP [SEED]             one seed, printing what it does
 //   vopr FILE                   replays a saved scenario
@@ -51,6 +52,13 @@ main :: proc() {
 	switch args[0] {
 	case "--worker":
 		worker_main()
+	case "--pixels":
+		require_pixels = true
+		child_seeds({"random", "1", "8", "60", "0"})
+		if pixel_checks == 0 {
+			fmt.eprintln("no solo frames were drawn")
+			os.exit(EXIT_FAILED)
+		}
 	case "--seeds":
 		child_seeds(args[1:])
 	case "--a11y-off":

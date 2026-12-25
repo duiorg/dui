@@ -801,15 +801,12 @@ lease_take :: proc(renderer: ^Renderer, size: int) -> Lease {
 
 @(private)
 flush_uploads :: proc(renderer: ^Renderer) {
-	if len(renderer.uploads) == 0 do return
+	// Pending uploads borrow their textures. After device loss only teardown may consume them.
+	if renderer.lost || len(renderer.uploads) == 0 do return
 
 	command_buffer := ensure_cmd(renderer)
 	need := len(renderer.staging)
-	if command_buffer == nil || need == 0 {
-		clear(&renderer.uploads)
-		clear(&renderer.staging)
-		return
-	}
+	if command_buffer == nil || need == 0 do return
 
 	sched_unit_begin(&renderer.sched, UNIT_STAGE)
 	buffer, base := lease_write(
@@ -820,7 +817,11 @@ flush_uploads :: proc(renderer: ^Renderer) {
 		4,
 	)
 	sched_unit_end(&renderer.sched, need >> 16)
-	if buffer != nil do draw_uploads(renderer, command_buffer, buffer, u32(base))
+	if buffer == nil {
+		renderer.lost = true
+		return
+	}
+	draw_uploads(renderer, command_buffer, buffer, u32(base))
 
 	clear(&renderer.uploads)
 	clear(&renderer.staging)
@@ -2539,10 +2540,12 @@ gpu_offscreen_open :: proc(renderer: ^Renderer, density: f32) -> bool {
 	return false
 }
 
-// Metal compiles fast enough to start over.
-gpu_offscreen_restart :: proc(renderer: ^Renderer, density: f32) -> bool {
-	offscreen_destroy(renderer)
-	return offscreen_init(renderer, density)
+when DUI_TEST {
+	// Metal compiles fast enough to start over.
+	gpu_offscreen_restart :: proc(renderer: ^Renderer, density: f32) -> bool {
+		offscreen_destroy(renderer)
+		return offscreen_init(renderer, density)
+	}
 }
 
 gpu_offscreen_close :: proc(renderer: ^Renderer) {

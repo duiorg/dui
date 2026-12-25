@@ -1,0 +1,17 @@
+Backport SDL e2ba64318b for 3.4.18. DestroyTexture already destroys the image
+when binding its memory fails, including during Vulkan defragmentation.
+
+--- a/src/gpu/vulkan/SDL_gpu_vulkan.c
++++ b/src/gpu/vulkan/SDL_gpu_vulkan.c
+@@ -5825,11 +5825,6 @@
+         &texture->usedRegion);
+
+     if (bindResult != 1) {
+-        renderer->vkDestroyImage(
+-            renderer->logicalDevice,
+-            texture->image,
+-            NULL);
+-
+         VULKAN_INTERNAL_DestroyTexture(renderer, texture);
+         SET_STRING_ERROR_AND_RETURN("Unable to bind memory for texture!", NULL);
+     }

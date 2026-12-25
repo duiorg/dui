@@ -15,6 +15,9 @@ import dui "../../dui"
 // Frames in a row that dui gives up on before it counts as rebuilding forever.
 SOLO_GIVE_UPS :: 5
 
+require_pixels: bool
+pixel_checks: int
+
 solo_step :: proc(run: ^Run, action: Action) {
 	world := fast(run)
 	if run.unbuilt && action.kind != .App {
@@ -130,15 +133,15 @@ solo_end :: proc(run: ^Run) {
 	with_shortcuts := shot_take(world)
 	world.slow = true
 	world_frame(run, world)
-	solo_same(run, with_shortcuts, shot_take(world), "culling and memo don't show")
+	solo_same(run, with_shortcuts, shot_take(world), "culling and memo don't show", require_pixels)
 }
 
 @(private = "file")
-solo_same :: proc(run: ^Run, before, after: Shot, name: string) {
+solo_same :: proc(run: ^Run, before, after: Shot, name: string, force_draw := false) {
 	if run.failed || run.extreme do return
 
 	count(run, "pictures compared")
-	if before.hash == after.hash do return
+	if !force_draw && before.hash == after.hash do return
 
 	count(run, "pictures drawn")
 	where_at, differ := shots_differ(before, after)

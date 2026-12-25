@@ -162,6 +162,11 @@ when ODIN_OS == .Darwin {
 stress_worn: dui.Renderer
 stress_fresh: dui.Renderer
 
+stress_renderers_close :: proc() {
+	dui.offscreen_destroy(&stress_worn)
+	dui.offscreen_destroy(&stress_fresh)
+}
+
 stress_renderer_open :: proc(renderer: ^dui.Renderer, density: f32) -> (Stress_Fonts, bool) {
 	if !dui.offscreen_restart(renderer, density) do return {}, false
 
@@ -836,8 +841,7 @@ stress_report :: proc(seeds, failed: int, counts: Stress_Counts) {
 
 // The stress command line. Returns the exit code.
 stress_main :: proc(args: []string) -> int {
-	defer dui.offscreen_destroy(&stress_worn)
-	defer dui.offscreen_destroy(&stress_fresh)
+	defer stress_renderers_close()
 
 	counts: Stress_Counts
 	if len(args) == 2 && args[0] == "seed" {

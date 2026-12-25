@@ -1,7 +1,7 @@
 # Runs in the Windows VM's desktop session (tests/windows/vm.nu starts it through desktop.nu):
 # builds the deps and the SPIR-V shaders, then runs the unit, vopr, GPU and e2e tests, each even if one
 # before failed. They draw with Vulkan on lavapipe (lavapipe.nu), or with --d3d12 with Direct3D 12
-# on WARP 1.0.23 (warp.nu, x64 machines only), which runs tests/d3d12 instead of vopr.
+# on WARP 1.0.23 (warp.nu, x64 machines only), which runs tests/d3d12 and just the pixel checks of vopr.
 #   nu tests/windows/test.nu behaviours [filters]   tests/behaviours.nu, in build/windows/behaviours
 #   nu tests/windows/test.nu examples               tests/examples.nu, in build/windows/examples
 #   nu tests/windows/test.nu os [groups]            os.nu, the OS integration checks
@@ -32,30 +32,27 @@ def main [--d3d12] {
 	} else {
 		[odin test tests -vet $"-out:($tests)"]
 	}
-	# A test build is what loads DUI_WARP's WARP.
-	let gpu_flags = if $d3d12 {
-		[-define:DUI_TEST=true]
-	} else {
-		[]
-	}
-	let gpu = [odin run tests/gpu -vet -define:DUI_ASSERTS=true -out:build/windows/gpu-tests.exe] | append $gpu_flags
+	# A test build loads DUI_WARP's WARP and includes the stress renderer restart.
+	let gpu = [odin run tests/gpu -vet -define:DUI_ASSERTS=true -define:DUI_TEST=true -out:build/windows/gpu-tests.exe]
 	let d3d12_steps = if $d3d12 {
 		[{name: d3d12, cmd: [odin run tests/d3d12 -vet -out:build/windows/d3d12.exe]}]
 	} else {
 		[]
 	}
-	# VOPR never draws, so once, with Vulkan, is enough.
-	let vopr_steps = if $d3d12 {
-		[]
+	# Vulkan already ran the simulation suite. Exercise solo rendering on WARP too.
+	let vopr = [odin run tests/vopr -collection:libs=. -vet -define:DUI_ASSERTS=true -o:minimal -out:build/windows/vopr.exe]
+	let vopr_cmd = if $d3d12 {
+		$vopr | append [-define:DUI_TEST=true -- --pixels]
 	} else {
-		[{name: vopr, cmd: [odin run tests/vopr -collection:libs=. -vet -define:DUI_ASSERTS=true -o:minimal -out:build/windows/vopr.exe]}]
+		$vopr
 	}
 	let steps = [
 		[name cmd];
 		[unit $unit]
 		[gpu $gpu]
 		[e2e [$nu.current-exe tests/e2e.nu]]
-	] | append $vopr_steps | append $d3d12_steps
+		[vopr $vopr_cmd]
+	] | append $d3d12_steps
 	let results = $steps | each {|step|
 		print $"== ($step.name)"
 		let passed = try {

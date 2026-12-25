@@ -82,6 +82,7 @@ digest_main :: proc(renderer: ^dui.Renderer, args: []string) -> int {
 		name := strings.fields(digest.save_name)[1]
 		seed, _ := strconv.parse_u64(name[:strings.index_byte(name, '-')])
 		counts: Stress_Counts
+		defer stress_renderers_close()
 		stress_seed(seed, &counts)
 		return digest_write(args[0])
 	}

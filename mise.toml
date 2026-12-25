@@ -150,7 +150,7 @@ depends = ["deps"]
 sources = ["dui/**/*.odin", "dui/libdui_darwin_arm64.a", "dui/gpu.metal", "tests/gpu/**/*.odin"]
 outputs = ["build/gpu-tests"]
 shell = "nu -c"
-run = "mkdir build; odin build tests/gpu -vet -define:DUI_ASSERTS=true -out:build/gpu-tests"
+run = "mkdir build; odin build tests/gpu -vet -define:DUI_TEST=true -define:DUI_ASSERTS=true -out:build/gpu-tests"
 
 [tasks."test:gpu"]
 hide = true
@@ -163,7 +163,7 @@ depends = ["deps"]
 sources = ["dui/**/*.odin", "dui/libdui_darwin_arm64.a", "dui/gpu.metal", "tests/gpu/**/*.odin"]
 outputs = ["build/gpu-stress"]
 shell = "nu -c"
-run = "mkdir build; odin build tests/gpu -vet -o:speed -use-separate-modules -out:build/gpu-stress"
+run = "mkdir build; odin build tests/gpu -vet -define:DUI_TEST=true -o:speed -use-separate-modules -out:build/gpu-stress"
 
 [tasks.stress]
 description = "Random screens drawn by a renderer short of room and time, which must match a new renderer's. New seeds until stopped, or: mise run stress 60, mise run stress seed 12"

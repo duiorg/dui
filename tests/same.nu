@@ -65,7 +65,8 @@ def build [dir: string, gpu: bool]: nothing -> string {
 			} else {
 				$"($dir)/gpu-tests"
 			}
-			let built = ^odin build $"($dir)/tests/($test)" $"-collection:libs=($dir)" ...$FLAGS $"-out:($out)" | complete
+			let flags = if $test == "gpu" { $FLAGS | append "-define:DUI_TEST=true" } else { $FLAGS }
+			let built = ^odin build $"($dir)/tests/($test)" $"-collection:libs=($dir)" ...$flags $"-out:($out)" | complete
 			if $built.exit_code != 0 {
 				$"tests/($test):\n($built.stdout)($built.stderr)"
 			} else {

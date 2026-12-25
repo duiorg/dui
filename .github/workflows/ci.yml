@@ -142,12 +142,11 @@ jobs:
             build/windows/behaviours/results.json
             build/windows/behaviours/logs
 
-      # Non-blocking for now: the same tests and tests/d3d12 on Direct3D 12, with Microsoft's
+      # Test Direct3D 12 with Microsoft's
       # redistributable WARP (test.nu --d3d12 fetches it).
       - name: Test on Direct3D 12 (redistributable WARP)
         id: d3d12
         if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
-        continue-on-error: true
         timeout-minutes: 45
         shell: nu {0}
         run: |

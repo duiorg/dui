@@ -5,8 +5,8 @@
 # s0, the textures from t0 (the ramp, then the slots) and the glyph storage after them), the
 # instance attributes get SDL's TEXCOORD semantics, and dxc compiles them to shader model 6.0
 # (as HLSL 2018, which naga writes). dxc comes with the Windows SDK; elsewhere, without dxc on
-# PATH, Microsoft's Linux release of it runs in Docker. The outputs are committed with the hash of
-# the HLSL they come from (dxil.md5), so --check needs only naga. Also compiles the HLSL shaders
+# PATH, Microsoft's Linux release of it runs in Docker. dxil.md5 tracks both compiler inputs and
+# committed binaries, so --check needs only naga. Also compiles the HLSL shaders
 # of the GPU test and the gpu example (OWN).
 #   ./dxil.nu          write them
 #   ./dxil.nu --check  fail when they're stale
@@ -21,31 +21,37 @@ def main [--check] {
 	let root = $env.FILE_PWD | path join .. | path expand
 	let stamp = $env.FILE_PWD | path join dxil.md5
 	let text = hlsl $root
-	let own = $OWN
-		| each {|shader| open --raw ($root | path join $"($shader).hlsl") | decode utf-8 }
-		| str join
-	let hash = $text + $own | hash md5
-	if $check {
-		if (open --raw $stamp | str trim) != $hash {
-			print -e "the DXIL shaders are stale: run mise run shader"
-			exit 1
-		}
-		return
-	}
 	cd $root
-	let dxc = dxc_command
-	mkdir build/dxil
-	$text | save -f build/dxil/gpu.hlsl
+	let own = $OWN | each {|shader| open --raw $"($shader).hlsl" | hash md5 }
 	let own_shaders = $OWN | each {|shader| [$shader $shader] }
 	let shaders = [[build/dxil/gpu dui/gpu]] ++ $own_shaders
+	mut jobs = []
 	for shader in $shaders {
 		for stage in [[name profile entry]; [vert vs_6_0 vs] [frag ps_6_0 fs]] {
 			let out = $"($shader.1).($stage.name).dxil"
 			let args = [-nologo -HV 2018 -Wno-parentheses-equality -T $stage.profile -E $stage.entry -Qstrip_reflect -Fo $out $"($shader.0).hlsl"]
-			run-external ...$dxc ...$args
+			$jobs = ($jobs | append {out: $out, args: $args})
 		}
 	}
-	$hash + "\n" | save -f $stamp
+	let inputs = [$DXC_URL $DXC_SHA256 $text $own $jobs] | to json -r | hash md5
+	if not $check {
+		let dxc = dxc_command
+		mkdir build/dxil
+		$text | save -f build/dxil/gpu.hlsl
+		for job in $jobs {
+			run-external ...$dxc ...$job.args
+		}
+	}
+	let outputs = $jobs | each {|job| open --raw $job.out | hash md5 } | str join | hash md5
+	let hashes = $"inputs ($inputs)\noutputs ($outputs)\n"
+	if $check {
+		if (open --raw $stamp | lines) != ($hashes | lines) {
+			print -e "the DXIL shaders are stale: run mise run shader"
+			exit 1
+		}
+	} else {
+		$hashes | save -f $stamp
+	}
 }
 
 def "main hlsl" [] {
