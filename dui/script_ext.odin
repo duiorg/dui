@@ -38,6 +38,12 @@ Script_Hooks :: struct {
 	targets:   proc(ui: ^UI, data: rawptr, out: ^[dynamic]Script_Target),
 	// True while the app has work the screen waits on (loads on threads), so idle waits too.
 	busy:      proc(ui: ^UI, data: rawptr) -> bool,
+	// True while some of that work is on threads or outside the app, so --dui-clock=virtual runs in
+	// real time meanwhile. The rest, such as animations, it skips through. Nil: all of it is outside.
+	outside:   proc(ui: ^UI, data: rawptr) -> bool,
+	// True when Config.on_rendered has no use for the next frame, so that a hidden run may skip
+	// painting the ones between two steps, as it does without on_rendered.
+	unseen:    proc(ui: ^UI, data: rawptr) -> bool,
 	// Finds an @target the app's own way, asked before dui looks; rect is in window points.
 	find:      proc(ui: ^UI, data: rawptr, spec: string) -> (Rect, bool),
 	// Gets the harness's output, a line or more at a time, instead of stdout.
@@ -64,13 +70,24 @@ script_extend :: proc(hooks: Script_Hooks) {
 }
 
 // Steps to run as --dui-do runs them, e.g. from the app's own environment; --dui-do wins. show
-// keeps the window on screen, as --dui-show does. Call before run.
-script_start :: proc(steps: string, show := false) {
+// keeps the window on screen, as --dui-show does; virtual runs on the clock of --dui-clock=virtual.
+// null_gpu, on macOS, runs the renderer on a device that draws nothing. Call before run.
+script_start :: proc(steps: string, show := false, virtual := false, null_gpu := false) {
 	when ODIN_OS != .JS {
 		when DUI_TEST {
 			script_args.steps = steps
 			script_args.show = show
+			script_args.virtual = virtual
+			script_args.null_gpu = null_gpu
 		}
+	}
+}
+
+// Runs an offscreen renderer on script_start's null_gpu, for a test that lays out without drawing.
+// Call before offscreen_init.
+script_null_gpu :: proc() {
+	when ODIN_OS != .JS {
+		when DUI_TEST do script_args.null_gpu = true
 	}
 }
 

@@ -24,6 +24,8 @@ Script :: struct {
 	pick_until:       f64,
 	idle:             bool,
 	idle_until:       f64,
+	// The seconds an idle step asked for, 0 for the waits dui adds itself.
+	idle_asked:       f64,
 	// SDL ticks until which an idle past its limit still waits for glyphs and images being drawn.
 	drawing_until:    u64,
 	fails:            int,
@@ -78,6 +80,8 @@ Script_Args :: struct {
 	hz:         f64,
 	virtual:    bool,
 	no_gpu:     bool,
+	// Draw on a device that does nothing (gpu_metal_null_darwin.odin).
+	null_gpu:   bool,
 }
 
 script_args: Script_Args
@@ -294,7 +298,7 @@ script_timeout :: proc(host: ^Sdl_Host) -> i32 {
 	}
 	if script.idle {
 		// Waiting out the app's timers can skip to them; a poll for a step about to run can't.
-		if !script_args.virtual || !script_busy(host) || script_hooks_busy(host) do return clamp_mom(20, mom_wait)
+		if !script_args.virtual || !script_busy(host) || script_hooks_outside(host) do return clamp_mom(20, mom_wait)
 
 		return clamp_mom(clamp(i32((script.idle_until - current) * 1000) + 1, 1, 1000), mom_wait)
 	}
@@ -328,7 +332,7 @@ script_waits_outside :: proc(host: ^Sdl_Host) -> bool {
 	if script.record.on || script.real_until > 0 do return true
 	if len(host.windows) > 0 do return true
 
-	return momentum_real_running() || script_hooks_busy(host)
+	return momentum_real_running() || script_hooks_outside(host)
 }
 
 // The most of one loop's work that counts on the virtual clock while waiting on something outside
@@ -373,7 +377,17 @@ real_now :: proc(host: ^Sdl_Host) -> f64 {
 	return f64(sdl.GetTicksNS() - host.start) / NS_PER_SECOND
 }
 
-script_hooks_busy :: proc(host: ^Sdl_Host) -> bool {
+// Nobody looks at what the next frame paints, so a hidden run may leave it out.
+script_unseen :: proc(host: ^Sdl_Host) -> bool {
+	if host.config.on_rendered == nil do return true
+
+	return script_hooks.unseen != nil && script_hooks.unseen(&host.ui, host.data)
+}
+
+// The app waits on something a virtual clock can't skip.
+script_hooks_outside :: proc(host: ^Sdl_Host) -> bool {
+	if script_hooks.outside != nil do return script_hooks.outside(&host.ui, host.data)
+
 	return script_hooks.busy != nil && script_hooks.busy(&host.ui, host.data)
 }
 
@@ -785,8 +799,13 @@ script_step :: proc(host: ^Sdl_Host) {
 			if ticks < script.drawing_until do return
 		}
 
+		// Said in words: how long it took doesn't tell, as the virtual clock skips the wait.
+		if script.idle_asked > 0 && script_busy(host) {
+			out_printfln("idle: still busy after %v s", script.idle_asked)
+		}
 		script.drawing_until = 0
 		script.idle = false
+		script.idle_asked = 0
 	}
 
 	if script.at >= len(script.steps) {
@@ -980,6 +999,7 @@ script_step :: proc(host: ^Sdl_Host) {
 		if arg != "" do seconds, _ = strconv.parse_f64(arg)
 		script.idle = true
 		script.idle_until = current + seconds
+		script.idle_asked = seconds
 
 	case "shot":
 		if script.pending_shot != "" {

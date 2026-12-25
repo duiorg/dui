@@ -2919,9 +2919,11 @@ dui.Script_Hooks.fail_fast: bool
 dui.Script_Hooks.find: proc(ui: ^dui.UI, data: rawptr, spec: string) -> (dui.Rect, bool)
 dui.Script_Hooks.idle_max: f64
 dui.Script_Hooks.on_step: proc(ui: ^dui.UI, data: rawptr, index: int, step: string)
+dui.Script_Hooks.outside: proc(ui: ^dui.UI, data: rawptr) -> bool
 dui.Script_Hooks.print: proc(text: string)
 dui.Script_Hooks.steps: []dui.Script_Step
 dui.Script_Hooks.targets: proc(ui: ^dui.UI, data: rawptr, out: ^[dynamic]dui.Script_Target)
+dui.Script_Hooks.unseen: proc(ui: ^dui.UI, data: rawptr) -> bool
 dui.Script_Result :: enum u8
 dui.Script_Result.Again = 1
 dui.Script_Result.Next = 0
@@ -4809,6 +4811,7 @@ dui.region_typed :: proc(ui: ^dui.UI, box: dui.Box, draw: proc(ui: ^dui.UI, rect
 dui.register_focus :: proc(ui: ^dui.UI, node_idx: i32)
 dui.renderer_of :: proc(ui: ^dui.UI) -> ^dui.Renderer
 dui.renderer_trim :: proc(renderer: ^dui.Renderer)
+dui.renderer_unfinished :: proc(renderer: ^dui.Renderer) -> bool
 dui.reorder :: proc(ui: ^dui.UI, result: ^dui.Reorder, box: dui.Box = {}, options: dui.Reorder_Options = {}, loc: Source_Code_Location = #caller_location) -> bool @(require_results) @(deferred_in_out=reorder_end)
 dui.reorder_apply :: proc(list: ^[dynamic]$T, result: dui.Reorder)
 dui.reorder_item :: proc(ui: ^dui.UI, index: int, box: dui.Box = {}, loc: Source_Code_Location = #caller_location) -> bool @(require_results) @(deferred_in_out=reorder_item_end)
@@ -4857,11 +4860,12 @@ dui.scope_string :: proc(ui: ^dui.UI, key: string) @(deferred_in=scope_end_strin
 dui.script_extend :: proc(hooks: dui.Script_Hooks)
 dui.script_fail :: proc(ui: ^dui.UI, format: string, args: ..any)
 dui.script_later :: proc(ui: ^dui.UI, step: string)
+dui.script_null_gpu :: proc()
 dui.script_pass :: proc(ui: ^dui.UI, format: string, args: ..any)
 dui.script_point :: proc(ui: ^dui.UI, spec: string) -> ([2]f32, bool)
 dui.script_run :: proc(ui: ^dui.UI, steps: string)
 dui.script_say :: proc(ui: ^dui.UI, format: string, args: ..any)
-dui.script_start :: proc(steps: string, show: bool = false)
+dui.script_start :: proc(steps: string, show: bool = false, virtual: bool = false, null_gpu: bool = false)
 dui.script_stop :: proc(ui: ^dui.UI)
 dui.script_wait :: proc(ui: ^dui.UI, ms: f64)
 dui.scripted :: proc(ui: ^dui.UI) -> bool
