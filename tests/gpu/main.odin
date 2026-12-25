@@ -707,6 +707,7 @@ main :: proc() {
 		corners_oversized(&renderer)
 		borders_uneven(&renderer)
 		dashes_uneven(&renderer)
+		dashes_start_at_top_edge(&renderer)
 		polygon_contours(&renderer)
 		opacity_group_bounds(&renderer)
 		dui.offscreen_destroy(&renderer)

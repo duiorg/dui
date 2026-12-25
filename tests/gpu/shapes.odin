@@ -169,6 +169,25 @@ dashes_uneven :: proc(renderer: ^dui.Renderer) {
 	expect(left >= 23 && left <= 25, fmt.tprint("dash of the 12 px left:", left))
 }
 
+// Around a rounded box, the first dash starts where the top edge does, past the corner, and the
+// first dot is centred there.
+dashes_start_at_top_edge :: proc(renderer: ^dui.Renderer) {
+	DASHED :: 1
+	DOTTED :: 2
+	// 4 wide, 20 round: the top edge's centre line is at y 2, from x 20.
+	pixels, w := shape_draw(renderer, shape_box({0, 0, 120, 120}, 20, 4, DASHED))
+	expect_shown(pixels, w, 18, 2, RED, "gap before the first dash")
+	for x in 21 ..< 27 {
+		expect_shown(pixels, w, x, 2, BLUE, "first dash")
+	}
+	expect_shown(pixels, w, 30, 2, RED, "gap after the first dash")
+
+	pixels, w = shape_draw(renderer, shape_box({0, 0, 120, 120}, 20, 4, DOTTED))
+	expect_shown(pixels, w, 19, 2, BLUE, "first dot, left half")
+	expect_shown(pixels, w, 20, 2, BLUE, "first dot, right half")
+	expect_shown(pixels, w, 24, 2, RED, "gap after the first dot")
+}
+
 // Two contours apart, or one in the other, whether or not they repeat their first point.
 polygon_contours :: proc(renderer: ^dui.Renderer) {
 	BREAK :: [2]f32{dui.CONTOUR_BREAK, dui.CONTOUR_BREAK}

@@ -1217,16 +1217,14 @@ float dash_pattern(
         float _e85 = best_gap(len_1, _e82, _e84, closed_1);
         period = _e80 + _e85;
     }
-    float _e88 = dg.x;
-    float at_8 = closed_1 ? (t_3 + (_e88 * 0.5)) : t_3;
-    float _e93 = period;
+    float _e87 = period;
+    float _e90 = period;
+    float m_1 = t_3 - (metal::floor(t_3 / _e87) * _e90);
+    float _e94 = dg.x;
     float _e96 = period;
-    float m_1 = at_8 - (metal::floor(at_8 / _e93) * _e96);
-    float _e100 = dg.x;
-    float _e102 = period;
-    float _e107 = dg.x;
-    float _e111 = dg.x;
-    float sd = (m_1 <= _e111) ? metal::min(m_1, _e107 - m_1) : -(metal::min(m_1 - _e100, _e102 - m_1));
+    float _e101 = dg.x;
+    float _e105 = dg.x;
+    float sd = (m_1 <= _e105) ? metal::min(m_1, _e101 - m_1) : -(metal::min(m_1 - _e94, _e96 - m_1));
     return metal::clamp(sd + 0.5, 0.0, 1.0);
 }
 
@@ -1298,10 +1296,8 @@ metal::float2 perimeter_pos(
         }
     }
     float _e206 = pos;
-    pos = _e206 + (q_4.x * 0.5);
-    float _e211 = pos;
-    float _e212 = pos;
-    return metal::float2(_e211 - (metal::floor(_e212 / metal::max(len_2, 0.001)) * len_2), len_2);
+    float _e207 = pos;
+    return metal::float2(_e206 - (metal::floor(_e207 / metal::max(len_2, 0.001)) * len_2), len_2);
 }
 
 float dash_mask(
@@ -1890,10 +1886,10 @@ metal::float4 layer_composite(
     } else {
         if ((v_2.kinds.w & 2u) != 0u) {
             metal::uint4 b_8 = naga_f2u32(metal::rint(v_2.color0_ * 255.0));
-            uint at_9 = ((b_8.x | (b_8.y << 8u)) | (b_8.z << 16u)) | (b_8.w << 24u);
-            uint _e55 = band(at_9, bands, _buffer_sizes);
+            uint at_8 = ((b_8.x | (b_8.y << 8u)) | (b_8.z << 16u)) | (b_8.w << 24u);
+            uint _e55 = band(at_8, bands, _buffer_sizes);
             if ((_e55 & 16u) != 0u) {
-                uint h_4 = at_9 + 24u;
+                uint h_4 = at_8 + 24u;
                 float _e62 = word_f(h_4, bands, _buffer_sizes);
                 float _e65 = word_f(h_4 + 1u, bands, _buffer_sizes);
                 float _e68 = word_f(h_4 + 2u, bands, _buffer_sizes);
@@ -1921,10 +1917,10 @@ metal::float4 layer_composite(
     }
     if ((v_2.kinds.w & 2u) != 0u) {
         metal::uint4 b_9 = naga_f2u32(metal::rint(v_2.color0_ * 255.0));
-        uint at_10 = ((b_9.x | (b_9.y << 8u)) | (b_9.z << 16u)) | (b_9.w << 24u);
+        uint at_9 = ((b_9.x | (b_9.y << 8u)) | (b_9.z << 16u)) | (b_9.w << 24u);
         metal::float2 local_22 = (metal::float2x2(v_2.radii.xy, v_2.radii.zw) * pos_2) + v_2.radii_y.xy;
         metal::float4 _e154 = color_3;
-        metal::float4 _e157 = layer_effects(at_10, _e154, local_22, v_2.radii_y.z, bands, _buffer_sizes);
+        metal::float4 _e157 = layer_effects(at_9, _e154, local_22, v_2.radii_y.z, bands, _buffer_sizes);
         color_3 = _e157;
     }
     if (v_2.kinds.y != 0u) {
@@ -2164,8 +2160,8 @@ fragment fsOutput fs(
                                     metal::float2 lp = pos_4 - v.rect.xy;
                                     metal::float2 dir_1 = v.uv.zw - v.uv.xy;
                                     float t_5 = metal::clamp(metal::dot(lp - v.uv.xy, dir_1) / metal::max(metal::dot(dir_1, dir_1), 0.000001), 0.0, 1.0);
-                                    metal::float2 at_11 = metal::float2(((t_5 * 255.0) + 0.5) / 256.0, (static_cast<float>(v.extra.x) + 0.5) / 1024.0);
-                                    metal::float4 _e315 = ramp.sample(smp, at_11, metal::level(0.0));
+                                    metal::float2 at_10 = metal::float2(((t_5 * 255.0) + 0.5) / 256.0, (static_cast<float>(v.extra.x) + 0.5) / 1024.0);
+                                    metal::float4 _e315 = ramp.sample(smp, at_10, metal::level(0.0));
                                     fill = _e315;
                                 } else {
                                     if (fill_kind == 3u) {

@@ -556,7 +556,8 @@ fn best_gap(len: f32, dash: f32, gap: f32, closed: bool) -> f32 {
 }
 
 // Coverage at t along a stroke path of length len, `across` px off its centre line. An open path
-// (one border side) has a dash or dot at both ends; a closed one wraps, centred on t = 0.
+// (one border side) has a dash or dot at both ends; a closed one wraps, with a dash
+// starting, or a dot centred, at t = 0.
 fn dash_pattern(t: f32, across: f32, len: f32, w: f32, style: u32, closed: bool) -> f32 {
 	if (style == 2u) {
 		let span = select(len - w, len, closed);
@@ -576,14 +577,13 @@ fn dash_pattern(t: f32, across: f32, len: f32, w: f32, style: u32, closed: bool)
 	} else {
 		period = dg.x + best_gap(len, dg.x, dg.y, closed);
 	}
-	let at = select(t, t + dg.x * 0.5, closed);
-	let m = at - floor(at / period) * period;
+	let m = t - floor(t / period) * period;
 	let sd = select(-min(m - dg.x, period - m), min(m, dg.x - m), m <= dg.x);
 	return clamp(sd + 0.5, 0.0, 1.0);
 }
 
-// Distance along the centre line of a rounded rect (half size h), clockwise from the middle of
-// its top-left corner, and the line's length.
+// Distance along the centre line of a rounded rect (half size h), clockwise from the start of
+// its top edge, past the top-left corner, and the line's length.
 fn perimeter_pos(p: vec2f, h: vec2f, radii: vec4f) -> vec2f {
 	let r = min(radii, vec4f(min(h.x, h.y)));
 	let q = r * 1.5707964;
@@ -619,7 +619,6 @@ fn perimeter_pos(p: vec2f, h: vec2f, radii: vec4f) -> vec2f {
 	} else {
 		pos = len - q.x - left + clamp(h.y - r.w - p.y, 0.0, left);
 	}
-	pos += q.x * 0.5;
 	return vec2f(pos - floor(pos / max(len, 1e-3)) * len, len);
 }
 
