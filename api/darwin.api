@@ -385,6 +385,7 @@ dui.Button_Style.variants: [dui.Variant]dui.Variant_Look
 dui.CALENDAR_SVG :: const untyped string
 dui.CAMERA_NONE :: const dui.Camera
 dui.CARET_BLINK :: const untyped float
+dui.CONTOUR_BREAK :: const untyped integer
 dui.CTRL_WHEEL_ZOOM :: const untyped integer
 dui.Cache_State :: enum u8
 dui.Cache_State.Failed = 3

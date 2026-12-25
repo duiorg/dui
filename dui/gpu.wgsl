@@ -90,7 +90,41 @@ fn sd_round_box(p: vec2f, half_size: vec2f, r: vec4f) -> f32 {
 	return min(max(q.x, q.y), 0.0) + length(max(q, vec2f(0.0))) - rad;
 }
 
+// How much corners rx by ry have to shrink, all alike, for those along each side to fit it, as CSS
+// asks: 1 when they fit.
+fn corner_fit(half_size: vec2f, rx: vec4f, ry: vec4f) -> f32 {
+	let along_x = max(rx.x + rx.y, rx.w + rx.z);
+	let along_y = max(ry.x + ry.w, ry.y + ry.z);
+	return min(1.0, min(2.0 * half_size.x / max(along_x, 1e-3), 2.0 * half_size.y / max(along_y, 1e-3)));
+}
+
+// A box some of whose corners reach past its middle, so the corner a pixel is nearest to isn't the
+// only one that may cut it: every corner is tried.
+fn sd_large_corners(p: vec2f, half_size: vec2f, rx_in: vec4f, ry_in: vec4f) -> f32 {
+	let fit = corner_fit(half_size, rx_in, ry_in);
+	let rx = rx_in * fit;
+	let ry = ry_in * fit;
+	let e = abs(p) - half_size;
+	var d = min(max(e.x, e.y), 0.0) + length(max(e, vec2f(0.0)));
+	var signs = array<vec2f, 4>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0));
+	for (var i = 0u; i < 4u; i++) {
+		let rad = vec2f(rx[i], ry[i]);
+		let q = p * signs[i] - half_size + rad;
+		if (all(rad > vec2f(0.0)) && all(q > vec2f(0.0))) {
+			let k0 = length(q / rad);
+			let k1 = length(q / (rad * rad));
+			d = max(d, k0 * (k0 - 1.0) / k1);
+		}
+	}
+	return d;
+}
+
+// Corners r wide and ry high; a ry of 0 is as high as wide.
 fn sd_ellipse_box(p: vec2f, half_size: vec2f, r: vec4f, ry: vec4f) -> f32 {
+	let heights = select(r, ry, ry > vec4f(0.0));
+	if (any(r > vec4f(half_size.x)) || any(heights > vec4f(half_size.y))) {
+		return sd_large_corners(p, half_size, r, heights);
+	}
 	let vy = corner_radius(p, ry);
 	if (vy <= 0.0) {
 		return sd_round_box(p, half_size, r);
@@ -108,10 +142,6 @@ fn sd_ellipse_box(p: vec2f, half_size: vec2f, r: vec4f, ry: vec4f) -> f32 {
 	}
 	let e = a - half_size;
 	return max(e.x, e.y);
-}
-
-fn inner_radii_y(ry: vec4f, shrink: vec4f) -> vec4f {
-	return select(vec4f(0.0), max(ry - shrink, vec4f(0.001)), ry > vec4f(0.0));
 }
 
 fn coverage(d: f32) -> f32 { return clamp(0.5 - d, 0.0, 1.0); }
@@ -530,7 +560,7 @@ fn best_gap(len: f32, dash: f32, gap: f32, closed: bool) -> f32 {
 fn dash_pattern(t: f32, across: f32, len: f32, w: f32, style: u32, closed: bool) -> f32 {
 	if (style == 2u) {
 		let span = select(len - w, len, closed);
-		let period = span / max(round(span / (2.0 * w)), 1.0);
+		let period = span / max(floor(span / (2.0 * w) + 0.5), 1.0);
 		let at = select(t - w * 0.5, t, closed);
 		let m = at - floor(at / max(period, 1e-3)) * period;
 		let along = select(min(m, period - m), abs(at), span <= 0.0);
@@ -790,7 +820,8 @@ fn layer_sample(s: u32, uv: vec2f, sigma: f32, axis: u32) -> vec4f {
 
 // Effect record words: flags (1 color matrix, 2 mask paint, 4 paint for the alpha, 8 polygon),
 // the mask paint, the alpha's paint and the polygon at, then the matrix: 4 rows of 5 on
-// unpremultiplied rgba. Polygon: count | evenodd << 16, then its points in CSS px.
+// unpremultiplied rgba. Polygon: count | evenodd << 16, then its points in CSS px, with a
+// CONTOUR_BREAK point (counted too) between contours.
 fn layer_effects(at: u32, color_in: vec4f, local: vec2f, css_px: f32) -> vec4f {
 	var color = color_in;
 	let flags = band(at);
@@ -818,19 +849,33 @@ fn layer_effects(at: u32, color_in: vec4f, local: vec2f, css_px: f32) -> vec4f {
 	return color;
 }
 
-// Signed distance to a polygon, negative inside, after Inigo Quilez's sdPolygon (MIT).
+// What both axes of the point between two contours of a polygon are, the same as CONTOUR_BREAK in
+// gpu_batch.odin. Any x from CONTOUR_BREAK_MIN on is one, so rounding or scaling can't hide it.
+const CONTOUR_BREAK = 1e9;
+const CONTOUR_BREAK_MIN = CONTOUR_BREAK * 0.1;
+
+// Signed distance to a polygon, negative inside, after Inigo Quilez's sdPolygon (MIT). Each
+// contour closes on its own first point.
 fn polygon_distance(at: u32, p: vec2f) -> f32 {
 	let h = band(at);
 	let n = h & 0xFFFFu;
 	let evenodd = (h >> 16u) != 0u;
 	if (n < 3u) { return 1e9; }
-	var d = dot(p - word_v2(at + 1u), p - word_v2(at + 1u));
+	var d = 1e18;
 	var winding = 0;
 	var crossings = 0u;
-	var j = n - 1u;
-	for (var i = 0u; i < n; i++) {
-		let vi = word_v2(at + 1u + i * 2u);
+	var first = 0u;
+	for (var j = 0u; j < n; j++) {
 		let vj = word_v2(at + 1u + j * 2u);
+		if (vj.x >= CONTOUR_BREAK_MIN) {
+			first = j + 1u;
+			continue;
+		}
+		var vi = word_v2(at + 1u + first * 2u);
+		if (j + 1u < n) {
+			let next = word_v2(at + 3u + j * 2u);
+			if (next.x < CONTOUR_BREAK_MIN) { vi = next; }
+		}
 		let e = vj - vi;
 		let w = p - vi;
 		let b = w - e * clamp(dot(w, e) / max(dot(e, e), 1e-12), 0.0, 1.0);
@@ -840,7 +885,6 @@ fn polygon_distance(at: u32, p: vec2f) -> f32 {
 		let cross = e.x * w.y - e.y * w.x;
 		if (up && !down && cross < 0.0) { winding += 1; crossings += 1u; }
 		if (!up && down && cross > 0.0) { winding -= 1; crossings += 1u; }
-		j = i;
 	}
 	let inside = select(winding != 0, (crossings & 1u) == 1u, evenodd);
 	return select(1.0, -1.0, inside) * sqrt(d);
@@ -1004,13 +1048,18 @@ fn fs(v: Varyings) -> @location(0) vec4f {
 			var s: f32;
 			if (stroke_align == 3u) {
 				// Per-side inside border (CSS border-*): the band between the box and the box
-				// inset by [t, r, b, l], inner radii shrunk like CSS padding-box corners.
+				// inset by [t, r, b, l], each axis of an inner corner shrunk by the border beside it
+				// like CSS padding-box corners; one that comes to nothing is square.
 				let bw = v.uv;
 				let lo = v.rect.xy + vec2f(bw.w, bw.x);
 				let hi = v.rect.xy + v.rect.zw - vec2f(bw.y, bw.z);
-				let shrink = vec4f(max(bw.x, bw.w), max(bw.x, bw.y), max(bw.z, bw.y), max(bw.z, bw.w));
-				let ir = max(v.radii - shrink, vec4f(0.0));
-				let iry = inner_radii_y(v.radii_y, shrink);
+				let outer_ry = select(v.radii, v.radii_y, v.radii_y > vec4f(0.0));
+				let fit = corner_fit(half_size, v.radii, outer_ry);
+				let inner_rx = max(v.radii * fit - bw.wyyw, vec4f(0.0));
+				let inner_ry = max(outer_ry * fit - bw.xxzz, vec4f(0.0));
+				let round = (inner_rx > vec4f(0.0)) & (inner_ry > vec4f(0.0));
+				let ir = select(vec4f(0.0), inner_rx, round);
+				let iry = select(vec4f(0.0), inner_ry, round);
 				var di = 1e9;
 				if (hi.x > lo.x && hi.y > lo.y) {
 					di = sd_ellipse_box(pos - (lo + hi) * 0.5, (hi - lo) * 0.5, ir, iry);
@@ -1018,7 +1067,8 @@ fn fs(v: Varyings) -> @location(0) vec4f {
 				s = clamp(coverage(d) - coverage(di), 0.0, 1.0);
 				let style = v.extra.y & 0xFFu;
 				if (style != 0u) {
-					s *= dash_mask(p, half_size, v.radii, bw, stroke_width, 0.0, stroke_width, style);
+					let side_width = bw[border_side(pos - v.rect.xy, v.rect.zw, bw)];
+					s *= dash_mask(p, half_size, v.radii, bw, side_width, 0.0, side_width, style);
 				}
 				let sides = (v.extra.y >> 8u) & 0xFu;
 				if (sides != 0u) {
