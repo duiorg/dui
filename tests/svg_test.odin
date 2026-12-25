@@ -180,3 +180,101 @@ svg_alt_label :: proc(t: ^testing.T) {
 		testing.expect(t, a11y_node.role != .Image, "decorative without alt")
 	}
 }
+
+// The top left and bottom right pixels of an svg decoded with image_decode.
+@(private)
+svg_decoded_corners :: proc(decoded: dui.Decoded) -> (first, last: [4]u8) {
+	end := int(decoded.w) * int(decoded.h) * 4
+	copy(first[:], decoded.pixels[:4])
+	copy(last[:], decoded.pixels[end - 4:end])
+	return first, last
+}
+
+@(test)
+svg_file_decodes :: proc(t: ^testing.T) {
+	RED :: [4]u8{255, 0, 0, 255}
+	BLACK :: [4]u8{0, 0, 0, 255}
+	// All 40 by 20, red on the left and currentColor on the right.
+	SHAPES :: `<rect width="20" height="20" fill="#f00"/><rect x="20" width="20" height="20" fill="currentColor"/></svg>`
+	ROOT :: `<svg xmlns="http://www.w3.org/2000/svg" `
+	files := []string {
+		`<?xml version="1.0" encoding="UTF-8"?>` + "\n" + ROOT + `viewBox="0 0 40 20">` + SHAPES,
+		"\ufeff" + ROOT + `viewBox="0 0 40 20">` + SHAPES,
+		"\n<!-- by <b>hand</b> -->\n<!DOCTYPE svg>" +
+		ROOT +
+		`width="40px" height="20px">` +
+		SHAPES,
+		ROOT + "\n\twidth='40'\n\theight='20'\n\tviewBox='0 0 40 20'>" + SHAPES,
+	}
+	for file in files {
+		bytes := transmute([]u8)file
+		size, density, probed := dui.image_probe(bytes)
+		testing.expect(t, probed, file)
+		testing.expect_value(t, size, [2]i32{40, 20})
+		testing.expect_value(t, density, 1)
+
+		decoded, ok := dui.image_decode(bytes, allocator = context.temp_allocator)
+		testing.expect(t, ok, file)
+		if !ok do continue
+
+		testing.expect_value(t, [2]i32{decoded.w, decoded.h}, [2]i32{40, 20})
+		testing.expect_value(t, decoded.size, [2]i32{40, 20})
+		testing.expect_value(t, decoded.levels, 1)
+		testing.expect_value(t, len(decoded.pixels), 40 * 20 * 4)
+		first, last := svg_decoded_corners(decoded)
+		testing.expect_value(t, first, RED)
+		testing.expect_value(t, last, BLACK)
+	}
+}
+
+@(test)
+svg_file_scales_to_max_px :: proc(t: ^testing.T) {
+	bytes := transmute([]u8)string(
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><rect width="40" height="20"/></svg>`,
+	)
+	for longest in ([]i32{10, 160}) {
+		decoded, ok := dui.image_decode(bytes, int(longest), true, context.temp_allocator)
+		testing.expect(t, ok)
+		if !ok do continue
+
+		testing.expect_value(t, [2]i32{decoded.w, decoded.h}, [2]i32{longest, longest / 2})
+		testing.expect_value(t, decoded.size, [2]i32{40, 20})
+		testing.expect(t, decoded.levels > 1)
+	}
+}
+
+// Thin, so that the test itself stays small: only the longest side is over the cap.
+@(test)
+svg_file_size_capped :: proc(t: ^testing.T) {
+	thin := transmute([]u8)string(
+		`<svg xmlns="http://www.w3.org/2000/svg" width="32768" height="8"><rect width="32768" height="8"/></svg>`,
+	)
+	size, _, probed := dui.image_probe(thin)
+	testing.expect(t, probed)
+	testing.expect_value(t, size, [2]i32{32768, 8})
+	for max_px in ([]int{0, 100_000}) {
+		decoded, ok := dui.image_decode(thin, max_px, allocator = context.temp_allocator)
+		testing.expect(t, ok)
+		testing.expect_value(t, [2]i32{decoded.w, decoded.h}, [2]i32{8192, 2})
+		testing.expect_value(t, decoded.size, [2]i32{32768, 8})
+	}
+
+	// Past what an i32 holds, the size still comes out as one.
+	endless := transmute([]u8)string(
+		`<svg xmlns="http://www.w3.org/2000/svg" width="1e30" height="1"/>`,
+	)
+	size, _, probed = dui.image_probe(endless)
+	testing.expect(t, probed)
+	testing.expect_value(t, size, [2]i32{1 << 24, 1})
+}
+
+@(test)
+svg_file_needs_markup_first :: proc(t: ^testing.T) {
+	files := []string{"\x89PNG\r\n" + SVG_SIZED, `<html><svg width="10" height="10"/></html>`, ""}
+	for file in files {
+		_, _, probed := dui.image_probe(transmute([]u8)file)
+		testing.expect(t, !probed, file)
+		_, ok := dui.image_decode(transmute([]u8)file, allocator = context.temp_allocator)
+		testing.expect(t, !ok, file)
+	}
+}
