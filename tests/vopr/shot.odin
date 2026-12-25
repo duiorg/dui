@@ -80,7 +80,8 @@ shots_differ :: proc(before, after: Shot) -> (where_at: dui.Rect, differ: bool) 
 
 	old := shot_draw(before)
 	new := shot_draw(after)
-	if len(old) != len(new) || len(old) == 0 do return {}, true
+	if len(old) == 0 || len(new) == 0 do return {}, require_pixels
+	if len(old) != len(new) do return {}, true
 	if require_pixels do pixel_checks += 1
 
 	low := before.size

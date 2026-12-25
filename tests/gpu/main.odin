@@ -424,6 +424,35 @@ read_later :: proc(renderer: ^dui.Renderer) {
 	expect(part.color == {255, 0, 0, 255}, fmt.tprint("part pixels", part.color))
 }
 
+when ODIN_OS == .Darwin {
+	// Last use of this renderer. A lost offscreen device has no window to recreate it.
+	metal_device_lost :: proc(renderer: ^dui.Renderer) {
+		target := dui.target_create(renderer, 1, 1)
+		defer dui.texture_destroy(renderer, target)
+		red := []u8{255, 0, 0, 255}
+		dui.texture_upload(renderer, target, 0, 0, 1, 1, red)
+		done :: proc(pixels: []u8, w, h: int, user: rawptr) {
+			(^bool)(user)^ = pixels == nil
+		}
+		failed := false
+		expect(dui.texture_read_later(renderer, target, done, rawptr(&failed)), "record before loss")
+		dui.texture_upload(renderer, target, 0, 0, 1, 1, red)
+		pending := len(renderer.staging)
+		expect(pending > 0, "upload staged before loss")
+		serial := renderer.serial
+		renderer.lost = true
+		dui.texture_upload(renderer, target, 0, 0, 1, 1, red)
+		dui.offscreen_submit(renderer)
+		expect(len(renderer.staging) == pending, "no more staging after loss")
+		_, _, _, ok := dui.texture_read(renderer, target)
+		expect(!ok, "read fails after loss")
+		expect(!dui.texture_read_later(renderer, target, done, rawptr(&failed)), "no new reads after loss")
+		dui.texture_read_poll(renderer, wait = true)
+		expect(failed, "pending read fails after loss")
+		expect(renderer.serial == serial, "no submission after loss")
+	}
+}
+
 image_reader: int
 
 image_source :: proc(src: string, allocator: runtime.Allocator) -> ([]u8, bool) {
@@ -710,6 +739,7 @@ main :: proc() {
 		dashes_start_at_top_edge(&renderer)
 		polygon_contours(&renderer)
 		opacity_group_bounds(&renderer)
+		when ODIN_OS == .Darwin do metal_device_lost(&renderer)
 		dui.offscreen_destroy(&renderer)
 		when ODIN_OS == .Darwin do svg_damage()
 	}

@@ -4,14 +4,15 @@
 # backend binds (the vertex uniform at b0 space1; in the fragment stage, in space2, the sampler at
 # s0, the textures from t0 (the ramp, then the slots) and the glyph storage after them), the
 # instance attributes get SDL's TEXCOORD semantics, and dxc compiles them to shader model 6.0
-# (as HLSL 2018, which naga writes). dxc comes with the Windows SDK; elsewhere, without dxc on
-# PATH, Microsoft's Linux release of it runs in Docker. dxil.md5 tracks both compiler inputs and
+# (as HLSL 2018, which naga writes). Use the pinned compiler from PATH or the Windows SDK,
+# or run Microsoft's Linux release in Docker. dxil.md5 tracks both compiler inputs and
 # committed binaries, so --check needs only naga. Also compiles the HLSL shaders
 # of the GPU test and the gpu example (OWN).
 #   ./dxil.nu          write them
 #   ./dxil.nu --check  fail when they're stale
 #   ./dxil.nu hlsl     print the HLSL
 
+const DXC_VERSION = '1.10.2611.19'
 const DXC_URL = 'https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611/linux_dxc_2026_11_25.x86_x64.tar.gz'
 const DXC_SHA256 = '71ee050836a94a9086dd8dfae37c7aa82e7bec55743f4601c3c38d6fb648f005'
 # Written as HLSL, each with a vs and an fs: X.hlsl becomes X.vert.dxil and X.frag.dxil.
@@ -33,9 +34,14 @@ def main [--check] {
 			$jobs = ($jobs | append {out: $out, args: $args})
 		}
 	}
-	let inputs = [$DXC_URL $DXC_SHA256 $text $own $jobs] | to json -r | hash md5
+	let inputs = [$DXC_VERSION $DXC_URL $DXC_SHA256 $text $own $jobs] | to json -r | hash md5
 	if not $check {
 		let dxc = dxc_command
+		let version = run-external ...$dxc "--version" | str trim
+		let compiler = $version | split row "," | first
+		if not ($compiler | str contains $"\(($DXC_VERSION)\)") {
+			error make {msg: $"Expected DXC ($DXC_VERSION), got: ($version). Put the pinned release first on PATH."}
+		}
 		mkdir build/dxil
 		$text | save -f build/dxil/gpu.hlsl
 		for job in $jobs {
@@ -137,12 +143,17 @@ def dxc_command [] {
 	}
 	if (which docker | is-empty) { error make {msg: "dxc not found: install the Windows SDK, or Docker to run DXC's Linux release"} }
 
-	if not ('build/dxc/bin/dxc' | path exists) {
-		mkdir build/dxc
-		http get $DXC_URL | save -f build/dxc/dxc.tar.gz
-		if (open --raw build/dxc/dxc.tar.gz | hash sha256) != $DXC_SHA256 { error make {msg: "DXC download doesn't match its checksum"} }
-
-		^tar xzf build/dxc/dxc.tar.gz -C build/dxc
+	# Cache the archive by checksum. Verify and extract it on every regeneration so
+	# an old or replaced executable cannot outlive the pin.
+	let dir = $"build/dxc/($DXC_SHA256)"
+	let archive = $"($dir)/dxc.tar.gz"
+	mkdir $dir
+	if not ($archive | path exists) {
+		http get $DXC_URL | save $archive
 	}
-	[docker run --rm --platform linux/amd64 -v $"(pwd):/w" -w /w debian:trixie-slim build/dxc/bin/dxc]
+	if (open --raw $archive | hash sha256) != $DXC_SHA256 {
+		error make {msg: $"DXC checksum mismatch: remove ($archive) and try again"}
+	}
+	^tar xzf $archive -C $dir
+	[docker run --rm --platform linux/amd64 -v $"(pwd):/w" -w /w debian:trixie-slim $"($dir)/bin/dxc"]
 }
