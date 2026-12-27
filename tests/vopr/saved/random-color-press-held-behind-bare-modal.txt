@@ -1,0 +1,7 @@
+# random seed=6026 platform=Windows size=420,360 motion=1 forced=false
+App text="add 6 -1 scroll" burst=1 step=99
+App text="add 11 -1 color_editor" burst=1 step=167
+App text="add 13 6 layer" burst=1 step=208
+App text="set 13 options.modal true" burst=1 step=216
+Press at=154,12 step=236
+App text="set 11 options.height 2" step=243

@@ -428,10 +428,9 @@ color_editor_parts :: proc(
 	area_rect := rect_of(ui, area_id)
 	on_area := ui.active == area_id || ui.active == sat_id || ui.active == bright_id
 	if on_area && ui.pointer.down[.Left] {
-		if ui.active == area_id && ui.focus != sat_id {
-			set_focus(ui, sat_id, false)
-		}
 		if !state.dragging {
+			// Only as the press starts: a modal trap taking it back mustn't be fought every build.
+			if ui.active == area_id && ui.focus != sat_id do set_focus(ui, sat_id, false)
 			state.grab = {}
 			if ui.active != area_id {
 				thumb := Vec2 {
